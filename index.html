@@ -340,6 +340,27 @@ main{padding:0 16px}
 .prog .t{font-weight:750;font-size:17px;letter-spacing:-.02em}
 .prog .d{font-size:13.5px;color:var(--muted);margin-top:2px}
 .quick{display:flex;gap:8px;margin-top:14px}
+.grp{padding:6px 8px 8px 8px}
+.grp-h{display:flex;align-items:center;gap:2px}
+.grp-tog{flex:1;min-width:0;display:grid;grid-template-columns:32px 1fr;grid-template-rows:auto auto;column-gap:4px;row-gap:6px;align-items:center;min-height:56px;padding:8px 4px 8px 2px;text-align:left}
+.grp-chev{grid-row:1/3;width:32px;height:32px;display:grid;place-items:center;color:var(--muted);transition:transform .2s}
+.grp-tog[aria-expanded="true"] .grp-chev{transform:rotate(90deg)}
+.grp-t{display:flex;align-items:baseline;gap:8px;min-width:0}
+.grp-t b{font-size:16px;font-weight:750;letter-spacing:-.02em;overflow-wrap:anywhere}
+.grp-t small{font-size:13px;color:var(--muted);font-weight:650;white-space:nowrap}
+.grp-t .tag{align-self:center}
+.grp-bar{grid-column:2;height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.grp-bar i{display:block;height:100%;border-radius:inherit;background:var(--lagoon);transition:width .3s}
+.grp.done .grp-bar i{background:var(--ok)}
+.grp-more{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--muted);flex:none}
+.grp-list{padding:0 6px}
+.grp-add{margin:6px 6px 4px}
+.grp-add input{height:44px;font-size:16px}
+.grp-add button{height:44px}
+.grp-empty{padding:4px 8px 8px 42px;font-size:13.5px;color:var(--muted)}
+.mini-bar{display:block;height:5px;margin-top:7px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.mini-bar i{display:block;height:100%;background:var(--lagoon);border-radius:inherit}
+.tag.inh{background:var(--surface-2);color:var(--lagoon-strong)}
 .quick input{flex:1;min-width:0;height:48px;border-radius:14px;border:1.5px solid var(--line-strong);background:var(--surface);padding:0 14px;font-size:16px;outline:none}
 .quick input:focus{border-color:var(--lagoon)}
 .quick button{height:48px;padding:0 16px;border-radius:14px;background:var(--lagoon);color:#fff;font-weight:750;flex:none}
@@ -348,11 +369,11 @@ main{padding:0 16px}
 
 /* ───────── 하단 탭 · FAB ───────── */
 .tabbar{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:30;width:100%;max-width:480px;
-  display:grid;grid-template-columns:repeat(5,1fr);padding:4px 6px calc(4px + env(safe-area-inset-bottom));
+  display:grid;grid-template-columns:repeat(6,1fr);padding:4px 6px calc(4px + env(safe-area-inset-bottom));
   background:var(--surface);background:color-mix(in srgb,var(--surface) 90%,transparent);
   backdrop-filter:saturate(1.6) blur(18px);-webkit-backdrop-filter:saturate(1.6) blur(18px);border-top:1px solid var(--line)}
 .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;font-size:11.5px;font-weight:650;color:var(--muted);position:relative}
-.tab .ic{width:58px;height:32px;border-radius:999px;display:grid;place-items:center;transition:background .2s,color .2s}
+.tab .ic{width:48px;height:32px;border-radius:999px;display:grid;place-items:center;transition:background .2s,color .2s}
 .tab[aria-selected="true"]{color:var(--ink)}
 .tab[aria-selected="true"] .ic{background:var(--lagoon-soft);color:var(--lagoon-strong)}
 .tab .badge{position:absolute;top:5px;left:calc(50% + 8px);min-width:17px;height:17px;padding:0 5px;border-radius:999px;background:var(--coral);color:var(--on-coral);font-size:10.5px;font-weight:800;display:grid;place-items:center;box-shadow:0 0 0 2px var(--surface)}
@@ -452,7 +473,161 @@ main{padding:0 16px}
 .set-group:first-child{margin-top:2px}
 .set-group > .lbl{font-size:12.5px;font-weight:750;color:var(--muted);margin:0 0 4px}
 
+.set-row .body > span{display:block}
+
+/* ───────── 피드 ───────── */
+.pav{--c:var(--lagoon);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--c);color:#fff;font-weight:800;font-size:15px;letter-spacing:0}
+.pav.sm{width:28px;height:28px;font-size:12.5px}
+.pav.xs{width:22px;height:22px;font-size:11px}
+.feed-top{display:flex;align-items:center;gap:8px;margin-top:14px}
+.topics{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px -16px 0;padding:2px 16px 4px;scroll-padding:16px;overscroll-behavior-x:contain}
+.topics::-webkit-scrollbar{display:none}
+.tchip{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 14px;border-radius:999px;background:var(--surface);box-shadow:var(--shadow);font-weight:700;font-size:14.5px;color:var(--ink-2);white-space:nowrap}
+.tchip small{font-size:12px;font-weight:700;color:var(--muted)}
+.tchip[aria-pressed="true"]{background:var(--lagoon);color:var(--on-accent)}
+.tchip[aria-pressed="true"] small{color:inherit;opacity:.8}
+.tchip.tool{padding:0;width:44px;justify-content:center;color:var(--lagoon-strong)}
+.ptopic{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 4px;max-width:42%}
+.ptopic span{display:inline-block;max-width:100%;height:26px;line-height:26px;padding:0 10px;border-radius:999px;background:var(--lagoon-soft);color:var(--lagoon-strong);font-size:12.5px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slide .gone-t{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 24px);display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:999px;background:rgba(15,23,32,.62);color:#fff;font-size:13.5px;font-weight:700;white-space:nowrap}
+.slide.gone img,.lb-slide.gone img{filter:blur(14px) grayscale(.7);opacity:.55}
+.lb-slide{position:relative}
+.lb-slide .gone-t{position:absolute;left:0;right:0;top:50%;text-align:center;font-size:14px;font-weight:700;opacity:.85}
+.newpill{position:fixed;left:50%;top:calc(var(--top-h, 120px) + 10px);transform:translate(-50%,-8px);opacity:0;pointer-events:none;z-index:30;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 18px;border-radius:999px;background:var(--lagoon);color:var(--on-accent);font-weight:750;font-size:14.5px;box-shadow:0 6px 18px rgba(0,0,0,.18);transition:opacity .2s,transform .2s}
+.newpill.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.newpill .i{transform:rotate(-90deg);width:18px;height:18px}
+.nick-form{display:flex;gap:8px;margin-top:2px}
+.nick-form input{flex:1;min-width:0;min-height:50px;border-radius:14px;border:1.5px solid var(--line-strong);background:var(--surface);padding:0 14px;font-size:16px;outline:none;color:var(--ink)}
+.nick-form input:focus{border-color:var(--lagoon)}
+.nick-form .btn{flex:none;min-height:50px}
+.tnew{display:flex;gap:8px;margin-top:8px}
+.tnew[hidden]{display:none}
+.tnew input{flex:1;min-width:0;min-height:48px;border-radius:14px;border:1.5px solid var(--line-strong);background:var(--surface);padding:0 14px;font-size:16px;outline:none;color:var(--ink)}
+.tnew input:focus{border-color:var(--lagoon)}
+.tnew .btn{flex:none;min-height:48px}
+.tm-row{display:flex;align-items:center;gap:6px;min-height:56px;border-top:1px solid var(--line)}
+.tm-row:first-child{border-top:0}
+.tm-row .t{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}
+.tm-row .t small{display:block;font-size:12.5px;font-weight:600;color:var(--muted)}
+.tm-row button{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--ink-2);flex:none}
+.tm-row button.del{color:var(--coral-strong)}
+.me-chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 8px;border-radius:999px;background:var(--surface);box-shadow:var(--shadow);font-weight:700;font-size:14.5px;max-width:70%}
+.me-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-chip small{color:var(--muted);font-weight:650;font-size:12.5px}
+.feed-n{margin-left:auto;font-size:13px;font-weight:650;padding-right:4px}
+.composer{display:flex;align-items:center;gap:10px;width:100%;margin-top:12px;padding:10px 10px 10px 12px;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);min-height:64px;text-align:left}
+.composer .ph{flex:1;min-width:0;color:var(--muted);font-size:15px;line-height:1.35}
+.composer .pic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--lagoon-soft);color:var(--lagoon-strong);flex:none}
+
+.post{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);margin-top:14px;overflow:hidden}
+.post-h{display:flex;align-items:center;gap:10px;padding:10px 4px 10px 14px;min-height:60px}
+.post-h .who{flex:1;min-width:0;line-height:1.3}
+.post-h .who b{display:block;font-size:15px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.post-h .who small{font-size:12.5px;color:var(--muted);font-weight:550}
+.post-h .more{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--muted);flex:none}
+.car{position:relative;background:var(--surface-2);overflow:hidden}
+.car-track{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.car-track::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;position:relative;overflow:hidden;display:block}
+.slide img{display:block;width:100%;height:100%;object-fit:cover;filter:blur(14px);transform:scale(1.1);transition:filter .35s,transform .35s}
+.slide img.ok,.lb-slide img.ok{filter:none;transform:none}
+.car-count{position:absolute;top:10px;right:10px;height:24px;padding:0 9px;border-radius:999px;background:rgba(4,20,24,.55);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;pointer-events:none;font-variant-numeric:tabular-nums}
+.car-nav{display:none}
+@media (hover:hover) and (pointer:fine){
+  .car-nav{display:grid;place-items:center;position:absolute;top:50%;margin-top:-18px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.85);color:#0B2830;box-shadow:var(--shadow);opacity:0;transition:opacity .2s}
+  .car-nav .i{width:18px;height:18px;stroke-width:2.4}
+  .car-nav.prev{left:10px} .car-nav.prev .i{transform:scaleX(-1)}
+  .car-nav.next{right:10px}
+  .car:hover .car-nav{opacity:1}
+}
+.post-act{position:relative;display:flex;align-items:center;padding:2px 6px;min-height:48px}
+.post-act .ab{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--ink)}
+.post-act .ab .i{width:25px;height:25px}
+.ab.like[aria-pressed="true"]{color:var(--coral)}
+.ab.like[aria-pressed="true"] .i{fill:currentColor}
+.ab.like.pop .i{animation:pop .4s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.3)}100%{transform:scale(1)}}
+.post-act .cm-n{font-size:14px;font-weight:700;color:var(--ink-2);margin-left:-6px;margin-right:6px}
+.car-dots{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:5px;pointer-events:none}
+.car-dots i{width:6px;height:6px;border-radius:999px;background:var(--line-strong);transition:width .2s,background .2s}
+.car-dots i.on{width:16px;background:var(--lagoon)}
+.post-likes{padding:0 16px;font-size:14px;color:var(--ink-2)}
+.post-likes b{color:var(--ink);font-weight:750}
+.post-text{margin:0;padding:6px 16px 0;font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all}
+.post-text.big{font-size:17px;padding-top:0;padding-bottom:4px}
+.post-text.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.post-more{display:block;min-height:36px;padding:0 16px;font-size:14px;font-weight:700;color:var(--muted)}
+.post-cms{display:block;width:100%;text-align:left;padding:6px 16px 2px;font-size:14.5px;line-height:1.5;min-height:44px}
+.post-cms .all{display:block;color:var(--muted);font-weight:650;font-size:14px;margin-bottom:2px}
+.post-cms .c{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.post-cms .c b{font-weight:750;margin-right:6px}
+.post-pad{height:12px}
+.feed-old .note{margin-top:0}
+.feed-old p{margin:10px 2px 0;font-size:14px;color:var(--ink-2);line-height:1.55}
+
+.post.up .up-strip{display:flex;gap:6px;padding:0 14px;overflow:hidden}
+.up-strip img{width:60px;height:60px;border-radius:12px;object-fit:cover;opacity:.45;flex:none;transition:opacity .3s;background:var(--surface-2)}
+.up-strip img.done{opacity:1}
+.up-bar{height:6px;border-radius:999px;background:var(--line);margin:12px 14px 0;overflow:hidden}
+.up-bar i{display:block;height:100%;border-radius:999px;background:var(--lagoon);transition:width .4s}
+.post.up.err .up-bar i{background:var(--coral)}
+.up-t{display:flex;align-items:center;gap:8px;padding:8px 14px 14px;font-size:13.5px;color:var(--muted);font-weight:650;line-height:1.4}
+.post.up.err .up-t{color:var(--coral-strong)}
+.up-btns{display:flex;gap:8px;padding:0 14px 14px}
+.up-btns .btn{min-height:44px;flex:1;font-size:15px}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line-strong);border-top-color:var(--lagoon);animation:spin .8s linear infinite;flex:none}
+
+/* 글쓰기 */
+.cmp-who{display:flex;align-items:center;gap:10px;font-weight:750;min-height:44px}
+.cmp-who button{margin-left:auto;min-height:44px;padding:0 4px;color:var(--lagoon-strong);font-size:14px;font-weight:700}
+.cmp-photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.cmp-ph{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--surface-2)}
+.cmp-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.cmp-ph .spin{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-width:3px}
+.cmp-ph .rm{position:absolute;top:0;right:0;width:44px;height:44px;display:grid;place-items:center}
+.cmp-ph .rm span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(4,20,24,.6);color:#fff}
+.cmp-ph .rm .i{width:15px;height:15px;stroke-width:2.4}
+.cmp-add{position:relative;aspect-ratio:1;border-radius:14px;border:1.5px dashed var(--line-strong);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--lagoon-strong);font-weight:700;font-size:13.5px;cursor:pointer;background:var(--surface)}
+.cmp-add small{color:var(--muted);font-weight:650;font-size:12px}
+.cmp-add input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px}
+.cmp-add:focus-within{outline:2.5px solid var(--lagoon);outline-offset:2px}
+.cmp-note{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12.5px;color:var(--muted);line-height:1.45}
+.cmp-note .i{width:16px;height:16px}
+
+/* 댓글 */
+.cm{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.cm:first-child{border-top:0}
+.cm .b{flex:1;min-width:0}
+.cm .n{font-weight:750;font-size:14px}
+.cm .n small{font-weight:600;color:var(--muted);font-size:12px;margin-left:6px}
+.cm .x{font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all}
+.cm .del{width:44px;height:44px;margin:-8px -12px -8px 0;color:var(--muted);display:grid;place-items:center;flex:none;border-radius:12px}
+.cm .del .i{width:18px;height:18px}
+.cm.cap{padding-bottom:14px;border-bottom:6px solid var(--surface-2)}
+.cm.cap + .cm{border-top:0}
+.cm-empty{padding:18px 4px;color:var(--muted);font-size:14.5px;text-align:center}
+.cm-form{display:flex;gap:8px;align-items:flex-end;width:100%}
+.cm-form textarea{flex:1;min-width:0;height:48px;max-height:120px;border-radius:16px;border:1.5px solid var(--line-strong);background:var(--surface-2);padding:11px 14px;font-size:16px;line-height:1.45;resize:none;outline:none}
+.cm-form textarea:focus{border-color:var(--lagoon)}
+.cm-send{width:48px;height:48px;border-radius:16px;background:var(--lagoon);color:var(--on-accent);display:grid;place-items:center;flex:none}
+.cm-send:disabled{opacity:.45}
+
+/* 사진 크게 보기 */
+.ov.full{align-items:stretch}
+.ov.full .scrim{background:#000}
+.ov.full .sheet{max-width:none;max-height:none;height:100%;border-radius:0;background:#000;box-shadow:none;transform:none;opacity:0;transition:opacity .22s}
+.ov.full.open .sheet{opacity:1}
+.lb{position:relative;width:100%;height:100%;color:#fff}
+.lb-track{display:flex;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain}
+.lb-track::-webkit-scrollbar{display:none}
+.lb-slide{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:calc(56px + env(safe-area-inset-top)) 0 calc(40px + env(safe-area-inset-bottom))}
+.lb-slide img{width:100%;height:100%;object-fit:contain;filter:blur(18px);transition:filter .35s}
+.lb-x{position:absolute;top:calc(6px + env(safe-area-inset-top));right:6px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff}
+.lb-count{position:absolute;top:calc(18px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-weight:700;font-size:14.5px;font-variant-numeric:tabular-nums;pointer-events:none}
+.lb-who{position:absolute;left:16px;right:16px;bottom:calc(10px + env(safe-area-inset-bottom));font-size:13px;opacity:.75;text-align:center;pointer-events:none}
+
 body.locked{overflow:hidden}
+html,body{overflow-anchor:none}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -489,7 +664,13 @@ body.locked{overflow:hidden}
   <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M4 9h16M4 14.5h16M10 9v11.5"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v4.7M12 16.2h.01"/></symbol>
-  <symbol id="i-island" viewBox="0 0 64 40"><path d="M2 34c5 0 5-3 10-3s5 3 10 3 5-3 10-3 5 3 10 3 5-3 10-3 5 3 10 3"/><path d="M18 31c4-6 12-8 20-8s14 3 16 8"/><path d="M33 23c0-6 1-11 3-15"/><path d="M36 8c-3-3-9-3-12 0 4-1 8 0 12 0zM36 8c3-3 9-3 12 1-4-1-8-1-12-1zM36 8c-1 4-5 7-9 7 2-3 5-6 9-7z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.3s-7.6-4.6-9.1-9.5C1.8 7.3 4.2 4.3 7.4 4.3c2 0 3.5 1.1 4.6 2.8 1.1-1.7 2.6-2.8 4.6-2.8 3.2 0 5.6 3 4.5 6.5-1.5 4.9-9.1 9.5-9.1 9.5z"/></symbol>
+  <symbol id="i-comment" viewBox="0 0 24 24"><path d="M20.5 11.6a8.2 8.2 0 0 1-12 7.2L4 20l1.3-4.2a8.2 8.2 0 1 1 15.2-4.2z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.2"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17.5 4.6-4.6 3.4 3.4 2.6-2.6 5.4 5.4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5 10.2 13.8M20.5 3.5 14 20.5l-3.8-6.7L3.5 10z"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19.2 8.8a2.3 2.3 0 0 0-3.9-3.4L4 16.6z"/><path d="m14 6.7 3.4 3.4"/></symbol>
+  <symbol id="i-island"viewBox="0 0 64 40"><path d="M2 34c5 0 5-3 10-3s5 3 10 3 5-3 10-3 5 3 10 3 5-3 10-3 5 3 10 3"/><path d="M18 31c4-6 12-8 20-8s14 3 16 8"/><path d="M33 23c0-6 1-11 3-15"/><path d="M36 8c-3-3-9-3-12 0 4-1 8 0 12 0zM36 8c3-3 9-3 12 1-4-1-8-1-12-1zM36 8c-1 4-5 7-9 7 2-3 5-6 9-7z"/></symbol>
 </svg>
 
 <div class="app" id="app">
@@ -526,9 +707,9 @@ const SHEET_URL = '';
 
 /* ═══════════════════════════ 정의 ═══════════════════════════ */
 const STORE = 'uritrip:v1';
-const TABS = ['여행', '일정', '숙소', '항공', '투어', '비용', '준비'];
+const TABS = ['여행', '일정', '숙소', '항공', '투어', '비용', '준비', '피드', '댓글'];
 const STATUS = ['미완', '진행중', '완료'];
-const LABEL = { 여행: '여행', 일정: '일정', 숙소: '숙소', 항공: '항공', 투어: '투어', 비용: '비용', 준비: '할 일' };
+const LABEL = { 여행: '여행', 일정: '일정', 숙소: '숙소', 항공: '항공', 투어: '투어', 비용: '비용', 준비: '할 일', 피드: '글', 댓글: '댓글' };
 const TITLE_KEY = { 여행: '이름', 일정: '제목', 숙소: '숙소명', 항공: '구간', 투어: '투어명', 비용: '항목', 준비: '할일' };
 const NUM_KEYS = ['인원', '환율', '순서', '금액', '인당 선결제(원)', '인당 현장(페소)'];
 const DATE_KEYS = ['시작일', '종료일', '날짜', '체크인', '체크아웃', '기한'];
@@ -601,9 +782,10 @@ const FIELDS = {
   ],
   준비: [
     { k: '할일', label: '할 일', type: 'text', req: true, ph: '예: 여행자 보험' },
+    { k: '그룹', label: '그룹', type: 'group', hint: '다른 그룹으로 옮기거나 ‘없음’을 골라 그룹에서 뺄 수 있어요.' },
     { k: '담당', label: '담당', type: 'member' },
     { k: '상태', label: '상태', type: 'status', def: '미완' },
-    { k: '기한', label: '기한', type: 'date' },
+    { k: '기한', label: '기한', type: 'date', noToday: true },
     { k: '메모', label: '메모', type: 'textarea' },
   ],
 };
@@ -611,7 +793,7 @@ const FIELDS = {
 /* 세부 예시 데이터 (apps-script/Code.gs 의 SEED 와 같게 유지) */
 const SEED = {
   여행: [
-    { id: 'trip-cebu', 여행: '세부', 이름: '세부', 시작일: '2027-01-13', 종료일: '2027-01-17', 인원: 4, 멤버: '민아, 세윤', 정산단위: '민아:2, 세윤:2', 환율: '', 메모: '1/13(수) 밤 출국 → 1/14(목) 새벽 세부 도착 · 1/17(일) 귀국' },
+    { id: 'trip-cebu', 여행: '세부', 이름: '세부', 시작일: '2027-01-13', 종료일: '2027-01-17', 인원: 4, 멤버: '민아, 세윤', 정산단위: '민아:2, 세윤:2', 환율: '', 메모: '1/13(수) 밤 출국 → 1/14(목) 새벽 세부 도착 · 1/17(일) 귀국', 토픽: '' },
   ],
   일정: [
     { id: 'plan-01', 여행: '세부', 날짜: '2027-01-13', 시간: '', 분류: '이동', 제목: '출국 (밤 비행)', 장소: '', 메모: '항공편·시간 미정', 순서: 1 },
@@ -644,9 +826,9 @@ const SEED = {
     { id: 'cost-06', 여행: '세부', 항목: '골드호핑 현장 지불', 분류: '투어', 금액: 12000, 통화: '페소', 결제자: '', 지불: '예정', 날짜: '2027-01-15', 메모: '인당 3,000페소 × 4명' },
   ],
   준비: [
-    { id: 'todo-01', 여행: '세부', 할일: '항공권', 담당: '민아', 상태: '진행중', 기한: '', 메모: '일부만 완료 (메모의 +/- 해석)' },
-    { id: 'todo-02', 여행: '세부', 할일: '수화물 구매', 담당: '', 상태: '미완', 기한: '', 메모: '' },
-    { id: 'todo-03', 여행: '세부', 할일: '이심 (eSIM)', 담당: '', 상태: '미완', 기한: '', 메모: '' },
+    { id: 'todo-01', 여행: '세부', 할일: '항공권', 담당: '민아', 상태: '진행중', 기한: '', 메모: '일부만 완료 (메모의 +/- 해석)', 그룹: '' },
+    { id: 'todo-02', 여행: '세부', 할일: '수화물 구매', 담당: '', 상태: '미완', 기한: '', 메모: '', 그룹: '출국 전 구매' },
+    { id: 'todo-03', 여행: '세부', 할일: '이심 (eSIM)', 담당: '', 상태: '미완', 기한: '', 메모: '', 그룹: '출국 전 구매' },
   ],
 };
 
@@ -669,7 +851,7 @@ const fmtDec = n => (Math.round(n * 100) / 100).toLocaleString('ko-KR', { maximu
 const money = (n, cur) => `${fmt(n)}${cur === '페소' ? '페소' : '원'}`;
 const moneyHTML = (n, cur) => `<span class="num">${fmt(n)}</span><small>${cur === '페소' ? '페소' : '원'}</small>`;
 function uid(tab) {
-  const p = { 여행: 'trip', 일정: 'plan', 숙소: 'stay', 항공: 'air', 투어: 'tour', 비용: 'cost', 준비: 'todo' }[tab] || 'row';
+  const p = { 여행: 'trip', 일정: 'plan', 숙소: 'stay', 항공: 'air', 투어: 'tour', 비용: 'cost', 준비: 'todo', 피드: 'post', 댓글: 'cmt', 사진: 'photo' }[tab] || 'row';
   return `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
@@ -760,7 +942,11 @@ const S = {
   pending: 0,
   error: '',
   refreshAfter: false,
+  writeSeq: 0,      // 저장을 시작할 때마다 1 증가 (불러오는 사이에 저장이 있었는지 확인용)
+  manualLoad: false,
 };
+/** 서버가 그룹·토픽·배치·사진 저장소·rev 를 아는 버전(3)인지. 데모는 항상 됨 */
+const V3 = () => MODE === 'demo' || num(S.meta.version) >= 3;
 function savePrefs() { saveLS('prefs', { trip: S.trip, tab: S.tab, seg: S.seg, theme: S.theme }); }
 function persist() {
   if (MODE === 'demo') saveLS('demo', { data: S.data, at: Date.now() });
@@ -817,73 +1003,153 @@ async function http(url, opts = {}, ms = 25000) {
 }
 const apiGet = () => http(`${API_URL}${API_URL.includes('?') ? '&' : '?'}action=all&_=${Date.now()}`, { method: 'GET', cache: 'no-store' });
 // text/plain 으로 보내면 브라우저가 CORS preflight(OPTIONS)를 하지 않아서 Apps Script 와 바로 통신돼요.
-const apiPost = body => http(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+const apiPost = (body, ms) => http(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }, ms);
 
 /* ═══════════════════════════ 불러오기 · 동기화 ═══════════════════════════ */
-async function refresh({ silent = false } = {}) {
+/** 전체 불러오기. 자동 동기화(auto)는 상태 표시를 '불러오는 중'으로 바꾸지 않고 조용히 함. 성공하면 true */
+async function refresh({ silent = false, auto = false } = {}) {
   if (MODE === 'demo') {
     S.lastSync = Date.now(); renderSync();
     if (!silent) toast('데모 모드예요. 바꾼 내용은 이 기기에만 저장돼요.');
-    return;
+    return true;
   }
-  if (S.loading) return;
-  if (S.pending) { S.refreshAfter = true; return; }
-  if (!navigator.onLine) { renderSync(); if (!silent) toast('오프라인이에요. 저장된 데이터를 보여드려요.'); return; }
-  S.loading = true; renderSync();
+  if (S.loading) return true;
+  if (S.pending) { S.refreshAfter = true; return true; }
+  if (!navigator.onLine) { renderSync(); if (!silent) toast('오프라인이에요. 저장된 데이터를 보여드려요.'); return false; }
+  S.loading = true; S.manualLoad = !auto; renderSync();
+  const seq = S.writeSeq;
   try {
     const res = await apiGet();
     if (!res || !res.ok) throw Object.assign(new Error((res && res.error) || '불러오기 실패'), { code: res && res.code });
-    if (S.pending) { S.refreshAfter = true; return; }
-    S.data = normalizeAll(res.data);
-    S.meta = res.meta || {};
-    S.lastSync = Date.now();
-    S.error = '';
-    ensureTrip(); persist(); render();
+    // 불러오는 사이에 내가 저장한 게 있으면 이 응답은 낡았을 수 있음 → 저장이 끝난 뒤 다시
+    if (S.pending || seq !== S.writeSeq) { S.refreshAfter = true; return true; }
+    applyServer(res);
     if (!silent) toast('최신 내용으로 바꿨어요.');
+    return true;
   } catch (e) {
     S.error = e.message;
     if (!silent) toast(`불러오지 못했어요 · ${e.message}`, { type: 'error' });
+    return false;
   } finally {
-    S.loading = false; renderSync();
+    S.loading = false; S.manualLoad = false; renderSync();
   }
+}
+/** 행 목록을 키 순서와 상관없이 비교할 수 있는 글자로 */
+function stableRows(rows) {
+  return rows.map(r => Object.keys(r).sort().map(k => `${k}\u0001${r[k]}`).join('\u0002')).join('\u0003');
+}
+/** 서버 응답 반영: 내용이 같은 탭은 기존 배열을 그대로 둬서(같은 객체) 그 탭을 쓰는 화면을 다시 그리지 않음 */
+function applyServer(res) {
+  const next = normalizeAll(res.data);
+  let changed = false;
+  for (const t of TABS) {
+    if (stableRows(S.data[t]) !== stableRows(next[t])) { S.data[t] = next[t]; changed = true; }
+  }
+  const vChanged = num((res.meta || {}).version) !== num(S.meta.version);
+  S.meta = res.meta || {};
+  S.lastSync = Date.now();
+  S.error = '';
+  persist();
+  if (changed || vChanged) { if (vChanged) uiVer++; paint(); }
+}
+
+/* ═══════════════════════════ 자동 동기화 ═══════════════════════════
+ * 화면이 보이는 동안 15초마다 서버의 변경 번호(rev)만 가볍게 확인하고, 바뀌었을 때만 전체를 받음.
+ * 사람이 시트에서 행을 추가·삭제한 건 rev 가 안 바뀔 수 있어서 8번에 한 번(약 2분)은 전체를 받음.
+ * 구버전 스크립트(rev 모름)는 30초마다 전체 조회. 실패가 이어지면 간격을 2배씩 늘림(최대 5분).
+ */
+const AUTO = { timer: 0, fails: 0, n: 0, busy: false };
+const AUTO_MS = 15000, AUTO_FULL_EVERY = 8;
+function autoSchedule(ms) {
+  clearTimeout(AUTO.timer); AUTO.timer = 0;
+  if (MODE !== 'live') return;
+  const base = typeof S.meta.rev === 'number' ? AUTO_MS : AUTO_MS * 2;
+  AUTO.timer = setTimeout(autoTick, ms ?? Math.min(base * 2 ** AUTO.fails, 300000));
+}
+async function autoTick(forceFull) {
+  AUTO.timer = 0;
+  if (MODE !== 'live' || document.visibilityState !== 'visible' || !navigator.onLine) return; // 숨기면 멈춤 (돌아오면 다시 시작)
+  if (AUTO.busy || S.loading) { autoSchedule(); return; }
+  AUTO.busy = true;
+  let ok = true;
+  try {
+    const full = forceFull === true || typeof S.meta.rev !== 'number' || ++AUTO.n % AUTO_FULL_EVERY === 0;
+    if (full) ok = await refresh({ silent: true, auto: true });
+    else {
+      const seq = S.writeSeq;
+      const r = await http(`${API_URL}${API_URL.includes('?') ? '&' : '?'}action=rev&_=${Date.now()}`, { method: 'GET', cache: 'no-store' }, 15000);
+      if (!r || !r.ok) throw new Error((r && r.error) || '확인 실패');
+      if (r.data) { if (!S.pending && seq === S.writeSeq) applyServer(r); } // 구버전 서버는 action 을 몰라서 전체를 돌려줌
+      else if (r.rev !== S.meta.rev) ok = await refresh({ silent: true, auto: true });
+      else { S.lastSync = Date.now(); S.error = ''; renderSync(); }
+    }
+  } catch (e) { ok = false; S.error = e.message; renderSync(); }
+  AUTO.fails = ok ? 0 : Math.min(AUTO.fails + 1, 5);
+  AUTO.busy = false;
+  autoSchedule();
+}
+/** 내가 저장한 응답의 rev 가 바로 다음 번호면(그 사이 다른 사람 저장 없음) 다시 받을 필요 없음 */
+function noteRev(res) {
+  if (res && typeof res.rev === 'number' && typeof S.meta.rev === 'number' && res.rev === S.meta.rev + 1) S.meta.rev = res.rev;
 }
 
 function syncState() {
+  const ups = [...UP.values()].filter(u => u.status === 'uploading');
+  if (ups.length) {
+    const n = sum(ups.map(u => u.photos.length)), d = sum(ups.map(u => u.done));
+    return ['saving', d < n ? `사진 올리는 중 ${d + 1}/${n}` : '저장 중…'];
+  }
   if (S.pending) return ['saving', '저장 중…'];
-  if (S.loading) return ['loading', '불러오는 중…'];
+  if (S.loading && (S.manualLoad || !S.lastSync)) return ['loading', '불러오는 중…'];
   if (MODE === 'demo') return ['demo', '데모 모드'];
   if (!navigator.onLine) return ['offline', S.lastSync ? `오프라인 · ${ago(S.lastSync)}` : '오프라인'];
   if (S.error) return ['error', '동기화 실패'];
   if (!S.lastSync) return ['loading', '불러오는 중…'];
   const a = ago(S.lastSync);
-  return ['ok', a === '방금' ? '방금 동기화됨' : `${a} 동기화`];
+  return ['ok', a === '방금' ? '자동 동기화 중' : `${a} 동기화`];
 }
 function renderSync() {
   const [st, text] = syncState();
   const el = $('#sync'); el.dataset.state = st;
   $('#sync-text').textContent = text;
   el.setAttribute('aria-label', `동기화 상태: ${text}`);
-  $('#refresh-btn').classList.toggle('spinning', S.loading);
+  $('#refresh-btn').classList.toggle('spinning', S.loading && S.manualLoad);
 }
 
 /* ═══════════════════════════ 저장 (낙관적 업데이트) ═══════════════════════════ */
 function getPass() { return loadLS('pass', ''); }
-async function ensurePass(force, wrong) {
-  if (MODE === 'demo') return '';
-  if (!force && (!S.meta.passcodeRequired || getPass())) return getPass();
-  const p = await askPasscode(wrong);
-  if (p) saveLS('pass', p);
-  return p;
+let passAsk = null; // 여러 저장이 한꺼번에 암호를 물어도 창은 하나만
+function ensurePass(force, wrong) {
+  if (MODE === 'demo') return Promise.resolve('');
+  if (!force && (!S.meta.passcodeRequired || getPass())) return Promise.resolve(getPass());
+  if (!passAsk) passAsk = askPasscode(wrong).then(p => { if (p) saveLS('pass', p); return p; }).finally(() => { passAsk = null; });
+  return passAsk;
 }
 
-/** op = { action, sheet, id, record, apply(), rollback(), done(rec) } */
+/** 암호를 붙여 POST. 암호가 틀리면 다시 물어보고 최대 3번 재시도. 실패하면 code 가 붙은 Error 를 던짐 */
+async function sendAuthed(body, ms) {
+  let pass = await ensurePass(false);
+  if (S.meta.passcodeRequired && !pass) throw Object.assign(new Error('암호가 있어야 저장할 수 있어요.'), { code: 'NOPASS' });
+  let res = await apiPost({ ...body, passcode: pass }, ms);
+  for (let i = 0; i < 3 && res && res.code === 'PASSCODE'; i++) {
+    delLS('pass');
+    pass = await ensurePass(true, true);
+    if (!pass) throw Object.assign(new Error('암호가 있어야 저장할 수 있어요.'), { code: 'NOPASS' });
+    S.meta.passcodeRequired = true;
+    res = await apiPost({ ...body, passcode: pass }, ms);
+  }
+  if (!res || !res.ok) throw Object.assign(new Error((res && res.error) || '저장 실패'), { code: res && res.code });
+  return res;
+}
+
+/** op = { action, sheet, id, record, extra, apply(), rollback(), done(rec) } */
 async function commit(op) {
   if (MODE === 'live' && !navigator.onLine) {
     toast('오프라인이라 저장할 수 없어요. 인터넷이 연결되면 다시 해 주세요.', { type: 'error' });
     return false;
   }
   op.apply(); persist(); render();
-  S.pending++; renderSync();
+  S.pending++; S.writeSeq++; renderSync();
   try {
     let res;
     if (MODE === 'demo') {
@@ -891,18 +1157,8 @@ async function commit(op) {
       const row = S.data[op.sheet].find(r => r.id === op.id);
       res = { ok: true, record: op.action === 'delete' || !row ? null : clone(row) };
     } else {
-      let pass = await ensurePass(false);
-      if (S.meta.passcodeRequired && !pass) throw Object.assign(new Error('암호가 있어야 저장할 수 있어요.'), { code: 'NOPASS' });
-      const body = { action: op.action, sheet: op.sheet, id: op.id, record: op.record, passcode: pass };
-      res = await apiPost(body);
-      for (let i = 0; i < 3 && res && res.code === 'PASSCODE'; i++) {
-        delLS('pass');
-        pass = await ensurePass(true, true);
-        if (!pass) throw Object.assign(new Error('암호가 있어야 저장할 수 있어요.'), { code: 'NOPASS' });
-        S.meta.passcodeRequired = true;
-        res = await apiPost({ ...body, passcode: pass });
-      }
-      if (!res || !res.ok) throw Object.assign(new Error((res && res.error) || '저장 실패'), { code: res && res.code });
+      res = await sendAuthed({ action: op.action, sheet: op.sheet, id: op.id, record: op.record, ...(op.extra || {}) });
+      noteRev(res);
     }
     // 서버는 저장된 행 전체를 돌려줘요. id 가 맞을 때만 반영.
     if (op.done) op.done(res.record && String(res.record.id) === String(op.id) ? normRow(op.sheet, res.record) : null);
@@ -913,6 +1169,37 @@ async function commit(op) {
     const retry = e.code === 'NOPASS' || e.code === 'NOT_FOUND' ? null : { label: '다시 시도', fn: () => commit(op) };
     toast(`저장하지 못해서 되돌렸어요 · ${e.message}`, { type: 'error', action: retry, ms: 7000 });
     if (e.code === 'NOT_FOUND') refresh({ silent: true });
+    return false;
+  } finally {
+    S.pending--; persist(); render(); renderSync();
+    if (!S.pending && S.refreshAfter) { S.refreshAfter = false; refresh({ silent: true }); }
+  }
+}
+
+/**
+ * 여러 행을 한 번에 저장 (그룹 만들기·이름 바꾸기·삭제, 토픽 이름 바꾸기 등).
+ * 새 서버(v3)는 요청 한 번(batch), 구버전은 하나씩 보냄. 실패하면 전부 되돌리고 서버 내용을 다시 받음.
+ * ops = [{ action, sheet, id, record }]
+ */
+async function commitBatch({ ops, apply, rollback, done, label = '저장' }) {
+  if (!ops.length) return true;
+  if (MODE === 'live' && !navigator.onLine) {
+    toast('오프라인이라 저장할 수 없어요. 인터넷이 연결되면 다시 해 주세요.', { type: 'error' });
+    return false;
+  }
+  apply(); persist(); render();
+  S.pending++; S.writeSeq++; renderSync();
+  try {
+    if (MODE === 'demo') await sleep(220);
+    else if (V3()) noteRev(await sendAuthed({ action: 'batch', ops }, 45000));
+    else for (const op of ops) await sendAuthed(op);
+    if (done) done();
+    if (MODE === 'live') { S.lastSync = Date.now(); S.error = ''; }
+    return true;
+  } catch (e) {
+    rollback();
+    toast(`${label}하지 못해서 되돌렸어요 · ${e.message}`, { type: 'error', ms: 7000 });
+    if (MODE === 'live') S.refreshAfter = true;
     return false;
   } finally {
     S.pending--; persist(); render(); renderSync();
@@ -1030,8 +1317,27 @@ function planned() {
   const rows = rowsOf('비용').filter(c => c.지불 === '예정');
   return { 원: sum(rows.filter(c => c.통화 === '원').map(c => num(c.금액))), 페소: sum(rows.filter(c => c.통화 === '페소').map(c => num(c.금액))), rows };
 }
+/* 준비: '그룹' 열이 같은 행끼리 묶음. 할일이 빈 행은 그룹 자체(그 행의 담당 = 그룹 기본 담당) */
+const groupName = r => String((r && r.그룹) || '').trim();
+const isGroupHead = r => !!groupName(r) && !String(r.할일 || '').trim();
+const prepItems = () => rowsOf('준비').filter(r => !isGroupHead(r));
+function prepModel() {
+  const groups = new Map(), singles = [];
+  rowsOf('준비').forEach(r => {
+    const g = groupName(r);
+    if (!g) { singles.push(r); return; }
+    if (!groups.has(g)) groups.set(g, { name: g, head: null, items: [] });
+    const G = groups.get(g);
+    if (isGroupHead(r)) { if (!G.head) G.head = r; } else G.items.push(r);
+  });
+  return { singles, groups: [...groups.values()] };
+}
+const groupNames = () => prepModel().groups.map(G => G.name);
+const groupDone = G => G.items.length > 0 && G.items.every(r => r.상태 === '완료');
+function closedGroups() { const all = loadLS('prepClosed', {}); return Array.isArray(all[S.trip]) ? all[S.trip] : []; }
+function setClosedGroups(list) { const all = loadLS('prepClosed', {}); all[S.trip] = list; saveLS('prepClosed', all); }
 function pendingTodos() {
-  return rowsOf('준비').filter(r => r.상태 !== '완료').sort((a, b) => STATUS.indexOf(b.상태) - STATUS.indexOf(a.상태) || String(a.기한 || '9').localeCompare(String(b.기한 || '9')));
+  return prepItems().filter(r => r.상태 !== '완료').sort((a, b) => STATUS.indexOf(b.상태) - STATUS.indexOf(a.상태) || String(a.기한 || '9').localeCompare(String(b.기한 || '9')));
 }
 function pendingBookings() {
   return ['숙소', '항공', '투어'].map(t => ({ t, rows: rowsOf(t).filter(r => r.상태 !== '완료') })).filter(g => g.rows.length);
@@ -1042,59 +1348,149 @@ const NAV = [
   { k: 'home', label: '홈', icon: 'home' },
   { k: 'plan', label: '일정', icon: 'calendar' },
   { k: 'book', label: '예약', icon: 'ticket' },
+  { k: 'feed', label: '피드', icon: 'image' },
   { k: 'money', label: '정산', icon: 'wallet' },
   { k: 'prep', label: '준비', icon: 'check-square' },
 ];
-let lastRenderedTab = '';
+/* 섹션마다 쓰는 탭. 그 탭 배열이 바뀌었을 때만 섹션을 다시 그림 (같은 내용이면 applyServer 가 배열을 그대로 둠) */
+const SECTION_DEPS = {
+  home: ['여행', '일정', '준비', '숙소', '항공', '투어', '비용'],
+  plan: ['여행', '일정'],
+  book: ['여행', '숙소', '항공', '투어'],
+  feed: ['여행', '피드', '댓글'],
+  money: ['여행', '비용'],
+  prep: ['여행', '준비'],
+};
+let uiVer = 0;                       // 화면 상태(펼침·필터·내 이름 등)가 바뀌면 올림
+let lastView = { key: '', deps: [] };
+const depsEqual = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
-function render() {
+/** 화면 상태를 바꾼 뒤 부르는 그리기 (내 동작). 데이터만 바뀌었을 땐 paint() */
+function render() { uiVer++; paint(); }
+function paint() {
   ensureTrip();
   renderTrips();
   renderTabbar();
   const trip = curTrip();
-  const view = $('#view');
-  let html;
-  if (!trip) html = viewNoTrip();
-  else if (S.tab === 'plan') html = viewPlan(trip);
-  else if (S.tab === 'book') html = viewBook(trip);
-  else if (S.tab === 'money') html = viewMoney(trip);
-  else if (S.tab === 'prep') html = viewPrep(trip);
-  else html = viewHome(trip);
-  const changed = lastRenderedTab !== `${S.trip}/${S.tab}`;
-  const quickVal = $('#quick-input') ? $('#quick-input').value : '';
-  const quickFocus = document.activeElement && document.activeElement.id === 'quick-input';
-  view.innerHTML = `<div class="view${changed ? '' : ' still'}">${html}</div>`;
-  if (!changed) view.firstElementChild.style.animation = 'none';
-  const qi = $('#quick-input'); if (qi) { qi.value = quickVal; if (quickFocus) qi.focus(); }
-  lastRenderedTab = `${S.trip}/${S.tab}`;
+  const key = `${S.trip}/${trip ? S.tab : '-'}`;
+  const deps = (trip ? SECTION_DEPS[S.tab] || SECTION_DEPS.home : ['여행']).map(t => S.data[t]).concat([uiVer]);
+  if (key !== lastView.key || !depsEqual(deps, lastView.deps)) {
+    let html;
+    if (!trip) html = viewNoTrip();
+    else if (S.tab === 'plan') html = viewPlan(trip);
+    else if (S.tab === 'book') html = viewBook(trip);
+    else if (S.tab === 'money') html = viewMoney(trip);
+    else if (S.tab === 'prep') html = viewPrep(trip);
+    else if (S.tab === 'feed') html = viewFeed(trip);
+    else html = viewHome(trip);
+    const view = $('#view');
+    if (key !== lastView.key || !view.firstElementChild) {
+      // 섹션·여행이 바뀐 경우만 통째로 새로 그림
+      view.innerHTML = `<div class="view">${html}</div>`;
+      restoreCarousels(view);
+      if (S.tab === 'feed') FEED_SEEN = new Set(rowsOf('피드').map(r => r.id));
+    } else {
+      // 같은 섹션: 바뀐 노드만 고침 (사진 <img>·스와이프 위치·입력 중인 값·스크롤 유지)
+      const anchor = scrollAnchor();
+      morphInner(view.firstElementChild, html);
+      restoreAnchor(anchor);
+      if (S.tab === 'feed') noticeNewPosts();
+    }
+    lastView = { key, deps };
+    hydratePhotos(view);
+  }
   renderFab(trip);
-  measureTop();
+  liveViews.forEach(fn => fn());
 }
 
+/* ── 바뀐 부분만 고치기 (작은 DOM morph) ──
+ * 새 HTML 을 템플릿으로 만든 뒤 기존 노드와 비교: data-key(없으면 id)가 같은 요소는 그대로 두고 속성·자식만 맞춤,
+ * 키 없는 요소는 같은 자리·같은 태그끼리 맞춤. 입력칸(input/textarea)의 값은 건드리지 않음.
+ */
+const MORPH_TPL = document.createElement('template');
+function morphInner(el, html) {
+  MORPH_TPL.innerHTML = html;
+  morphChildren(el, MORPH_TPL.content);
+}
+const morphKey = n => (n.nodeType === 1 ? n.getAttribute('data-key') || n.id || null : null);
+const sameKind = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName;
+function morphChildren(from, to) {
+  const keyed = new Map();
+  for (let c = from.firstChild; c; c = c.nextSibling) { const k = morphKey(c); if (k && !keyed.has(k)) keyed.set(k, c); }
+  const used = new Set();
+  let cur = from.firstChild;
+  for (const nn of Array.from(to.childNodes)) {
+    const k = morphKey(nn);
+    let match = null;
+    if (k) { const o = keyed.get(k); if (o && !used.has(o) && sameKind(o, nn)) match = o; }
+    else { let c = cur; while (c && morphKey(c)) c = c.nextSibling; if (c && sameKind(c, nn)) match = c; }
+    if (match) {
+      used.add(match);
+      morphNode(match, nn);
+      if (match === cur) cur = cur.nextSibling;
+      else from.insertBefore(match, cur);
+    } else from.insertBefore(nn, cur);
+  }
+  while (cur) { const nx = cur.nextSibling; from.removeChild(cur); cur = nx; }
+}
+function morphNode(a, b) {
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  for (const at of Array.from(b.attributes)) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+  for (const at of Array.from(a.attributes)) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+  if (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') return;
+  morphChildren(a, b);
+}
+/** 위에 새 카드가 끼어들어도 보던 카드가 그 자리에 있게: 처음 보이는 키 달린 요소의 위치를 기억했다가 맞춤 */
+function scrollAnchor() {
+  if (window.scrollY < 4) return null; // 맨 위를 보고 있으면 새 글이 위에 나타나는 게 맞음
+  const topH = $('#top').offsetHeight;
+  for (const el of $$('#view [data-key], #view [id]')) {
+    const r = el.getBoundingClientRect();
+    if (r.bottom > topH + 1 && r.height > 0) return { el, top: r.top };
+  }
+  return null;
+}
+function restoreAnchor(a) {
+  if (!a || !a.el.isConnected) return;
+  const d = a.el.getBoundingClientRect().top - a.top;
+  if (Math.abs(d) >= 1) window.scrollBy(0, d);
+}
+
+let tripsKey = null;
 function renderTrips() {
+  if (tripsKey && tripsKey[0] === S.data.여행 && tripsKey[1] === S.trip) return;
+  const first = !tripsKey;
+  tripsKey = [S.data.여행, S.trip];
   const ts = trips();
-  $('#trips').innerHTML = ts.map(t => {
+  const html = ts.map(t => {
     const d = pd(t.시작일);
     const sub = d ? `${d.getMonth() + 1}월` : '';
     return `<button class="trip-chip" role="tab" aria-selected="${t.여행 === S.trip}" data-action="trip" data-trip="${esc(t.여행)}"><span class="pill">${esc(t.이름 || t.여행)}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
   }).join('') + `<button class="trip-chip add" data-action="add-trip" aria-label="새 여행 추가"><span class="pill">${icon('plus', 'sm')}새 여행</span></button>`;
+  if (first) $('#trips').innerHTML = html; else morphInner($('#trips'), html);
+  measureTop();
 }
 
+let tabbarKey = '';
 function renderTabbar() {
-  const todo = curTrip() ? rowsOf('준비').filter(r => r.상태 !== '완료').length : 0;
+  const todo = curTrip() ? pendingTodos().length : 0;
+  const k = `${S.tab}|${todo}`;
+  if (k === tabbarKey) return;
+  tabbarKey = k;
   $('#tabbar').innerHTML = NAV.map(n => `<button class="tab" role="tab" aria-selected="${S.tab === n.k}" data-action="tab" data-tab="${n.k}">
     <span class="ic">${icon(n.icon)}</span>${n.label}${n.k === 'prep' && todo ? `<span class="badge">${todo}</span>` : ''}</button>`).join('');
 }
 
 function fabTarget() {
   if (!curTrip()) return null;
+  if (S.tab === 'feed') return feedReady() ? ['피드', '글쓰기'] : null;
   return { plan: ['일정', '일정 추가'], book: [S.seg, `${S.seg} 추가`], money: ['비용', '비용 추가'], prep: ['준비', '할 일 추가'] }[S.tab] || null;
 }
 function renderFab() {
   const t = fabTarget();
   const fab = $('#fab');
-  fab.hidden = !t;
-  if (t) $('#fab-label').textContent = t[1];
+  if (fab.hidden !== !t) fab.hidden = !t;
+  if (t && $('#fab-label').textContent !== t[1]) $('#fab-label').textContent = t[1];
 }
 
 function measureTop() {
@@ -1156,9 +1552,17 @@ function viewHome(trip) {
       <span class="s">${firstT ? `${esc(unitLabel(firstT.from))} → ${esc(unitLabel(firstT.to))}${allT.length > 1 ? ` · 외 ${allT.length - 1}건` : ''}` : '주고받을 돈이 없어요'}</span></button>`;
 
   // 아직 안 한 일
-  const todos = pendingTodos();
+  const todos = pendingTodos().filter(r => !groupName(r));
+  const pgroups = prepModel().groups.filter(G => G.items.some(r => r.상태 !== '완료'));
   const books = pendingBookings();
-  const todoRows = todos.map(r => `<div class="row">${checkBtn(r)}
+  const groupRows = pgroups.map(G => {
+    const d = G.items.filter(r => r.상태 === '완료').length, n = G.items.length;
+    return `<button class="row" data-key="hg-${esc(G.name)}" data-action="goto" data-tab="prep">
+      <span class="ico">${icon('check-square')}</span>
+      <span class="body"><span class="t" style="display:block">${esc(G.name)} <span class="num muted" style="font-weight:700">${d}/${n}</span></span>
+      <span class="mini-bar" aria-hidden="true"><i style="width:${n ? (d / n) * 100 : 0}%"></i></span></span>${icon('chev', 'chev')}</button>`;
+  }).join('');
+  const todoRows = todos.map(r => `<div class="row" data-key="ht-${esc(r.id)}">${checkBtn(r)}
       <button class="body" data-action="edit" data-sheet="준비" data-id="${esc(r.id)}" style="text-align:left;min-height:44px">
         <div class="t">${esc(r.할일)}</div>
         <div class="tags">${r.상태 === '진행중' ? statusTag('진행중') : ''}${whoTag(r.담당)}${r.기한 ? `<span class="tag">${icon('clock', 'sm')}${esc(mdShort(r.기한))}</span>` : ''}</div>
@@ -1167,10 +1571,10 @@ function viewHome(trip) {
       <span class="ico">${icon(g.t === '숙소' ? 'bed' : g.t === '항공' ? 'plane' : 'waves')}</span>
       <span class="body"><span class="t" style="display:block">${g.t} 예약 ${g.rows.length}건 마무리 필요</span>
       <span class="d" style="display:block">${g.rows.map(r => esc(bookTitle(g.t, r))).join(' · ')}</span></span>${icon('chev', 'chev')}</button>`).join('');
-  const todoCount = todos.length + sum(books.map(b => b.rows.length));
+  const todoCount = todos.length + pgroups.length + sum(books.map(b => b.rows.length));
   const todoCard = `<section class="card"><h2 class="card-h">아직 안 한 일${todoCount ? `<span class="count">${todoCount}</span>` : ''}
       <button class="more" data-action="goto" data-tab="prep">준비 ${icon('chev', 'sm')}</button></h2>
-      ${todoCount ? `<div class="list">${todoRows}${bookRows}</div>` : `<div class="empty" style="padding:14px 0 8px">${icon('check-square')}<b>할 일을 모두 끝냈어요</b></div>`}</section>`;
+      ${todoCount ? `<div class="list">${todoRows}${groupRows}${bookRows}</div>` : `<div class="empty" style="padding:14px 0 8px">${icon('check-square')}<b>할 일을 모두 끝냈어요</b></div>`}</section>`;
 
   // 다가오는 일정
   const plans = rowsOf('일정').slice().sort(planSort);
@@ -1370,49 +1774,206 @@ function viewMoney(trip) {
 }
 
 /* ── 준비 ── */
-function viewPrep(trip) {
-  const rows = rowsOf('준비');
-  const done = rows.filter(r => r.상태 === '완료').length;
-  const doing = rows.filter(r => r.상태 === '진행중').length;
-  const pct = rows.length ? Math.round((done / rows.length) * 100) : 0;
-  const sorted = rows.slice().sort((a, b) => (a.상태 === '완료') - (b.상태 === '완료') || STATUS.indexOf(b.상태) - STATUS.indexOf(a.상태) || String(a.기한 || '9').localeCompare(String(b.기한 || '9')));
-  const list = sorted.map(r => `<div class="row ${r.상태 === '완료' ? 'done' : ''}">${checkBtn(r)}
+const todoSort = (a, b) => (a.상태 === '완료') - (b.상태 === '완료') || STATUS.indexOf(b.상태) - STATUS.indexOf(a.상태) || String(a.기한 || '9').localeCompare(String(b.기한 || '9'));
+function todoRow(r, G) {
+  const own = String(r.담당 || '').trim();
+  const inherited = !own && G && G.head && G.head.담당 ? G.head.담당 : '';
+  return `<div class="row ${r.상태 === '완료' ? 'done' : ''}" data-key="todo-${esc(r.id)}">${checkBtn(r)}
       <button class="body" data-action="edit" data-sheet="준비" data-id="${esc(r.id)}" style="text-align:left;min-height:44px">
-        <div class="t">${esc(r.할일)}</div>
-        <div class="tags">${r.상태 !== '미완' ? statusTag(r.상태) : ''}${whoTag(r.담당)}${r.기한 ? `<span class="tag">${icon('clock', 'sm')}${esc(mdShort(r.기한))}까지</span>` : ''}</div>
+        <div class="t">${esc(r.할일 || '(내용 없음)')}</div>
+        <div class="tags">${r.상태 !== '미완' ? statusTag(r.상태) : ''}${inherited ? `<span class="tag inh">${icon('user', 'sm')}${esc(inherited)} · 그룹 담당</span>` : whoTag(own)}${r.기한 ? `<span class="tag">${icon('clock', 'sm')}${esc(mdShort(r.기한))}까지</span>` : ''}</div>
         ${r.메모 ? `<div class="d">${esc(r.메모)}</div>` : ''}
-      </button></div>`).join('');
-  return `<section class="card"><div class="prog"><div class="ring" style="--p:${pct}"><b class="num">${pct}%</b></div>
-      <div><div class="t">준비 ${done}/${rows.length} 완료</div><div class="d">${rows.length - done ? `남은 일 ${rows.length - done}개${doing ? ` · 진행중 ${doing}개` : ''}` : rows.length ? '준비 끝! 즐거운 여행 되세요' : '할 일을 추가해 보세요'}</div></div></div>
+      </button></div>`;
+}
+function groupCard(G) {
+  const n = G.items.length, d = G.items.filter(r => r.상태 === '완료').length;
+  const open = !closedGroups().includes(G.name);
+  const done = groupDone(G);
+  const who = G.head && G.head.담당 ? G.head.담당 : '';
+  return `<section class="card grp${done ? ' done' : ''}" data-key="grp-${esc(G.name)}">
+    <div class="grp-h">
+      <button class="grp-tog" data-action="grp-toggle" data-group="${esc(G.name)}" aria-expanded="${open}" aria-label="${esc(G.name)} 그룹 ${d}/${n} 완료, ${open ? '접기' : '펼치기'}">
+        <span class="grp-chev">${icon('chev')}</span>
+        <span class="grp-t"><b>${esc(G.name)}</b><small class="num">${d}/${n}${who ? ` · ${esc(who)}` : ''}</small>${done ? statusTag('완료') : ''}</span>
+        <span class="grp-bar" aria-hidden="true"><i style="width:${n ? (d / n) * 100 : 0}%"></i></span>
+      </button>
+      <button class="grp-more" data-action="grp-menu" data-group="${esc(G.name)}" aria-label="${esc(G.name)} 그룹 메뉴">${icon('more')}</button>
+    </div>
+    ${open ? `${n ? `<div class="list grp-list">${G.items.slice().sort(todoSort).map(r => todoRow(r, G)).join('')}</div>` : '<p class="grp-empty">아직 항목이 없어요</p>'}
+      <form class="quick grp-add" data-form="grp-add" data-group="${esc(G.name)}" autocomplete="off"><input placeholder="이 그룹에 항목 추가" enterkeyhint="done" aria-label="${esc(G.name)} 그룹에 항목 추가"><button type="submit">추가</button></form>` : ''}
+  </section>`;
+}
+function viewPrep(trip) {
+  const items = prepItems();
+  const { singles, groups } = prepModel();
+  const done = items.filter(r => r.상태 === '완료').length;
+  const doing = items.filter(r => r.상태 === '진행중').length;
+  const pct = items.length ? Math.round((done / items.length) * 100) : 0;
+  const list = singles.slice().sort(todoSort).map(r => todoRow(r, null)).join('');
+  const singlesCard = singles.length
+    ? `<section class="card" data-key="singles">${groups.length ? '<h2 class="card-h">개별 항목</h2>' : ''}<div class="list">${list}</div></section>`
+    : groups.length ? '' : `<section class="card" data-key="singles">${emptyBox('할 일이 없어요', '여권, 환전, 보험 같은 준비물을 적어 보세요. 아래 버튼으로 그룹도 만들 수 있어요.')}</section>`;
+  return `<section class="card" data-key="prep-sum"><div class="prog"><div class="ring" style="--p:${pct}"><b class="num">${pct}%</b></div>
+      <div><div class="t">준비 ${done}/${items.length} 완료</div><div class="d">${items.length - done ? `남은 일 ${items.length - done}개${doing ? ` · 진행중 ${doing}개` : ''}${groups.length ? ` · 그룹 ${groups.length}개` : ''}` : items.length ? '준비 끝! 즐거운 여행 되세요' : '할 일을 추가해 보세요'}</div></div></div>
       <form class="quick" data-form="quick" autocomplete="off"><input id="quick-input" placeholder="할 일 빠르게 추가" enterkeyhint="done" aria-label="할 일 빠르게 추가"><button type="submit">추가</button></form></section>
-    <section class="card">${rows.length ? `<div class="list">${list}</div>` : emptyBox('할 일이 없어요', '여권, 환전, 보험 같은 준비물을 적어 보세요.')}</section>
-    <p class="muted" style="font-size:12.5px;text-align:center;margin:14px 0 0">동그라미를 누르면 완료/미완이 바뀌어요 · 항목을 누르면 수정해요</p>`;
+    ${groups.map(groupCard).join('')}
+    ${singlesCard}
+    <p class="muted" style="font-size:12.5px;text-align:center;margin:14px 0 0">동그라미를 누르면 완료/미완이 바뀌어요 · 항목을 누르면 수정·그룹 이동 · 아래 버튼으로 그룹 만들기</p>`;
+}
+
+/* ── 준비: 추가 고르기 · 그룹 만들기 · 그룹 메뉴 ── */
+function openPrepAdd() {
+  const ov = openOverlay(sheetShell('무엇을 추가할까요?', `
+    <button class="set-row" data-pick="one"><span class="ico">${icon('check-square')}</span><span class="body"><span class="t">항목 하나</span><span class="d">할 일 하나를 자세히 적어요 (담당·기한·메모)</span></span>${icon('chev', 'chev')}</button>
+    <button class="set-row" data-pick="group"><span class="ico">${icon('note')}</span><span class="body"><span class="t">그룹</span><span class="d">제목 아래 여러 항목을 한 번에 넣고 각각 체크해요</span></span>${icon('chev', 'chev')}</button>`), { label: '추가' });
+  ov.addEventListener('click', e => {
+    const b = e.target.closest('[data-pick]'); if (!b) return;
+    closeOverlay();
+    setTimeout(() => (b.dataset.pick === 'group' ? openGroupForm() : openForm('준비', null)), 340);
+  });
+}
+function uniqueGroupName(name, except = '') {
+  return groupNames().includes(name) && name !== except ? '이미 있는 그룹 이름이에요. 다른 이름을 써 주세요.' : '';
+}
+function openGroupForm() {
+  if (!needV3('그룹')) return;
+  const trip = curTrip(); if (!trip) return;
+  const fWho = { k: '담당', label: '기본 담당 (선택)', type: 'member', hint: '항목마다 따로 정할 수도 있어요.' };
+  const body = `<form data-form="group" novalidate autocomplete="off">
+      <label class="field"><span class="f-label">그룹 이름<i class="req">필수</i></span><input name="gname" maxlength="30" placeholder="예: 출발 전날 챙길 것" enterkeyhint="next" autofocus></label>
+      <label class="field"><span class="f-label">항목</span><textarea name="items" rows="5" placeholder="한 줄에 하나씩&#10;예: 환전&#10;여행자 보험"></textarea><span class="f-hint">엔터로 줄을 바꿔 계속 적어요. 나중에 그룹 안에서 더 추가할 수 있어요.</span></label>
+      ${fieldHTML(fWho, '', {})}<button type="submit" hidden></button></form>`;
+  const ov = openOverlay(sheetShell('새 그룹', body, `<button class="btn ghost" data-close style="flex:1">취소</button><button class="btn primary" data-save>만들기</button>`), { label: '새 그룹' });
+  const form = ov.querySelector('form');
+  bindFormUI(form);
+  form.gname.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); form.items.focus(); } });
+  const save = () => {
+    const name = cleanNick(form.gname.value).slice(0, 30);
+    if (!name) { markInvalid(form, 'gname', '그룹 이름을 입력해 주세요.'); return; }
+    const dup = uniqueGroupName(name); if (dup) { markInvalid(form, 'gname', dup); return; }
+    const lines = form.items.value.split(/\n/).map(x => x.trim()).filter(Boolean).slice(0, 50);
+    const who = form.querySelector('input[name="담당"]').value.trim();
+    const mk = rec => normRow('준비', { 담당: '', 상태: '미완', 기한: '', 메모: '', ...rec, id: uid('준비'), 여행: S.trip, 그룹: name });
+    const rows = [mk({ 할일: '', 담당: who })].concat(lines.map(t => mk({ 할일: t })));
+    const ids = new Set(rows.map(r => r.id));
+    closeOverlay();
+    commitBatch({
+      ops: rows.map(r => ({ action: 'create', sheet: '준비', id: r.id, record: r })), label: '그룹 만들기',
+      apply: () => { S.data.준비 = S.data.준비.concat(rows); setClosedGroups(closedGroups().filter(g => g !== name)); },
+      rollback: () => { S.data.준비 = S.data.준비.filter(r => !ids.has(r.id)); },
+      done: () => toast(`‘${name}’ 그룹을 만들었어요${lines.length ? ` (항목 ${lines.length}개)` : ''}.`),
+    });
+  };
+  ov.querySelector('[data-save]').addEventListener('click', save);
+  form.addEventListener('submit', e => { e.preventDefault(); save(); });
+}
+function openGroupMenu(name) {
+  const G = prepModel().groups.find(g => g.name === name); if (!G) return;
+  const who = G.head && G.head.담당 ? G.head.담당 : '';
+  const ov = openOverlay(sheetShell(name, `
+    <button class="set-row" data-g="rename"><span class="ico">${icon('edit')}</span><span class="body"><span class="t">이름 바꾸기</span></span>${icon('chev', 'chev')}</button>
+    <button class="set-row" data-g="who"><span class="ico">${icon('user')}</span><span class="body"><span class="t">기본 담당</span><span class="d">${who ? `지금: ${esc(who)} · 담당을 비워 둔 항목에 적용돼요` : '담당을 비워 둔 항목에 적용돼요'}</span></span>${icon('chev', 'chev')}</button>
+    <button class="set-row" data-g="ungroup"><span class="ico">${icon('check-square')}</span><span class="body"><span class="t">그룹 풀기</span><span class="d">항목 ${G.items.length}개는 개별 항목으로 남아요</span></span></button>
+    <button class="set-row" data-g="del"><span class="ico" style="background:var(--coral-soft);color:var(--coral-strong)">${icon('trash')}</span><span class="body"><span class="t" style="color:var(--coral-strong)">그룹 삭제</span><span class="d">안의 항목 ${G.items.length}개도 함께 지워져요</span></span></button>`), { label: `${name} 그룹 메뉴` });
+  ov.addEventListener('click', e => {
+    const a = e.target.closest('[data-g]'); if (!a) return;
+    closeOverlay();
+    setTimeout(() => groupAction(name, a.dataset.g), 340);
+  });
+}
+async function groupAction(name, act) {
+  const G = prepModel().groups.find(g => g.name === name); if (!G) return;
+  const all = G.items.concat(G.head ? [G.head] : []);
+  const ids = new Set(all.map(r => r.id));
+  const before = S.data.준비;
+  const restore = () => { S.data.준비 = before.filter(r => ids.has(r.id)).concat(S.data.준비.filter(r => !ids.has(r.id))); };
+  if (act === 'rename') {
+    if (!needV3('그룹')) return;
+    const to = await askText({ title: '그룹 이름 바꾸기', label: '새 이름', value: name, max: 30, ok: '바꾸기', check: v => uniqueGroupName(v, name) });
+    if (!to || to === name) return;
+    commitBatch({
+      ops: all.map(r => ({ action: 'update', sheet: '준비', id: r.id, record: { 그룹: to } })), label: '이름 바꾸기',
+      apply: () => { S.data.준비 = S.data.준비.map(r => (ids.has(r.id) ? { ...r, 그룹: to } : r)); setClosedGroups(closedGroups().map(g => (g === name ? to : g))); },
+      rollback: () => { restore(); setClosedGroups(closedGroups().map(g => (g === to ? name : g))); },
+      done: () => toast('그룹 이름을 바꿨어요.'),
+    });
+  }
+  if (act === 'who') {
+    const who = await pickMember('기본 담당', G.head ? G.head.담당 : '');
+    if (who === null) return;
+    if (G.head) updateRow('준비', G.head.id, { 담당: who });
+    else createRow('준비', { 할일: '', 담당: who, 상태: '미완', 기한: '', 메모: '', 그룹: name });
+  }
+  if (act === 'ungroup' || act === 'del') {
+    const del = act === 'del';
+    const ok = await confirmDialog(del
+      ? { title: `‘${name}’ 그룹을 지울까요?`, message: `안의 항목 ${G.items.length}개도 함께 지워지고 되돌릴 수 없어요.`, ok: '삭제', danger: true }
+      : { title: `‘${name}’ 그룹을 풀까요?`, message: `항목 ${G.items.length}개는 개별 항목으로 남아요.`, ok: '그룹 풀기' });
+    if (!ok) return;
+    const ops = del ? all.map(r => ({ action: 'delete', sheet: '준비', id: r.id }))
+      : G.items.map(r => ({ action: 'update', sheet: '준비', id: r.id, record: { 그룹: '' } })).concat(G.head ? [{ action: 'delete', sheet: '준비', id: G.head.id }] : []);
+    commitBatch({
+      ops, label: del ? '삭제' : '그룹 풀기',
+      apply: () => {
+        S.data.준비 = del ? S.data.준비.filter(r => !ids.has(r.id))
+          : S.data.준비.filter(r => !(G.head && r.id === G.head.id)).map(r => (ids.has(r.id) ? { ...r, 그룹: '' } : r));
+      },
+      rollback: restore,
+      done: () => toast(del ? '그룹을 지웠어요.' : '그룹을 풀었어요.'),
+    });
+  }
+}
+/** 멤버 하나 고르기 (취소 null, 미정 '') */
+function pickMember(title, cur) {
+  return new Promise(resolve => {
+    let result = null;
+    const ms = members(curTrip());
+    if (cur && !ms.includes(cur)) ms.push(cur);
+    const ov = openOverlay(sheetShell(title, `<div class="opts" role="group" aria-label="${esc(title)}">${[''].concat(ms).map(m => `<button type="button" class="opt" data-m="${esc(m)}" aria-pressed="${m === (cur || '')}">${m ? esc(m) : '미정'}</button>`).join('')}</div>
+      <p class="f-hint" style="margin-top:12px">멤버 목록은 설정 → 여행 정보에서 바꿀 수 있어요.</p>`), { label: title, onClose: () => resolve(result) });
+    ov.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; result = b.dataset.m; closeOverlay(); });
+  });
 }
 
 /* ═══════════════════════════ 오버레이 (하단 시트) ═══════════════════════════ */
+// 시트마다 history 항목을 하나씩 쌓아서 안드로이드 '뒤로'로 닫히게 함.
+// 시트를 닫으며 부른 history.back() 은 비동기라, 그 사이에 새 시트(예: 암호 묻기)가 열리면
+// 늦게 온 popstate 가 새 시트까지 닫아 버림 → 새 시트의 pushState 는 back 이 끝난 뒤로 미룸.
 const overlays = [];
-let histOK = true;
-function openOverlay(inner, { onClose, label } = {}) {
+let histOK = true, skipPops = 0, backDone = null, backResolve = null;
+function pushOverlayState(o) {
+  const go = () => {
+    if (o.closed || !histOK) return;
+    try { history.pushState({ ov: overlays.indexOf(o) + 1 }, ''); o.pushed = true; } catch (e) { histOK = false; }
+  };
+  if (backDone) backDone.then(go); else go();
+}
+function openOverlay(inner, { onClose, label, cls = '' } = {}) {
   const ov = document.createElement('div');
-  ov.className = 'ov';
+  ov.className = `ov ${cls}`.trim();
   ov.innerHTML = `<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(label || '')}">${inner}</div>`;
   document.body.appendChild(ov);
-  overlays.push({ el: ov, onClose, prevFocus: document.activeElement });
+  const o = { el: ov, onClose, prevFocus: document.activeElement, pushed: false, closed: false };
+  overlays.push(o);
   document.body.classList.add('locked');
-  try { history.pushState({ ov: overlays.length }, ''); } catch (e) { histOK = false; }
+  pushOverlayState(o);
   requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('open')));
   ov.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeOverlay(); });
   bindDrag(ov);
-  setTimeout(() => { const f = ov.querySelector('[autofocus]') || ov.querySelector('.sheet-h .x'); if (f) f.focus({ preventScroll: true }); }, 60);
+  setTimeout(() => { const f = ov.querySelector('[autofocus]') || ov.querySelector('.sheet-h .x, .lb-x'); if (f) f.focus({ preventScroll: true }); }, 60);
   return ov;
 }
 function closeOverlay() {
-  if (!overlays.length) return;
-  if (histOK && history.state && history.state.ov === overlays.length) { history.back(); return; }
-  popOverlay();
+  const top = overlays[overlays.length - 1];
+  if (!top) return;
+  const viaHistory = histOK && top.pushed && history.state && history.state.ov === overlays.length;
+  if (viaHistory) { skipPops++; if (!backDone) backDone = new Promise(r => { backResolve = r; }); }
+  popOverlay(); // 화면에서는 바로 닫고
+  if (viaHistory) history.back(); // 쌓아 둔 history 항목은 뒤에서 정리
 }
 function popOverlay() {
   const o = overlays.pop(); if (!o) return;
+  o.closed = true;
   o.el.classList.remove('open');
   setTimeout(() => o.el.remove(), 320);
   if (!overlays.length) document.body.classList.remove('locked');
@@ -1420,7 +1981,12 @@ function popOverlay() {
   if (o.onClose) o.onClose();
 }
 window.addEventListener('popstate', e => {
-  const depth = (e.state && e.state.ov) || 0;
+  if (skipPops > 0) { // 우리가 부른 history.back() 의 결과: 이미 닫았으니 무시
+    skipPops--;
+    if (!skipPops && backResolve) { const r = backResolve; backDone = backResolve = null; r(); }
+    return;
+  }
+  const depth = (e.state && e.state.ov) || 0; // 사용자가 누른 '뒤로'
   while (overlays.length > depth) popOverlay();
 });
 function bindDrag(ov) {
@@ -1507,6 +2073,12 @@ function fieldHTML(f, v, rec) {
       if (v && !ms.includes(v)) ms.push(v);
       return chipsHTML(f, v, [{ v: '', label: '미정' }].concat(ms.map(m => ({ v: m, label: m }))));
     }
+    case 'group': {
+      const gs = groupNames();
+      if (v && !gs.includes(v)) gs.push(v);
+      if (!gs.length) return `<input type="hidden" name="${name}" value="">`; // 그룹이 없으면 고를 필요 없음
+      return chipsHTML(f, v, [{ v: '', label: '없음' }].concat(gs.map(g => ({ v: g, label: g }))));
+    }
     case 'payer': {
       const us = tripUnits(trip).map(u => ({ v: u.name, label: unitLabel(u) }));
       if (v && !us.some(u => u.v === v)) us.push({ v, label: v });
@@ -1535,14 +2107,16 @@ function unitRowHTML(u) {
     <button type="button" class="del" data-unit-del aria-label="단위 삭제">${icon('x', 'sm')}</button></div>`;
 }
 
+/** 새 항목 기본값. 날짜는 오늘(기기 현지 날짜, ?today= 테스트 값 따름). 특정 날짜에서 연 폼(preset)은 그 날짜 유지 */
 function defaults(sheet, preset = {}) {
   const trip = curTrip() || {};
   const rec = {};
-  for (const f of FIELDS[sheet]) rec[f.k] = f.def ?? '';
-  if (sheet === '일정') {
-    const days = tripDays(trip);
-    rec.날짜 = preset.날짜 || (days.includes(TODAY) ? TODAY : days[0] || '');
+  for (const f of FIELDS[sheet]) {
+    rec[f.k] = f.def ?? '';
+    if ((f.type === 'date' || f.type === 'tripdate') && !f.noToday) rec[f.k] = TODAY;
   }
+  if (sheet === '숙소') rec.체크아웃 = addDays(preset.체크인 || rec.체크인, 1); // 쌍인 날짜: 끝이 시작보다 앞서지 않게
+  if (sheet === '여행') rec.종료일 = preset.시작일 || rec.시작일;
   if (sheet === '투어') rec.인원 = num(trip.인원) || '';
   if (sheet === '여행') { rec.인원 = 2; }
   return { ...rec, ...preset };
@@ -1559,7 +2133,7 @@ function openForm(sheet, id, preset) {
   const foot = `${isNew ? '' : `<button class="btn danger" data-del aria-label="삭제">${icon('trash')}</button>`}<button class="btn primary" data-save>${isNew ? '추가하기' : '저장'}</button>`;
   const ov = openOverlay(sheetShell(title, body, foot), { label: title });
   const form = ov.querySelector('form');
-  bindFormUI(form);
+  bindFormUI(form, { follow: isNew });
   const save = async () => {
     const rec = readForm(form, fields);
     if (!rec) return;
@@ -1608,7 +2182,29 @@ function openForm(sheet, id, preset) {
 function hasBatchim(w) { const s = String(w).replace(/[\s)\]]+$/, ''); const c = s.charCodeAt(s.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 !== 0; }
 const josa = (w, a, b) => (hasBatchim(w) ? a : b);
 
-function bindFormUI(form) {
+/* 시작/끝이 쌍인 날짜: 새 폼에선 시작을 바꾸면 끝이 같은 간격으로 따라감(끝을 직접 고치면 그 뒤로는 안 따라감).
+   수정 폼에선 끝이 시작보다 앞서게 될 때만 맞춤 */
+const DATE_PAIRS = [['시작일', '종료일', 0], ['체크인', '체크아웃', 1]];
+function bindDatePairs(form, follow) {
+  for (const [a, b, defGap] of DATE_PAIRS) {
+    const A = form.querySelector(`input[name="${a}"]`), B = form.querySelector(`input[name="${b}"]`);
+    if (!A || !B) continue;
+    const gap = pd(A.value) && pd(B.value) ? Math.max(0, diffDays(A.value, B.value)) : defGap;
+    let touched = false;
+    const syncMin = () => { if (pd(A.value)) B.min = A.value; else B.removeAttribute('min'); };
+    const onB = () => { touched = true; if (pd(A.value) && pd(B.value) && B.value < A.value) { B.value = A.value; } };
+    const onA = () => {
+      syncMin();
+      if (!pd(A.value)) return;
+      if ((follow && !touched) || (pd(B.value) && B.value < A.value) || !B.value) { B.value = addDays(A.value, gap); clearInvalid(B.closest('.field')); }
+    };
+    syncMin();
+    B.addEventListener('input', onB); B.addEventListener('change', onB);
+    A.addEventListener('input', onA); A.addEventListener('change', onA);
+  }
+}
+function bindFormUI(form, { follow = false } = {}) {
+  bindDatePairs(form, follow);
   form.addEventListener('click', e => {
     const opt = e.target.closest('.opt');
     if (opt) {
@@ -1689,15 +2285,828 @@ function readForm(form, fields) {
   return rec;
 }
 
+/* ═══════════════════════════ 피드 ═══════════════════════════ */
+const FEED_MAX_PHOTOS = 5;
+const PHOTO_MAX_CHARS = 180000;  // 서버 한도: 45,000자 × 4조각 (base64, '=' 뺀 길이)
+const PHOTO_SIDE = 1080;         // 긴 변
+const UP = new Map();            // 올리는 중인 글: id → { id, trip, author, text, created, photos[], done, status, stage, error }
+const PHOTO_URL = new Map();     // 사진 id → blob: URL (이 세션 동안)
+const PHOTO_WAIT = new Map();
+const CAR_POS = new Map();       // 글 id → 보고 있던 사진 번호 (다시 그려도 유지)
+const EXPANDED = new Set();      // '더 보기'를 펼친 글
+const liveViews = new Set();     // 열려 있는 시트(댓글 등)를 데이터가 바뀔 때 다시 그리는 함수들
+
+const feedReady = () => V3();
+const PHOTO_GONE = new Set();   // 서버에 없거나 저장소 파일을 열 수 없는 사진 (이번 실행 동안)
+let FEED_SEEN = new Set();      // 피드에서 이미 본 글 id (새 글 알림용)
+let NEW_COUNT = 0;
+function getMe() { return String(loadLS('me', '') || ''); }
+function isoLocal(d = new Date()) {
+  const p = n => String(n).padStart(2, '0');
+  const off = -d.getTimezoneOffset(), a = Math.abs(off);
+  return `${ymd(d)}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}${off >= 0 ? '+' : '-'}${p(Math.floor(a / 60))}:${p(a % 60)}`;
+}
+const timeOf = s => { const t = Date.parse(String(s || '')); return isFinite(t) ? t : 0; };
+function postAgo(s) {
+  const t = timeOf(s); if (!t) return String(s || '');
+  const sec = Math.round((Date.now() - t) / 1000);
+  if (sec < 60) return '방금';
+  if (sec < 3600) return `${Math.floor(sec / 60)}분 전`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)}시간 전`;
+  if (sec < 86400 * 7) return `${Math.floor(sec / 86400)}일 전`;
+  const d = new Date(t);
+  return `${d.getFullYear() !== new Date().getFullYear() ? `${d.getFullYear()}년 ` : ''}${d.getMonth() + 1}월 ${d.getDate()}일`;
+}
+const AV_COLORS = ['#0A8F92', '#E8684A', '#3C86D8', '#7445B8', '#B7740A', '#168A61', '#C2416B'];
+function avatar(name, size = '') {
+  const n = String(name || '?').trim() || '?';
+  let h = 0; for (const ch of n) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return `<span class="pav ${size}" style="--c:${AV_COLORS[h % AV_COLORS.length]}" aria-hidden="true">${esc(Array.from(n)[0])}</span>`;
+}
+const PH_CACHE = new Map();
+function photosOf(post) {
+  const raw = String((post && post.사진정보) || '');
+  if (!raw) return [];
+  if (!PH_CACHE.has(raw)) {
+    let arr = [];
+    try { arr = JSON.parse(raw); } catch (e) { arr = []; }
+    PH_CACHE.set(raw, (Array.isArray(arr) ? arr : []).filter(p => p && p.id).map(p => ({ id: String(p.id), s: num(p.s) || 0, w: num(p.w) || 1, h: num(p.h) || 1, t: String(p.t || '') })));
+  }
+  return PH_CACHE.get(raw);
+}
+const likeNames = post => String((post && post.좋아요) || '').split(',').map(s => s.trim()).filter(Boolean);
+const commentsOf = id => S.data.댓글.filter(c => c.글id === id).sort((a, b) => timeOf(a.작성시각) - timeOf(b.작성시각));
+
+/* ── 사진 보관 (IndexedDB · 기기 캐시) ── */
+const PhotoDB = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    if (!window.indexedDB) { rej(new Error('no idb')); return; }
+    const r = indexedDB.open('uritrip-photos', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('p');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+  const run = async (mode, fn) => {
+    const db = await open();
+    return new Promise((res, rej) => {
+      const tx = db.transaction('p', mode);
+      const req = fn(tx.objectStore('p'));
+      tx.oncomplete = () => res(req && req.result);
+      tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error);
+    });
+  };
+  return {
+    get: id => run('readonly', st => st.get(id)).catch(() => null),
+    put: (id, v) => run('readwrite', st => st.put(v, id)).catch(() => null),
+    del: ids => run('readwrite', st => { ids.forEach(i => st.delete(i)); }).catch(() => null),
+    clear: () => run('readwrite', st => st.clear()).catch(() => null),
+  };
+})();
+
+function b64ToBlob(b64, mime = 'image/jpeg') {
+  let s = String(b64).replace(/\s+/g, '');
+  while (s.length % 4) s += '=';
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+function setPhotoURL(id, blob) {
+  const old = PHOTO_URL.get(id);
+  const url = URL.createObjectURL(blob);
+  PHOTO_URL.set(id, url);
+  if (old) URL.revokeObjectURL(old);
+  photoLoaded(id, url);
+  return url;
+}
+function photoLoaded(id, url) {
+  document.querySelectorAll(`img[data-pid="${CSS.escape(id)}"]`).forEach(img => { img.src = url; img.classList.add('ok'); });
+}
+function photoGone(id) {
+  PHOTO_GONE.add(id);
+  document.querySelectorAll(`img[data-pid="${CSS.escape(id)}"]`).forEach(img => {
+    const box = img.parentElement;
+    if (!box || box.classList.contains('gone')) return;
+    box.classList.add('gone');
+    box.insertAdjacentHTML('beforeend', goneHTML());
+  });
+}
+const goneHTML = () => `<span class="gone-t">${icon('alert', 'sm')}사진을 불러올 수 없어요</span>`;
+function forgetPhotos(ids) {
+  ids.forEach(id => { const u = PHOTO_URL.get(id); if (u) URL.revokeObjectURL(u); PHOTO_URL.delete(id); });
+  PhotoDB.del(ids);
+}
+
+/** 사진 1장: 메모리 → 기기 캐시 → 서버(여러 장 묶어서) 순으로 찾음. s = 저장소 번호 */
+function ensurePhoto(id, s) {
+  if (PHOTO_URL.has(id)) return Promise.resolve(PHOTO_URL.get(id));
+  if (PHOTO_GONE.has(id)) return Promise.resolve(null);
+  if (PHOTO_WAIT.has(id)) return PHOTO_WAIT.get(id);
+  const p = (async () => {
+    const hit = await PhotoDB.get(id);
+    if (hit && hit.blob) return setPhotoURL(id, hit.blob);
+    if (MODE === 'demo' || !navigator.onLine) return null;
+    const rec = await fetchPhoto(id, s);
+    if (rec && rec.gone) { photoGone(id); return null; }
+    if (!rec || !rec.data) return null;
+    const blob = b64ToBlob(rec.data, rec.mime);
+    PhotoDB.put(id, { blob, w: rec.w, h: rec.h });
+    return setPhotoURL(id, blob);
+  })().catch(() => null).finally(() => PHOTO_WAIT.delete(id));
+  PHOTO_WAIT.set(id, p);
+  return p;
+}
+// 서버에서 사진 받기: 30ms 동안 모인 요청을 4장씩 묶고, 동시에 2개 요청까지
+const FQ = { queue: [], waiters: new Map(), active: 0, timer: 0 };
+function fetchPhoto(id, s) {
+  return new Promise(resolve => {
+    if (!FQ.waiters.has(id)) { FQ.waiters.set(id, []); FQ.queue.push(num(s) ? `${id}.${num(s)}` : id); }
+    FQ.waiters.get(id).push(resolve);
+    clearTimeout(FQ.timer);
+    FQ.timer = setTimeout(pumpPhotos, 30);
+  });
+}
+function pumpPhotos() {
+  while (FQ.active < 2 && FQ.queue.length) {
+    const toks = FQ.queue.splice(0, 4); // "사진id.저장소번호"
+    FQ.active++;
+    (async () => {
+      let photos = {}, missing = [];
+      try {
+        const res = await http(`${API_URL}${API_URL.includes('?') ? '&' : '?'}action=photos&ids=${encodeURIComponent(toks.join(','))}`, { method: 'GET' }, 45000);
+        if (res && res.ok) { photos = res.photos || {}; missing = Array.isArray(res.missing) ? res.missing : []; }
+      } catch (e) { /* 실패하면 흐린 미리보기 그대로. 다음에 다시 그릴 때 또 시도 */ }
+      toks.forEach(tok => {
+        const id = tok.split('.')[0];
+        const val = photos[id] || (missing.includes(id) ? { gone: true } : null);
+        (FQ.waiters.get(id) || []).forEach(r => r(val)); FQ.waiters.delete(id);
+      });
+      FQ.active--;
+      pumpPhotos();
+    })();
+  }
+}
+// 화면 근처(위아래 800px)에 온 글의 사진만 받음. 글 수가 많지 않아서 스크롤 때 위치를 직접 확인
+// (IntersectionObserver 는 페이지를 막 열었을 때 첫 알림이 안 오는 경우가 있어서 쓰지 않음)
+let pendingCars = [], carTick = 0;
+function hydratePhotos(root) {
+  pendingCars = $$('.car', root).filter(c => c.querySelector('img[data-pid]:not(.ok)'));
+  checkCars();
+}
+function checkCars() {
+  if (!pendingCars.length) return;
+  const H = window.innerHeight || 800, M = 800;
+  pendingCars = pendingCars.filter(car => {
+    if (!car.isConnected) return false;
+    const r = car.getBoundingClientRect();
+    if (r.bottom < -M || r.top > H + M) return true; // 아직 멀리 있음
+    $$('img[data-pid]:not(.ok)', car).forEach(img => ensurePhoto(img.dataset.pid, img.dataset.s));
+    return false;
+  });
+}
+window.addEventListener('scroll', () => { if (!carTick) carTick = requestAnimationFrame(() => { carTick = 0; checkCars(); }); }, { passive: true });
+window.addEventListener('resize', () => checkCars());
+
+/* ── 사진 줄이기 ── */
+function loadImg(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve({ img, url });
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.')); };
+    img.src = url; // 요즘 브라우저는 <img> 를 그릴 때 EXIF 회전을 자동으로 반영해요
+  });
+}
+/** 긴 변 1080px JPEG 로 줄이고, 서버 한도(180,000자)를 넘으면 화질 → 크기 순으로 낮춤 */
+async function compressImage(file) {
+  const { img, url } = await loadImg(file);
+  try {
+    const W = img.naturalWidth, H = img.naturalHeight;
+    if (!W || !H) throw new Error('이 사진은 열 수 없어요.');
+    const cv = document.createElement('canvas');
+    const ctx = cv.getContext('2d');
+    const draw = (w, h) => {
+      cv.width = w; cv.height = h;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); // 투명 PNG 배경
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, w, h);
+    };
+    let side = PHOTO_SIDE, q = 0.82, b64 = '', w = 0, h = 0, tries = 0;
+    for (; tries < 14; tries++) {
+      const s = Math.min(1, side / Math.max(W, H));
+      w = Math.max(1, Math.round(W * s)); h = Math.max(1, Math.round(H * s));
+      draw(w, h);
+      b64 = cv.toDataURL('image/jpeg', q).split(',')[1].replace(/=+$/, '');
+      if (b64.length <= PHOTO_MAX_CHARS) break;
+      if (q > 0.6) q = Math.round((q - 0.08) * 100) / 100;
+      else { side = Math.round(side * 0.85); q = 0.76; }
+    }
+    if (b64.length > PHOTO_MAX_CHARS) throw new Error('사진이 너무 커서 줄이지 못했어요.');
+    const ts = 24 / Math.max(W, H);
+    draw(Math.max(1, Math.round(W * ts)), Math.max(1, Math.round(H * ts)));
+    const t = cv.toDataURL('image/jpeg', 0.5);
+    cv.width = cv.height = 0;
+    return { b64, blob: b64ToBlob(b64), w, h, t, q, side: Math.max(w, h), tries: tries + 1, src: { w: W, h: H, bytes: file.size } };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ── 그리기 ── */
+function viewFeed(trip) {
+  if (!feedReady()) {
+    if (!S.meta.version && (S.loading || !S.lastSync)) return `<div class="card">${emptyBox('피드를 불러오는 중…', '')}</div>`;
+    return `<div class="card feed-old"><div class="note">${icon('alert')}<span>스크립트 업데이트가 필요해요</span></div>
+      <p>피드(사진·토픽)는 구글 시트의 Apps Script 코드를 새 버전으로 바꾼 뒤에 쓸 수 있어요. 일정·예약·정산·준비는 지금처럼 그대로 쓰면 돼요.</p>
+      <p class="muted" style="font-size:13px">시트 주인이 할 일: Apps Script 에 새 <b>Code.gs</b> 붙여넣기 → 배포 관리 → 수정 → 새 버전 (배포가이드 ‘피드 켜기’)</p></div>`;
+  }
+  const me = getMe();
+  const ups = [...UP.values()].filter(u => u.trip === S.trip).reverse();
+  const all = feedPosts();
+  const topics = topicList(trip);
+  const sel = feedFilter(topics);
+  const posts = sel.length ? all.filter(r => sel.includes(postTopic(r))) : all;
+  const count = t => all.filter(r => postTopic(r) === t).length;
+  const chips = `<div class="topics" role="group" aria-label="토픽으로 보기">
+      <button class="tchip" data-key="tp-all" data-action="topic-all" aria-pressed="${!sel.length}">전체<small>${all.length}</small></button>
+      ${topics.map(t => `<button class="tchip" data-key="tp-${esc(t)}" data-action="topic" data-topic="${esc(t)}" aria-pressed="${sel.includes(t)}">${esc(t)}<small>${count(t)}</small></button>`).join('')}
+      <button class="tchip tool" data-key="tp-manage" data-action="topic-manage" aria-label="토픽 만들기·관리">${icon(topics.length ? 'edit' : 'plus', 'sm')}</button>
+    </div>`;
+  const shownUps = sel.length ? ups.filter(u => sel.includes(u.topic || '')) : ups;
+  let list;
+  if (posts.length) list = posts.map(postHTML).join('');
+  else if (shownUps.length) list = '';
+  else if (sel.length) list = `<div class="card" data-key="feed-empty-f">${emptyBox(`${sel.join(', ')} 토픽에 아직 글이 없어요`, '다른 토픽을 고르거나 전체를 볼 수 있어요.', `<button class="btn ghost" style="margin-top:12px;flex:none" data-action="topic-all">전체 보기</button>`)}</div>`;
+  else list = `<div class="card" data-key="feed-empty">${emptyBox('아직 올라온 글이 없어요', '사진과 이야기를 남겨 일행과 함께 봐요.')}</div>`;
+  return `<div class="feed-top"><button class="me-chip" data-action="me" aria-label="내 닉네임: ${esc(me || '아직 안 정함')}. 바꾸기">${me ? `${avatar(me, 'sm')}<span>${esc(me)}</span><small>닉네임 바꾸기</small>` : `${icon('user', 'sm')}<span>닉네임 정하기</span>`}</button>
+      ${all.length ? `<span class="feed-n muted">글 ${posts.length === all.length ? all.length : `${posts.length}/${all.length}`}개</span>` : ''}</div>
+    ${chips}
+    <button class="composer" data-action="compose">${me ? avatar(me) : `<span class="pav" style="--c:var(--line-strong)">${icon('user', 'sm')}</span>`}<span class="ph">${esc(trip.이름 || trip.여행)}에서의 순간을 남겨 보세요</span><span class="pic">${icon('image')}</span></button>
+    ${shownUps.map(upHTML).join('')}
+    ${list}
+    <div style="height:48px" aria-hidden="true"></div>`;
+}
+const feedPosts = () => rowsOf('피드').slice().sort((a, b) => timeOf(b.작성시각) - timeOf(a.작성시각) || String(b.id).localeCompare(String(a.id)));
+const postTopic = r => String((r && r.토픽) || '').trim();
+const splitList = v => String(v || '').split(/[,，、\n]/).map(x => x.trim()).filter(Boolean);
+/** 토픽 목록: 여행의 '토픽' 열에 적힌 순서 + 글에만 있는 토픽(먼저 쓰인 순) */
+function topicList(trip) {
+  const out = [];
+  const add = t => { if (t && !out.includes(t)) out.push(t); };
+  splitList(trip && trip.토픽).forEach(add);
+  rowsOf('피드').slice().sort((a, b) => timeOf(a.작성시각) - timeOf(b.작성시각)).forEach(r => add(postTopic(r)));
+  return out;
+}
+/** 고른 토픽 (기기에 여행별로 기억). 없어진 토픽은 빼고 돌려줌 */
+function feedFilter(topics) {
+  const all = loadLS('feedTopics', {});
+  const sel = Array.isArray(all[S.trip]) ? all[S.trip] : [];
+  return topics ? sel.filter(t => topics.includes(t)) : sel;
+}
+function setFeedFilter(sel) {
+  const all = loadLS('feedTopics', {});
+  all[S.trip] = sel;
+  saveLS('feedTopics', all);
+  NEW_COUNT = 0; showNewPill();
+  render();
+}
+/* 새 글 알림: 스크롤을 내려 보고 있을 때 들어온 남의 새 글(지금 필터에 보이는 것만)을 알약으로 알림 */
+function noticeNewPosts() {
+  const me = getMe();
+  const topics = topicList(curTrip());
+  const sel = feedFilter(topics);
+  let n = 0;
+  rowsOf('피드').forEach(r => {
+    if (FEED_SEEN.has(r.id)) return;
+    FEED_SEEN.add(r.id);
+    if (r.작성자 !== me && (!sel.length || sel.includes(postTopic(r)))) n++;
+  });
+  if (n && window.scrollY > 200) { NEW_COUNT += n; showNewPill(); }
+}
+function showNewPill() {
+  let el = $('#newpill');
+  if (!el) {
+    document.body.insertAdjacentHTML('beforeend', `<button class="newpill" id="newpill" type="button" aria-live="polite">${icon('chev')}<span></span></button>`);
+    el = $('#newpill');
+    el.addEventListener('click', () => { NEW_COUNT = 0; showNewPill(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  }
+  const on = NEW_COUNT > 0 && S.tab === 'feed';
+  if (NEW_COUNT > 0) el.querySelector('span').textContent = `새 글 ${NEW_COUNT}개`; // 사라지는 동안 '0개'로 바뀌지 않게
+  el.classList.toggle('show', on);
+  el.tabIndex = on ? 0 : -1;
+  el.setAttribute('aria-hidden', String(!on));
+}
+window.addEventListener('scroll', () => { if (NEW_COUNT && window.scrollY < 120) { NEW_COUNT = 0; showNewPill(); } }, { passive: true });
+function carHTML(r, ph) {
+  const f = ph[0];
+  const ratio = Math.min(1.91, Math.max(0.8, f.w / f.h || 1));
+  const cur = Math.min(CAR_POS.get(r.id) || 0, ph.length - 1);
+  return `<div class="car" data-post="${esc(r.id)}" style="aspect-ratio:${ratio.toFixed(4)}">
+    <div class="car-track">${ph.map((p, i) => {
+      const u = PHOTO_URL.get(p.id); const src = u || p.t; const gone = !u && PHOTO_GONE.has(p.id);
+      return `<button class="slide${gone ? ' gone' : ''}" data-action="lightbox" data-id="${esc(r.id)}" data-i="${i}" aria-label="사진 ${i + 1}/${ph.length} ${gone ? '불러올 수 없음' : '크게 보기'}"><img data-pid="${esc(p.id)}" data-s="${p.s || ''}" class="${u ? 'ok' : ''}" ${src ? `src="${esc(src)}"` : ''} alt="" decoding="async">${gone ? goneHTML() : ''}</button>`;
+    }).join('')}</div>
+    ${ph.length > 1 ? `<span class="car-count" data-count>${cur + 1} / ${ph.length}</span>
+      <button class="car-nav prev" data-action="car-step" data-dir="-1" aria-label="이전 사진">${icon('chev')}</button>
+      <button class="car-nav next" data-action="car-step" data-dir="1" aria-label="다음 사진">${icon('chev')}</button>` : ''}
+  </div>`;
+}
+function likeLine(names) {
+  if (!names.length) return '';
+  const shown = names.slice(-3).reverse().map(n => esc(n)).join(', ');
+  return `<div class="post-likes"><b>좋아요 ${names.length}</b> · ${shown}${names.length > 3 ? ` 외 ${names.length - 3}명` : ''}</div>`;
+}
+function postHTML(r) {
+  const ph = photosOf(r);
+  const me = getMe();
+  const likes = likeNames(r);
+  const liked = !!me && likes.includes(me);
+  const cms = commentsOf(r.id);
+  const own = !!me && r.작성자 === me;
+  const text = String(r.본문 || '');
+  const long = text.length > 160 || (text.match(/\n/g) || []).length > 3;
+  const clamp = long && !EXPANDED.has(r.id);
+  const cur = Math.min(CAR_POS.get(r.id) || 0, Math.max(ph.length - 1, 0));
+  const textHTML = text ? `<p class="post-text${ph.length ? '' : ' big'}${clamp ? ' clamp' : ''}">${esc(text)}</p>${clamp ? `<button class="post-more" data-action="more-text" data-id="${esc(r.id)}">더 보기</button>` : ''}` : '';
+  const act = `<div class="post-act">
+      <button class="ab like" data-action="like" data-id="${esc(r.id)}" aria-pressed="${liked}" aria-label="좋아요${likes.length ? ` ${likes.length}개` : ''}">${icon('heart')}</button>
+      <button class="ab" data-action="comments" data-id="${esc(r.id)}" aria-label="댓글 ${cms.length}개 보기·쓰기">${icon('comment')}</button>${cms.length ? `<span class="cm-n">${cms.length}</span>` : ''}
+      ${ph.length > 1 ? `<div class="car-dots" aria-hidden="true">${ph.map((_, i) => `<i class="${i === cur ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+    </div>`;
+  const cmHTML = cms.length ? `<button class="post-cms" data-action="comments" data-id="${esc(r.id)}">${cms.length > 2 ? `<span class="all">댓글 ${cms.length}개 모두 보기</span>` : ''}${cms.slice(-2).map(c => `<span class="c"><b>${esc(c.작성자)}</b>${esc(c.내용)}</span>`).join('')}</button>` : '';
+  return `<article class="post" id="post-${esc(r.id)}">
+    <header class="post-h">${avatar(r.작성자)}<div class="who"><b>${esc(r.작성자 || '알 수 없음')}</b><small>${esc(postAgo(r.작성시각))}${r.수정시각 ? ' · 수정됨' : ''}</small></div>
+      ${postTopic(r) ? `<button class="ptopic" data-action="topic-only" data-topic="${esc(postTopic(r))}" aria-label="${esc(postTopic(r))} 토픽 글만 보기"><span>${esc(postTopic(r))}</span></button>` : ''}
+      ${own ? `<button class="more" data-action="post-menu" data-id="${esc(r.id)}" aria-label="글 메뉴">${icon('more')}</button>` : ''}</header>
+    ${ph.length ? carHTML(r, ph) + act + likeLine(likes) + textHTML : textHTML + act + likeLine(likes)}
+    ${cmHTML}<div class="post-pad"></div>
+  </article>`;
+}
+function upHTML(u) {
+  const n = u.photos.length;
+  const err = u.status === 'error';
+  const pct = n ? Math.round((u.done / n) * 100) : 0;
+  const label = err ? `올리지 못했어요 · ${u.error}` : (u.stage === 'post' || u.done >= n) ? '글 저장 중…' : `사진 올리는 중 ${u.done + 1}/${n}`;
+  return `<article class="post up${err ? ' err' : ''}" id="up-${esc(u.id)}">
+    <header class="post-h">${avatar(u.author)}<div class="who"><b>${esc(u.author)}</b><small>${err ? '올리기 실패' : '올리는 중'}</small></div></header>
+    ${n ? `<div class="up-strip">${u.photos.map(p => `<img src="${esc(PHOTO_URL.get(p.id) || p.t)}" class="${p.done ? 'done' : ''}" alt="">`).join('')}</div>` : ''}
+    ${u.text ? `<p class="post-text clamp">${esc(u.text)}</p>` : ''}
+    <div class="up-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${err ? pct : Math.max(pct, 6)}%"></i></div>
+    <div class="up-t" role="status">${err ? icon('alert', 'sm') : '<span class="spin"></span>'}<span>${esc(label)}</span></div>
+    ${err ? `<div class="up-btns"><button class="btn ghost" data-action="up-cancel" data-id="${esc(u.id)}">취소</button><button class="btn primary" data-action="up-retry" data-id="${esc(u.id)}">${icon('refresh', 'sm')}다시 시도</button></div>` : ''}
+  </article>`;
+}
+function renderUp(u) {
+  const el = document.getElementById(`up-${u.id}`);
+  if (el && UP.has(u.id)) morphNode(el, (MORPH_TPL.innerHTML = upHTML(u), MORPH_TPL.content.firstElementChild));
+  else if (S.tab === 'feed') render();
+  renderSync();
+}
+function restoreCarousels(root) {
+  $$('.car', root).forEach(car => {
+    const i = CAR_POS.get(car.dataset.post) || 0;
+    if (i > 0) { const tr = car.querySelector('.car-track'); tr.scrollLeft = i * tr.clientWidth; }
+  });
+}
+function updateCarousel(track) {
+  const n = track.children.length;
+  const i = Math.max(0, Math.min(n - 1, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
+  const box = track.closest('.post, .lb');
+  if (!box) return;
+  const c = box.querySelector('[data-count]'); if (c) c.textContent = `${i + 1} / ${n}`;
+  $$('.car-dots i', box).forEach((d, k) => d.classList.toggle('on', k === i));
+  const car = track.closest('.car'); if (car) CAR_POS.set(car.dataset.post, i);
+}
+
+/* ── 내 닉네임 (기기별, 시트에 사용자 목록을 만들지 않음) ── */
+const cleanNick = v => String(v || '').replace(/,/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20);
+function setNick(name) {
+  const prev = getMe();
+  saveLS('me', name);
+  if (name !== prev) { render(); toast(`이제 ‘${name}’${josa(name, '으로', '로')} 남겨요.`); }
+}
+const NICK_NOTE = '닉네임을 바꿔도 이미 올린 글·댓글의 이름은 그대로예요.';
+/** 한 줄 입력 시트. 확인하면 글자, 취소하면 null */
+function askText({ title, message = '', label, value = '', placeholder = '', ok = '확인', max = 20, hint = '', autocomplete = 'off', check }) {
+  return new Promise(resolve => {
+    let result = null;
+    const ov = openOverlay(sheetShell(title, `${message ? `<p class="confirm-msg">${esc(message)}</p>` : ''}
+      <label class="field"><span class="f-label">${esc(label)}</span><input name="v" value="${esc(value)}" maxlength="${max}" placeholder="${esc(placeholder)}" enterkeyhint="done" autocomplete="${autocomplete}" autofocus>${hint ? `<span class="f-hint">${esc(hint)}</span>` : ''}</label>`,
+      `<button class="btn ghost" data-close style="flex:1">취소</button><button class="btn primary" data-ok>${esc(ok)}</button>`),
+      { label: title, onClose: () => resolve(result) });
+    const input = ov.querySelector('input[name=v]');
+    const done = () => {
+      const v = cleanNick(input.value);
+      if (!v) { markInvalid(ov, 'v', `${label}${josa(label, '을', '를')} 입력해 주세요.`); return; }
+      const err = check ? check(v) : '';
+      if (err) { clearInvalid(input.closest('.field')); markInvalid(ov, 'v', err); return; }
+      result = v; closeOverlay();
+    };
+    ov.querySelector('[data-ok]').addEventListener('click', done);
+    input.addEventListener('input', () => clearInvalid(input.closest('.field')));
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); done(); } });
+  });
+}
+/** 닉네임 묻기. first = 글·댓글·좋아요 전에 처음 묻는 경우 */
+async function askMe(first) {
+  const name = await askText({
+    title: first ? '닉네임을 정해 주세요' : '내 닉네임',
+    message: first ? '글·댓글·좋아요에 이 이름이 보여요. 이 기기에만 저장되고, 설정에서 언제든 바꿀 수 있어요.' : '',
+    label: '닉네임', value: getMe(), placeholder: '예: 민아', ok: first ? '정하고 계속' : '저장', hint: NICK_NOTE, autocomplete: 'nickname',
+  });
+  if (name) setNick(name);
+  return name;
+}
+async function needMe() {
+  const me = getMe(); if (me) return me;
+  const n = await askMe(true);
+  if (n) await sleep(340);
+  return n;
+}
+
+/* ── 글쓰기 · 수정 ── */
+async function openCompose(editId) {
+  if (!feedReady()) { toast('피드를 쓰려면 스크립트 업데이트가 필요해요.', { type: 'error' }); return; }
+  const post = editId ? S.data.피드.find(r => r.id === editId) : null;
+  if (editId && !post) return;
+  const me = await needMe(); if (!me) return;
+  const items = []; // { key, file, status: busy|ok, id, url, blob, b64, w, h, t }
+  let sent = false;
+  const trip = curTrip();
+  const topics = topicList(trip);
+  const sel = feedFilter(topics);
+  // 토픽: 수정이면 그 글의 토픽, 새 글이면 필터로 토픽 하나만 보고 있을 때만 미리 선택 (마지막에 쓴 토픽은 기억하지 않음)
+  let topic = post ? postTopic(post) : sel.length === 1 ? sel[0] : '';
+  const newTopics = [];
+  const topicHTML = () => `${topics.concat(newTopics).map(t => `<button type="button" class="opt" data-topic="${esc(t)}" aria-pressed="${t === topic}">${esc(t)}</button>`).join('')}
+      <button type="button" class="opt" data-topic-new aria-expanded="false">${icon('plus', 'sm')}새 토픽</button>`;
+  const body = `<div class="cmp-who">${avatar(me)}<span>${esc(me)}</span>${post ? '' : '<button type="button" data-me>닉네임 바꾸기</button>'}</div>
+    <label class="field" style="margin-top:8px"><span class="sr">내용</span><textarea name="text" rows="4" maxlength="2000" placeholder="어떤 순간이었나요?">${esc(post ? post.본문 : '')}</textarea></label>
+    <div class="field" role="group" aria-label="토픽"><span class="f-label">토픽 <small class="muted" style="font-weight:600">(선택 · 다시 누르면 해제)</small></span>
+      <div class="opts" data-topics>${topicHTML()}</div>
+      <div class="tnew" data-tnew hidden><input maxlength="20" placeholder="새 토픽 이름 (예: 맛집)" aria-label="새 토픽 이름" enterkeyhint="done"><button type="button" class="btn primary" data-topic-add>추가</button></div></div>
+    ${post
+      ? (photosOf(post).length ? `<p class="cmp-note">${icon('image')}사진 ${photosOf(post).length}장은 그대로 두고 글만 고쳐요.</p>` : '')
+      : `<div class="cmp-photos" data-photos></div><p class="cmp-note">${icon('image')}사진은 ${FEED_MAX_PHOTOS}장까지 · 동영상은 아직 올릴 수 없어요</p>`}`;
+  const ov = openOverlay(sheetShell(post ? '글 수정' : '새 글', body,
+    `<button class="btn ghost" data-close style="flex:1">취소</button><button class="btn primary" data-ok>${post ? '저장' : '올리기'}</button>`),
+    { label: post ? '글 수정' : '새 글', onClose: () => { if (!sent) items.forEach(it => it.url && URL.revokeObjectURL(it.url)); } });
+  const ta = ov.querySelector('textarea');
+  const okBtn = ov.querySelector('[data-ok]');
+  const grid = ov.querySelector('[data-photos]');
+  const paint = () => {
+    if (!grid) return;
+    grid.innerHTML = items.map(it => `<div class="cmp-ph">${it.url ? `<img src="${esc(it.url)}" alt="">` : ''}${it.status === 'busy' ? '<span class="spin"></span>' : ''}
+        <button type="button" class="rm" data-rm="${it.key}" aria-label="이 사진 빼기"><span>${icon('x')}</span></button></div>`).join('')
+      + (items.length < FEED_MAX_PHOTOS ? `<label class="cmp-add">${icon('plus')}<span>사진 추가</span><small>${items.length}/${FEED_MAX_PHOTOS}</small><input type="file" accept="image/*" multiple aria-label="사진 추가"></label>` : '');
+    okBtn.disabled = items.some(it => it.status === 'busy');
+  };
+  let working = false;
+  const work = async () => {
+    if (working) return; working = true;
+    try {
+      for (let it; (it = items.find(x => x.status === 'busy' && !x.tried));) {
+        it.tried = true;
+        try {
+          const r = await compressImage(it.file);
+          if (!items.includes(it)) continue; // 그새 뺐음
+          Object.assign(it, r, { status: 'ok', id: uid('사진'), url: URL.createObjectURL(r.blob), file: null });
+        } catch (e) {
+          items.splice(items.indexOf(it), 1);
+          toast(e.message || '사진을 열 수 없어요.', { type: 'error' });
+        }
+        paint();
+      }
+    } finally { working = false; }
+  };
+  const addFiles = files => {
+    let video = 0, over = 0, other = 0;
+    for (const f of Array.from(files || [])) {
+      if (/^video\//.test(f.type)) { video++; continue; }
+      if (f.type && !/^image\//.test(f.type)) { other++; continue; }
+      if (items.length >= FEED_MAX_PHOTOS) { over++; continue; }
+      items.push({ key: Math.random().toString(36).slice(2), file: f, status: 'busy' });
+    }
+    if (video) toast('동영상은 아직 올릴 수 없어요. 사진만 담았어요.');
+    else if (over) toast(`사진은 ${FEED_MAX_PHOTOS}장까지 올릴 수 있어요.`);
+    else if (other) toast('사진 파일만 올릴 수 있어요.');
+    paint(); work();
+  };
+  paint();
+  ov.addEventListener('change', e => { if (e.target.matches('input[type=file]')) { addFiles(e.target.files); e.target.value = ''; } });
+  const tbox = ov.querySelector('[data-topics]'), tnew = ov.querySelector('[data-tnew]'), tin = tnew.querySelector('input');
+  const addTopic = () => {
+    const v = cleanNick(tin.value);
+    if (!v) { tin.focus(); return; }
+    if (!topics.includes(v) && !newTopics.includes(v)) newTopics.push(v);
+    topic = v; tin.value = ''; tnew.hidden = true;
+    tbox.innerHTML = topicHTML();
+  };
+  tin.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); addTopic(); } });
+  ov.addEventListener('click', async e => {
+    const tb = e.target.closest('[data-topic]');
+    if (tb) { topic = topic === tb.dataset.topic ? '' : tb.dataset.topic; $$('[data-topic]', tbox).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.topic === topic))); return; }
+    if (e.target.closest('[data-topic-new]')) { tnew.hidden = !tnew.hidden; e.target.closest('[data-topic-new]').setAttribute('aria-expanded', String(!tnew.hidden)); if (!tnew.hidden) tin.focus(); return; }
+    if (e.target.closest('[data-topic-add]')) { addTopic(); return; }
+    const rm = e.target.closest('[data-rm]');
+    if (rm) { const i = items.findIndex(x => x.key === rm.dataset.rm); if (i >= 0) { const [it] = items.splice(i, 1); if (it.url) URL.revokeObjectURL(it.url); paint(); } return; }
+    if (e.target.closest('[data-me]')) { const n = await askMe(); if (n) { ov.querySelector('.cmp-who').innerHTML = `${avatar(n)}<span>${esc(n)}</span><button type="button" data-me>닉네임 바꾸기</button>`; } }
+  });
+  okBtn.addEventListener('click', () => {
+    const text = ta.value.trim();
+    if (topic && !topics.includes(topic)) saveTopicList(trip, topics.concat(topic)); // 새 토픽은 여행의 토픽 목록에도 추가
+    if (post) {
+      const changes = {};
+      if (text !== String(post.본문 || '').trim()) {
+        if (!text && !photosOf(post).length) { ta.focus(); toast('내용을 입력해 주세요.'); return; }
+        changes.본문 = text; changes.수정시각 = isoLocal();
+      }
+      if (topic !== postTopic(post)) changes.토픽 = topic;
+      closeOverlay();
+      if (Object.keys(changes).length) updateRow('피드', post.id, changes);
+      return;
+    }
+    if (items.some(it => it.status === 'busy')) { toast('사진을 준비하는 중이에요. 잠시만요.'); return; }
+    if (!text && !items.length) { ta.focus(); toast('글이나 사진을 넣어 주세요.'); return; }
+    sent = true;
+    const u = {
+      id: uid('피드'), trip: S.trip, author: getMe() || me, text, topic, created: isoLocal(), done: 0, status: 'uploading', stage: 'photos', error: '',
+      photos: items.map(it => ({ id: it.id, w: it.w, h: it.h, t: it.t, b64: it.b64, blob: it.blob, done: false })),
+    };
+    items.forEach(it => PHOTO_URL.set(it.id, it.url));
+    UP.set(u.id, u);
+    closeOverlay();
+    const f = feedFilter(topicList(curTrip()));
+    if (f.length && !f.includes(topic)) { const all = loadLS('feedTopics', {}); all[S.trip] = []; saveLS('feedTopics', all); } // 내 새 글이 안 보이는 필터면 전체로
+    if (S.tab !== 'feed') setTab('feed'); else { render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    runUpload(u);
+  });
+}
+
+/* ── 올리기 (사진 하나씩 → 마지막에 글 한 줄) ── */
+async function withRetry(fn, tries = 3) {
+  for (let i = 0; ; i++) {
+    try { return await fn(); } catch (e) {
+      if (i >= tries - 1 || ['PASSCODE', 'NOPASS', 'BAD_REQUEST', 'TOO_LARGE', 'NOT_FOUND'].includes(e.code)) throw e;
+      await sleep(1200 * (i + 1) * (i + 1));
+    }
+  }
+}
+async function runUpload(u) {
+  if (!u || u.running) return;
+  u.running = true; u.status = 'uploading'; u.error = '';
+  renderUp(u);
+  try {
+    if (MODE === 'live' && !navigator.onLine) throw Object.assign(new Error('인터넷 연결을 확인해 주세요.'), { code: 'NETWORK' });
+    for (const p of u.photos) {
+      if (p.done) continue;
+      if (MODE === 'live') {
+        const res = await withRetry(() => sendAuthed({ action: 'photo.put', photo: { id: p.id, 여행: u.trip, 글id: u.id, 형식: 'image/jpeg', 가로: p.w, 세로: p.h, data: p.b64 } }, 60000));
+        p.s = num(res.store) || 0; // 어느 저장소 파일에 들어갔는지 (글의 사진정보에 같이 적음)
+      } else await sleep(380);
+      await PhotoDB.put(p.id, { blob: p.blob, w: p.w, h: p.h }); // 내 사진은 바로 기기에 보관 (데모는 여기에만 있음)
+      p.done = true; u.done++;
+      renderUp(u);
+    }
+    u.stage = 'post'; renderUp(u);
+    const record = {
+      id: u.id, 여행: u.trip, 작성자: u.author, 본문: u.text, 좋아요: '', 작성시각: u.created, 수정시각: '', 토픽: u.topic || '',
+      사진정보: u.photos.length ? JSON.stringify(u.photos.map(p => ({ id: p.id, ...(p.s ? { s: p.s } : {}), w: p.w, h: p.h, t: p.t }))) : '',
+    };
+    let saved = record;
+    S.pending++; S.writeSeq++; renderSync();
+    try {
+      if (MODE === 'live') {
+        const res = await withRetry(() => sendAuthed({ action: 'create', sheet: '피드', id: u.id, record }));
+        noteRev(res);
+        if (res.record && String(res.record.id) === u.id) saved = res.record;
+        S.lastSync = Date.now(); S.error = '';
+      } else await sleep(200);
+    } finally { S.pending--; }
+    UP.delete(u.id);
+    u.photos.forEach(p => { p.b64 = null; });
+    S.data.피드 = S.data.피드.filter(r => r.id !== u.id).concat(normRow('피드', saved));
+    FEED_SEEN.add(u.id);
+    persist(); render();
+    toast('피드에 올렸어요.');
+    if (!S.pending && S.refreshAfter) { S.refreshAfter = false; refresh({ silent: true }); }
+  } catch (e) {
+    u.status = 'error'; u.error = e.message || '알 수 없는 오류'; u.code = e.code;
+    renderUp(u);
+    toast(`올리지 못했어요 · ${u.error}`, { type: 'error', action: { label: '다시 시도', fn: () => runUpload(u) }, ms: 7000 });
+  } finally {
+    u.running = false; renderSync();
+  }
+}
+async function cancelUpload(u) {
+  UP.delete(u.id);
+  render(); renderSync();
+  const ids = u.photos.map(p => p.id);
+  const sent = u.photos.filter(p => p.done).map(p => ({ id: p.id, s: p.s || 0 }));
+  forgetPhotos(ids);
+  // 서버(저장소 파일)에 이미 올라간 사진 조각 정리 (실패해도 1시간 뒤 서버가 자동 정리)
+  if (MODE === 'live' && sent.length) { try { await sendAuthed({ action: 'photo.delete', photos: sent }); } catch (e) { /* 무시 */ } }
+  toast('올리기를 취소했어요.');
+}
+
+/* ── 토픽 관리 ── */
+/** 여행의 토픽 목록 저장 (여행 탭 '토픽' 열, 쉼표로 구분) */
+function saveTopicList(trip, list) {
+  if (!trip) return;
+  updateRow('여행', trip.id, { 토픽: list.join(', ') });
+}
+function needV3(what) {
+  if (V3()) return true;
+  toast(`${what}${josa(what, '은', '는')} 스크립트를 새 버전으로 바꾼 뒤에 쓸 수 있어요.`, { type: 'error' });
+  return false;
+}
+function openTopicManager() {
+  const trip = curTrip(); if (!trip) return;
+  if (!needV3('토픽')) return;
+  const rowsHTML = () => {
+    const ts = topicList(curTrip());
+    const n = t => rowsOf('피드').filter(r => postTopic(r) === t).length;
+    return ts.length ? ts.map(t => `<div class="tm-row" data-key="tm-${esc(t)}"><span class="t">${esc(t)}<small>글 ${n(t)}개</small></span>
+        <button type="button" data-rename="${esc(t)}" aria-label="${esc(t)} 이름 바꾸기">${icon('edit')}</button>
+        <button type="button" class="del" data-remove="${esc(t)}" aria-label="${esc(t)} 삭제">${icon('trash')}</button></div>`).join('')
+      : `<p class="cm-empty">아직 토픽이 없어요. 아래에서 만들어 보세요.</p>`;
+  };
+  const ov = openOverlay(sheetShell('토픽', `<p class="confirm-msg" style="margin-bottom:4px">일행 모두가 같이 쓰는 이 여행의 토픽이에요. 글을 쓸 때 하나를 고를 수 있어요.</p>
+      <div data-tm>${rowsHTML()}</div>
+      <div class="tnew" style="margin-top:14px"><input maxlength="20" placeholder="새 토픽 이름 (예: 맛집)" aria-label="새 토픽 이름" enterkeyhint="done"><button type="button" class="btn primary" data-tm-add>${icon('plus', 'sm')}만들기</button></div>`),
+    { label: '토픽', onClose: () => liveViews.delete(update) });
+  const box = ov.querySelector('[data-tm]'), input = ov.querySelector('.tnew input');
+  const update = () => morphInner(box, rowsHTML());
+  liveViews.add(update);
+  const add = () => {
+    const v = cleanNick(input.value); if (!v) { input.focus(); return; }
+    const ts = topicList(curTrip());
+    if (ts.includes(v)) { toast('이미 있는 토픽이에요.'); return; }
+    input.value = '';
+    saveTopicList(curTrip(), ts.concat(v));
+  };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); add(); } });
+  ov.addEventListener('click', async e => {
+    if (e.target.closest('[data-tm-add]')) { add(); return; }
+    const rn = e.target.closest('[data-rename]'), rm = e.target.closest('[data-remove]');
+    if (rn) {
+      const old = rn.dataset.rename;
+      const v = await askText({ title: '토픽 이름 바꾸기', label: '새 이름', value: old, ok: '바꾸기', hint: '이 토픽의 글 전부에 반영돼요.',
+        check: x => (x !== old && topicList(curTrip()).includes(x) ? '이미 있는 토픽 이름이에요.' : '') });
+      if (v && v !== old) renameTopic(old, v);
+    }
+    if (rm) {
+      const t = rm.dataset.remove;
+      const n = rowsOf('피드').filter(r => postTopic(r) === t).length;
+      const ok = await confirmDialog({ title: `‘${t}’ 토픽을 지울까요?`, message: n ? `글 ${n}개는 지워지지 않고 토픽 없는 글이 돼요.` : '이 토픽을 목록에서 지워요.', ok: '삭제', danger: true });
+      if (ok) renameTopic(t, '');
+    }
+  });
+}
+/** 토픽 이름 바꾸기(to='' 이면 삭제): 여행 목록 + 그 토픽의 글 전부를 요청 한 번으로 */
+function renameTopic(from, to) {
+  const trip = curTrip(); if (!trip) return;
+  const list = topicList(trip).map(t => (t === from ? to : t)).filter((t, i, a) => t && a.indexOf(t) === i);
+  const posts = rowsOf('피드').filter(r => postTopic(r) === from);
+  const prevTrip = trip.토픽, prevPosts = new Map(posts.map(r => [r.id, r.토픽]));
+  const ops = [{ action: 'update', sheet: '여행', id: trip.id, record: { 토픽: list.join(', ') } }]
+    .concat(posts.map(r => ({ action: 'update', sheet: '피드', id: r.id, record: { 토픽: to } })));
+  const sel = feedFilter();
+  const setTopics = (tv, pv) => {
+    S.data.여행 = S.data.여행.map(t => (t.id === trip.id ? { ...t, 토픽: tv } : t));
+    S.data.피드 = S.data.피드.map(r => (prevPosts.has(r.id) ? { ...r, 토픽: pv(r) } : r));
+  };
+  commitBatch({
+    ops, label: to ? '이름 바꾸기' : '삭제',
+    apply: () => {
+      setTopics(list.join(', '), () => to);
+      const all = loadLS('feedTopics', {}); all[S.trip] = sel.map(t => (t === from ? to : t)).filter(Boolean); saveLS('feedTopics', all);
+    },
+    rollback: () => setTopics(prevTrip, r => prevPosts.get(r.id)),
+    done: () => toast(to ? `‘${from}’ → ‘${to}’로 바꿨어요.` : `‘${from}’ 토픽을 지웠어요.`),
+  });
+}
+
+/* ── 좋아요 · 삭제 ── */
+function setPost(id, changes) { S.data.피드 = S.data.피드.map(r => (r.id === id ? { ...r, ...changes } : r)); }
+async function toggleLike(id, btn) {
+  const me = await needMe(); if (!me) return;
+  const post = S.data.피드.find(r => r.id === id); if (!post) return;
+  const names = likeNames(post);
+  const on = !names.includes(me);
+  const prev = post.좋아요;
+  const next = (on ? names.concat(me) : names.filter(n => n !== me)).join(', ');
+  if (on && navigator.vibrate) navigator.vibrate(8);
+  commit({
+    action: 'feed.like', sheet: '피드', id, record: null, extra: { name: me, on },
+    apply: () => setPost(id, { 좋아요: next }),
+    rollback: () => setPost(id, { 좋아요: prev }),
+    done: saved => { if (saved) setPost(id, { 좋아요: saved.좋아요 }); },
+  });
+  if (on) { const b = document.querySelector(`#post-${CSS.escape(id)} .ab.like`); if (b) { b.classList.add('pop'); } }
+}
+function openPostMenu(id) {
+  const post = S.data.피드.find(r => r.id === id); if (!post) return;
+  const n = photosOf(post).length, c = commentsOf(id).length;
+  const ov = openOverlay(sheetShell('글 메뉴', `
+    <button class="set-row" data-act="edit"><span class="ico">${icon('edit')}</span><span class="body"><span class="t">글 수정</span><span class="d">글 내용과 토픽을 고칠 수 있어요</span></span>${icon('chev', 'chev')}</button>
+    <button class="set-row" data-act="del"><span class="ico" style="background:var(--coral-soft);color:var(--coral-strong)">${icon('trash')}</span><span class="body"><span class="t" style="color:var(--coral-strong)">글 삭제</span><span class="d">${[n ? `사진 ${n}장` : '', c ? `댓글 ${c}개` : ''].filter(Boolean).join(' · ') || ''}${n || c ? '도 함께 지워져요' : '되돌릴 수 없어요'}</span></span></button>`), { label: '글 메뉴' });
+  ov.addEventListener('click', e => {
+    const a = e.target.closest('[data-act]'); if (!a) return;
+    closeOverlay();
+    setTimeout(() => (a.dataset.act === 'edit' ? openCompose(id) : deletePost(id)), 340);
+  });
+}
+async function deletePost(id) {
+  const idx = S.data.피드.findIndex(r => r.id === id); if (idx < 0) return;
+  const post = S.data.피드[idx];
+  const cms = commentsOf(id);
+  const ids = photosOf(post).map(p => p.id);
+  const ok = await confirmDialog({ title: '이 글을 지울까요?', message: `${[ids.length ? `사진 ${ids.length}장` : '', cms.length ? `댓글 ${cms.length}개` : ''].filter(Boolean).join('과 ') || '글'}${ids.length || cms.length ? '도 함께' : ''} 지워지고 되돌릴 수 없어요.`, ok: '삭제', danger: true });
+  if (!ok) return;
+  commit({
+    action: 'feed.delete', sheet: '피드', id, record: null,
+    apply: () => { S.data.피드 = S.data.피드.filter(r => r.id !== id); S.data.댓글 = S.data.댓글.filter(c => c.글id !== id); },
+    rollback: () => {
+      if (!S.data.피드.some(r => r.id === id)) { const a = S.data.피드.slice(); a.splice(Math.min(idx, a.length), 0, post); S.data.피드 = a; }
+      S.data.댓글 = S.data.댓글.concat(cms.filter(c => !S.data.댓글.some(x => x.id === c.id)));
+    },
+    done: () => { forgetPhotos(ids); CAR_POS.delete(id); toast('글을 지웠어요.'); },
+  });
+}
+
+/* ── 댓글 ── */
+function openComments(postId) {
+  const getPost = () => S.data.피드.find(r => r.id === postId);
+  const p0 = getPost(); if (!p0) return;
+  const me0 = getMe();
+  const listHTML = () => {
+    const p = getPost();
+    if (!p) return `<p class="cm-empty">이 글이 지워졌어요.</p>`;
+    const me = getMe();
+    const cap = p.본문 ? `<div class="cm cap">${avatar(p.작성자, 'sm')}<div class="b"><div class="n">${esc(p.작성자)}<small>${esc(postAgo(p.작성시각))}</small></div><div class="x">${esc(p.본문)}</div></div></div>` : '';
+    const cms = commentsOf(postId);
+    return cap + (cms.length ? cms.map(c => `<div class="cm">${avatar(c.작성자, 'sm')}<div class="b"><div class="n">${esc(c.작성자)}<small>${esc(postAgo(c.작성시각))}</small></div><div class="x">${esc(c.내용)}</div></div>
+        ${me && c.작성자 === me ? `<button class="del" data-del="${esc(c.id)}" aria-label="내 댓글 삭제">${icon('trash')}</button>` : ''}</div>`).join('')
+      : `<p class="cm-empty">첫 댓글을 남겨 보세요.</p>`);
+  };
+  const update = () => { const box = ov.querySelector('.cm-list'); if (box) box.innerHTML = listHTML(); };
+  const ov = openOverlay(sheetShell(`댓글${commentsOf(postId).length ? ` ${commentsOf(postId).length}` : ''}`, `<div class="cm-list">${listHTML()}</div>`,
+    `<form class="cm-form" autocomplete="off"><textarea rows="1" maxlength="1000" placeholder="${me0 ? `${esc(me0)}${josa(me0, '으로', '로')} 댓글 달기…` : '댓글 달기…'}" aria-label="댓글 입력" enterkeyhint="send"></textarea><button class="cm-send" type="submit" aria-label="댓글 보내기" disabled>${icon('send')}</button></form>`),
+    { label: '댓글', onClose: () => liveViews.delete(update) });
+  liveViews.add(update);
+  const form = ov.querySelector('.cm-form'), ta = form.querySelector('textarea'), send = form.querySelector('.cm-send');
+  const sb = ov.querySelector('.sheet-b');
+  const fit = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight + 3, 120)}px`; send.disabled = !ta.value.trim(); };
+  ta.addEventListener('input', fit);
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); form.requestSubmit(); } });
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const text = ta.value.trim(); if (!text) return;
+    const p = getPost(); if (!p) return;
+    const me = await needMe(); if (!me) return;
+    ta.value = ''; fit();
+    createRow('댓글', { 글id: postId, 여행: p.여행 || S.trip, 작성자: me, 내용: text, 작성시각: isoLocal() });
+    setTimeout(() => { sb.scrollTop = sb.scrollHeight; ta.focus(); }, 30);
+  });
+  ov.addEventListener('click', async e => {
+    const d = e.target.closest('[data-del]'); if (!d) return;
+    const ok = await confirmDialog({ title: '댓글을 지울까요?', message: '지운 댓글은 되돌릴 수 없어요.', ok: '삭제', danger: true });
+    if (ok) deleteRow('댓글', d.dataset.del);
+  });
+  setTimeout(() => { sb.scrollTop = sb.scrollHeight; }, 60);
+}
+
+/* ── 사진 크게 보기 ── */
+function openLightbox(postId, start = 0) {
+  const post = S.data.피드.find(r => r.id === postId); if (!post) return;
+  const ph = photosOf(post); if (!ph.length) return;
+  const ov = openOverlay(`<div class="lb">
+      <div class="lb-track">${ph.map((p, i) => { const u = PHOTO_URL.get(p.id); const src = u || p.t; const gone = !u && PHOTO_GONE.has(p.id); return `<div class="lb-slide${gone ? ' gone' : ''}"><img data-pid="${esc(p.id)}" class="${u ? 'ok' : ''}" ${src ? `src="${esc(src)}"` : ''} alt="사진 ${i + 1}/${ph.length}">${gone ? goneHTML() : ''}</div>`; }).join('')}</div>
+      <span class="lb-count" data-count>${start + 1} / ${ph.length}</span>
+      <button class="lb-x" data-close aria-label="닫기">${icon('x')}</button>
+      <div class="lb-who">${esc(post.작성자)} · ${esc(postAgo(post.작성시각))}</div>
+    </div>`, { label: '사진 크게 보기', cls: 'full' });
+  const tr = ov.querySelector('.lb-track');
+  requestAnimationFrame(() => { tr.scrollLeft = start * tr.clientWidth; updateCarousel(tr); });
+  ph.forEach(p => ensurePhoto(p.id, p.s));
+}
+
 /* ═══════════════════════════ 설정 · 안내 ═══════════════════════════ */
 function openSettings() {
   const trip = curTrip();
   const themeOpt = t => `<button type="button" class="opt" aria-pressed="${S.theme === t[0]}" data-theme-set="${t[0]}">${t[1]}</button>`;
+  const tripGroup = trip ? `<div class="set-group"><p class="lbl">여행</p>
+      <button class="set-row" data-act="trip"><span class="ico">${icon('sun')}</span><span class="body"><span class="t" style="display:block">${esc(trip.이름)} 여행 정보</span><span class="d" style="display:block">기간 · 인원 · 멤버 · 정산 단위 · 환율</span></span>${icon('chev', 'chev')}</button></div>` : '';
   const body = `
-    ${trip ? `<div class="set-group"><p class="lbl">여행</p>
-      <button class="set-row" data-act="trip"><span class="ico">${icon('sun')}</span><span class="body"><span class="t" style="display:block">${esc(trip.이름)} 여행 정보</span><span class="d" style="display:block">기간 · 인원 · 멤버 · 정산 단위 · 환율</span></span>${icon('chev', 'chev')}</button></div>` : ''}
-    <div class="set-group"><p class="lbl">화면</p>
+    <div class="set-group"><p class="lbl">이 기기 설정</p>
+      <form class="nick-form" data-nick autocomplete="off"><label class="sr" for="nick-in">내 닉네임</label>
+        <input id="nick-in" name="nick" value="${esc(getMe())}" maxlength="20" placeholder="내 닉네임 (예: 민아)" autocomplete="nickname" enterkeyhint="done">
+        <button type="submit" class="btn primary">저장</button></form>
+      <span class="f-hint">피드의 글·댓글·좋아요에 보이는 이름이에요. 이 기기에만 저장돼요. ${NICK_NOTE}</span>
+      <p class="lbl" style="font-size:12.5px;font-weight:750;color:var(--muted);margin:16px 0 6px">화면 테마</p>
       <div class="opts" role="group" aria-label="테마">${[['auto', '자동'], ['light', '라이트'], ['dark', '다크']].map(themeOpt).join('')}</div></div>
+    ${tripGroup}
     <div class="set-group"><p class="lbl">데이터</p>
       <div class="set-row"><span class="ico">${icon('sheet')}</span><span class="body"><span class="t" style="display:block">${MODE === 'demo' ? '데모 모드' : '구글 시트와 연결됨'}</span>
         <span class="d" style="display:block">${MODE === 'demo' ? '예시 데이터로 동작해요. 바꾼 내용은 이 기기에만 저장되고 일행에게 보이지 않아요. index.html 의 API_URL 을 채우면 시트와 연결돼요.' : `마지막 동기화: ${S.lastSync ? ago(S.lastSync) : '아직 없음'}${S.error ? ` · 오류: ${esc(S.error)}` : ''}`}</span></span></div>
@@ -1707,6 +3116,15 @@ function openSettings() {
     </div>
     <p class="muted" style="font-size:12px;margin:18px 0 0">휴대폰 브라우저의 ‘홈 화면에 추가’로 앱처럼 쓸 수 있어요.</p>`;
   const ov = openOverlay(sheetShell('설정', body), { label: '설정' });
+  const nf = ov.querySelector('[data-nick]');
+  nf.addEventListener('submit', e => {
+    e.preventDefault();
+    const v = cleanNick(nf.nick.value);
+    if (!v) { nf.nick.focus(); toast('닉네임을 입력해 주세요.'); return; }
+    nf.nick.value = v; nf.nick.blur();
+    if (v === getMe()) { toast('지금 닉네임과 같아요.'); return; }
+    setNick(v);
+  });
   ov.addEventListener('click', async e => {
     const th = e.target.closest('[data-theme-set]');
     if (th) { S.theme = th.dataset.themeSet; savePrefs(); applyTheme(); $$('[data-theme-set]', ov).forEach(b => b.setAttribute('aria-pressed', String(b === th))); return; }
@@ -1716,7 +3134,7 @@ function openSettings() {
     if (a.dataset.act === 'reset') {
       const ok = await confirmDialog({ title: '데모 데이터를 되돌릴까요?', message: '이 기기에서 바꾼 내용이 모두 지워지고 세부 예시 데이터로 돌아가요.', ok: '되돌리기', danger: true });
       if (!ok) return;
-      setTimeout(() => { closeOverlay(); S.data = normalizeAll(clone(SEED)); persist(); render(); toast('예시 데이터로 되돌렸어요.'); }, 30);
+      setTimeout(() => { closeOverlay(); S.data = normalizeAll(clone(SEED)); UP.clear(); PhotoDB.clear(); persist(); render(); toast('예시 데이터로 되돌렸어요.'); }, 30);
     }
   });
 }
@@ -1726,7 +3144,7 @@ function openSyncInfo() {
   if (MODE === 'demo') msg = '아직 구글 시트와 연결되지 않은 데모 모드예요. 화면은 모두 써볼 수 있지만, 바꾼 내용은 이 기기에만 저장되고 일행에게는 보이지 않아요.';
   else if (st === 'offline') msg = '인터넷에 연결되어 있지 않아요. 마지막으로 받은 내용을 보여드리고 있어요. 연결되면 자동으로 새로 불러와요.';
   else if (st === 'error') msg = `마지막 동기화에 실패했어요: ${S.error}`;
-  else msg = `구글 시트와 연결되어 있어요. ${S.lastSync ? `마지막 동기화: ${ago(S.lastSync)}.` : ''} 다른 사람이 고친 내용은 새로고침하면 보여요.`;
+  else msg = `구글 시트와 연결되어 있어요. ${S.lastSync ? `마지막 동기화: ${ago(S.lastSync)}.` : ''} 앱을 켜 두면 ${typeof S.meta.rev === 'number' ? '15' : '30'}초마다 다른 사람이 고친 내용을 자동으로 확인해요. 바로 보고 싶으면 아래 버튼을 눌러요.`;
   const ov = openOverlay(sheetShell(text, `<p class="confirm-msg">${esc(msg)}</p>`,
     `<button class="btn primary" data-ok>${icon('refresh', 'sm')}지금 새로고침</button>`), { label: '동기화 상태' });
   ov.querySelector('[data-ok]').addEventListener('click', () => { closeOverlay(); refresh(); });
@@ -1768,7 +3186,27 @@ document.addEventListener('click', e => {
     case 'sync-info': openSyncInfo(); break;
     case 'edit': openForm(d.sheet, d.id); break;
     case 'add': openForm(d.sheet, null, d.date ? { 날짜: d.date } : {}); break;
-    case 'fab': { const t = fabTarget(); if (t) openForm(t[0], null); break; }
+    case 'fab': { const t = fabTarget(); if (t) { if (t[0] === '피드') openCompose(); else if (t[0] === '준비') openPrepAdd(); else openForm(t[0], null); } break; }
+    case 'grp-toggle': { const c = closedGroups(); setClosedGroups(c.includes(d.group) ? c.filter(g => g !== d.group) : c.concat(d.group)); render(); break; }
+    case 'grp-menu': openGroupMenu(d.group); break;
+    case 'compose': openCompose(); break;
+    case 'me': askMe(); break;
+    case 'topic-all': setFeedFilter([]); break;
+    case 'topic': { const t = d.topic; const sel = feedFilter(topicList(curTrip())); setFeedFilter(sel.includes(t) ? sel.filter(x => x !== t) : sel.concat(t)); break; }
+    case 'topic-only': setFeedFilter([d.topic]); window.scrollTo({ top: 0, behavior: 'smooth' }); break;
+    case 'topic-manage': openTopicManager(); break;
+    case 'like': toggleLike(d.id, a); break;
+    case 'comments': openComments(d.id); break;
+    case 'lightbox': openLightbox(d.id, +d.i || 0); break;
+    case 'post-menu': openPostMenu(d.id); break;
+    case 'more-text': EXPANDED.add(d.id); render(); break;
+    case 'up-retry': { const u = UP.get(d.id); if (u) runUpload(u); break; }
+    case 'up-cancel': { const u = UP.get(d.id); if (u) cancelUpload(u); break; }
+    case 'car-step': {
+      const tr = a.closest('.car') && a.closest('.car').querySelector('.car-track');
+      if (tr) tr.scrollBy({ left: num(d.dir) * tr.clientWidth, behavior: 'smooth' });
+      break;
+    }
     case 'seg': S.seg = d.seg; savePrefs(); render(); break;
     case 'toggle': {
       const r = S.data.준비.find(x => x.id === d.id); if (!r) break;
@@ -1787,18 +3225,18 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('submit', e => {
   const f = e.target;
-  if (f.dataset.form !== 'quick') return;
+  if (f.dataset.form !== 'quick' && f.dataset.form !== 'grp-add') return;
   e.preventDefault();
   const input = f.querySelector('input');
   const v = input.value.trim();
   if (!v) { input.focus(); return; }
   input.value = '';
-  createRow('준비', { 할일: v, 담당: '', 상태: '미완', 기한: '', 메모: '' }).then(() => {});
-  setTimeout(() => { const qi = $('#quick-input'); if (qi) qi.focus(); }, 0);
+  createRow('준비', { 할일: v, 담당: '', 상태: '미완', 기한: '', 메모: '', 그룹: f.dataset.group || '' });
+  setTimeout(() => { if (input.isConnected) input.focus(); }, 0); // 같은 입력칸이 그대로 남아 있어서 이어서 입력
 });
 function setTab(tab) {
   if (S.tab === tab) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-  S.tab = tab; savePrefs(); render(); window.scrollTo({ top: 0 });
+  S.tab = tab; savePrefs(); NEW_COUNT = 0; showNewPill(); render(); window.scrollTo({ top: 0 });
   if (tab === 'plan') {
     const el = document.getElementById(`day-${TODAY}`);
     if (el) setTimeout(() => el.scrollIntoView({ block: 'start' }), 50);
@@ -1815,12 +3253,23 @@ async function copyText(text) {
 }
 window.addEventListener('scroll', () => { $('#top').classList.toggle('scrolled', window.scrollY > 4); }, { passive: true });
 window.addEventListener('resize', measureTop);
-window.addEventListener('online', () => { renderSync(); refresh({ silent: true }); });
+window.addEventListener('online', () => { renderSync(); autoTick(true); });
 window.addEventListener('offline', renderSync);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && MODE === 'live' && Date.now() - S.lastSync > 30000) refresh({ silent: true });
+  if (MODE !== 'live') return;
+  if (document.visibilityState === 'visible') autoTick(Date.now() - S.lastSync > 60000); // 돌아오면 바로 한 번 (오래됐으면 전체)
+  else { clearTimeout(AUTO.timer); AUTO.timer = 0; }
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && overlays.length) closeOverlay(); });
+window.addEventListener('beforeunload', e => {
+  if ([...UP.values()].some(u => u.status === 'uploading')) { e.preventDefault(); e.returnValue = ''; }
+});
+// 사진 넘길 때 점·숫자 갱신 (스크롤 이벤트는 버블링이 안 돼서 capture 로 받음)
+document.addEventListener('scroll', e => {
+  const t = e.target;
+  if (t && t.classList && (t.classList.contains('car-track') || t.classList.contains('lb-track'))) updateCarousel(t);
+}, { capture: true, passive: true });
 setInterval(renderSync, 30000);
 
 /* ═══════════════════════════ 시작 ═══════════════════════════ */
@@ -1834,12 +3283,12 @@ setInterval(renderSync, 30000);
     const cache = loadLS('cache', null);
     if (cache && cache.data) { S.data = normalizeAll(cache.data); S.meta = cache.meta || {}; S.lastSync = cache.at || 0; }
   }
-  if (!['home', 'plan', 'book', 'money', 'prep'].includes(S.tab)) S.tab = 'home';
+  if (!['home', 'plan', 'book', 'feed', 'money', 'prep'].includes(S.tab)) S.tab = 'home';
   if (!['숙소', '항공', '투어'].includes(S.seg)) S.seg = '숙소';
   if (history.state && history.state.ov) { try { history.replaceState(null, ''); } catch (e) { } }
-  render(); renderSync();
+  render(); renderSync(); measureTop();
   if (S.tab === 'plan') { const el = document.getElementById(`day-${TODAY}`); if (el) el.scrollIntoView({ block: 'start' }); }
-  if (MODE === 'live') refresh({ silent: true });
+  if (MODE === 'live') refresh({ silent: true }).then(() => autoSchedule());
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureTop);
 })();
 </script>
