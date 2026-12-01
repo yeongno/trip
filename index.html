@@ -511,9 +511,6 @@ main{padding:0 16px}
 .tm-row .t small{display:block;font-size:12.5px;font-weight:600;color:var(--muted)}
 .tm-row button{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--ink-2);flex:none}
 .tm-row button.del{color:var(--coral-strong)}
-.me-chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 8px;border-radius:999px;background:var(--surface);box-shadow:var(--shadow);font-weight:700;font-size:14.5px;max-width:70%}
-.me-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.me-chip small{color:var(--muted);font-weight:650;font-size:12.5px}
 .feed-n{margin-left:auto;font-size:13px;font-weight:650;padding-right:4px}
 .composer{display:flex;align-items:center;gap:10px;width:100%;margin-top:12px;padding:10px 10px 10px 12px;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);min-height:64px;text-align:left}
 .composer .ph{flex:1;min-width:0;color:var(--muted);font-size:15px;line-height:1.35}
@@ -1124,6 +1121,28 @@ function ensurePass(force, wrong) {
   if (!force && (!S.meta.passcodeRequired || getPass())) return Promise.resolve(getPass());
   if (!passAsk) passAsk = askPasscode(wrong).then(p => { if (p) saveLS('pass', p); return p; }).finally(() => { passAsk = null; });
   return passAsk;
+}
+
+/** 처음 열 때: 암호 → 바로 닉네임 */
+async function firstRun() {
+  await firstPasscode();
+  if (!getMe() && !overlays.length) { await sleep(340); await askMe('start'); }
+}
+/** 처음 열 때 바로 암호를 물어 확인하고, 맞으면 이 기기에 저장 → 이후로는 다시 묻지 않음 */
+let firstPassDone = false;
+async function firstPasscode() {
+  if (firstPassDone || MODE !== 'live' || !S.meta.passcodeRequired || getPass()) return;
+  firstPassDone = true;
+  for (let wrong = false; ;) {
+    const p = await (passAsk = askPasscode(wrong, true)).finally(() => { passAsk = null; });
+    if (!p) return; // 닫으면 나중에 처음 저장할 때 다시 물어봄
+    let res = null;
+    try { res = await apiPost({ action: 'verify', passcode: p }); } catch (e) { res = null; }
+    if (res && res.code === 'PASSCODE') { wrong = true; continue; }
+    saveLS('pass', p); // 확인됐거나(또는 오프라인이라 확인 못 해도) 저장
+    if (res && res.ok && getMe()) toast('암호를 저장했어요. 이 기기에서는 다시 묻지 않아요.'); // 닉네임 창이 이어지면 토스트가 입력칸을 가려서 생략
+    return;
+  }
 }
 
 /** 암호를 붙여 POST. 암호가 틀리면 다시 물어보고 최대 3번 재시도. 실패하면 code 가 붙은 Error 를 던짐 */
@@ -2020,12 +2039,12 @@ function confirmDialog({ title, message, ok = '확인', danger = false }) {
     ov.querySelector('[data-ok]').addEventListener('click', () => { result = true; closeOverlay(); });
   });
 }
-function askPasscode(wrong) {
+function askPasscode(wrong, first) {
   return new Promise(resolve => {
     let result = null;
-    const ov = openOverlay(sheetShell('공유 암호', `<p class="confirm-msg">${wrong ? '암호가 맞지 않아요. 다시 입력해 주세요.' : '이 여행은 암호가 있어야 고칠 수 있어요. 일행에게 받은 암호를 입력해 주세요. 한 번 입력하면 이 기기에 기억해요.'}</p>
+    const ov = openOverlay(sheetShell('공유 암호', `<p class="confirm-msg">${wrong ? '암호가 맞지 않아요. 다시 입력해 주세요.' : first ? '일행에게 받은 암호를 입력해 주세요. 한 번만 입력하면 이 기기에서는 다시 묻지 않아요.' : '이 여행은 암호가 있어야 고칠 수 있어요. 일행에게 받은 암호를 입력해 주세요. 한 번 입력하면 이 기기에 기억해요.'}</p>
       <label class="field"><span class="f-label">암호</span><input type="password" name="pass" autocomplete="current-password" autofocus enterkeyhint="done"></label>`,
-      `<button class="btn ghost" data-close style="flex:1">취소</button><button class="btn primary" data-ok>${icon('lock', 'sm')}확인</button>`),
+      `<button class="btn ghost" data-close style="flex:1">${first ? '나중에' : '취소'}</button><button class="btn primary" data-ok>${icon('lock', 'sm')}확인</button>`),
       { label: '공유 암호', onClose: () => resolve(result) });
     const input = ov.querySelector('input');
     const ok = () => { if (!input.value.trim()) { input.focus(); return; } result = input.value.trim(); closeOverlay(); };
@@ -2479,12 +2498,27 @@ function loadImg(file) {
     img.src = url; // 요즘 브라우저는 <img> 를 그릴 때 EXIF 회전을 자동으로 반영해요
   });
 }
+const isHeic = f => /image\/hei[cf]/i.test(f.type || '') || /\.hei[cf]$/i.test(f.name || '');
+const HEIC_MSG = 'HEIC(고효율) 사진이라 이 브라우저가 못 열어요. 카메라 설정에서 ‘고효율 사진’을 끄고 찍거나, 갤러리에서 JPG로 바꿔 저장한 뒤 골라 주세요.';
+/** 사진 풀기: <img> 먼저(EXIF 회전 반영), 안 되면 createImageBitmap(큰 사진·일부 형식에 강함) */
+async function decodeImage(file) {
+  try {
+    const { img, url } = await loadImg(file);
+    if (img.naturalWidth && img.naturalHeight) return { src: img, W: img.naturalWidth, H: img.naturalHeight, done: () => URL.revokeObjectURL(url) };
+    URL.revokeObjectURL(url);
+  } catch (e) { /* 아래에서 한 번 더 */ }
+  if (window.createImageBitmap) {
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      if (bmp.width && bmp.height) return { src: bmp, W: bmp.width, H: bmp.height, done: () => bmp.close && bmp.close() };
+    } catch (e) { /* 못 엶 */ }
+  }
+  throw new Error(isHeic(file) ? HEIC_MSG : '이 사진은 열 수 없어요. 다른 사진을 골라 주세요.');
+}
 /** 긴 변 1080px JPEG 로 줄이고, 서버 한도(180,000자)를 넘으면 화질 → 크기 순으로 낮춤 */
 async function compressImage(file) {
-  const { img, url } = await loadImg(file);
+  const { src: img, W, H, done } = await decodeImage(file);
   try {
-    const W = img.naturalWidth, H = img.naturalHeight;
-    if (!W || !H) throw new Error('이 사진은 열 수 없어요.');
     const cv = document.createElement('canvas');
     const ctx = cv.getContext('2d');
     const draw = (w, h) => {
@@ -2509,7 +2543,7 @@ async function compressImage(file) {
     const t = cv.toDataURL('image/jpeg', 0.5);
     cv.width = cv.height = 0;
     return { b64, blob: b64ToBlob(b64), w, h, t, q, side: Math.max(w, h), tries: tries + 1, src: { w: W, h: H, bytes: file.size } };
-  } finally { URL.revokeObjectURL(url); }
+  } finally { done(); }
 }
 
 /* ── 그리기 ── */
@@ -2538,8 +2572,7 @@ function viewFeed(trip) {
   else if (shownUps.length) list = '';
   else if (sel.length) list = `<div class="card" data-key="feed-empty-f">${emptyBox(`${sel.join(', ')} 토픽에 아직 글이 없어요`, '다른 토픽을 고르거나 전체를 볼 수 있어요.', `<button class="btn ghost" style="margin-top:12px;flex:none" data-action="topic-all">전체 보기</button>`)}</div>`;
   else list = `<div class="card" data-key="feed-empty">${emptyBox('아직 올라온 글이 없어요', '사진과 이야기를 남겨 일행과 함께 봐요.')}</div>`;
-  return `<div class="feed-top"><button class="me-chip" data-action="me" aria-label="내 닉네임: ${esc(me || '아직 안 정함')}. 바꾸기">${me ? `${avatar(me, 'sm')}<span>${esc(me)}</span><small>닉네임 바꾸기</small>` : `${icon('user', 'sm')}<span>닉네임 정하기</span>`}</button>
-      ${all.length ? `<span class="feed-n muted">글 ${posts.length === all.length ? all.length : `${posts.length}/${all.length}`}개</span>` : ''}</div>
+  return `<div class="feed-top">${all.length ? `<span class="feed-n muted">글 ${posts.length === all.length ? all.length : `${posts.length}/${all.length}`}개</span>` : ''}</div>
     ${chips}
     <button class="composer" data-action="compose">${me ? avatar(me) : `<span class="pav" style="--c:var(--line-strong)">${icon('user', 'sm')}</span>`}<span class="ph">${esc(trip.이름 || trip.여행)}에서의 순간을 남겨 보세요</span><span class="pic">${icon('image')}</span></button>
     ${shownUps.map(upHTML).join('')}
@@ -2678,21 +2711,29 @@ function updateCarousel(track) {
   const car = track.closest('.car'); if (car) CAR_POS.set(car.dataset.post, i);
 }
 
-/* ── 내 닉네임 (기기별, 시트에 사용자 목록을 만들지 않음) ── */
+/* ── 내 닉네임 (기기에 저장 + 여행 멤버에 이름 추가 → 할 일 담당으로 고를 수 있게) ── */
 const cleanNick = v => String(v || '').replace(/,/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20);
 function setNick(name) {
   const prev = getMe();
   saveLS('me', name);
   if (name !== prev) { render(); toast(`이제 ‘${name}’${josa(name, '으로', '로')} 남겨요.`); }
+  joinMembers(name);
 }
-const NICK_NOTE = '닉네임을 바꿔도 이미 올린 글·댓글의 이름은 그대로예요.';
+/** 닉네임을 지금 여행의 멤버에 추가 (이미 있으면 그대로) */
+function joinMembers(name) {
+  const trip = curTrip();
+  if (!name || !trip || members(trip).includes(name)) return;
+  updateRow('여행', trip.id, { 멤버: members(trip).concat(name).join(', ') });
+}
+const NICK_NOTE = '닉네임을 바꿔도 이미 올린 글·댓글과 정해 둔 담당 이름은 그대로예요.';
 /** 한 줄 입력 시트. 확인하면 글자, 취소하면 null */
-function askText({ title, message = '', label, value = '', placeholder = '', ok = '확인', max = 20, hint = '', autocomplete = 'off', check }) {
+function askText({ title, message = '', label, value = '', placeholder = '', ok = '확인', cancel = '취소', max = 20, hint = '', autocomplete = 'off', check, choices = [] }) {
   return new Promise(resolve => {
     let result = null;
     const ov = openOverlay(sheetShell(title, `${message ? `<p class="confirm-msg">${esc(message)}</p>` : ''}
-      <label class="field"><span class="f-label">${esc(label)}</span><input name="v" value="${esc(value)}" maxlength="${max}" placeholder="${esc(placeholder)}" enterkeyhint="done" autocomplete="${autocomplete}" autofocus>${hint ? `<span class="f-hint">${esc(hint)}</span>` : ''}</label>`,
-      `<button class="btn ghost" data-close style="flex:1">취소</button><button class="btn primary" data-ok>${esc(ok)}</button>`),
+      <label class="field"><span class="f-label">${esc(label)}</span><input name="v" value="${esc(value)}" maxlength="${max}" placeholder="${esc(placeholder)}" enterkeyhint="done" autocomplete="${autocomplete}" autofocus>${hint ? `<span class="f-hint">${esc(hint)}</span>` : ''}</label>
+      ${choices.length ? `<div class="opts" role="group" aria-label="${esc(label)} 고르기" style="margin-top:10px">${choices.map(c => `<button type="button" class="opt" data-pick="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}`,
+      `<button class="btn ghost" data-close style="flex:1">${esc(cancel)}</button><button class="btn primary" data-ok>${esc(ok)}</button>`),
       { label: title, onClose: () => resolve(result) });
     const input = ov.querySelector('input[name=v]');
     const done = () => {
@@ -2703,16 +2744,18 @@ function askText({ title, message = '', label, value = '', placeholder = '', ok 
       result = v; closeOverlay();
     };
     ov.querySelector('[data-ok]').addEventListener('click', done);
+    ov.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (!b) return; input.value = b.dataset.pick; clearInvalid(input.closest('.field')); $$('[data-pick]', ov).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
     input.addEventListener('input', () => clearInvalid(input.closest('.field')));
     input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); done(); } });
   });
 }
-/** 닉네임 묻기. first = 글·댓글·좋아요 전에 처음 묻는 경우 */
+/** 닉네임 묻기. first = 처음 정하는 경우('start' = 앱을 처음 열었을 때) */
 async function askMe(first) {
   const name = await askText({
     title: first ? '닉네임을 정해 주세요' : '내 닉네임',
-    message: first ? '글·댓글·좋아요에 이 이름이 보여요. 이 기기에만 저장되고, 설정에서 언제든 바꿀 수 있어요.' : '',
-    label: '닉네임', value: getMe(), placeholder: '예: 민아', ok: first ? '정하고 계속' : '저장', hint: NICK_NOTE, autocomplete: 'nickname',
+    message: first ? '일행에게 보이는 이름이에요. 여행 멤버에 들어가서 할 일 담당으로도 고를 수 있어요. 설정에서 언제든 바꿀 수 있어요.' : '',
+    label: '닉네임', value: getMe(), placeholder: '예: 민아', ok: first === 'start' ? '시작하기' : first ? '정하고 계속' : '저장', cancel: first === 'start' ? '나중에' : '취소',
+    hint: first ? '' : NICK_NOTE, autocomplete: 'nickname', choices: first ? members(curTrip()) : [],
   });
   if (name) setNick(name);
   return name;
@@ -2740,7 +2783,7 @@ async function openCompose(editId) {
   const newTopics = [];
   const topicHTML = () => `${topics.concat(newTopics).map(t => `<button type="button" class="opt" data-topic="${esc(t)}" aria-pressed="${t === topic}">${esc(t)}</button>`).join('')}
       <button type="button" class="opt" data-topic-new aria-expanded="false">${icon('plus', 'sm')}새 토픽</button>`;
-  const body = `<div class="cmp-who">${avatar(me)}<span>${esc(me)}</span>${post ? '' : '<button type="button" data-me>닉네임 바꾸기</button>'}</div>
+  const body = `<div class="cmp-who">${avatar(me)}<span>${esc(me)}</span></div>
     <label class="field" style="margin-top:8px"><span class="sr">내용</span><textarea name="text" rows="4" maxlength="2000" placeholder="어떤 순간이었나요?">${esc(post ? post.본문 : '')}</textarea></label>
     <div class="field" role="group" aria-label="토픽"><span class="f-label">토픽 <small class="muted" style="font-weight:600">(선택 · 다시 누르면 해제)</small></span>
       <div class="opts" data-topics>${topicHTML()}</div>
@@ -2810,7 +2853,6 @@ async function openCompose(editId) {
     if (e.target.closest('[data-topic-add]')) { addTopic(); return; }
     const rm = e.target.closest('[data-rm]');
     if (rm) { const i = items.findIndex(x => x.key === rm.dataset.rm); if (i >= 0) { const [it] = items.splice(i, 1); if (it.url) URL.revokeObjectURL(it.url); paint(); } return; }
-    if (e.target.closest('[data-me]')) { const n = await askMe(); if (n) { ov.querySelector('.cmp-who').innerHTML = `${avatar(n)}<span>${esc(n)}</span><button type="button" data-me>닉네임 바꾸기</button>`; } }
   });
   okBtn.addEventListener('click', () => {
     const text = ta.value.trim();
@@ -3103,7 +3145,7 @@ function openSettings() {
       <form class="nick-form" data-nick autocomplete="off"><label class="sr" for="nick-in">내 닉네임</label>
         <input id="nick-in" name="nick" value="${esc(getMe())}" maxlength="20" placeholder="내 닉네임 (예: 민아)" autocomplete="nickname" enterkeyhint="done">
         <button type="submit" class="btn primary">저장</button></form>
-      <span class="f-hint">피드의 글·댓글·좋아요에 보이는 이름이에요. 이 기기에만 저장돼요. ${NICK_NOTE}</span>
+      <span class="f-hint">글·댓글·좋아요와 할 일 담당에 쓰는 이름이에요. 이 기기에 저장되고 여행 멤버에도 추가돼요. ${NICK_NOTE}</span>
       <p class="lbl" style="font-size:12.5px;font-weight:750;color:var(--muted);margin:16px 0 6px">화면 테마</p>
       <div class="opts" role="group" aria-label="테마">${[['auto', '자동'], ['light', '라이트'], ['dark', '다크']].map(themeOpt).join('')}</div></div>
     ${tripGroup}
@@ -3115,8 +3157,12 @@ function openSettings() {
       ${MODE === 'demo' ? `<button class="set-row" data-act="reset"><span class="ico">${icon('refresh')}</span><span class="body"><span class="t" style="display:block">데모 데이터 처음으로</span><span class="d" style="display:block">이 기기에서 바꾼 내용을 지우고 예시 데이터로 되돌려요</span></span></button>` : ''}
     </div>
     <p class="muted" style="font-size:12px;margin:18px 0 0">휴대폰 브라우저의 ‘홈 화면에 추가’로 앱처럼 쓸 수 있어요.</p>`;
-  const ov = openOverlay(sheetShell('설정', body), { label: '설정' });
-  const nf = ov.querySelector('[data-nick]');
+  let nf = null;
+  // 저장 버튼을 안 눌러도: 입력칸을 벗어나거나 설정을 닫으면 적어 둔 닉네임을 저장
+  const keepTyped = () => { if (!nf) return; const v = cleanNick(nf.nick.value); if (v && v !== getMe()) setNick(v); };
+  const ov = openOverlay(sheetShell('설정', body), { label: '설정', onClose: keepTyped });
+  nf = ov.querySelector('[data-nick]');
+  nf.nick.addEventListener('change', keepTyped);
   nf.addEventListener('submit', e => {
     e.preventDefault();
     const v = cleanNick(nf.nick.value);
@@ -3190,7 +3236,6 @@ document.addEventListener('click', e => {
     case 'grp-toggle': { const c = closedGroups(); setClosedGroups(c.includes(d.group) ? c.filter(g => g !== d.group) : c.concat(d.group)); render(); break; }
     case 'grp-menu': openGroupMenu(d.group); break;
     case 'compose': openCompose(); break;
-    case 'me': askMe(); break;
     case 'topic-all': setFeedFilter([]); break;
     case 'topic': { const t = d.topic; const sel = feedFilter(topicList(curTrip())); setFeedFilter(sel.includes(t) ? sel.filter(x => x !== t) : sel.concat(t)); break; }
     case 'topic-only': setFeedFilter([d.topic]); window.scrollTo({ top: 0, behavior: 'smooth' }); break;
@@ -3288,7 +3333,7 @@ setInterval(renderSync, 30000);
   if (history.state && history.state.ov) { try { history.replaceState(null, ''); } catch (e) { } }
   render(); renderSync(); measureTop();
   if (S.tab === 'plan') { const el = document.getElementById(`day-${TODAY}`); if (el) el.scrollIntoView({ block: 'start' }); }
-  if (MODE === 'live') refresh({ silent: true }).then(() => autoSchedule());
+  if (MODE === 'live') refresh({ silent: true }).then(() => { autoSchedule(); firstRun(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureTop);
 })();
 </script>
