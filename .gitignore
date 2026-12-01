@@ -1,0 +1,6 @@
+# GitHub Pages 에는 앱 파일만 올려요. (Apps Script 코드·문서는 이 PC에만)
+/*
+!/.gitignore
+!/index.html
+!/manifest.webmanifest
+!/icons/
