@@ -1,7 +1,7 @@
 {
-  "name": "우리 여행",
-  "short_name": "우리 여행",
-  "description": "일행이 함께 보고 고치는 여행 플래너",
+  "name": "우리 모임",
+  "short_name": "우리 모임",
+  "description": "여행도, 정기 모임도 한곳에 — 일행이 함께 보고 고치는 모임 앱",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

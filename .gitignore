@@ -1,6 +1,20 @@
-# GitHub Pages 에는 앱 파일만 올려요. (Apps Script 코드·문서는 이 PC에만)
 /*
 !/.gitignore
 !/index.html
+!/ai.js
+!/sw.js
 !/manifest.webmanifest
 !/icons/
+!/CLAUDE.md
+!/배포가이드.md
+!/로드맵.md
+!/firebase.json
+!/.firebaserc
+!/firestore.rules
+!/firestore.indexes.json
+!/tests/
+/tests/node_modules/
+/tests/shots/
+!/.claude/
+/.claude/*
+!/.claude/agents/

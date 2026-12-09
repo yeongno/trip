@@ -1,0 +1,1328 @@
+// 스모크 테스트 — 에뮬레이터(auth · firestore · hosting)에 헤드리스 Chrome 으로 붙어서 두 계정의 흐름을 본다.
+// 실행: firebase emulators:exec --only auth,firestore,hosting --project demo-uritrip "node tests/smoke.mjs"
+// 필요: Node 22+, Chrome(다른 위치면 CHROME_PATH), 인터넷(Firebase SDK 를 CDN 에서 받음), Java 21+(에뮬레이터)
+// index.html 에는 실제 프로젝트 설정이 들어 있음 → 페이지는 늘 ?emu(에뮬레이터)나 ?demo(둘러보기)로 열고,
+// ‘설정 없음 → 데모 모드’는 설정을 비운 index.html 을 넣어 주는 페이지(open(..., { noConfig: true }))로 확인한다.
+// 진짜 Firebase · Google 서버로 가는 요청은 막고, 하나라도 있으면 실패 (tests/guard.mjs)
+import puppeteer from 'puppeteer-core';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
+import { BLOCK_REAL_HOSTS, guardBrowser, guardPage, guardSummary, realHits } from './guard.mjs';
+import { groupModules } from './smoke.groups.mjs';
+import { friendsFlow } from './smoke.friends.mjs';
+import { polishFlow } from './smoke.polish.mjs';
+import { teamsFlow } from './smoke.teams.mjs';
+
+const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/';
+const SHOTS = join(dirname(fileURLToPath(import.meta.url)), 'shots');
+const CHROME = [
+  process.env.CHROME_PATH,
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+].find(p => p && existsSync(p));
+if (!CHROME) { console.error('Chrome 을 찾지 못했어요. CHROME_PATH 로 위치를 알려 주세요.'); process.exit(2); }
+mkdirSync(SHOTS, { recursive: true });
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let step = 0;
+const ok = msg => console.log(`ok ${++step} - ${msg}`);
+function check(cond, msg, detail) { if (!cond) throw new Error(`확인 실패: ${msg}${detail !== undefined ? `\n  ${JSON.stringify(detail).slice(0, 900)}` : ''}`); ok(msg); }
+
+/* 콘솔 오류 모으기. 일부러 거절당해 보는 구간(expectDenied)에서 SDK 가 찍는 권한 오류만 예외 */
+const problems = [];
+const pages = [];
+let expectDenied = 0;
+function watch(page, name) {
+  page.on('pageerror', e => problems.push(`[${name}] pageerror: ${e.message}`));
+  page.on('console', m => {
+    if (m.type() !== 'error') return;
+    const t = m.text();
+    if (expectDenied && /permission|PERMISSION_DENIED|403/i.test(t)) return;
+    if (page.offline && /net::ERR_|Failed to load resource|Could not reach Cloud Firestore backend/.test(t)) return; // 일부러 끊은 동안의 연결 실패
+    problems.push(`[${name}] console.error: ${t}`);
+  });
+  page.requests = [];
+  page.on('request', r => page.requests.push(r.url()));
+  guardPage(page, name);
+}
+/* 설정을 비운 index.html (데모 모드 확인용): 이 페이지에서만 문서 요청을 가로채 FIREBASE_CONFIG 를 빈 값으로 바꿔 줌 */
+const CONFIG_RE = /const FIREBASE_CONFIG = \{[^}]*\};/;
+const NO_CONFIG = "const FIREBASE_CONFIG = { apiKey: '', authDomain: '', projectId: '', appId: '' };";
+async function serveNoConfig(page, name) {
+  await page.setRequestInterception(true);
+  page.on('request', async r => {
+    const u = new URL(r.url());
+    if (r.resourceType() !== 'document' || !['/', '/index.html'].includes(u.pathname)) { r.continue(); return; }
+    try {
+      const html = await (await fetch(new URL(u.pathname, BASE))).text();
+      if (!CONFIG_RE.test(html)) problems.push(`[${name}] index.html 에서 FIREBASE_CONFIG 줄을 찾지 못함`);
+      await r.respond({ status: 200, contentType: 'text/html; charset=utf-8', headers: { 'cache-control': 'no-store' }, body: html.replace(CONFIG_RE, NO_CONFIG) });
+    } catch (e) { problems.push(`[${name}] 설정 비운 페이지 만들기 실패: ${e.message}`); r.abort(); }
+  });
+}
+async function open(ctx, url, name, ua = '', { noConfig = false } = {}) {
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(25000);
+  if (ua) {
+    await page.setUserAgent(ua);
+    // 폰 브라우저 UA 면 Firebase Auth 가 시작하자마자 Google 로그인 창용 스크립트(apis.google.com/js/api.js)를 미리 받으려 함 (에뮬레이터여도).
+    // 테스트에서는 바깥으로 나가지 않게 ‘못 받음’으로 바로 끝내 줌 → SDK 는 조용히 넘어감 (로그인 버튼 흐름은 stubLogin 이 따로 확인)
+    await page.evaluateOnNewDocument(() => { window.gapi = { load: (m, o) => setTimeout(() => o && o.ontimeout && o.ontimeout(), 0) }; });
+  }
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  watch(page, name);
+  if (noConfig) await serveNoConfig(page, name);
+  pages.push([name, page]);
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  return page;
+}
+/** ?emu 로 연 페이지는 index.html 의 실제 설정이 아니라 에뮬레이터 프로젝트(demo-uritrip)에 붙어 있어야 함 */
+const onEmulator = page => page.waitForFunction(() => FB.auth && FB.db).then(() => page.evaluate(() => EMU && FB.auth.app.options.projectId === 'demo-uritrip' && FB.db.app.options.projectId === 'demo-uritrip' && FB.auth.app.options.apiKey === 'demo'));
+/** 시작 화면을 확인하는 폰 크기 (작은 안드로이드 · 보통 아이폰 · 큰 아이폰) */
+const SIZES = [[360, 640], [390, 844], [430, 932]];
+const phone = (page, w = 390, h = 844) => page.setViewport({ width: w, height: h, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+/** 시작 화면 캡처: 세 크기 × 라이트/다크. 미리보기는 slide 번째 장에 멈춰 둠 */
+async function shots3(page, name, slide = 0) {
+  await page.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove()));
+  for (const [w, h] of SIZES) {
+    await phone(page, w, h);
+    for (const scheme of ['light', 'dark']) {
+      await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: scheme }]);
+      await sleep(300);
+      await page.evaluate(k => { const t = document.querySelector('#pv-track'); if (t) { t.scrollLeft = k * t.clientWidth; pvMark(t); } }, slide);
+      await sleep(150);
+      await page.screenshot({ path: join(SHOTS, `${name}-${w}x${h}-${scheme}.png`) });
+    }
+  }
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+  await phone(page);
+  await sleep(150);
+}
+/** 시작 화면이 세로 스크롤 없이 한 화면에 들어가고, 주 버튼이 화면 안에 있는지 */
+async function fits(page, where) {
+  const bad = [];
+  for (const [w, h] of SIZES) {
+    await phone(page, w, h);
+    await sleep(150);
+    const r = await page.evaluate(() => {
+      const g = document.querySelector('#gate');
+      const main = g.querySelector('[data-action="login"], [data-action="copy-entry"], form[data-welcome] [type="submit"]');
+      return { over: g.scrollHeight - g.clientHeight, doc: document.documentElement.scrollHeight - innerHeight, bottom: Math.round(main.getBoundingClientRect().bottom), vh: innerHeight };
+    });
+    if (r.over > 1 || r.doc > 1 || r.bottom > r.vh) bad.push(`${w}×${h} ${JSON.stringify(r)}`);
+  }
+  await phone(page);
+  await sleep(150);
+  check(!bad.length, `${where}: 360×640 · 390×844 · 430×932 에서 세로 스크롤 없이 한 화면, 주 버튼이 화면 안${bad.length ? ` (${bad.join(', ')})` : ''}`);
+}
+/** 테스트용 Google 창: 실제 팝업 대신 정해 둔 결과를 냄 (실패 코드 또는 에뮬레이터 계정으로 로그인). 넘겨받은 설정(login_hint 등)을 기록 */
+async function stubLogin(page, how) {
+  await page.evaluate(how => {
+    window.realAuth = window.realAuth || FB.A;
+    const real = window.realAuth;
+    window.loginCalls = [];
+    const fail = code => Object.assign(new Error(code), { code });
+    const params = p => (p && typeof p.getCustomParameters === 'function' ? { ...p.getCustomParameters() } : {});
+    FB.A = {
+      ...real,
+      signInWithPopup: async (auth, p) => {
+        loginCalls.push({ kind: 'popup', params: params(p) });
+        await new Promise(r => setTimeout(r, how.delay ?? 400));
+        if (how.fail) throw fail(how.fail);
+        return real.signInWithCredential(auth, real.GoogleAuthProvider.credential(JSON.stringify({ sub: how.as, email: `${how.as}@example.com`, email_verified: true, name: how.name })));
+      },
+      signInWithRedirect: async (auth, p) => { loginCalls.push({ kind: 'redirect', params: params(p) }); throw fail(how.redirectFail || 'auth/network-request-failed'); },
+    };
+  }, how);
+}
+const gateText = page => text(page, '#gate');
+/** 설정 → 로그아웃 → 새로 열린 로그인 화면까지 */
+async function logoutVia(page) {
+  await tap(page, '[data-action="settings"]');
+  await tap(page, '.ov.open [data-act="logout"]');
+  await sheetReady(page, '.ov.open .confirm-msg');
+  await page.evaluate(() => { window.beforeLogout = true; });
+  await tap(page, '.ov.open [data-ok]');
+  await page.waitForFunction(() => !window.beforeLogout && document.querySelector('#gate:not([hidden]) [data-action="login"]'));
+}
+const fbRequests = page => page.requests.filter(u => /firebasejs|:9099|:8080/.test(u));
+/** 화면 전환 애니메이션 중에도 확실히 눌리게 DOM click 으로 누름 */
+async function tap(page, sel) {
+  await page.waitForSelector(sel);
+  await page.$eval(sel, el => el.click());
+}
+/** 바닥 창이 열리고, 창이 닫기 버튼으로 포커스를 옮기는 것(60ms 뒤)까지 끝나기를 기다림 */
+async function sheetReady(page, sel) { await page.waitForSelector(sel); await sleep(200); }
+const text = (page, sel) => page.$eval(sel, el => el.textContent.replace(/\s+/g, ' ').trim());
+/** 맨 위(마지막으로 열린) 바닥 창의 글자 */
+const topText = page => page.evaluate(() => { const o = [...document.querySelectorAll('.ov.open')].pop(); return o ? o.querySelector('.sheet').textContent.replace(/\s+/g, ' ').trim() : ''; });
+const signedIn = page => page.waitForFunction(() => !document.querySelector('#app').hidden && FB.user && FB.tripsLoaded);
+const synced = page => page.waitForFunction(() => document.querySelector('#sync').dataset.state === 'ok');
+const hasToast = (page, part) => page.waitForFunction(p => document.querySelector('#toasts').textContent.includes(p), {}, part);
+const viewHas = (page, part) => page.waitForFunction(p => document.querySelector('#view').textContent.includes(p), {}, part);
+/** 탭 이동: 탭바에 없으면(기능이 많아 ‘더보기’에 들어간 탭) 더보기 창에서 */
+async function goTab(page, tab) {
+  if (await page.$(`#tabbar [data-tab="${tab}"]`)) { await tap(page, `#tabbar [data-tab="${tab}"]`); return; }
+  await tap(page, '#tabbar [data-tab="more"]');
+  await sheetReady(page, `.ov.open [data-k="${tab}"]`);
+  await tap(page, `.ov.open [data-k="${tab}"]`);
+  await page.waitForFunction(t => S.tab === t && !overlays.length, {}, tab);
+  await sleep(150);
+}
+const closeSheets = async page => { await page.evaluate(() => { while (overlays.length) closeOverlay(); }); await sleep(380); };
+/* ── 내 모임 (첫 화면) ── */
+const onHub = page => page.waitForFunction(() => S.hub && !document.querySelector('#app').hidden && !!document.querySelector('#view .hub-top'));
+async function toHub(page) {
+  if (await page.evaluate(() => S.hub)) return;
+  await closeSheets(page);
+  await tap(page, '#back');
+  await onHub(page);
+}
+async function openCard(page, key) {
+  await toHub(page);
+  await tap(page, `#view [data-action="open-group"][data-trip="${key}"]`);
+  await page.waitForFunction(k => !S.hub && S.trip === k && !!document.querySelector('#view .hero'), {}, key);
+}
+const hubOrder = page => page.evaluate(() => ({
+  list: [...document.querySelectorAll('#view .gcard:not(.arch) .gc-t b')].map(b => b.textContent),
+  arch: [...document.querySelectorAll('#view .gcard.arch .gc-t b')].map(b => b.textContent),
+}));
+/** 시작 화면 말고도: 한 크기에서 라이트/다크 */
+async function shotsAt(page, name, w, h) {
+  await phone(page, w, h);
+  await sleep(200);
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }]);
+    await sleep(350);
+    await page.screenshot({ path: join(SHOTS, `${name}-${w}x${h}-${scheme}.png`) });
+  }
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+  await phone(page);
+  await sleep(150);
+}
+/* ── 에뮬레이터를 규칙 없이 직접 보기 (owner 토큰) ── */
+const REST = 'http://127.0.0.1:8080/v1/projects/demo-uritrip/databases/(default)/documents';
+const restGet = async path => { const r = await fetch(`${REST}/${path}`, { headers: { Authorization: 'Bearer owner' } }); return { status: r.status, doc: r.status === 200 ? await r.json() : null }; };
+const restList = async path => { const r = await fetch(`${REST}/${path}?pageSize=300`, { headers: { Authorization: 'Bearer owner' } }); return ((await r.json()).documents || []); };
+const fval = v => (v == null ? undefined : 'stringValue' in v ? v.stringValue : 'integerValue' in v ? Number(v.integerValue) : 'arrayValue' in v ? (v.arrayValue.values || []).map(fval) : 'mapValue' in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, fval(x)])) : Object.values(v)[0]);
+const fields = d => Object.fromEntries(Object.entries((d && d.fields) || {}).map(([k, v]) => [k, fval(v)]));
+async function authUser(uid) {
+  const r = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-uritrip/accounts:lookup', { method: 'POST', headers: { Authorization: 'Bearer owner', 'content-type': 'application/json' }, body: JSON.stringify({ localId: [uid] }) });
+  const j = await r.json().catch(() => ({}));
+  return (j.users || [])[0] || null;
+}
+const ymdOff = days => { const d = new Date(Date.now() + days * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** 테스트 준비용 모임 만들기 (앱의 저장 경로 그대로) */
+const mkGroup = (page, g) => page.evaluate(g => {
+  const id = uid('여행');
+  createRow('여행', { 인원: '', 멤버: '', 정산단위: '', 환율: '', 메모: '', 토픽: '', 종료일: g.시작일 || '', ...g, modules: g.modules || KINDS[g.kind].modules.slice(), ...ownerFields(), id, 여행: id });
+  return id;
+}, g);
+async function shots(page, name) {
+  await page.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove())); // 알림이 화면을 가리지 않게
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }]);
+    await sleep(450);
+    await page.screenshot({ path: join(SHOTS, `${name}-${scheme}.png`) });
+  }
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+  await sleep(150);
+}
+/** 가로 스크롤이 생기지 않는지 */
+async function noSideScroll(page, where, targets = true) {
+  const bad = [];
+  for (const width of [360, 430, 390]) { // 마지막은 원래 크기
+    await page.setViewport({ width, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await sleep(120);
+    const over = await page.evaluate(() => {
+      const boxes = [document.documentElement, ...document.querySelectorAll('.ov.open .sheet, .gate-panel')];
+      return Math.max(document.documentElement.scrollWidth - window.innerWidth, ...boxes.map(b => b.scrollWidth - b.clientWidth));
+    });
+    if (over > 0) bad.push(`${width}px에서 ${over}px 넘침`);
+  }
+  check(!bad.length, `${where}: 360 · 390 · 430px 너비에서 가로 스크롤 없음${bad.length ? ` (${bad.join(', ')})` : ''}`);
+  if (!targets) return; // 원래 있던 화면(홈)은 작은 칩에 ::after 로 누르는 영역을 넓혀 둬서 크기만으로는 못 잼
+  // 새로 만든 화면: 누르는 곳은 44px 이상, 입력칸 글자는 16px 이상 (iOS 확대 방지)
+  const small = await page.evaluate(() => {
+    const root = document.querySelector('.ov.open:last-of-type .sheet') || document.querySelector('#gate:not([hidden]) .gate-panel') || document.querySelector('#view');
+    const out = [];
+    for (const el of root.querySelectorAll('button, a[href], input:not([type=hidden]), textarea, select')) {
+      // 체크박스는 감싼 label 전체가 누르는 곳
+      const r = (/^(checkbox|radio)$/.test(el.type) && el.closest('label') ? el.closest('label') : el).getBoundingClientRect();
+      if (!r.width || !r.height || el.closest('[hidden]')) continue;
+      const label = `${el.tagName.toLowerCase()}${el.className ? `.${String(el.className).trim().split(/\s+/).join('.')}` : ''}`;
+      if (Math.min(r.width, r.height) < 43.5) out.push(`${label} ${Math.round(r.width)}×${Math.round(r.height)}`);
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && parseFloat(getComputedStyle(el).fontSize) < 16) out.push(`${label} 글자 ${getComputedStyle(el).fontSize}`);
+    }
+    return out;
+  });
+  check(!small.length, `${where}: 누르는 곳 44px 이상 · 입력칸 글자 16px 이상${small.length ? ` (${small.join(', ')})` : ''}`);
+}
+/** 세부 예시의 정산: 홈 카드와 정산 탭 */
+async function checkSettlement(page, who) {
+  await goTab(page, 'home');
+  await page.waitForSelector('#view .stat.lagoon');
+  const home = await text(page, '#view .stat.lagoon');
+  check(home.includes('700,517') && home.includes('세윤 측 → 민아 측'), `${who}: 홈 정산 카드 = 세윤 측 → 민아 측 700,517원`);
+  await goTab(page, 'money');
+  await page.waitForSelector('#view .settle .flow');
+  const flow = await page.$$eval('#view .settle .flow .who', els => els.map(e => e.textContent.trim()));
+  const big = await text(page, '#view .settle .big .num');
+  check(flow.join('→') === '세윤 측→민아 측' && big === '700,517원', `${who}: 정산 탭 = 세윤 측 → 민아 측 700,517원`);
+  await goTab(page, 'home');
+}
+function png(w, h) {
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    const o = y * (w * 3 + 1);
+    for (let x = 0; x < w; x++) { raw[o + 1 + x * 3] = (x * 255 / w) | 0; raw[o + 2 + x * 3] = (y * 255 / h) | 0; raw[o + 3 + x * 3] = 170; }
+  }
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(td) >>> 0);
+    return Buffer.concat([len, td, crc]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+const browser = await puppeteer.launch({
+  executablePath: CHROME, headless: true,
+  args: ['--no-first-run', `--host-resolver-rules=${BLOCK_REAL_HOSTS}, MAP uritrip.test 127.0.0.1`],
+});
+guardBrowser(browser);
+let failed = null;
+try {
+  const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
+  // SMOKE_ONLY=groups | friends | polish | teams: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
+  const ONLY = process.env.SMOKE_ONLY || '';
+  if (!ONLY) {
+
+  /* ── 로그인 화면 ── */
+  const L = await open(ctxL, `${BASE}?emu`, 'login');
+  await L.waitForSelector('#gate:not([hidden]) [data-action="login"]');
+  check(await L.$eval('#app', el => el.hidden), '로그인 전에는 앱 화면이 가려지고 Google 로그인 버튼이 보임');
+  check(await L.evaluate(() => !!FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.projectId !== 'demo-uritrip') && await onEmulator(L),
+    '?emu 가 index.html 의 실제 설정보다 먼저: 앱은 에뮬레이터 프로젝트(demo-uritrip)에 붙음');
+
+  // 앱 미리보기: 4초마다 넘어가고, 멈춤 버튼 · 동작 줄이기 설정에서는 멈춤, 손가락으로 넘김
+  const i0 = await L.evaluate(() => PV.i);
+  await L.waitForFunction(i => PV.i === (i + 1) % PV_SLIDES.length, { timeout: 8000 }, i0);
+  ok('미리보기: 가만히 두면 4초쯤마다 다음 장으로 넘어감');
+  await tap(L, '#gate .pv-play');
+  check(await L.evaluate(() => PV.paused && !PV.timer && document.querySelector('#gate .pv-play').getAttribute('aria-label') === '미리보기 자동으로 넘기기'), '미리보기: 멈춤 버튼을 누르면 자동 넘김이 멈춤');
+  await tap(L, '#gate .pv-play');
+  check(await L.evaluate(() => !PV.paused && !!PV.timer), '미리보기: 다시 누르면 자동 넘김이 이어짐');
+  await L.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await L.waitForFunction(() => !PV.timer && !document.querySelector('#gate .pv-play'));
+  const i1 = await L.evaluate(() => PV.i);
+  await sleep(4600);
+  check(await L.evaluate(i => PV.i === i && !PV.timer, i1), '미리보기: ‘동작 줄이기’ 설정이면 저절로 넘어가지 않음');
+  await L.evaluate(() => { const t = document.querySelector('#pv-track'); t.scrollLeft = 0; pvMark(t); });
+  await sleep(200);
+  const box = await L.$eval('#pv-track', el => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; });
+  await L.touchscreen.touchStart(box.x + 100, box.y);
+  for (let k = 1; k <= 8; k++) { await L.touchscreen.touchMove(box.x + 100 - k * 30, box.y); await sleep(16); }
+  await L.touchscreen.touchEnd();
+  await L.waitForFunction(() => PV.i === 1 && document.querySelectorAll('#gate .pv-dot')[1].getAttribute('aria-current') === 'true');
+  ok('미리보기: 손가락으로 밀면 다음 장으로 넘어가고 점 표시가 따라감');
+  await L.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+  const pv = await L.evaluate(() => ({
+    caps: [...document.querySelectorAll('#gate .pv-cap b')].map(b => b.textContent),
+    art: [...document.querySelectorAll('#gate .pv-art')].every(a => a.getAttribute('aria-hidden') === 'true' && a.inert),
+    noTab: [...document.querySelectorAll('#gate .pv-art')].every(a => !a.querySelector('button, a, input, [tabindex]')),
+    dots: [...document.querySelectorAll('#gate .pv-dot')].map(d => d.getAttribute('aria-label')),
+    arts: [...document.querySelectorAll('#gate .pv-art')].map(a => a.textContent.replace(/\s+/g, ' ')),
+    brand: document.querySelector('#gate .gate-brand h1').textContent, logo: document.querySelectorAll('#gate .gate-brand svg circle').length, tag: document.querySelector('#gate .gate-top p').textContent,
+  }));
+  check(pv.caps.join('|') === '여행도, 정기 모임도 한곳에|공지와 참석을 한눈에|날짜는 투표로 정해요|정산·더치페이는 자동으로|AI 도우미가 정리를 도와요' && pv.art && pv.noTab && pv.dots.length === 5 && pv.dots[3].includes('정산·더치페이는 자동으로'),
+    '미리보기 5장(여행 2 · 간단 모임 2 · AI 1): 그림은 읽기 전용(aria-hidden · inert · 누를 것 없음), 장마다 글자 캡션, 점 버튼에 이름');
+  check(pv.brand === '우리 모임' && pv.logo === 3 && pv.tag === '여행도, 정기 모임도 한곳에서 함께 정리해요', '로그인 화면: 앱 이름 ‘우리 모임’ · 새 로고(세 사람) · 한 줄 소개', { brand: pv.brand, logo: pv.logo, tag: pv.tag });
+  check(pv.arts[0].includes('D-') && pv.arts[0].includes('세부'), '미리보기 1장 = 세부 여행 D-day 와 일정');
+  check(pv.arts[1].includes('3월 모임 안내') && pv.arts[1].includes('읽음 2/3') && pv.arts[1].includes('저녁 모임') && pv.arts[1].includes('참석 2') && pv.arts[1].includes('미정 1'), '미리보기 2장 = 간단 모임 예시의 고정 공지 + 다음 일정 참석', pv.arts[1]);
+  check(pv.arts[2].includes('4월 모임 언제 할까요?') && pv.arts[2].includes('가장 많이 되는 날') && pv.arts[2].includes('4/17'), '미리보기 3장 = 간단 모임 예시의 날짜 투표 (가장 많이 되는 날 4/17)', pv.arts[2]);
+  check(pv.arts[3].includes('세윤 측') && pv.arts[3].includes('민아 측') && pv.arts[3].includes('700,517'), '미리보기의 정산 장 = 세부 예시 그대로 세윤 측 → 민아 측 700,517원');
+  const lt = await text(L, '#gate .gate-panel');
+  check(lt.includes('처음이면 자동으로 가입돼요 · 비밀번호는 필요 없어요') && lt.includes('Google 계정의 이름·이메일·프로필 사진만 받아요') && lt.includes('로그인 없이 둘러보기'),
+    '로그인 화면: 가입 안내 · 받는 정보 안내 · 로그인 없이 둘러보기');
+  await noSideScroll(L, '로그인 화면');
+  await fits(L, '로그인 화면');
+  await shots3(L, 'gate-login', 0);
+  // 미리보기 장마다 (390×844 · 360×640, 라이트/다크) — 눈으로 확인용
+  for (let k = 0; k < 5; k++) {
+    for (const [w, h] of [[390, 844], [360, 640]]) {
+      await phone(L, w, h);
+      for (const scheme of ['light', 'dark']) {
+        await L.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: scheme }]);
+        await sleep(250);
+        await L.evaluate(k => { const t = document.querySelector('#pv-track'); t.scrollLeft = k * t.clientWidth; pvMark(t); }, k);
+        await sleep(200);
+        await L.screenshot({ path: join(SHOTS, `gate-slide${k + 1}-${w}x${h}-${scheme}.png`) });
+      }
+    }
+  }
+  await L.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }, { name: 'prefers-color-scheme', value: 'light' }]);
+  await phone(L);
+  await L.evaluate(() => { const t = document.querySelector('#pv-track'); t.scrollLeft = 0; pvMark(t); });
+  await sleep(150);
+
+  // 개인정보·데이터 안내: 로그인 화면의 안내 줄에서 열리고, ‘뒤로’로 닫힘
+  check(await L.$eval('#gate button.gate-note[data-action="privacy"]', el => el.getBoundingClientRect().height >= 44 && el.textContent.includes('안내')), '로그인 화면: 받는 정보 줄을 누르면 개인정보·데이터 안내 (44px 이상)');
+  await tap(L, '#gate [data-action="privacy"]');
+  await sheetReady(L, '.ov.open .doc');
+  const pv1 = await text(L, '.ov.open .sheet');
+  check(['무엇을 어디에 저장하나요', 'Google Cloud Firestore(서울 리전)', '누가 볼 수 있나요', '그 모임의 멤버만', 'AI 키는 기본으로 이 기기에만', '내가 고른 AI 회사', '내 데이터 내보내기', '회원 탈퇴', '방문 분석·광고·추적 도구를 쓰지 않아요'].every(s => pv1.includes(s)),
+    '개인정보·데이터 안내: 저장 위치(서울) · 누가 보는지 · AI 키와 전송 내용 · 내보내기·탈퇴 방법 · 분석·광고 없음');
+  await noSideScroll(L, '개인정보 안내');
+  await shots(L, 'privacy');
+  await shotsAt(L, 'privacy', 360, 640);
+  await L.goBack();
+  await L.waitForFunction(() => !overlays.length && !document.querySelector('.ov.open') && !!document.querySelector('#gate:not([hidden]) [data-action="login"]'));
+  ok('개인정보 안내는 ‘뒤로’로 닫히고 로그인 화면은 그대로');
+
+  // 로그인 버튼: 누르는 동안 · 창을 닫음 · 주소가 허용 안 됨 · 팝업 막힘 → 화면 넘기기도 실패 · 오프라인
+  await stubLogin(L, { fail: 'auth/popup-closed-by-user', delay: 900 });
+  await tap(L, '#gate [data-action="login"]');
+  check(await L.evaluate(() => { const b = document.querySelector('#gate [data-action="login"]'); return b.disabled && b.getAttribute('aria-busy') === 'true' && !!b.querySelector('.spin') && b.textContent.includes('Google 창을 여는 중…') && document.querySelector('#gate [data-action="explore"]').disabled; }),
+    '로그인 버튼: 누르면 빙글이와 ‘Google 창을 여는 중…’, 끝날 때까지 다시 못 누름');
+  await L.waitForSelector('#gate .gate-err.info');
+  check(await L.evaluate(() => { const e = document.querySelector('#gate .gate-err'); const b = document.querySelector('#gate [data-action="login"]'); return e.getAttribute('role') === 'alert' && e.textContent.includes('로그인 창이 닫혔어요') && !!e.querySelector('[data-action="login-retry"]') && !b.disabled && b.textContent.includes('Google로 계속하기'); }),
+    '창을 닫으면: 버튼 아래에 ‘로그인 창이 닫혔어요’ + 다시 시도, 버튼은 원래대로');
+  await stubLogin(L, { fail: 'auth/unauthorized-domain', delay: 30 });
+  await tap(L, '#gate [data-action="login-retry"]');
+  await L.waitForFunction(() => { const e = document.querySelector('#gate .gate-err:not(.info)'); return e && e.textContent.includes('이 주소에서는 아직 로그인할 수 없어요') && e.textContent.includes('127.0.0.1'); });
+  ok('다시 시도 → 허용되지 않은 주소: ‘이 주소에서는 아직 로그인할 수 없어요’와 주소를 알려 줌');
+  await stubLogin(L, { fail: 'auth/popup-blocked', redirectFail: 'auth/internal-error', delay: 30 });
+  await tap(L, '#gate [data-action="login-retry"]');
+  await L.waitForFunction(() => loginCalls.some(c => c.kind === 'redirect') && !document.querySelector('#gate [data-action="login"]').disabled && document.querySelector('#gate .gate-err'));
+  check(await L.evaluate(() => document.querySelector('#gate .gate-err').textContent.includes('로그인하지 못했어요') && !sessionStorage.getItem('uritrip:v1:redirect')),
+    '팝업이 막히면 화면을 넘기는 방식으로 다시 하고, 그것도 실패하면 이유 · 다시 시도를 보여 주고 버튼을 되살림');
+  L.offline = true;
+  await L.setOfflineMode(true);
+  await stubLogin(L, { fail: 'auth/internal-error' });
+  await tap(L, '#gate [data-action="login-retry"]');
+  await L.waitForFunction(() => document.querySelector('#gate .gate-err').textContent.includes('인터넷에 연결되어 있지 않아요'));
+  check(await L.evaluate(() => !loginCalls.length), '오프라인이면 Google 창을 열지 않고 ‘인터넷에 연결되어 있지 않아요’');
+  await L.setOfflineMode(false);
+  await sleep(300);
+  L.offline = false;
+  await stubLogin(L, { fail: 'auth/unauthorized-domain', delay: 30 });
+  await tap(L, '#gate [data-action="login-retry"]');
+  await L.waitForSelector('#gate .gate-err:not(.info)');
+  await noSideScroll(L, '로그인 화면(오류 안내)');
+  await fits(L, '로그인 화면(오류 안내)');
+  await shots3(L, 'gate-error', 1);
+
+  // 로그인 없이 둘러보기 → 데모 (이 탭에서만, 새로고침해도 이어짐, Firebase 에 연결하지 않음) → ‘로그인하기’로 돌아옴
+  await tap(L, '#gate [data-action="explore"]');
+  await L.waitForSelector('#xbar:not([hidden])');
+  await onHub(L);
+  const dh = await hubOrder(L);
+  const dk = await L.$$eval('#view .gcard .kb', els => els.map(e => e.textContent));
+  check(dh.list.join('|') === '세부|3월 정기 모임' && dk.join('|') === '여행|간단 모임' && await L.evaluate(() => document.querySelector('#back').hidden && document.querySelector('#ai-btn').hidden && document.querySelector('#tabbar').hidden),
+    '둘러보기: 모임이 둘(세부 여행 + 간단 모임 예시)이라 ‘내 모임’에서 시작 — 다가오는 순 카드, 종류 표시 (AI·탭바는 모임 안에서만)');
+  await openCard(L, '세부');
+  await L.waitForSelector('#view .stat.lagoon');
+  check(await L.evaluate(() => !document.querySelector('#back').hidden && document.querySelector('#brand-t').textContent === '세부'), '모임 안: 맨 위에 ‘내 모임’ 버튼과 모임 이름');
+  check(await L.evaluate(() => MODE === 'demo' && EXPLORE && !location.search.includes('demo') && document.querySelector('#gate').hidden
+    && document.querySelector('#xbar').textContent.includes('둘러보기 중 · 저장은 이 기기에만 돼요') && document.querySelector('#sync-text').textContent === '둘러보기'),
+    '둘러보기: 로그인 없이 예시 데이터로 열리고, 맨 위에 ‘둘러보기 중 · 저장은 이 기기에만 돼요’ 띠');
+  await checkSettlement(L, '둘러보기');
+  await goTab(L, 'prep');
+  await L.waitForSelector('#quick-input');
+  await L.type('#quick-input', '둘러보며 넣은 할 일');
+  await L.keyboard.press('Enter');
+  await viewHas(L, '둘러보며 넣은 할 일');
+  await sleep(400);
+  await goTab(L, 'home');
+  L.requests.length = 0;
+  await L.reload({ waitUntil: 'domcontentloaded' });
+  await L.waitForSelector('#view .stat.lagoon');
+  await sleep(500);
+  check(await L.evaluate(() => MODE === 'demo' && EXPLORE && !document.querySelector('#xbar').hidden && S.data.준비.some(r => r.할일 === '둘러보며 넣은 할 일')
+    && (localStorage.getItem('uritrip:v1:demo') || '').includes('둘러보며 넣은 할 일') && !localStorage.getItem('uritrip:v1:cache'))
+    && !fbRequests(L).length, '둘러보기: 새로고침해도 이어지고, 고친 내용은 이 기기의 데모 칸에만(로그인 사본과 따로), Firebase 를 받지도 연결하지도 않음');
+  check(await L.$eval('#xbar button', el => { const r = el.getBoundingClientRect(); return r.height >= 44 && r.width >= 44; }), '둘러보기 띠의 ‘로그인하기’ 버튼은 44px 이상');
+  await noSideScroll(L, '둘러보기 홈', false);
+  await shots3(L, 'demo-banner');
+  await L.goBack();
+  await onHub(L);
+  ok('모임 안에서 새로고침한 뒤에도 ‘뒤로’는 ‘내 모임’으로 (안드로이드 뒤로 가기)');
+  await tap(L, '#xbar [data-action="explore-exit"]');
+  await L.waitForSelector('#gate:not([hidden]) [data-action="login"]');
+  check(await L.evaluate(() => MODE === 'live' && !EXPLORE && !sessionStorage.getItem('uritrip:v1:explore') && document.querySelector('#xbar').hidden),
+    '띠의 ‘로그인하기’를 누르면 둘러보기를 끝내고 로그인 화면으로');
+
+  /* ── A: 로그인 → 빈 화면 → 세부 예시 ── */
+  const A = await open(ctxA, `${BASE}?emu&as=alice`, 'A');
+  await signedIn(A);
+  await A.waitForSelector('#view [data-action="seed-trip"]');
+  check(await A.evaluate(() => getMe() === 'Alice' && Account.uid() === FB.user.uid) && await onEmulator(A), 'A: 에뮬레이터 계정으로 로그인(demo-uritrip), 닉네임은 Google 이름');
+  const emptyT = await text(A, '#view');
+  check(await A.evaluate(() => S.hub) && emptyT.includes('아직 모임이 없어요') && emptyT.includes('새 모임 만들기') && emptyT.includes('세부 예시로 둘러보기'),
+    'A: 모임이 없으면 ‘내 모임’ 빈 화면 — 새 모임 만들기 · 세부 예시로 둘러보기');
+  await noSideScroll(A, '빈 화면');
+  await shots(A, 'empty');
+  await tap(A, '#view [data-action="seed-trip"]');
+  await A.waitForSelector('#view .stat.lagoon');
+  await synced(A);
+  check(await A.evaluate(() => S.data.여행.length === 1 && isOwner(curTrip()) && kindOf(curTrip()) === 'trip' && modulesOf(curTrip()).join() === 'plan,book,feed,money,prep' && S.data.일정.length > 0 && S.data.비용.length > 0), 'A: 세부 예시 여행이 만들어지고(종류 여행 · 기능 5개) 서버에 올라감');
+  const seedDoc = fields((await restGet(`groups/${await A.evaluate(() => S.trip)}`)).doc);
+  check(seedDoc.kind === 'trip' && seedDoc.modules.join() === 'plan,book,feed,money,prep' && Array.isArray(seedDoc.admins) && !seedDoc.admins.length && seedDoc.owner === await A.evaluate(() => myUid()),
+    'Firestore: groups/{id} 에 kind · modules · admins(빈 목록) · owner 가 저장됨 (예전 trips 컬렉션은 안 씀)');
+  check(!(await restList('trips')).length, 'Firestore: trips 컬렉션에는 아무것도 쓰지 않음');
+  await checkSettlement(A, 'A');
+  await noSideScroll(A, '홈', false);
+  await shots(A, 'home');
+  const seedId = await A.evaluate(() => S.trip);
+
+  /* ── A: 새 모임 만들기 → 템플릿 고르기 → 여행 폼 ── */
+  await toHub(A);
+  check(await A.evaluate(() => groupPushed === false && S.hub), 'A: 맨 위 ‘내 모임’ 버튼으로 첫 화면에 돌아감');
+  await tap(A, '#view .hub-top [data-action="new-group"]');
+  await sheetReady(A, '.ov.open .tpls');
+  const tpl = await A.evaluate(() => [...document.querySelectorAll('.ov.open .tpl')].map(b => ({ k: b.dataset.kind, t: b.querySelector('b').textContent, d: b.querySelector('.d').textContent, mods: b.querySelector('.mods').textContent, art: !!b.querySelector('.art svg') })));
+  check(tpl.length === 3 && tpl[0].k === 'trip' && tpl[0].t === '여행' && tpl[1].k === 'meetup' && tpl[1].t === '간단 모임' && tpl[2].k === 'event' && tpl[2].t === '행사' && tpl.every(x => x.d && x.art)
+    && ['공지', '투표', '참석', '일정', '피드', '더치페이', '공유함'].every(m => tpl[1].mods.includes(m)) && !tpl[1].mods.includes('예약') && !tpl[1].mods.includes('회비') && ['역할 분담', '참석', '더치페이'].every(m => tpl[2].mods.includes(m)),
+    '템플릿 고르기: 여행 / 간단 모임 / 행사 카드 — 한 줄 설명 · 그림 · 켜질 기능', tpl);
+  await noSideScroll(A, '템플릿 고르기');
+  await shots(A, 'picker');
+  await shotsAt(A, 'picker', 360, 640);
+  await tap(A, '.ov.open .tpl[data-kind="trip"]');
+  await sheetReady(A, '.ov.open form[data-form="edit"] input[name="이름"]');
+  check(await A.evaluate(() => document.querySelector('.ov.open .sheet-h h3').textContent === '새 여행' && !!document.querySelector('.ov.open input[name="환율"]')), '여행 폼: 제목 ‘새 여행’, 여행 칸(환율 등) 그대로');
+  await A.type('.ov.open input[name="이름"]', '스모크 여행');
+  await A.evaluate(() => {
+    const f = document.querySelector('.ov.open form[data-form="edit"]');
+    for (const [k, v] of [['시작일', '2027-03-01'], ['종료일', '2027-03-04']]) {
+      const el = f.querySelector(`input[name="${k}"]`);
+      if (!el.value) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
+    }
+  });
+  await tap(A, '.ov.open [data-save]');
+  await A.waitForFunction(() => S.data.여행.some(t => t.이름 === '스모크 여행') && curTrip().이름 === '스모크 여행');
+  await synced(A);
+  const tripId2 = await A.evaluate(() => S.trip);
+  check(await A.evaluate(() => isOwner(curTrip()) && curTrip().inviteCode.length >= 20 && !FB.fresh.size && !S.hub), 'A: 폼으로 새 여행을 만들고 서버에 올라감, 만든 여행이 바로 열림');
+  await openCard(A, seedId);
+
+  /* ── A: 내 계정에만 보이는 문서 (Account) ── */
+  const priv = await A.evaluate(async () => {
+    const a = await Account.getPrivate('ai');
+    await Account.setPrivate('ai', { k: 'v' });
+    const b = await Account.getPrivate('ai');
+    await Account.setPrivate('ai', null);
+    const c = await Account.getPrivate('ai');
+    return [a, b && b.k, c];
+  });
+  check(priv[0] === null && priv[1] === 'v' && priv[2] === null, 'A: Account.getPrivate/setPrivate (없으면 null · 저장 · null 로 삭제)');
+
+  /* ── A: 설정 · 친구 초대 ── */
+  await tap(A, '[data-action="settings"]');
+  await sheetReady(A, '.ov.open .acct');
+  const setText = await text(A, '.ov.open .sheet');
+  check(setText.includes('alice@example.com') && setText.includes('로그아웃') && setText.includes('친구 초대'), 'A: 설정에 내 계정 · 로그아웃 · 친구 초대가 있음');
+  await noSideScroll(A, '설정');
+  await shots(A, 'settings');
+  await tap(A, '.ov.open [data-act="invite"]');
+  await sheetReady(A, '.ov.open .inv-link');
+  const invite = await text(A, '.ov.open .inv-link');
+  check(new RegExp(`^${BASE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\?join=${seedId}\\.[\\w-]{20,}&t=세부&by=Alice$`).test(decodeURIComponent(invite)), 'A: 초대 링크가 <주소>?join=<여행id>.<초대코드>&t=<여행 이름>&by=<보낸 사람> 모양');
+  await noSideScroll(A, '친구 초대');
+  await shots(A, 'invite');
+  await closeSheets(A);
+
+  /* ── 초대 링크로 연 로그인 화면 (로그인 안 한 채 둘러보던 탭에서 열어도 둘러보기보다 초대가 먼저) ── */
+  await L.goto(`${BASE}?emu&demo`, { waitUntil: 'domcontentloaded' });
+  await L.waitForSelector('#xbar:not([hidden])');
+  check(await L.evaluate(() => MODE === 'demo' && EXPLORE && sessionStorage.getItem('uritrip:v1:explore') === '1'), '로그인 안 한 탭: ?demo 로 둘러보기 시작');
+  await L.goto(`${invite}&emu`, { waitUntil: 'domcontentloaded' });
+  await L.waitForSelector('#gate:not([hidden]) [data-action="login"]');
+  check(await L.evaluate(() => MODE === 'live' && !EXPLORE && !sessionStorage.getItem('uritrip:v1:explore') && document.querySelector('#xbar').hidden && !FB.user) && await onEmulator(L),
+    '둘러보던 탭에서 초대 링크(?join=)를 열면 둘러보기를 끝내고 로그인 화면으로 (데모로 열리지 않음)');
+  check((await text(L, '#gate .inv-t')) === 'Alice님이 ‘세부’ 여행에 초대했어요' && (await L.$eval('#gate .inv-t b', el => el.textContent)) === '‘세부’'
+    && !(await L.evaluate(() => /join=|[?&]t=|by=/.test(location.search))), '초대 링크로 열면 ‘Alice님이 ‘세부’ 여행에 초대했어요’(여행 이름 강조), 주소에서 초대 정보는 지워짐');
+  await noSideScroll(L, '로그인 화면(초대)');
+  await fits(L, '로그인 화면(초대)');
+  await shots3(L, 'gate-invite', 2);
+  // 초대 링크의 t · by 는 꾸밈일 뿐: 태그·스크립트는 글자로만, 길이는 잘림, 둘 다 없으면 기본 문구
+  const rlo = String.fromCharCode(0x202e);
+  await L.goto(`${BASE}?emu&join=${seedId}.${'x'.repeat(22)}&t=${encodeURIComponent(`<img src=x onerror="window.hacked=1">${'가'.repeat(80)}`)}&by=${encodeURIComponent(`<b>말로리</b>${rlo}`)}`, { waitUntil: 'domcontentloaded' });
+  await L.waitForSelector('#gate .inv-t');
+  await sleep(400);
+  const probe = await L.evaluate(() => ({ hacked: window.hacked, tags: document.querySelectorAll('#gate .gate-inv img, #gate .gate-inv b b, #gate img[src="x"]').length, t: document.querySelector('#gate .inv-t').textContent, name: document.querySelector('#gate .inv-t b').textContent }));
+  check(!probe.hacked && !probe.tags && probe.t.startsWith('<b>말로리</b>님이 ‘<img src=x onerror=') && !probe.t.includes(rlo) && [...probe.name].length === 42,
+    '초대 링크의 t · by 는 글자로만 보이고(태그 · 스크립트 안 됨, 보이지 않는 방향 글자 제거) 여행 이름은 40자에서 잘림');
+  await L.goto(`${BASE}?emu&join=${seedId}.${'y'.repeat(22)}`, { waitUntil: 'domcontentloaded' });
+  await L.waitForSelector('#gate .inv-t');
+  check((await text(L, '#gate .inv-t')) === '여행에 초대받았어요', '예전 모양의 초대 링크(t · by 없음)는 기본 초대 문구');
+
+  /* ── B: 초대 링크로 참여 ── */
+  const B = await open(ctxB, `${invite}&emu&as=bob`, 'B');
+  await signedIn(B);
+  await B.waitForFunction(id => S.trip === id && S.data.여행.some(t => t.id === id) && FB.loaded.has(id), {}, seedId);
+  check(await B.evaluate(() => S.data.여행.length === 1 && !isOwner(curTrip())), 'B: 초대 링크로 A의 여행에 참여 (B의 여행은 그것 하나)');
+  await B.waitForSelector('#view .stat.lagoon');
+  await checkSettlement(B, 'B');
+  await A.waitForFunction(() => curTrip().memberUids.length === 2 && Object.values(curTrip().people).some(p => p.name === 'Bob'));
+  ok('A: 멤버에 B가 바로 보임');
+
+  /* ── 실시간: A가 추가한 행이 B에 새로고침 없이 보이고, B가 쓰던 입력은 그대로 ── */
+  await goTab(A, 'prep'); await goTab(B, 'prep');
+  await B.waitForSelector('#quick-input'); await A.waitForSelector('#quick-input');
+  await B.focus('#quick-input');
+  await B.keyboard.type('B가 쓰는 중');
+  await A.focus('#quick-input');
+  await A.keyboard.type('A가 방금 추가한 할 일');
+  await A.keyboard.press('Enter');
+  await viewHas(B, 'A가 방금 추가한 할 일');
+  check(await B.evaluate(() => document.activeElement.id === 'quick-input' && document.activeElement.value === 'B가 쓰는 중'), 'B: A가 추가한 할 일이 새로고침 없이 보이고, 쓰던 입력칸의 글자와 포커스는 그대로');
+  await B.keyboard.type(' 계속');
+  check(await B.$eval('#quick-input', el => el.value === 'B가 쓰는 중 계속'), 'B: 이어서 입력할 수 있음');
+  await B.$eval('#quick-input', el => { el.value = ''; });
+
+  // 입력 폼(바닥 창)을 열어 둔 동안에도
+  await goTab(B, 'plan');
+  await tap(B, '#fab');
+  await sheetReady(B, '.ov.open form[data-form="edit"] input[name="제목"]');
+  await B.focus('.ov.open input[name="제목"]');
+  await B.keyboard.type('B가 일정 쓰는 중');
+  await A.focus('#quick-input');
+  await A.keyboard.type('A가 또 추가');
+  await A.keyboard.press('Enter');
+  await B.waitForFunction(() => S.data.준비.some(r => r.할일 === 'A가 또 추가'));
+  check(await B.evaluate(() => overlays.length === 1 && document.activeElement.name === '제목' && document.activeElement.value === 'B가 일정 쓰는 중'), 'B: 폼을 쓰는 중에 A가 고쳐도 폼과 입력은 그대로');
+  await closeSheets(B);
+
+  /* ── 오프라인: 연결 없이 고친 건 화면에 바로 보이고, 연결되면 올라감 ── */
+  A.offline = true;
+  await A.setOfflineMode(true);
+  await A.waitForFunction(() => document.querySelector('#sync').dataset.state === 'offline');
+  await A.focus('#quick-input');
+  await A.keyboard.type('A가 오프라인에서 추가');
+  await A.keyboard.press('Enter');
+  await viewHas(A, 'A가 오프라인에서 추가');
+  await A.waitForFunction(() => document.querySelector('#sync-text').textContent === '오프라인 · 저장 대기');
+  await sleep(1200);
+  check(await B.evaluate(() => !S.data.준비.some(r => r.할일 === 'A가 오프라인에서 추가')), 'A: 오프라인에서 추가한 할 일이 화면에 바로 보이고 ‘오프라인 · 저장 대기’로 표시됨 (B에는 아직 없음)');
+  await A.setOfflineMode(false);
+  await B.waitForFunction(() => S.data.준비.some(r => r.할일 === 'A가 오프라인에서 추가'), { timeout: 60000 });
+  await A.waitForFunction(() => document.querySelector('#sync').dataset.state === 'ok', { timeout: 60000 });
+  await sleep(300);
+  A.offline = false;
+  ok('A: 다시 연결되면 오프라인에서 고친 내용이 올라가 B에 보임');
+
+  /* ── 새로고침: 로그인과 보던 여행이 그대로 ── */
+  await A.reload({ waitUntil: 'domcontentloaded' });
+  await signedIn(A);
+  await A.waitForFunction(id => S.trip === id && S.data.준비.some(r => r.할일 === 'A가 오프라인에서 추가'), {}, seedId);
+  await synced(A);
+  check(await A.evaluate(() => S.data.여행.length === 2 && getMe() === 'Alice'), 'A: 새로고침해도 로그인 · 여행 목록 · 보던 여행이 그대로');
+
+  /* ── 피드: 글 · 좋아요 · 댓글 ── */
+  await goTab(A, 'feed'); await goTab(B, 'feed');
+  await tap(A, '#fab');
+  await sheetReady(A, '.ov.open textarea[name="text"]');
+  await A.type('.ov.open textarea[name="text"]', 'A의 첫 글');
+  await tap(A, '.ov.open [data-ok]');
+  await viewHas(A, 'A의 첫 글');
+  await viewHas(B, 'A의 첫 글');
+  const postId = await A.evaluate(() => S.data.피드.find(r => r.본문 === 'A의 첫 글').id);
+  check(await B.evaluate(id => !document.querySelector(`#post-${id} [data-action="post-menu"]`) && document.querySelector(`#post-${id} .who b`).textContent === 'Alice', postId)
+    && await A.evaluate(id => !!document.querySelector(`#post-${id} [data-action="post-menu"]`), postId), 'A의 글이 B에 바로 보이고, 글 메뉴는 A에게만 있음');
+
+  await tap(B, `#post-${postId} .ab.like`);
+  await A.waitForFunction(id => { const p = S.data.피드.find(r => r.id === id); return p && p.좋아요uids.length === 1 && p.좋아요 === 'Bob'; }, {}, postId);
+  check(await B.$eval(`#post-${postId} .ab.like`, el => el.getAttribute('aria-pressed') === 'true'), 'B가 A의 글에 좋아요 → A에 Bob 의 좋아요로 보임');
+
+  await tap(B, `#post-${postId} [data-action="comments"]`);
+  await sheetReady(B, '.ov.open .cm-form textarea');
+  await B.focus('.ov.open .cm-form textarea');
+  await B.keyboard.type('B가 댓글 쓰는 중');
+  await tap(A, `#post-${postId} [data-action="comments"]`);
+  await sheetReady(A, '.ov.open .cm-form textarea');
+  await A.focus('.ov.open .cm-form textarea');
+  await A.keyboard.type('A의 댓글');
+  await A.keyboard.press('Enter');
+  await B.waitForFunction(() => document.querySelector('.ov.open .cm-list').textContent.includes('A의 댓글'));
+  check(await B.evaluate(() => document.activeElement.tagName === 'TEXTAREA' && document.activeElement.value === 'B가 댓글 쓰는 중'), 'B: 댓글을 쓰는 중에 A의 댓글이 들어와도 쓰던 글자와 포커스는 그대로');
+  await B.keyboard.press('Enter');
+  await A.waitForFunction(() => document.querySelector('.ov.open .cm-list').textContent.includes('B가 댓글 쓰는 중'));
+  check(await B.$$eval('.ov.open .cm-list [data-del]', els => els.length) === 1 && await A.$$eval('.ov.open .cm-list [data-del]', els => els.length) === 2,
+    '댓글 삭제 버튼: B는 자기 댓글만, 여행을 만든 A는 둘 다');
+  await closeSheets(A); await closeSheets(B);
+
+  /* ── B는 A의 글을 지우거나 고칠 수 없음 (규칙이 막음) ── */
+  expectDenied++;
+  const denied = await B.evaluate(async id => {
+    const out = [];
+    for (const job of [() => FB.F.deleteDoc(rowRef(S.trip, id)), () => FB.F.updateDoc(rowRef(S.trip, id), { 본문: '남이 고침', 수정자: myUid(), 수정시각: FB.F.serverTimestamp() })]) {
+      try { await job(); out.push('ok'); } catch (e) { out.push(e.code); }
+    }
+    return out;
+  }, postId);
+  await sleep(400);
+  expectDenied--;
+  check(denied.join() === 'permission-denied,permission-denied', 'B가 A의 글을 지우기·고치기 → 둘 다 permission-denied');
+  await B.waitForFunction(id => S.data.피드.some(r => r.id === id && r.본문 === 'A의 첫 글'), {}, postId);
+  check(await A.evaluate(id => S.data.피드.some(r => r.id === id && r.본문 === 'A의 첫 글'), postId), 'A의 글은 그대로 남아 있음');
+
+  /* ── 사진: 문서로 올리고, 다른 기기는 필요할 때 하나씩 받음 ── */
+  const img = join(tmpdir(), `uritrip-smoke-${Date.now()}.png`);
+  writeFileSync(img, png(900, 600));
+  await tap(A, '#fab');
+  await sheetReady(A, '.ov.open input[type=file]');
+  await (await A.$('.ov.open input[type=file]')).uploadFile(img);
+  await sheetReady(A, '.ov.open .cmp-ph img');
+  await A.waitForFunction(() => !document.querySelector('.ov.open [data-ok]').disabled);
+  await A.type('.ov.open textarea[name="text"]', 'A의 사진 글');
+  await tap(A, '.ov.open [data-ok]');
+  await A.waitForFunction(() => S.data.피드.some(r => r.본문 === 'A의 사진 글') && !UP.size);
+  const [photoPost, photoId] = await A.evaluate(() => { const p = S.data.피드.find(r => r.본문 === 'A의 사진 글'); return [p.id, photosOf(p)[0].id]; });
+  await B.waitForSelector(`#post-${photoPost} img.ok[src^="blob:"]`);
+  check(await B.evaluate(id => PHOTO_URL.has(id), photoId), 'A가 올린 사진이 B에 보임 (사진 문서를 하나만 읽어 옴)');
+  const store = await B.evaluate(() => { let n = 0; for (let i = 0; i < localStorage.length; i++) n += localStorage.getItem(localStorage.key(i)).length; return n; });
+  check(store < 150000 && await B.evaluate(id => !FB.rowDocs.get(S.trip).some(d => d.id === id || 'data' in d.data), photoId), `사진은 목록 스냅샷에도 localStorage(${store}자)에도 없음`);
+  await shots(B, 'feed');
+
+  // A가 사진 글을 지우면 사진 문서와 댓글까지 지워짐
+  await tap(A, `#post-${photoPost} [data-action="post-menu"]`);
+  await tap(A, '.ov.open [data-act="del"]');
+  await sheetReady(A, '.ov.open .confirm-msg');
+  await tap(A, '.ov.open [data-ok]');
+  await B.waitForFunction(id => !S.data.피드.some(r => r.id === id), {}, photoPost);
+  await synced(A);
+  const gone = await B.evaluate(async id => !(await FB.F.getDocFromServer(photoRef(S.trip, id))).exists(), photoId);
+  check(gone, 'A가 사진 글을 지우면 B에서도 사라지고 사진 문서도 지워짐');
+
+  /* ── 멤버 관리: A가 B를 내보냄 ── */
+  await tap(A, '[data-action="settings"]');
+  await tap(A, '.ov.open [data-act="members"]');
+  await sheetReady(A, '.ov.open .mem-row [data-mm]');
+  const memA = await text(A, '.ov.open .sheet-b');
+  check(await A.$$eval('.ov.open .mem-row', els => els.length) === 2 && memA.includes('주인') && memA.includes('주인은 바로 나갈 수 없어요') && !(await A.$('.ov.open [data-leave]')),
+    'A(주인): 함께하는 사람 2명 · 주인 표시 · B 옆에 관리(⋯) · 나가기 대신 ‘먼저 주인을 넘겨요’ 안내');
+  await noSideScroll(A, '함께하는 사람');
+  await shots(A, 'members');
+  await tap(A, '.ov.open .mem-row [data-mm]');
+  await sheetReady(A, '.ov.open [data-m="out"]');
+  check((await topText(A)).includes('관리자로 정하기') && (await topText(A)).includes('주인 넘기기'), 'A: 멤버 관리 — 관리자로 정하기 · 주인 넘기기 · 내보내기');
+  await tap(A, '.ov.open [data-m="out"]');
+  await sheetReady(A, '.ov.open .confirm-msg');
+  await tap(A, '.ov.open [data-ok]');
+  await hasToast(A, '내보냈어요');
+  await B.waitForFunction(() => S.data.여행.length === 0 && document.querySelector('#view').textContent.includes('아직 모임이 없어요'));
+  check(await B.evaluate(() => !S.data.피드.length && !S.data.일정.length), 'A가 B를 내보내면 B의 화면에서 여행과 내용이 사라짐');
+  await closeSheets(A);
+
+  // 예전 초대 링크는 더 쓸 수 없음
+  await B.goto(`${invite}&emu&as=bob`, { waitUntil: 'domcontentloaded' });
+  await signedIn(B);
+  expectDenied++;
+  await hasToast(B, '초대 링크가 만료됐거나');
+  await sleep(300);
+  expectDenied--;
+  check(await B.evaluate(() => S.data.여행.length === 0), 'B: 내보내진 뒤 예전 초대 링크로는 다시 들어오지 못함');
+
+  // 새 초대 링크로 다시 들어온 뒤 스스로 나가기
+  await tap(A, '[data-action="settings"]');
+  await tap(A, '.ov.open [data-act="invite"]');
+  await sheetReady(A, '.ov.open .inv-link');
+  const invite2 = await text(A, '.ov.open .inv-link');
+  check(invite2 !== invite, 'A: 내보낸 뒤에는 초대 링크가 새것으로 바뀌어 있음');
+  await closeSheets(A);
+  await B.goto(`${invite2}&emu&as=bob`, { waitUntil: 'domcontentloaded' });
+  await signedIn(B);
+  await B.waitForFunction(id => S.trip === id && S.data.여행.some(t => t.id === id) && !S.hub && !!curTrip() && FB.loaded.has(id), {}, seedId); // 모임이 지금 화면이 된 뒤에 설정을 엶
+  await tap(B, '[data-action="settings"]');
+  await sheetReady(B, '.ov.open .acct');
+  await shots(B, 'settings-member');
+  await tap(B, '.ov.open [data-act="members"]');
+  await sheetReady(B, '.ov.open [data-leave]');
+  check(await B.$$eval('.ov.open [data-out]', els => els.length) === 0, 'B: 새 링크로 다시 참여, 멤버 창에는 내보내기 대신 나가기 버튼');
+  await shots(B, 'members-member');
+  await tap(B, '.ov.open [data-leave]');
+  await sheetReady(B, '.ov.open .confirm-msg');
+  await tap(B, '.ov.open [data-ok]');
+  await B.waitForFunction(() => S.data.여행.length === 0 && !overlays.length);
+  await A.waitForFunction(() => curTrip().memberUids.length === 1);
+  ok('B가 여행에서 나가면 B의 목록에서 사라지고 A의 멤버에서도 빠짐');
+
+  /* ── 로그아웃 (테스트용 자동 로그인 없이 연 화면에서) ── */
+  await B.goto(`${BASE}?emu`, { waitUntil: 'domcontentloaded' });
+  await signedIn(B);
+  check(await B.evaluate(() => getMe() === 'Bob' && !EMU_AS), 'B: 다시 열어도 로그인이 유지됨 (?as 없이)');
+  // 로그아웃은 기기 사본을 지운 뒤 화면을 새로 연다 → 새로 열린 화면의 로그인 창을 기다림
+  await logoutVia(B);
+  check(await B.evaluate(() => !FB.user && document.querySelector('#app').hidden && !Object.keys(localStorage).some(k => /cache|nick/.test(k))), 'B: 로그아웃하면 로그인 화면으로 돌아가고 기기에 남긴 사본이 지워짐');
+  // 로그아웃한 기기: 마지막 계정을 기억해서 ‘Bob 계정으로 계속’
+  const back = await text(B, '#gate .acct-go');
+  check(back.includes('Bob 계정으로 계속') && back.includes('bob@example.com') && !!(await B.$('#gate [data-action="login-other"]')) && !!(await B.$('#gate .acct-x[data-action="forget-last"]'))
+    && !(await gateText(B)).includes('처음이면 자동으로 가입돼요'), 'B: 로그아웃한 기기에는 ‘Bob 계정으로 계속’(이메일 표시) · 다른 계정으로 로그인 · × 잊기');
+  await noSideScroll(B, '로그인 화면(계정 기억)');
+  await fits(B, '로그인 화면(계정 기억)');
+  await shots3(B, 'gate-returning', 1);
+  await tap(B, '#gate [data-action="forget-last"]');
+  await B.waitForSelector('#gate .gbtn[data-action="login"]');
+  check(await B.evaluate(() => !localStorage.getItem('uritrip:v1:last') && document.activeElement === document.querySelector('#gate [data-action="login"]')), 'B: × 를 누르면 기억한 계정을 지우고 기본 Google 버튼으로 (포커스도 그 버튼에)');
+
+  /* ── 여행 지우기 (만든 사람) ── */
+  await openCard(A, tripId2);
+  await tap(A, '[data-action="settings"]');
+  await tap(A, '.ov.open [data-act="trip"]');
+  await sheetReady(A, '.ov.open form[data-form="edit"]');
+  await tap(A, '.ov.open [data-del]');
+  await sheetReady(A, '.ov.open .confirm-msg');
+  await tap(A, '.ov.open [data-ok]');
+  await hasToast(A, '여행을 지웠어요');
+  check(await A.evaluate(id => S.data.여행.length === 1 && S.trip === id && !S.hub, seedId), 'A: 여행을 지우면 목록에서 사라지고, 남은 모임이 하나라 그 여행으로 돌아감');
+  check((await restGet(`groups/${tripId2}`)).status === 404 && !(await restList(`groups/${tripId2}/rows`)).length, 'Firestore: 지운 여행의 문서와 내용이 없어짐');
+  await synced(A);
+
+  /* ── 처음 가입 (초대 링크로): 로그인 버튼 → 이름 정하기 → 그 이름으로 여행에 ── */
+  const inviteC = await A.evaluate(() => inviteURL(curTrip()));
+  const C = await open(ctxC, `${inviteC}&emu`, 'C');
+  await C.waitForSelector('#gate:not([hidden]) [data-action="login"]');
+  await stubLogin(C, { as: 'carol', name: 'Carol', delay: 300 });
+  await tap(C, '#gate [data-action="login"]');
+  await C.waitForSelector('#gate form[data-welcome] input[name="nick"]');
+  const hello = await C.evaluate(() => ({ v: document.querySelector('#gate input[name="nick"]').value, t: document.querySelector('#gate').textContent.replace(/\s+/g, ' '), app: document.querySelector('#app').hidden }));
+  check(hello.v === 'Carol' && hello.app && hello.t.includes('일행에게 보일 이름') && hello.t.includes('‘세부’ 여행에 함께하게 돼요') && hello.t.includes('carol@example.com'),
+    'C(새 계정 · 초대 링크): 로그인하면 ‘일행에게 보일 이름’ 단계 — Google 이름이 채워져 있고 들어갈 여행 이름이 보임');
+  await C.waitForFunction(id => S.data.여행.some(t => t.id === id), {}, seedId);
+  check(await C.evaluate(() => !!FB.welcome && !document.querySelector('#toasts').textContent.includes('참여했어요')), 'C: 이름을 정하는 동안 초대받은 여행 참여는 뒤에서 끝남');
+  await noSideScroll(C, '이름 정하기');
+  await fits(C, '이름 정하기');
+  await shots3(C, 'gate-welcome');
+  await C.$eval('#gate input[name="nick"]', el => { el.value = ''; });
+  await C.type('#gate input[name="nick"]', '캐롤');
+  await tap(C, '#gate form[data-welcome] button[type="submit"]');
+  await signedIn(C);
+  await C.waitForFunction(id => S.trip === id, {}, seedId);
+  await A.waitForFunction(() => Object.values(curTrip().people || {}).some(p => p.name === '캐롤') && members(curTrip()).includes('캐롤'));
+  const carolName = await C.evaluate(async () => (await FB.F.getDocFromServer(FB.F.doc(FB.db, 'users', FB.user.uid))).data().name);
+  check(carolName === '캐롤' && await C.evaluate(() => getMe() === '캐롤' && !members(curTrip()).includes('Carol')) && await A.evaluate(() => !members(curTrip()).includes('Carol')),
+    'C: 시작하기 → users/{uid}.name = 캐롤, A 화면의 함께하는 사람 · 멤버 이름에도 캐롤 (Google 이름은 들어가지 않음)');
+
+  // 다시 로그인: 기억한 계정은 login_hint, ‘다른 계정으로’는 계정 고르기. 이름 정하기는 다시 나오지 않음
+  await logoutVia(C);
+  check((await text(C, '#gate .acct-go')).includes('캐롤 계정으로 계속'), 'C: 로그아웃하면 ‘캐롤 계정으로 계속’');
+  await stubLogin(C, { fail: 'auth/popup-closed-by-user', delay: 20 });
+  await tap(C, '#gate [data-action="login-other"]');
+  await C.waitForSelector('#gate .gate-err.info');
+  const other = await C.evaluate(() => loginCalls[0].params);
+  await stubLogin(C, { as: 'carol', name: 'Carol', delay: 150 });
+  await tap(C, '#gate .acct-go');
+  await signedIn(C);
+  const hinted = await C.evaluate(() => loginCalls[0].params);
+  check(hinted.login_hint === 'carol@example.com' && !hinted.prompt && other.prompt === 'select_account' && !other.login_hint,
+    '‘○○ 계정으로 계속’은 login_hint 로 바로, ‘다른 계정으로 로그인’은 계정 고르기(prompt=select_account)');
+  await sleep(600);
+  check(await C.evaluate(() => !FB.welcome && !FB.checking && document.querySelector('#gate').hidden && getMe() === '캐롤'), 'C: 이미 있는 계정으로 다시 로그인하면 이름 정하기 없이 바로 앱');
+
+  // 로그인한 채로 둘러보기: 예시 데이터는 따로, 내 사본은 그대로. 초대 링크가 둘러보기보다 먼저
+  const cache0 = await C.evaluate(() => localStorage.getItem('uritrip:v1:cache'));
+  await C.goto(`${BASE}?emu&demo`, { waitUntil: 'domcontentloaded' });
+  await onHub(C);
+  C.requests.length = 0;
+  await C.reload({ waitUntil: 'domcontentloaded' });
+  await onHub(C);
+  await sleep(500);
+  check(await C.evaluate(c0 => MODE === 'demo' && EXPLORE && S.data.여행.map(t => t.id).join() === 'trip-cebu,meet-march' && localStorage.getItem('uritrip:v1:cache') === c0, cache0) && !fbRequests(C).length,
+    'C: 로그인한 채로 둘러보기를 열어도 예시 데이터는 데모 칸에서만, 내 계정 사본은 그대로, Firebase 연결 없음');
+  await C.goto(`${inviteC}&emu`, { waitUntil: 'domcontentloaded' });
+  await signedIn(C);
+  check(await C.evaluate(id => MODE === 'live' && !EXPLORE && !sessionStorage.getItem('uritrip:v1:explore') && S.trip === id, seedId), 'C: 둘러보는 중이어도 초대 링크로 열면 로그인 모드로 그 여행에');
+
+  /* ── 처음 가입 (초대 없이): 건너뛰기 → Google 이름 그대로 ── */
+  const E = await open(ctxE, `${BASE}?emu`, 'E');
+  await E.waitForSelector('#gate:not([hidden]) [data-action="login"]');
+  await stubLogin(E, { as: 'dave', name: 'Dave', delay: 100 });
+  await tap(E, '#gate [data-action="login"]');
+  await E.waitForSelector('#gate form[data-welcome]');
+  check(!(await gateText(E)).includes('함께하게 돼요') && (await E.$eval('#gate input[name="nick"]', el => el.value)) === 'Dave', 'E(새 계정 · 초대 없이): 이름 정하기 단계 (들어갈 여행 줄은 없음)');
+  await tap(E, '#gate [data-action="welcome-skip"]');
+  await signedIn(E);
+  await E.waitForSelector('#view [data-action="seed-trip"]');
+  const daveName = await E.evaluate(async () => (await FB.F.getDocFromServer(FB.F.doc(FB.db, 'users', FB.user.uid))).data().name);
+  check(daveName === 'Dave' && await E.evaluate(() => getMe() === 'Dave'), 'E: 건너뛰기 → Google 이름(Dave)이 그대로 저장되고 빈 화면으로');
+
+  /* ── 앱 안 브라우저 (카카오톡): Google 로그인 대신 다른 브라우저로 여는 안내 ── */
+  const K = await open(ctxK, `${inviteC}&emu`, 'kakao', 'Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36 KAKAOTALK 10.8.0');
+  await K.waitForSelector('#gate:not([hidden]) [data-action="copy-entry"]');
+  const kk = await K.evaluate(() => ({ t: document.querySelector('#gate').textContent, ext: (document.querySelector('#gate a.btn') || {}).href || '', login: !!document.querySelector('#gate [data-action="login"]'), explore: !!document.querySelector('#gate [data-action="explore"]') }));
+  check(kk.t.includes('카카오톡 안에서는 Google 로그인이 막혀 있어요') && kk.t.includes('Alice님이') && kk.ext.startsWith('kakaotalk://web/openExternal?url=') && decodeURIComponent(decodeURIComponent(kk.ext)).includes('&t=세부&by=Alice') && !kk.login && kk.explore,
+    '카카오톡 안: 로그인 버튼 대신 이유 · 기본 브라우저로 열기(초대 정보 포함) · 주소 복사 · 둘러보기');
+  await noSideScroll(K, '앱 안 브라우저 화면');
+  await fits(K, '앱 안 브라우저 화면');
+  await shots3(K, 'gate-inapp', 3);
+
+  /* ── 둘러보기 (?demo: 실제 설정이 있어도 서버에 붙지 않음) ── */
+  const D = await open(ctxD, `${BASE}?demo`, 'explore');
+  await onHub(D);
+  check(await D.evaluate(() => MODE === 'demo' && EXPLORE && !EMU && !!FIREBASE_CONFIG.projectId && document.querySelector('#gate').hidden && !document.querySelector('#app').hidden && !document.querySelector('#xbar').hidden) && (await text(D, '#sync-text')) === '둘러보기',
+    '둘러보기(?demo): 실제 설정이 있어도 로그인 없이 예시 데이터(내 모임)가 바로 보임');
+  await openCard(D, '세부');
+  await checkSettlement(D, '둘러보기(?demo)');
+  check(!D.requests.some(u => /firebasejs|:9099|:8080/.test(u)), '둘러보기(?demo): Firebase SDK 를 받지도, 서버에 연결하지도 않음');
+  await tap(D, '[data-action="settings"]');
+  await sheetReady(D, '.ov.open [data-act="reset"]');
+  const exploreSet = await text(D, '.ov.open .sheet');
+  check(exploreSet.includes('로그인 없이 둘러보는 중') && exploreSet.includes('로그인하기') && !exploreSet.includes('로그아웃') && !exploreSet.includes('친구 초대'), '둘러보기: 설정에 계정·초대 없이 둘러보기 안내 · 로그인하기 · 되돌리기');
+  await closeSheets(D);
+  await openCard(D, '3월 정기 모임');
+  const dTabs = await D.$$eval('#tabbar .tab', els => els.map(e => e.textContent.trim()).join('|'));
+  const dHome = await text(D, '#view');
+  check(dTabs === '홈|일정|투표|피드|더치페이|더보기2' && ['모임까지', '3월 모임 안내', '다음 일정', '저녁 모임', '18:30', '역 앞 식당', '참석2', '미정1', '4월 모임 언제 할까요?', '할 일', '케이크 주문', '최근 글', '더치페이', '지호', '11,000원'].every(s => dHome.includes(s)) && !dHome.includes('환율'),
+    '둘러보기의 간단 모임 예시: 탭(홈·일정·투표·피드·더치페이·더보기) · 홈에 고정 공지 · 다음 일정(날짜·시간·장소)과 참석 · 진행 중인 투표 · 할 일 · 최근 글 · 더치페이 요약', { dTabs, dHome: dHome.slice(0, 400) });
+
+  /* ── 데모 모드 (FIREBASE_CONFIG 가 빈 index.html) ── */
+  const N = await open(ctxD, BASE, 'demo', '', { noConfig: true });
+  await onHub(N);
+  await openCard(N, '세부');
+  check(await N.evaluate(() => !FIREBASE_CONFIG.projectId && MODE === 'demo' && !EXPLORE && !EMU && document.querySelector('#gate').hidden && !document.querySelector('#app').hidden && document.querySelector('#xbar').hidden) && (await text(N, '#sync-text')) === '데모 모드',
+    '데모(설정 없음): 로그인 없이 예시 데이터가 바로 보임');
+  await checkSettlement(N, '데모(설정 없음)');
+  const demoAcct = await N.evaluate(async () => [Account.uid(), await Account.getPrivate('ai'), await Account.setPrivate('ai', { k: 1 }).then(() => 'saved', e => (e instanceof Error ? 'rejected' : 'odd'))]);
+  check(demoAcct[0] === '' && demoAcct[1] === null && demoAcct[2] === 'rejected', "데모: Account.uid() = '', getPrivate = null, setPrivate 는 Error 로 거절");
+  check(!N.requests.some(u => /firebasejs|:9099|:8080/.test(u)), '데모: Firebase SDK 를 받지도, 서버에 연결하지도 않음');
+  await tap(N, '[data-action="settings"]');
+  await sheetReady(N, '.ov.open [data-act="reset"]');
+  const demoSet = await text(N, '.ov.open .sheet');
+  check(demoSet.includes('데모 모드') && !demoSet.includes('로그아웃') && !demoSet.includes('친구 초대'), '데모: 설정에 계정·초대 없이 데모 안내와 되돌리기만 있음');
+  await shots(N, 'demo-settings');
+  await closeSheets(N);
+
+  /* ── 테스트용 로그인(?emu&as=)은 localhost + emu 밖에서는 동작하지 않음 ──
+     실제 설정이면 emu 가 꺼진 페이지는 진짜 서버에 붙으므로: 127.0.0.1 은 설정을 비운 페이지로, 다른 호스트는 ?demo 를 붙여 확인
+     (다른 호스트에서는 가로채서 넣어 준 문서가 loopback 의 ai.js 를 못 받아서(Private Network Access) 설정 비우기를 못 씀) */
+  const X = await open(ctxD, `${BASE}?as=alice`, 'no-emu', '', { noConfig: true });
+  await X.waitForSelector('#view .hub-top, #view .stat.lagoon');
+  check(await X.evaluate(() => MODE === 'demo' && !EMU && EMU_AS === '' && !FB.user), '?as= 만으로는(emu 없음) 로그인되지 않고 데모로 열림');
+  const Y = await open(ctxD, `http://uritrip.test:${new URL(BASE).port}/?emu&as=alice&demo`, 'other-host');
+  await Y.waitForSelector('#view .hub-top, #view .stat.lagoon');
+  check(await Y.evaluate(() => location.hostname === 'uritrip.test' && MODE === 'demo' && !EMU && EMU_AS === '' && !FB.user)
+    && !Y.requests.some(u => /firebasejs|:9099|:8080/.test(u)), 'localhost 가 아닌 주소에서는 ?emu&as= 를 붙여도 무시됨');
+
+  /* ══════════════════ 내 모임: 첫 화면 규칙 · 순서 · 보관함 ══════════════════ */
+  // C 는 모임이 하나(세부) → 새 탭으로 열면 그 모임이 바로 열림
+  const C2 = await open(ctxC, `${BASE}?emu`, 'C2');
+  await signedIn(C2);
+  await C2.waitForFunction(id => S.landed && !S.hub && S.trip === id, {}, seedId);
+  ok('모임이 딱 하나면(C) 새로 열 때 ‘내 모임’을 건너뛰고 그 모임이 바로 열림');
+  await C2.close();
+  // A: 지난 여행 · 늦은 모임 · 날짜 없는 모임 · 보관할 여행을 더 만듦 (A 는 세부 하나였음)
+  const gPast = await mkGroup(A, { 이름: '지난 여행', kind: 'trip', 시작일: ymdOff(-40), 종료일: ymdOff(-36), 인원: 2 });
+  const gLate = await mkGroup(A, { 이름: '늦은 모임', kind: 'meetup', 시작일: ymdOff(400) });
+  const gNone = await mkGroup(A, { 이름: '날짜 없는 모임', kind: 'meetup', 시작일: '' });
+  const gArch = await mkGroup(A, { 이름: '보관할 여행', kind: 'trip', 시작일: ymdOff(60), 종료일: ymdOff(62), 인원: 2 });
+  await A.waitForFunction(() => S.data.여행.length === 5 && !FB.fresh.size && S.pending === 0);
+  await toHub(A);
+  const seedPast = '2027-01-17' < ymdOff(0);
+  let ho = await hubOrder(A);
+  check(ho.list.join('|') === [...(seedPast ? [] : ['세부']), '보관할 여행', '늦은 모임', '날짜 없는 모임'].join('|') && await A.$eval('#view .arch-tog', el => el.textContent.includes('보관함') && el.getAttribute('aria-expanded') === 'false'),
+    '내 모임 순서: 진행 중·다가오는 모임(날짜순) → 날짜 없는 모임 → (접힌) 보관함', ho);
+  await tap(A, `#view .gcard[data-key="g-${gArch}"] [data-action="group-menu"]`);
+  await sheetReady(A, '.ov.open [data-g="arch"]');
+  await tap(A, '.ov.open [data-g="arch"]');
+  await hasToast(A, '보관함으로 옮겼어요');
+  await tap(A, '#view [data-action="arch-toggle"]');
+  await A.waitForSelector('#view .gcard.arch');
+  ho = await hubOrder(A);
+  check(ho.list.join('|') === [...(seedPast ? [] : ['세부']), '늦은 모임', '날짜 없는 모임'].join('|') && ho.arch.join('|') === ['보관할 여행', ...(seedPast ? ['세부'] : []), '지난 여행'].join('|'),
+    '보관함: 내가 넣은 모임 + 날짜가 지난 모임 (최근 것부터), 펼치면 보임', ho);
+  await A.waitForFunction(() => S.pending === 0);
+  const archDoc = fields((await restGet(`users/${await A.evaluate(() => myUid())}`)).doc);
+  check(Array.isArray(archDoc.archived) && archDoc.archived.includes(gArch) && archDoc.name === 'Alice', '보관함은 나에게만: users/{uid}.archived 에 저장 (프로필 이름은 그대로)', archDoc);
+  check((await C.evaluate(() => S.data.여행.length)) === 1, '다른 멤버의 목록에는 영향 없음');
+  await noSideScroll(A, '내 모임');
+  await shots(A, 'hub');
+  await shotsAt(A, 'hub', 360, 640);
+  await A.reload({ waitUntil: 'domcontentloaded' });
+  await signedIn(A);
+  await onHub(A);
+  check(await A.evaluate(id => S.hub && FB.archived.includes(id) && document.querySelectorAll('#view .gcard.arch').length >= 2, gArch), '새로고침해도 ‘내 모임’ · 보관함 그대로 (모임이 둘 이상이면 첫 화면은 내 모임)');
+  check(await A.evaluate(() => !FB.rowsOff && !FB.rowsTrip), '내 모임 화면에서는 어느 모임의 내용(rows)도 듣지 않음 (모임 문서 목록만)');
+  await tap(A, `#view .gcard[data-key="g-${gArch}"] [data-action="group-menu"]`);
+  await sheetReady(A, '.ov.open [data-g="unarch"]');
+  await tap(A, '.ov.open [data-g="unarch"]');
+  await A.waitForFunction(() => [...document.querySelectorAll('#view .gcard:not(.arch) .gc-t b')].some(b => b.textContent === '보관할 여행'));
+  ok('보관함에서 꺼내면 다가오는 목록으로 돌아감');
+  await openCard(A, seedId);
+
+  /* ══════════════════ 간단 모임: 만들기 · 탭 · 홈 · 기능 켜고 끄기 ══════════════════ */
+  const ctxO = await browser.createBrowserContext();
+  const O = await open(ctxO, `${BASE}?emu&as=olive`, 'O');
+  await signedIn(O);
+  await onHub(O);
+  await tap(O, '#view [data-action="new-group"]');
+  await sheetReady(O, '.ov.open .tpl[data-kind="meetup"]');
+  await tap(O, '.ov.open .tpl[data-kind="meetup"]');
+  await sheetReady(O, '.ov.open form[data-form="edit"] input[name="이름"]');
+  const mForm = await O.evaluate(() => ({ title: document.querySelector('.ov.open .sheet-h h3').textContent, names: [...document.querySelectorAll('.ov.open form [name]')].map(e => e.name), date: document.querySelector('.ov.open input[name="시작일"]').value }));
+  check(mForm.title === '새 모임' && mForm.names.join() === '이름,시작일,메모' && mForm.date === '', '간단 모임 폼: 이름 · 날짜(선택, 비어 있음) · 메모만 (여행 칸은 숨김)', mForm);
+  await O.type('.ov.open input[name="이름"]', '스모크 모임');
+  await O.type('.ov.open textarea[name="메모"]', '첫 모임');
+  await tap(O, '.ov.open [data-save]');
+  await O.waitForFunction(() => curTrip() && curTrip().이름 === '스모크 모임' && !FB.fresh.size && FB.loaded.has(S.trip));
+  const gMeet = await O.evaluate(() => S.trip);
+  const meetDoc = fields((await restGet(`groups/${gMeet}`)).doc);
+  check(meetDoc.kind === 'meetup' && meetDoc.modules.join() === 'notice,poll,rsvp,plan,feed,money,share' && meetDoc.시작일 === '' && !meetDoc.환율, 'Firestore: 간단 모임은 kind=meetup · 기능 7개(공지·투표·참석·일정·피드·더치페이·공유함, 할 일·회비는 꺼짐) · 날짜 없음', meetDoc);
+  const mTabs = await O.$$eval('#tabbar .tab', els => els.map(e => e.textContent.trim()));
+  await O.waitForFunction(() => members(curTrip()).includes('Olive'));
+  const mHome = await text(O, '#view');
+  check(mTabs.join('|') === '홈|일정|투표|피드|더치페이|더보기' && ['날짜를 정해 주세요', 'D-?', '다음 일정', '다가오는 일정이 없어요', '진행 중인 투표가 없어요', '최근 글', '아직 글이 없어요', '더치페이', '아직 낸 돈이 없어요'].every(s => mHome.includes(s)) && !mHome.includes('현장 지불') && !mHome.includes('숙소') && !mHome.includes('환율') && !mHome.includes('할 일'),
+    '간단 모임: 탭은 홈·일정·투표·피드·더치페이·더보기(공지·참석·공유함), 홈은 다음 일정·투표·최근 글·더치페이 (비어 있으면 추가 안내)', { mTabs });
+  // 홈의 ‘일정 추가’ → 분류 칸 없는 일정 폼
+  await tap(O, '#view [data-action="add"][data-sheet="일정"]');
+  await sheetReady(O, '.ov.open form[data-form="edit"] input[name="제목"]');
+  check(await O.evaluate(() => !document.querySelector('.ov.open [data-choice="분류"]') && !!document.querySelector('.ov.open input[name="장소"]')), '간단 모임 일정 폼: 날짜·시간·제목·장소·메모 (여행의 분류 칸 없음)');
+  await O.evaluate(d => { const f = document.querySelector('.ov.open form'); f.날짜.value = d; f.시간.value = '19:00'; }, ymdOff(10));
+  await O.type('.ov.open input[name="제목"]', '첫 저녁');
+  await O.type('.ov.open input[name="장소"]', '모임 장소');
+  await tap(O, '.ov.open [data-save]');
+  await O.waitForFunction(() => document.querySelector('#view .next') && document.querySelector('#view .next').textContent.includes('첫 저녁'));
+  const nx = await text(O, '#view .next');
+  check(nx.includes('첫 저녁') && nx.includes('19:00') && nx.includes('모임 장소') && nx.includes('D-10'), '홈의 다음 일정: 날짜·D-day·시간·장소', nx);
+  const heroFix = await text(O, '#view .hero');
+  check(heroFix.includes('다음 일정까지') && heroFix.includes('D-10') && heroFix.includes('19:00') && heroFix.includes('모임 장소') && !heroFix.includes('날짜를 정해 주세요') && !heroFix.includes('D-?'),
+    '(1단계 리뷰 수정) 날짜를 안 정한 간단 모임의 맨 위: 다음 일정의 날짜·시간·장소로 D-10 (‘날짜를 정해 주세요 D-?’가 아님)', heroFix);
+  // 더치페이: 원만, 통화·환율 칸 없음
+  await goTab(O, 'money');
+  await tap(O, '#fab');
+  await sheetReady(O, '.ov.open form[data-form="edit"] input[name="항목"]');
+  const costF = await O.evaluate(() => ({ names: [...new Set([...document.querySelectorAll('.ov.open form [name]')].map(e => e.name))], suf: document.querySelector('.ov.open [data-suf="금액"]').textContent }));
+  check(!costF.names.includes('통화') && costF.suf === '원' && costF.names.includes('결제자'), '더치페이 폼: 통화 칸 없이 원만', costF);
+  await O.type('.ov.open input[name="항목"]', '첫 저녁 식사');
+  await O.type('.ov.open input[name="금액"]', '30000');
+  await O.$eval('.ov.open [data-choice="결제자"] [data-v="Olive"]', b => b.click());
+  await tap(O, '.ov.open [data-save]');
+  await O.waitForFunction(() => document.querySelector('#view').textContent.includes('첫 저녁 식사'));
+  await O.waitForFunction(() => S.pending === 0);
+  check((await text(O, '#view')).includes('30,000원') && !(await text(O, '#view')).includes('페소'), '더치페이 화면: 원으로만 보임');
+  await noSideScroll(O, '더치페이', false);
+  await shots(O, 'meetup-tabbar');
+  await goTab(O, 'home');
+  await O.evaluate(() => window.scrollTo(0, 0));
+  await shots(O, 'meetup-home');
+  await noSideScroll(O, '간단 모임 홈', false);
+  // 기능 켜고 끄기: 끄면 탭·홈에서 숨김, 내용은 그대로, 하나는 남아야 함
+  await tap(O, '[data-action="settings"]');
+  await sheetReady(O, '.ov.open [data-act="modules"]');
+  await tap(O, '.ov.open [data-act="modules"]');
+  await sheetReady(O, '.ov.open [data-mod="feed"]');
+  await tap(O, '.ov.open [data-mod="feed"]');
+  await O.waitForFunction(() => !modulesOf(curTrip()).includes('feed') && !document.querySelector('#tabbar [data-tab="feed"]') && !document.querySelector('#view [data-key="h-post"]'));
+  await O.waitForFunction(() => S.pending === 0);
+  check(fields((await restGet(`groups/${gMeet}`)).doc).modules.join() === 'notice,poll,rsvp,plan,money,share', '피드를 끄면 탭과 홈에서 사라지고 Firestore 의 modules 에서 빠짐');
+  for (const k of ['notice', 'poll', 'rsvp', 'plan', 'money']) { await tap(O, `.ov.open [data-mod="${k}"]`); await O.waitForFunction(k => !modulesOf(curTrip()).includes(k), {}, k); }
+  check(await O.waitForFunction(() => modulesOf(curTrip()).join() === 'share' && document.querySelector('.ov.open [data-mod="share"]').disabled && document.querySelector('#tabbar').querySelectorAll('.tab').length === 2 && S.data.일정.some(r => r.제목 === '첫 저녁') && S.data.비용.some(r => r.항목 === '첫 저녁 식사'), { timeout: 8000 }).then(() => true, () => false),
+    '기능은 하나 이상 남아야 함(마지막 스위치는 잠김) · 끈 기능의 일정·더치페이 내용은 그대로');
+  for (const k of ['notice', 'poll', 'rsvp', 'plan', 'feed', 'money']) { await tap(O, `.ov.open [data-mod="${k}"]`); await O.waitForFunction(k => modulesOf(curTrip()).includes(k), {}, k); }
+  await O.waitForFunction(() => modulesOf(curTrip()).join() === 'notice,poll,rsvp,plan,feed,money,share' && document.querySelectorAll('#tabbar .tab').length === 6 && !!document.querySelector('#view .next'), { timeout: 8000 })
+    .catch(async () => { throw new Error(`확인 실패: 다시 켜면 탭·홈·내용이 그대로 돌아옴 ${JSON.stringify(await O.evaluate(() => ({ m: modulesOf(curTrip()), tabs: document.querySelectorAll('#tabbar .tab').length, tab: S.tab, next: !!document.querySelector('#view .next'), view: document.querySelector('#view').textContent.slice(0, 200) })))}`); });
+  ok('다시 켜면 탭·홈·내용이 그대로 돌아옴');
+  await noSideScroll(O, '기능 켜고 끄기');
+  await shots(O, 'group-modules');
+  await closeSheets(O);
+
+  /* ══════════════════ 공동 관리자 · 주인 넘기기 ══════════════════ */
+  const inviteO = await O.evaluate(() => inviteURL(curTrip()));
+  check(/&k=m$/.test(inviteO) && new URL(inviteO).searchParams.get('t') === '스모크 모임', '간단 모임의 초대 링크에는 종류(k=m)가 붙음', inviteO);
+  await L.goto(`${inviteO}&emu`, { waitUntil: 'domcontentloaded' });
+  await L.waitForSelector('#gate .inv-t');
+  check((await text(L, '#gate .inv-t')) === 'Olive님이 ‘스모크 모임’ 모임에 초대했어요', '간단 모임 초대 링크로 연 로그인 화면: ‘…모임에 초대했어요’');
+  const ctxP = await browser.createBrowserContext(), ctxQ = await browser.createBrowserContext();
+  const P = await open(ctxP, `${inviteO}&emu&as=pete`, 'P');
+  await signedIn(P);
+  await P.waitForFunction(id => S.trip === id && !S.hub && FB.loaded.has(id), {}, gMeet);
+  const Q = await open(ctxQ, `${inviteO}&emu&as=quinn`, 'Q');
+  await signedIn(Q);
+  await Q.waitForFunction(id => S.trip === id && !S.hub, {}, gMeet);
+  check(await P.evaluate(() => (curTrip().admins || []).length === 0 && !canManage(curTrip())), 'P: 초대로 들어온 멤버 (관리자 아님)');
+  // 멤버는 기능을 못 바꿈 (스위치 잠김)
+  await tap(P, '[data-action="settings"]');
+  await tap(P, '.ov.open [data-act="modules"]');
+  await sheetReady(P, '.ov.open [data-mod="feed"]');
+  check(await P.evaluate(() => [...document.querySelectorAll('.ov.open [data-mod]')].every(b => b.disabled) && document.querySelector('.ov.open .sheet-b').textContent.includes('주인과 관리자만')), '일반 멤버: 기능 스위치가 잠겨 있고 ‘주인과 관리자만’ 안내');
+  await closeSheets(P);
+  // O(주인)가 P를 관리자로
+  const peteUid = await P.evaluate(() => myUid()), quinnUid = await Q.evaluate(() => myUid()), oliveUid = await O.evaluate(() => myUid());
+  await tap(O, '[data-action="settings"]');
+  await tap(O, '.ov.open [data-act="members"]');
+  await sheetReady(O, `.ov.open [data-mm="${peteUid}"]`);
+  await tap(O, `.ov.open [data-mm="${peteUid}"]`);
+  await sheetReady(O, '.ov.open [data-m="admin"]');
+  await tap(O, '.ov.open [data-m="admin"]');
+  await hasToast(O, '관리자로 정했어요');
+  await O.waitForFunction(u => (curTrip().admins || []).includes(u) && document.querySelector('.ov.open .sheet-b').textContent.includes('관리자'), {}, peteUid);
+  await P.waitForFunction(() => isAdmin(curTrip()) && canManage(curTrip()));
+  check(fields((await restGet(`groups/${gMeet}`)).doc).admins.join() === peteUid, 'O(주인)가 P를 관리자로 정함 → Firestore admins = [P]');
+  await noSideScroll(O, '함께하는 사람(관리자)');
+  await shots(O, 'group-members');
+  await closeSheets(O);
+  // P(관리자): 기능 · 초대 링크 · 멤버 내보내기 · 글 정리
+  await tap(P, '[data-action="settings"]');
+  await tap(P, '.ov.open [data-act="modules"]');
+  await sheetReady(P, '.ov.open [data-mod="feed"]:not([disabled])');
+  await tap(P, '.ov.open [data-mod="feed"]');
+  await P.waitForFunction(() => !modulesOf(curTrip()).includes('feed'));
+  await O.waitForFunction(() => !modulesOf(curTrip()).includes('feed'));
+  await tap(P, '.ov.open [data-mod="feed"]');
+  await O.waitForFunction(() => modulesOf(curTrip()).includes('feed'));
+  ok('P(관리자): 기능을 끄고 켬 → O 화면에도 바로 반영');
+  await closeSheets(P);
+  await tap(P, '[data-action="settings"]');
+  await tap(P, '.ov.open [data-act="invite"]');
+  await sheetReady(P, '.ov.open [data-inv="renew"]');
+  await tap(P, '.ov.open [data-inv="renew"]');
+  await sheetReady(P, '.ov.open .confirm-msg');
+  await tap(P, '.ov.open [data-ok]');
+  await hasToast(P, '새 초대 링크를 만들었어요');
+  check((await P.evaluate(() => inviteURL(curTrip()))) !== inviteO, 'P(관리자): 초대 링크를 새로 만듦');
+  await closeSheets(P);
+  await tap(P, '[data-action="settings"]');
+  await tap(P, '.ov.open [data-act="members"]');
+  await sheetReady(P, `.ov.open [data-out="${quinnUid}"]`);
+  check(await P.evaluate(o => !document.querySelector(`.ov.open [data-out="${o}"]`) && !document.querySelector('.ov.open [data-mm]') && !!document.querySelector('.ov.open [data-leave]'), oliveUid),
+    'P(관리자): 일반 멤버 옆에만 내보내기 (주인은 못 내보냄 · 관리자 지정·주인 넘기기 메뉴 없음) · 나가기 가능');
+  await tap(P, `.ov.open [data-out="${quinnUid}"]`);
+  await sheetReady(P, '.ov.open [data-ok]');
+  await tap(P, '.ov.open [data-ok]');
+  await hasToast(P, '내보냈어요');
+  await Q.waitForFunction(() => S.data.여행.length === 0 && S.hub);
+  ok('P(관리자)가 Q를 내보냄 → Q의 목록에서 모임이 사라짐');
+  await closeSheets(P);
+  expectDenied++;
+  const pDenied = await P.evaluate(async (o, q) => {
+    const out = [];
+    for (const job of [
+      () => FB.F.deleteDoc(tripRef(S.trip)),
+      () => FB.F.updateDoc(tripRef(S.trip), { admins: FB.F.arrayUnion(q) }),
+      () => FB.F.updateDoc(tripRef(S.trip), { owner: myUid(), admins: [] }),
+      () => FB.F.updateDoc(tripRef(S.trip), { memberUids: FB.F.arrayRemove(o) }),
+      () => FB.F.updateDoc(tripRef(S.trip), { kind: 'trip' }),
+    ]) { try { await job(); out.push('ok'); } catch (e) { out.push(e.code); } }
+    return out;
+  }, oliveUid, quinnUid);
+  const qDenied = await Q.evaluate(async id => { try { await FB.F.getDoc(tripRef(id)); return 'ok'; } catch (e) { return e.code; } }, gMeet);
+  await sleep(400);
+  expectDenied--;
+  check(pDenied.every(c => c === 'permission-denied') && qDenied === 'permission-denied', 'P(관리자)도 모임 지우기 · 관리자 바꾸기 · 주인 되기 · 주인 내보내기 · 종류 바꾸기는 거부, 내보내진 Q는 읽기도 거부', { pDenied, qDenied });
+  // (거절된 지우기를 SDK가 잠깐 먼저 반영해서 P 화면이 ‘내 모임’으로 갔을 수 있음 — 앱에서는 주인만 지우기 버튼이 보임) 다시 열어 둠
+  await P.waitForFunction(id => S.data.여행.some(t => t.id === id) && S.pending === 0, {}, gMeet);
+  if (await P.evaluate(() => S.hub)) await openCard(P, gMeet);
+  // 주인 넘기기: O → P, O는 관리자가 됨
+  await tap(O, '[data-action="settings"]');
+  await tap(O, '.ov.open [data-act="members"]');
+  await sheetReady(O, `.ov.open [data-mm="${peteUid}"]`);
+  check(!(await O.$('.ov.open [data-leave]')) && (await text(O, '.ov.open .sheet-b')).includes('주인은 바로 나갈 수 없어요'), 'O(주인): 나가기 버튼 대신 ‘먼저 주인을 넘겨요’ 안내');
+  await tap(O, `.ov.open [data-mm="${peteUid}"]`);
+  await sheetReady(O, '.ov.open [data-m="owner"]');
+  await tap(O, '.ov.open [data-m="owner"]');
+  await sheetReady(O, '.ov.open [data-ok]');
+  await tap(O, '.ov.open [data-ok]');
+  await hasToast(O, '주인을 넘겼어요');
+  await O.waitForFunction(() => !isOwner(curTrip()) && isAdmin(curTrip()) && !!document.querySelector('.ov.open [data-leave]'));
+  await P.waitForFunction(() => isOwner(curTrip()) && !isAdmin(curTrip()));
+  const tDoc = fields((await restGet(`groups/${gMeet}`)).doc);
+  check(tDoc.owner === peteUid && tDoc.admins.join() === oliveUid, '주인 넘기기: owner = P, 예전 주인 O는 관리자 (Firestore)', tDoc);
+  check(await O.evaluate(() => !document.querySelector('.ov.open [data-mm]') && document.querySelector('.ov.open .sheet-b').textContent.includes('관리자')), 'O(이제 관리자): 관리 메뉴는 없고 나가기 버튼이 생김');
+  await shots(O, 'group-members-after');
+  await closeSheets(O);
+  await tap(O, '[data-action="settings"]');
+  await tap(O, '.ov.open [data-act="trip"]');
+  await sheetReady(O, '.ov.open form[data-form="edit"]');
+  check(!(await O.$('.ov.open [data-del]')), 'O(관리자): 모임 정보 폼에 지우기 버튼이 없음 (지우기는 주인만)');
+  await closeSheets(O);
+
+  /* ══════════════════ 내 데이터 내보내기 ══════════════════ */
+  await goTab(O, 'feed');
+  await tap(O, '#fab');
+  await sheetReady(O, '.ov.open input[type=file]');
+  await (await O.$('.ov.open input[type=file]')).uploadFile(img);
+  await sheetReady(O, '.ov.open .cmp-ph img');
+  await O.waitForFunction(() => !document.querySelector('.ov.open [data-ok]').disabled);
+  await O.type('.ov.open textarea[name="text"]', 'O의 사진 글');
+  await tap(O, '.ov.open [data-ok]');
+  await O.waitForFunction(() => S.data.피드.some(r => r.본문 === 'O의 사진 글') && !UP.size && S.pending === 0);
+  const oPhoto = await O.evaluate(() => photosOf(S.data.피드.find(r => r.본문 === 'O의 사진 글'))[0].id);
+  await O.evaluate(() => {
+    window.__dl = [];
+    const make = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = b => { window.__dl.push(b); return make(b); };
+    window.__realClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { window.__dlName = this.download; }; // 테스트에서는 실제로 받지 않음
+  });
+  await tap(O, '[data-action="settings"]');
+  await sheetReady(O, '.ov.open [data-act="export"]');
+  await tap(O, '.ov.open [data-act="export"]');
+  await O.waitForFunction(() => window.__dl.some(b => /json/.test(b.type)), { timeout: 30000 });
+  const exp = await O.evaluate(async () => { const b = window.__dl.find(x => /json/.test(x.type)); return { name: window.__dlName, type: b.type, text: await b.text() }; });
+  await O.evaluate(() => { HTMLAnchorElement.prototype.click = window.__realClick; });
+  const ej = JSON.parse(exp.text);
+  const eg = (ej.모임 || []).find(g => g.id === gMeet) || {};
+  const eRows = (eg.행 || []).map(r => JSON.stringify(r)).join('\n');
+  check(/^우리모임-내데이터-\d{4}-\d{2}-\d{2}\.json$/.test(exp.name) && /application\/json/.test(exp.type), '내보내기: 우리모임-내데이터-날짜.json 파일 (JSON, 앱 이름이 바뀜)', { name: exp.name, type: exp.type });
+  check(ej.계정.이메일 === 'olive@example.com' && ej.프로필 && ej.프로필.name === 'Olive' && ej.모임.length === 1 && eg.내역할 === '관리자' && eg.정보.kind === 'meetup' && eg.정보.이름 === '스모크 모임',
+    '내보내기: 내 계정 · 프로필 · 내가 속한 모든 모임(역할 · 모임 정보)', { 계정: ej.계정, 모임: ej.모임.map(g => [g.id, g.내역할]) });
+  check(['첫 저녁', '첫 저녁 식사', 'O의 사진 글'].every(s => eRows.includes(s)) && eg.사진id.includes(oPhoto) && !exp.text.includes('inviteCode') && !exp.text.includes('data:image') && !/"t":/.test(exp.text) && exp.text.length < 60000,
+    '내보내기: 일정·비용·글 글자와 사진 id는 있고, 사진 바이트·미리보기 그림·초대 코드는 없음', { len: exp.text.length });
+  await closeSheets(O);
+
+  /* ══════════════════ 회원 탈퇴 ══════════════════ */
+  // 주인인 모임에 다른 멤버가 있으면 막힘 (P는 스모크 모임의 주인, O가 멤버)
+  await tap(P, '[data-action="settings"]');
+  await sheetReady(P, '.ov.open [data-act="delete-account"]');
+  await tap(P, '.ov.open [data-act="delete-account"]');
+  await sheetReady(P, '.ov.open .danger-note');
+  const blk = await text(P, '.ov.open .sheet-b');
+  check(blk.includes('아직 탈퇴할 수 없어요') && blk.includes('스모크 모임') && blk.includes('주인을 넘기거나') && !!(await P.$('.ov.open [data-go]')), '탈퇴 막힘: 주인인 모임에 다른 멤버가 있으면 이유와 할 일(주인 넘기기·모임 지우기) 안내');
+  await noSideScroll(P, '탈퇴 막힘');
+  await shots(P, 'delete-blocked');
+  await closeSheets(P);
+  // R: 혼자인 모임 하나 + 스모크 모임 멤버. 글·댓글을 쓰고, 그 글에 P가 댓글
+  const ctxR = await browser.createBrowserContext();
+  const inviteO2 = await P.evaluate(() => inviteURL(curTrip()));
+  const R = await open(ctxR, `${inviteO2}&emu&as=rita`, 'R');
+  await signedIn(R);
+  await R.waitForFunction(id => S.trip === id && FB.loaded.has(id), {}, gMeet);
+  const ritaUid = await R.evaluate(() => myUid());
+  await R.evaluate(() => createRow('피드', { 작성자: getMe(), 본문: 'RITA-POST', 좋아요: '', 작성시각: isoLocal(), 수정시각: '', 토픽: '', 사진정보: '', uid: myUid(), 좋아요uids: [] }));
+  await R.waitForFunction(() => S.pending === 0 && S.data.피드.some(r => r.본문 === 'RITA-POST'));
+  const ritaPost = await R.evaluate(() => S.data.피드.find(r => r.본문 === 'RITA-POST').id);
+  const oPost = await R.evaluate(() => S.data.피드.find(r => r.본문 === 'O의 사진 글').id);
+  await R.evaluate(p => createRow('댓글', { 글id: p, 작성자: getMe(), 내용: 'RITA-CMT', 작성시각: isoLocal(), uid: myUid() }), oPost);
+  await P.waitForFunction(p => S.data.피드.some(r => r.id === p), {}, ritaPost);
+  await P.evaluate(p => createRow('댓글', { 글id: p, 작성자: getMe(), 내용: 'PETE-ON-RITA', 작성시각: isoLocal(), uid: myUid() }), ritaPost);
+  await P.waitForFunction(() => S.pending === 0);
+  const gSolo = await mkGroup(R, { 이름: '리타 혼자', kind: 'meetup', 시작일: '' });
+  await R.waitForFunction(id => !FB.fresh.has(id) && S.pending === 0, {}, gSolo);
+  await R.evaluate(id => createRow('준비', { 여행: id, 할일: 'SOLO-TODO', 담당: '', 상태: '미완', 기한: '', 메모: '', 그룹: '' }), gSolo);
+  await R.waitForFunction(() => S.pending === 0);
+  await R.evaluate(u => { localStorage.setItem(`uritrip:v1:ai:${u}`, '{"provider":"anthropic"}'); }, ritaUid);
+  check((await restList(`groups/${gSolo}/rows`)).length === 1 && (await restList(`groups/${gMeet}/rows`)).some(d => fields(d).내용 === 'PETE-ON-RITA'), 'R: 혼자인 모임(할 일 1개) + 스모크 모임에 글·댓글, 그 글에 P의 댓글 (탈퇴 준비)');
+  await tap(R, '[data-action="settings"]');
+  await sheetReady(R, '.ov.open [data-act="delete-account"]');
+  await tap(R, '.ov.open [data-act="delete-account"]');
+  await sheetReady(R, '.ov.open input[name="mine"]');
+  const st1 = await text(R, '.ov.open .sheet-b');
+  check(st1.includes('리타 혼자') && st1.includes('내용·사진까지 모두 지워요') && st1.includes('스모크 모임') && st1.includes('이 모임에서 나가요') && st1.includes('내 계정 문서') && st1.includes('로그인 계정') && st1.includes('내가 쓴 글·댓글·사진도 지우기') && await R.$eval('.ov.open input[name="mine"]', el => !el.checked),
+    '탈퇴 1단계: 지울 모임(혼자)·나갈 모임·계정·이 기기 정리를 보여 주고, ‘내가 쓴 글도 지우기’는 기본으로 꺼짐');
+  await noSideScroll(R, '탈퇴 1단계');
+  await shots(R, 'delete-step1');
+  await R.$eval('.ov.open input[name="mine"]', el => el.click());
+  await tap(R, '.ov.open [data-next]');
+  await sheetReady(R, '.ov.open input[name="v"]');
+  check(await R.$eval('.ov.open [data-go]', b => b.disabled), '탈퇴 2단계: ‘탈퇴’라고 적기 전에는 버튼이 잠김');
+  await R.type('.ov.open input[name="v"]', '탈퇴');
+  check(await R.$eval('.ov.open [data-go]', b => !b.disabled), '탈퇴 2단계: ‘탈퇴’라고 적으면 버튼이 풀림');
+  await noSideScroll(R, '탈퇴 2단계');
+  await shots(R, 'delete-step2');
+  await R.evaluate(() => { window.beforeWipe = true; });
+  await tap(R, '.ov.open [data-go]');
+  await R.waitForFunction(() => !window.beforeWipe && !!document.querySelector('#gate:not([hidden]) [data-action="login"]'), { timeout: 60000 });
+  const bye = await gateText(R);
+  check(bye.includes('회원 탈퇴가 끝났어요') && await R.evaluate(() => location.search === '?emu' && !FB.user), '탈퇴가 끝나면 깨끗한 주소의 로그인 화면으로 돌아가고 ‘회원 탈퇴가 끝났어요’ 안내');
+  const ritaLS = await R.evaluate(u => Object.keys(localStorage).filter(k => k.includes(u) || /:(cache|nick|wipe|last)$/.test(k)), ritaUid);
+  check(!ritaLS.length, '이 기기에서 그 계정의 사본 · AI 키(ai:<uid>) · 계정 기억 · 탈퇴 표시를 지움', ritaLS);
+  await shots(R, 'delete-done');
+  const meetRows = (await restList(`groups/${gMeet}/rows`)).map(fields);
+  const meetAfter = fields((await restGet(`groups/${gMeet}`)).doc);
+  check((await restGet(`groups/${gSolo}`)).status === 404 && !(await restList(`groups/${gSolo}/rows`)).length, '탈퇴: 혼자인 모임은 내용까지 지워짐');
+  check(!meetAfter.memberUids.includes(ritaUid) && !(ritaUid in (meetAfter.people || {})), '탈퇴: 다른 모임에서는 나감 (멤버 · people 칸에서 빠짐)');
+  check(!meetRows.some(r => ['RITA-POST', 'RITA-CMT', 'PETE-ON-RITA'].includes(r.본문 || r.내용)) && meetRows.some(r => r.본문 === 'O의 사진 글'), '탈퇴(내 글도 지우기): 내 글 · 내 댓글 · 내 글에 달린 남의 댓글이 지워지고, 남의 글은 그대로');
+  check((await restGet(`users/${ritaUid}`)).status === 404 && !(await restList(`users/${ritaUid}/private`)).length, '탈퇴: users/{uid} · private 문서가 지워짐');
+  check(!(await authUser(ritaUid)), '탈퇴: 로그인 계정(Auth)이 지워짐');
+  // S: 중간에 끊긴 탈퇴를 다시 로그인해서 이어서 함 + 최근 로그인 확인(재인증) + 내 글은 남김
+  const ctxS = await browser.createBrowserContext();
+  const S2 = await open(ctxS, `${inviteO2}&emu&as=sam`, 'S');
+  await signedIn(S2);
+  await S2.waitForFunction(id => S.trip === id && FB.loaded.has(id), {}, gMeet);
+  const samUid = await S2.evaluate(() => myUid());
+  await S2.evaluate(() => createRow('피드', { 작성자: getMe(), 본문: 'SAM-POST', 좋아요: '', 작성시각: isoLocal(), 수정시각: '', 토픽: '', 사진정보: '', uid: myUid(), 좋아요uids: [] }));
+  await S2.waitForFunction(() => S.pending === 0 && S.data.피드.some(r => r.본문 === 'SAM-POST'));
+  await tap(S2, '[data-action="settings"]');
+  await tap(S2, '.ov.open [data-act="delete-account"]');
+  await sheetReady(S2, '.ov.open [data-next]');
+  await tap(S2, '.ov.open [data-next]');
+  await sheetReady(S2, '.ov.open input[name="v"]');
+  await S2.type('.ov.open input[name="v"]', '탈퇴');
+  await S2.evaluate(() => { const real = FB.A; FB.A = { ...real, deleteUser: async () => { throw Object.assign(new Error('끊김'), { code: 'auth/network-request-failed' }); } }; });
+  await tap(S2, '.ov.open [data-go]');
+  await S2.waitForSelector('.ov.open [data-retry]', { timeout: 30000 });
+  const wipeMark = await S2.evaluate(() => JSON.parse(localStorage.getItem('uritrip:v1:wipe') || 'null'));
+  check(!!wipeMark && wipeMark.uid === samUid && wipeMark.mine === false && (await text(S2, '.ov.open .sheet-b')).includes('다시 시도하면 남은 일만 해요'), '탈퇴가 중간에 끊기면: 진행 화면에 이유 · 다시 시도, 이 기기에 ‘이어서 할 일’ 표시가 남음');
+  await shots(S2, 'delete-progress');
+  const samMeet = fields((await restGet(`groups/${gMeet}`)).doc);
+  check(!samMeet.memberUids.includes(samUid) && samMeet.people[samUid] && samMeet.people[samUid].name === 'Sam' && !samMeet.people[samUid].photo && (await restGet(`users/${samUid}`)).status === 404 && !!(await authUser(samUid)),
+    '끊기기 전까지: 모임에서 나가고(마지막 이름 Sam 은 남김, 사진 주소는 지움) 계정 문서는 지워짐, 로그인 계정은 아직 있음', samMeet.people[samUid]);
+  // 다시 열면(다시 로그인) 이어서 할지 물어봄 → 이어서 → 최근 로그인 확인이 필요하면 Google 로 다시 확인
+  await S2.reload({ waitUntil: 'domcontentloaded' });
+  await S2.waitForFunction(() => FB.user && FB.wiping && !!document.querySelector('.ov.open [data-ok]'), { timeout: 30000 });
+  const resumeT = await text(S2, '.ov.open .sheet');
+  check(resumeT.includes('회원 탈퇴를 마저 할까요?') && resumeT.includes('이어서 탈퇴') && await S2.evaluate(() => !FB.welcome), '다시 로그인하면 ‘회원 탈퇴를 마저 할까요?’ (프로필을 다시 만들지 않음)');
+  check((await restGet(`users/${samUid}`)).status === 404, '이어서 할지 묻는 동안 users/{uid} 를 다시 만들지 않음');
+  await S2.evaluate(() => {
+    const real = FB.A;
+    let first = true;
+    window.reauthCalls = 0;
+    FB.A = {
+      ...real,
+      deleteUser: async u => { if (first) { first = false; throw Object.assign(new Error('recent'), { code: 'auth/requires-recent-login' }); } return real.deleteUser(u); },
+      reauthenticateWithPopup: async u => { window.reauthCalls++; return real.reauthenticateWithCredential(u, real.GoogleAuthProvider.credential(JSON.stringify({ sub: 'sam', email: 'sam@example.com', email_verified: true, name: 'Sam' }))); },
+    };
+  });
+  await tap(S2, '.ov.open [data-ok]');
+  await S2.waitForSelector('.ov.open [data-reauth]', { timeout: 30000 });
+  check((await text(S2, '.ov.open .sheet-b')).includes('Google로 한 번 더 확인'), '계정을 지울 때 최근 로그인이 필요하면: ‘Google로 한 번 더 확인’ 버튼');
+  await shots(S2, 'delete-reauth');
+  await S2.evaluate(() => { window.beforeWipe = true; });
+  await tap(S2, '.ov.open [data-reauth]');
+  await S2.waitForFunction(() => !window.beforeWipe && !!document.querySelector('#gate:not([hidden]) [data-action="login"]'), { timeout: 60000 });
+  check(!(await authUser(samUid)) && (await restGet(`users/${samUid}`)).status === 404, 'Google로 다시 확인 → 이어서 계정까지 지우고 로그인 화면으로');
+  await O.waitForFunction(() => S.data.피드.some(r => r.본문 === 'SAM-POST' && r.작성자 === 'Sam') && !(curTrip().memberUids || []).some(u => (curTrip().people[u] || {}).name === 'Sam'));
+  ok('‘내 글 지우기’를 끄고 탈퇴하면: 글은 남고 마지막 닉네임(Sam)으로 보이며, 함께하는 사람에서는 빠짐');
+  for (const p of [P, Q, R, S2, O]) await p.close();
+  for (const c of [ctxO, ctxP, ctxQ, ctxR, ctxS]) await c.close();
+
+  } // SMOKE_ONLY
+
+  /* ══════════════════ 2단계: 모임 기능 · 행사 · 다음 일정 (tests/smoke.groups.mjs) ══════════════════ */
+  // 일부러 거절당해 보는 쓰기: 그동안 SDK 가 찍는 권한 오류는 콘솔 오류로 세지 않음
+  const deniedAs = async (page, fn, ...args) => { expectDenied++; try { const r = await page.evaluate(fn, ...args); await sleep(300); return r; } finally { expectDenied--; } };
+  // 화면에서 일부러 거절당하는 흐름(틀린 비밀번호 등): 그동안 SDK 가 찍는 권한 오류는 세지 않음
+  const quietDenied = async fn => { expectDenied++; try { return await fn(); } finally { await sleep(400); expectDenied--; } };
+  const helpers = { browser, BASE, open, check, ok, tap, sheetReady, text, topText, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard,
+    shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied: deniedAs, quietDenied, authUser, SHOTS, join, png };
+  if (!ONLY || ONLY === 'groups') await groupModules(helpers);
+  /* ══════════════════ 3단계: 친구 (tests/smoke.friends.mjs) ══════════════════ */
+  if (!ONLY || ONLY === 'friends') await friendsFlow(helpers);
+  /* ══════════════════ 4단계: 다듬기 (tests/smoke.polish.mjs) ══════════════════ */
+  if (!ONLY || ONLY === 'polish') await polishFlow(helpers);
+  /* ══════════════════ 정산 팀 · 비용마다 나누는 방식 (tests/smoke.teams.mjs) ══════════════════ */
+  if (!ONLY || ONLY === 'teams') await teamsFlow(helpers);
+
+  check(problems.length === 0, `콘솔 오류 없음${problems.length ? `\n  ${problems.join('\n  ')}` : ''}`);
+  check(!realHits.length, `${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);
+} catch (e) {
+  failed = e;
+  // 실패한 순간의 화면을 남김 (tests/shots/fail-<이름>.png)
+  for (const [name, page] of pages) await page.screenshot({ path: join(SHOTS, `fail-${name}.png`) }).catch(() => { });
+} finally {
+  await browser.close();
+}
+if (failed) {
+  console.error(`not ok ${step + 1} - ${failed.stack || failed.message}`);
+  if (problems.length) console.error(`콘솔 오류:\n  ${problems.join('\n  ')}`);
+  console.error(`# ${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);
+  process.exit(1);
+}
+console.log(`# ${guardSummary()}`);
+console.log(`\n# 스모크 테스트 통과 (${step}개 확인) · 화면 캡처: tests/shots/`);

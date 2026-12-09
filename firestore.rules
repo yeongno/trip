@@ -1,0 +1,547 @@
+rules_version = '2';
+
+// 우리 여행(모임) — 보안 규칙 (권한의 유일한 방어선)
+// 구조: users/{uid}(+private · requests · friends · inbox · cards · templates), profiles/{uid}, friendCodes/{code},
+//       groups/{groupId} 아래 rows · photos · joins · requests
+// 역할: 주인(owner) · 공동 관리자(admins[]) · 멤버(memberUids[])
+//   주인        모든 것 (나가기만 못 함: 먼저 주인을 넘김)
+//   관리자      주인과 같되 모임 지우기 · 주인 넘기기 · 관리자 바꾸기는 못 함
+//   멤버        모임 정보(이름·날짜·메모·토픽 등)와 내용 고치기, 자기 글·댓글, 나가기
+// 친구: "B 가 A 의 것에 X 를 해도 되나"는 늘 exists(/users/A/friends/B) — A 만 고치는 A 의 목록. 내 친구 목록은 남에게 내 것만 열어 준다.
+// 조회(get/getAfter/exists/existsAfter)는 쓰기 하나에 서로 다른 문서 최대 2개 → 클라이언트 batch는 10개씩.
+// 4단계: 새 소식(모임 문서 activity · users.seen) 조회 0 · 행의 수정자/수정시각 0 · 송금 표시 = 모임 문서(같은 문서) 1 · 친구 수락 알림 1 · 내 템플릿 0
+// 정산 팀: 모임 문서 teams · 정산방식 모양 검사 조회 0 · 팀 송금 표시(팀원 확인) = 같은 모임 문서 1 · 비용의 나누는 방식 0
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function groupData(groupId) {
+      return get(/databases/$(database)/documents/groups/$(groupId)).data;
+    }
+    function isMember(groupId) { return signedIn() && me() in groupData(groupId).memberUids; }
+    // 주인 또는 공동 관리자 (같은 문서 조회라 isMember 와 합쳐 1번으로 셈)
+    function canManage(groupId) {
+      let d = groupData(groupId);
+      return signedIn() && (d.owner == me() || me() in d.get('admins', []));
+    }
+    function validCode(c) { return c is string && c.size() >= 20 && c.size() <= 64; }
+    // 켠 기능 목록: 1~12개
+    function validModules(d) {
+      return !('modules' in d) || (d.modules is list && d.modules.size() >= 1 && d.modules.size() <= 12);
+    }
+    // 탭바에 먼저 보일 기능(내 템플릿에서 옴): 없음 또는 4개까지
+    function validBar(d) { return !('bar' in d) || (d.bar is list && d.bar.size() <= 4); }
+    // 새 소식 요약 activity = { 기능 키: 마지막으로 바뀐 서버 시각 }. 아는 기능 키만, 바뀐 키는 이번 쓰기의 서버 시각만
+    // (지어낸 미래 시각으로 남의 배지를 붙잡아 두거나 키를 지워서 소식을 없애지 못하게). 조회 0
+    function actKeyOk(a, b, k) { return a.get(k, null) == b.get(k, null) || a.get(k, null) == request.time; }
+    function validActivity(d, before) {
+      let a = d.get('activity', {});
+      let b = before.get('activity', {});
+      return a is map
+        && a.keys().hasOnly(['notice', 'poll', 'rsvp', 'plan', 'book', 'feed', 'money', 'prep', 'share', 'dues'])
+        && actKeyOk(a, b, 'notice') && actKeyOk(a, b, 'poll') && actKeyOk(a, b, 'rsvp') && actKeyOk(a, b, 'plan')
+        && actKeyOk(a, b, 'book') && actKeyOk(a, b, 'feed') && actKeyOk(a, b, 'money') && actKeyOk(a, b, 'prep')
+        && actKeyOk(a, b, 'share') && actKeyOk(a, b, 'dues');
+    }
+    // 내 모임 카드에 보이는 다음 일정 요약: 없음(null) 또는 {date:'YYYY-MM-DD', time:'HH:MM'|'', title}
+    function validNext(d) {
+      let n = d.get('next', null);
+      return n == null || (n is map
+        && n.keys().hasOnly(['date', 'time', 'title'])
+        && n.get('date', '') is string && n.get('date', '').matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && n.get('time', '') is string && n.get('time', '').matches('([0-9]{2}:[0-9]{2})?')
+        && n.get('title', '') is string && n.get('title', '').size() <= 80);
+    }
+    // 정산 팀: teams = { 팀id: { name(1~30자), members: [멤버 키 — 간단 모임은 uid, 여행은 ‘멤버’ 칸의 이름](30개까지), o: 순서 } } 6개까지
+    //   정산방식 = '' | 팀(팀마다 한 몫) | 사람(사람마다 한 몫). 규칙에는 반복이 없어서 6칸을 차례로 봄. 조회 0
+    //   식 개수 한도(요청당 1000)가 빠듯해서(관리자의 쓰기 검사가 이미 큼 — 꽉 찬 모임 문서로 재 보니 팀 검사 하나가 식 수십 개) 팀 칸이 바뀔 때만 한 번(teamsWriteOk),
+    //   팀마다 꼭 필요한 것만: 이름 1~30자 · 멤버 30개까지 (글자·목록이 아니면 size 가 없어 거부되거나 화면이 버림). 순서(o)·다른 칸·팀 id 모양은 화면이 읽을 때 걸러 냄(normTeams)
+    function teamShape(t) { return t.name.size() > 0 && t.name.size() <= 30 && t.members.size() <= 30; }
+    function teamOk(k, ts, i) { return k.size() <= i || teamShape(ts[k[i]]); }
+    function teamsShape(ts) {
+      let k = ts.keys();
+      return k.size() <= 6
+        && teamOk(k, ts, 0) && teamOk(k, ts, 1) && teamOk(k, ts, 2) && teamOk(k, ts, 3) && teamOk(k, ts, 4) && teamOk(k, ts, 5);
+    }
+    function validTeams(d) {
+      let ts = d.get('teams', {});
+      return ts is map && teamsShape(ts) && d.get('정산방식', '') in ['', '팀', '사람'];
+    }
+    // 정산 팀·정산방식을 바꾸는 쓰기: 모양 + 고친 사람(teamsBy = 나) · 시각(teamsAt = 이번 쓰기의 서버 시각) (최근 변경). 고친 사람만 따로 바꾸지도 못함
+    function teamsWriteOk(d, before) {
+      return !d.diff(before).affectedKeys().hasAny(['teams', '정산방식', 'teamsBy', 'teamsAt'])
+        || (validTeams(d) && d.get('teamsBy', '') == me() && d.get('teamsAt', null) == request.time);
+    }
+    // 친구에게 들어오는 방법: joinMode = { friends: off | password | approval }, 비밀번호는 해시(passHash, 16진수 64자)만
+    function validJoinMode(d) {
+      let j = d.get('joinMode', null);
+      return (j == null || (j is map && j.keys().hasOnly(['friends']) && j.get('friends', 'off') in ['off', 'password', 'approval']))
+        && (!('passHash' in d) || (d.passHash is string && d.passHash.matches('[0-9a-f]{64}')));
+    }
+    function friendMode(d) { return d.get('joinMode', {}).get('friends', 'off'); }
+    // 사람 이름·사진 (프로필 · 친구 요청 · 친구 목록)
+    function validName(v) { return v is string && v.size() >= 1 && v.size() <= 20; }
+    function validPhoto(v) { return v is string && v.size() <= 1000 && (v == '' || v.matches('https://[^\\s]+')); }
+    // 요청 · 친구 항목: { name, photo, at(서버 시각) }
+    function personShape(d) {
+      return d.keys().hasOnly(['name', 'photo', 'at']) && d.keys().hasAll(['name', 'at'])
+        && validName(d.name) && validPhoto(d.get('photo', '')) && d.at == request.time;
+    }
+    // owner 의 친구 목록에 내가 있는지 (조회 1)
+    function listedBy(owner) { return exists(/databases/$(database)/documents/users/$(owner)/friends/$(me())); }
+
+    // ───── 내 계정 (본인만) ─────
+    match /users/{uid} {
+      allow read, write: if signedIn() && me() == uid;
+      match /private/{name} {
+        allow read, write: if signedIn() && me() == uid;
+      }
+      // 받은 친구 요청: 보낸 사람(from)만 만들고(한 사람에 하나), 받는 사람이 읽고 지움. 보낸 사람은 자기 요청을 보고 취소함. 조회 0
+      match /requests/{from} {
+        allow get: if signedIn() && (me() == uid || me() == from);
+        allow list: if signedIn() && me() == uid;
+        allow create: if signedIn() && me() == from && from != uid && personShape(request.resource.data);
+        allow update: if false;
+        allow delete: if signedIn() && (me() == uid || me() == from);
+      }
+      // 친구 목록: 주인이 마음대로 넣고 뺌. 남(fid)은 그 사람이 나에게 보낸 요청이 있을 때만 자기를 넣음(수락 batch — exists 는 batch 전 상태라
+      // 같은 batch 에서 요청을 지워도 됨). 친구 끊기: 상대 목록의 내 항목은 내가 지울 수 있음. 조회: 남이 넣을 때 1
+      match /friends/{fid} {
+        allow read: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && fid != uid && personShape(request.resource.data)
+          && (me() == uid || (me() == fid && exists(/databases/$(database)/documents/users/$(fid)/requests/$(uid))));
+        allow delete: if signedIn() && (me() == uid || me() == fid);
+      }
+      // 받은 알림함 (종류 type): 받는 사람(uid)이 나를 친구로 둔 경우에만 남이 넣음.
+      //   초대(type 없음 = 예전 그대로, 문서 id = 모임 id): 내가 멤버인 모임의 지금 초대 코드로만. 조회 2(친구 항목 · 모임 문서)
+      //   friendAccepted(문서 id = fa-<내 uid>): 내가 그 사람의 친구 요청을 수락했다는 알림. 조회 1(친구 항목)
+      match /inbox/{nid} {
+        function inviteOk() {
+          let d = request.resource.data;
+          let g = get(/databases/$(database)/documents/groups/$(nid)).data;
+          return d.keys().hasOnly(['groupName', 'kind', 'fromUid', 'fromName', 'code', 'at'])
+            && d.keys().hasAll(['groupName', 'kind', 'fromUid', 'fromName', 'code', 'at'])
+            && d.fromUid == me() && validName(d.fromName)
+            && d.groupName is string && d.groupName.size() <= 80
+            && d.at == request.time
+            && me() in g.memberUids && d.code == g.inviteCode && d.kind == g.get('kind', 'trip');
+        }
+        function acceptedOk() {
+          let d = request.resource.data;
+          return d.get('type', '') == 'friendAccepted' && nid == 'fa-' + me()
+            && d.keys().hasOnly(['type', 'fromUid', 'fromName', 'fromPhoto', 'at']) && d.keys().hasAll(['type', 'fromUid', 'fromName', 'at'])
+            && d.fromUid == me() && validName(d.fromName) && validPhoto(d.get('fromPhoto', '')) && d.at == request.time;
+        }
+        allow read: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() != uid && listedBy(uid)
+          && (request.resource.data.get('type', 'invite') == 'friendAccepted' ? acceptedOk() : inviteOk());
+        allow delete: if signedIn() && (me() == uid || resource == null || resource.data.get('fromUid', '') == me());
+      }
+      // 내 템플릿: 나만 읽고 씀. 구조(종류·기능·탭바) + 시작 내용(할 일 글자 · 일정은 시작일에서 며칠째인지) — 날짜·사람·돈은 없음. 조회 0
+      match /templates/{tid} {
+        function tplOk() {
+          let d = request.resource.data;
+          return tid.matches('[A-Za-z0-9_-]{1,40}')
+            && d.keys().hasOnly(['name', 'kind', 'modules', 'bar', 'prep', 'plans', 'at']) && d.keys().hasAll(['name', 'kind', 'modules', 'at'])
+            && d.name is string && d.name.size() >= 1 && d.name.size() <= 40
+            && d.kind in ['trip', 'meetup', 'event']
+            && d.modules is list && d.modules.size() >= 1 && d.modules.size() <= 12
+            && validBar(d)
+            && (!('prep' in d) || (d.prep is list && d.prep.size() <= 100))
+            && (!('plans' in d) || (d.plans is list && d.plans.size() <= 60))
+            && d.at == request.time;
+        }
+        allow read, delete: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() == uid && tplOk();
+      }
+      // 친구에게 보이는 모임 카드: 그 모임의 주인만 자기 아래에 쓰고, 주인이 친구로 둔 사람만 읽음. 조회: 읽기 1 · 쓰기 1
+      match /cards/{gid} {
+        function cardOk() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['name', 'kind', 'date', 'next', 'memberCount', 'mode', 'at'])
+            && d.keys().hasAll(['name', 'kind', 'mode', 'memberCount', 'at'])
+            && d.name is string && d.name.size() <= 80
+            && d.kind in ['trip', 'meetup', 'event']
+            && d.get('date', '') is string && d.get('date', '').matches('([0-9]{4}-[0-9]{2}-[0-9]{2})?')
+            && validNext(d)
+            && d.memberCount is int && d.memberCount >= 1 && d.memberCount <= 30
+            && d.mode in ['password', 'approval']
+            && d.at == request.time;
+        }
+        allow read: if signedIn() && (me() == uid || listedBy(uid));
+        allow create, update: if signedIn() && me() == uid && cardOk()
+          && get(/databases/$(database)/documents/groups/$(gid)).data.owner == me();
+        allow delete: if signedIn() && me() == uid;
+      }
+    }
+
+    // ───── 공개 프로필: 로그인한 사람은 uid 를 알 때만 이름·사진을 봄 (목록은 못 봄). 본인만 씀. 조회 0 ─────
+    match /profiles/{uid} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['name', 'photo']) && validName(request.resource.data.get('name', ''))
+        && validPhoto(request.resource.data.get('photo', ''));
+      allow delete: if signedIn() && me() == uid;
+    }
+
+    // ───── 친구 코드 → uid: 코드를 알 때만 찾음 (목록은 못 봄). 자기 코드만 만들고 지움, 고치기 없음. 조회 0 ─────
+    match /friendCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && code.matches('[A-Za-z0-9_-]{10,40}')
+        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == me();
+      allow update: if false;
+      allow delete: if signedIn() && (resource == null || resource.data.uid == me());
+    }
+
+    // ───── 모임 ─────
+    match /groups/{groupId} {
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function peopleChanged() {
+        return request.resource.data.get('people', {}).diff(resource.data.get('people', {})).affectedKeys();
+      }
+      function adminsOf(d) { return d.get('admins', []); }
+      // 멤버는 줄기만 한다 (새 멤버는 초대 링크로만)
+      function membersShrink() {
+        return request.resource.data.memberUids.toSet().difference(resource.data.memberUids.toSet()).size() == 0;
+      }
+      // 관리자 목록: 멤버 중에서, 주인은 빼고
+      function adminsOk() {
+        let a = adminsOf(request.resource.data);
+        return a is list && a.size() <= 30
+          && a.toSet().difference(request.resource.data.memberUids.toSet()).size() == 0
+          && !(request.resource.data.owner in a);
+      }
+      // 주인: 주인 바꾸기(넘기기는 아래)·자기 빼기·종류 바꾸기만 빼고 전부
+      function ownerUpdate() {
+        return resource.data.owner == me()
+          && request.resource.data.owner == me()
+          && !changed().hasAny(['kind'])
+          && me() in request.resource.data.memberUids
+          && membersShrink()
+          && adminsOk()
+          && peopleChanged().hasOnly([me()])
+          && validModules(request.resource.data)
+          && validBar(request.resource.data)
+          && validNext(request.resource.data)
+          && validActivity(request.resource.data, resource.data)
+          && validJoinMode(request.resource.data)
+          && validCode(request.resource.data.inviteCode);
+      }
+      // 주인 넘기기: 받는 사람은 멤버, 넘긴 사람은 관리자가 됨. owner · admins 만 바뀜
+      function transferUpdate() {
+        let to = request.resource.data.owner;
+        return resource.data.owner == me()
+          && to != me()
+          && to in resource.data.memberUids
+          && changed().hasOnly(['owner', 'admins'])
+          && me() in adminsOf(request.resource.data)
+          && adminsOk();
+      }
+      // 공동 관리자: 주인·관리자 목록·종류는 못 바꾸고, 주인·다른 관리자는 못 내보냄 (adminsOk)
+      function adminUpdate() {
+        return me() in adminsOf(resource.data)
+          && me() in resource.data.memberUids
+          && !changed().hasAny(['owner', 'admins', 'kind'])
+          && me() in request.resource.data.memberUids
+          && resource.data.owner in request.resource.data.memberUids
+          && membersShrink()
+          && adminsOk()
+          && peopleChanged().hasOnly([me()])
+          && validModules(request.resource.data)
+          && validBar(request.resource.data)
+          && validNext(request.resource.data)
+          && validActivity(request.resource.data, resource.data)
+          && validJoinMode(request.resource.data)
+          && validCode(request.resource.data.inviteCode);
+      }
+      // 멤버: 권한·멤버·초대·기능·탭바·종류·들어오는 방법 칸은 못 건드리고, people 은 자기 칸만. 새 소식 요약(activity)은 누구나 (모양 검사)
+      //   정산 팀 · 정산방식은 모임 정보처럼 멤버 누구나 (모양 검사 + 고친 사람·시각)
+      function memberUpdate() {
+        return me() in resource.data.memberUids
+          && !changed().hasAny(['owner', 'admins', 'memberUids', 'inviteCode', 'modules', 'bar', 'kind', 'joinMode', 'passHash'])
+          && peopleChanged().hasOnly([me()])
+          && validNext(request.resource.data)
+          && validActivity(request.resource.data, resource.data);
+      }
+      // 나가기: 자기 uid만 뺀다 (관리자였으면 관리자 목록에서도). 주인은 못 나감
+      function leaveUpdate() {
+        return me() in resource.data.memberUids
+          && resource.data.owner != me()
+          && changed().hasOnly(['memberUids', 'people', 'admins'])
+          && request.resource.data.memberUids == resource.data.memberUids.removeAll([me()])
+          && adminsOf(request.resource.data) == adminsOf(resource.data).removeAll([me()])
+          && peopleChanged().hasOnly([me()]);
+      }
+      // 나 하나만 멤버 끝에 더함 (들어오기 공통)
+      function selfAdded() {
+        return !(me() in resource.data.memberUids)
+          && changed().hasOnly(['memberUids'])
+          && resource.data.memberUids.size() < 30
+          && request.resource.data.memberUids == resource.data.memberUids.concat([me()]);
+      }
+      function myJoin() { return getAfter(/databases/$(database)/documents/groups/$(groupId)/joins/$(me())).data; }
+      // 초대 링크로 들어오기: 같은 batch에서 쓴 joins/{내 uid}.code가 초대 코드와 같아야 한다 (조회 1)
+      function joinUpdate() {
+        return selfAdded() && myJoin().get('code', '') == resource.data.inviteCode;
+      }
+      // 친구 공개 + 비밀번호: 먼저 따로 쓴 joins/{내 uid}.pass 가 passHash 와 같고, 내가 주인의 친구일 때 (조회 2: joins · 주인의 친구 항목)
+      function passJoinUpdate() {
+        return selfAdded()
+          && friendMode(resource.data) == 'password'
+          && myJoin().get('pass', '') == resource.data.get('passHash', '-')
+          && listedBy(resource.data.owner);
+      }
+      // 친구 공개 + 승인: 주인·관리자가 requests/{uid} 가 있는 사람 하나를 멤버 끝에 더함 (같은 batch 에서 요청을 지움 · 조회 1)
+      function approveUpdate() {
+        let d = resource.data;
+        let n = d.memberUids.size();
+        return (d.owner == me() || me() in d.get('admins', []))
+          && friendMode(d) == 'approval'
+          && changed().hasOnly(['memberUids'])
+          && n < 30
+          && request.resource.data.memberUids.size() == n + 1
+          && request.resource.data.memberUids == d.memberUids.concat([request.resource.data.memberUids[n]])
+          && !(request.resource.data.memberUids[n] in d.memberUids)
+          && exists(/databases/$(database)/documents/groups/$(groupId)/requests/$(request.resource.data.memberUids[n]));
+      }
+
+      allow get, list: if signedIn() && me() in resource.data.memberUids;
+      allow create: if signedIn()
+        && request.resource.data.owner == me()
+        && request.resource.data.memberUids == [me()]
+        && adminsOf(request.resource.data) == []
+        && request.resource.data.kind in ['trip', 'meetup', 'event']
+        && validModules(request.resource.data)
+        && validBar(request.resource.data)
+        && validNext(request.resource.data)
+        && validActivity(request.resource.data, {})
+        && validJoinMode(request.resource.data)
+        && validTeams(request.resource.data)
+        && validCode(request.resource.data.inviteCode);
+      // 정산 팀 칸은 역할마다 따로 보지 않고 여기서 한 번 (주인·관리자·멤버 누구나 · 나가기·들어오기·넘기기는 그 칸을 못 바꿈)
+      allow update: if signedIn() && teamsWriteOk(request.resource.data, resource.data) && (ownerUpdate() || transferUpdate() || adminUpdate() || memberUpdate() || leaveUpdate()
+        || joinUpdate() || passJoinUpdate() || approveUpdate());
+      allow delete: if signedIn() && resource.data.owner == me();
+
+      // 들어올 때 낸 것: 초대 코드 { code, at } · 비밀번호 시도 { pass(해시), passAt(서버 시각) } — 같은 문서의 다른 칸
+      //   비밀번호 시도는 주인의 친구만, 한 사람 30초에 1번 (passAt 은 앞으로만 가고, 30초 안에는 지워서 되돌릴 수도 없음)
+      //   조회: 코드 0 · 비밀번호 시도 2(모임 문서 · 주인의 친구 항목) · 읽기/지우기 1
+      match /joins/{uid} {
+        function nd() { return request.resource.data; }
+        function codeOk() { return nd().code is string && nd().code.size() <= 64; }
+        function passOk() { return nd().pass is string && nd().pass.matches('[0-9a-f]{64}') && nd().passAt == request.time; }
+        function keep(f) { return nd().get(f, null) == resource.data.get(f, null); }
+        function cooled() { return !('passAt' in resource.data) || request.time > resource.data.passAt + duration.value(30, 's'); }
+        function ownerFriend() { return listedBy(groupData(groupId).owner); }
+        allow get, list: if signedIn() && (me() == uid || canManage(groupId));
+        allow create: if signedIn() && me() == uid && (
+          (nd().keys().hasOnly(['code', 'at']) && codeOk())
+          || (nd().keys().hasOnly(['pass', 'passAt']) && passOk() && ownerFriend()));
+        allow update: if signedIn() && me() == uid && nd().keys().hasOnly(['code', 'at', 'pass', 'passAt']) && (
+          (codeOk() && keep('pass') && keep('passAt'))
+          || (passOk() && cooled() && keep('code') && keep('at') && ownerFriend()));
+        allow delete: if signedIn() && (resource == null || canManage(groupId) || (me() == uid && (cooled() || isMember(groupId))));
+      }
+
+      // 승인 요청: 주인의 친구가 승인제일 때 자기 요청 하나. 주인·관리자가 보고 수락(멤버에 더함 + 요청 지움)·거절. 조회: 만들기 2 · 읽기/지우기 1
+      match /requests/{uid} {
+        function askOk() {
+          let g = groupData(groupId);
+          return friendMode(g) == 'approval' && !(me() in g.memberUids) && g.memberUids.size() < 30 && listedBy(g.owner);
+        }
+        allow get: if signedIn() && (me() == uid || canManage(groupId));
+        allow list: if signedIn() && canManage(groupId);
+        allow create: if signedIn() && me() == uid && personShape(request.resource.data) && askOk();
+        allow update: if false;
+        allow delete: if signedIn() && (me() == uid || resource == null || canManage(groupId));
+      }
+
+      // 일정 · 숙소 · 항공 · 투어 · 비용 · 준비 · 피드 · 댓글 · 공지 · 투표 · 참석 · 공유 · 회비 · 송금 (tab 필드로 구분)
+      //   쓴 사람이 있는 행(authored): 피드 · 댓글 · 투표 · 참석 · 공유 — uid 가 자기여야 만들고, 쓴 사람(공유·투표는 + 주인·관리자)만 고침
+      //   주인·관리자만 쓰는 행(managed): 공지 · 회비 — 멤버는 읽기만 (공지의 읽음 표시는 자기 칸만)
+      //   여러 사람이 같은 행에 누르는 것(투표의 표 · 공지의 읽음)은 맵의 자기 키(map.<uid>)만 바꿈 → 동시에 눌러도 서로 안 지워짐
+      // 조회: 모든 쓰기가 모임 문서 하나(isMember · canManage 같은 문서) + 많아야 행 하나(existsAfter) = 2개
+      match /rows/{rowId} {
+        function social(tab) { return tab == '피드' || tab == '댓글'; }
+        function authored(tab) { return tab in ['피드', '댓글', '투표', '참석', '공유']; }
+        function managed(tab) { return tab in ['공지', '회비']; }
+        function rowChanged() { return request.resource.data.diff(resource.data).affectedKeys(); }
+        // 맵 칸(표 · 읽음)에서 내 키만 바뀜
+        function onlyMyKey(field) {
+          return request.resource.data.get(field, {}).diff(resource.data.get(field, {})).affectedKeys().hasOnly([me()]);
+        }
+        function noMap(field) { return request.resource.data.get(field, {}) == {}; }
+        // 투표: 선택지 1~30개, 진행 = 열림|닫힘, 마감 = 없음('') 또는 밀리초
+        function pollShape(d) {
+          return d.get('선택지', null) is list && d['선택지'].size() >= 1 && d['선택지'].size() <= 30
+            && d.get('진행', '열림') in ['열림', '닫힘']
+            && (d.get('마감', '') == '' || d.get('마감', '') is number);
+        }
+        function pollOpen() {
+          return resource.data.get('진행', '열림') == '열림'
+            && (!(resource.data.get('마감', '') is number) || request.time.toMillis() < resource.data['마감']);
+        }
+        // 내 표: 선택지 안의 값만, 겹치지 않게, 하나만 고르는 투표면 1개까지 (표를 지우는 것도 됨)
+        function myVoteOk() {
+          let v = request.resource.data.get('표', {});
+          let d = resource.data;
+          return !(me() in v) || (v[me()] is list
+            && v[me()].hasOnly(d['선택지'])
+            && v[me()].toSet().size() == v[me()].size()
+            && (d.get('복수', '') == '예' || d.get('종류', '') == '날짜' || v[me()].size() <= 1));
+        }
+        function voteUpdate() { return rowChanged().hasOnly(['표']) && onlyMyKey('표') && pollOpen() && myVoteOk(); }
+        // 공지 읽음: 내 키에 서버 시각만
+        function readUpdate() {
+          return rowChanged().hasOnly(['읽음']) && onlyMyKey('읽음')
+            && me() in request.resource.data['읽음'] && request.resource.data['읽음'][me()] == request.time;
+        }
+        // 참석: 사람마다 행 하나 (id = rsvp-<일정id>-<uid>, 일정id 가 g 이면 모임 날 자체)
+        function rsvpShape() {
+          let d = request.resource.data;
+          return d.get('답', '') in ['참석', '불참', '미정']
+            && d.get('일정id', '') is string && d.get('일정id', '').size() > 0
+            && rowId == 'rsvp-' + d['일정id'] + '-' + me()
+            && d.get('메모', '') is string && d.get('메모', '').size() <= 60;
+        }
+        // 공유함 링크: http(s) 주소만 (javascript: 같은 주소가 남의 화면에서 눌리지 않게)
+        function linkOk() {
+          let d = request.resource.data;
+          return d.get('종류', '') != '링크'
+            || (d.get('링크', '') is string && d.get('링크', '').size() <= 2000 && d.get('링크', '').matches('https?://[^\\s]+'));
+        }
+        function eventRow() {
+          return /databases/$(database)/documents/groups/$(groupId)/rows/$(resource.data.get('일정id', 'g'));
+        }
+        // 좋아요(uid 배열)는 자기 uid만 넣거나 뺄 수 있다
+        function likesOk() {
+          let a = request.resource.data.get('좋아요', []);
+          let b = resource.data.get('좋아요', []);
+          return a is list
+            && a.toSet().difference(b.toSet()).union(b.toSet().difference(a.toSet())).hasOnly([me()]);
+        }
+        function postRow() {
+          return /databases/$(database)/documents/groups/$(groupId)/rows/$(resource.data['글id']);
+        }
+        // 고친 사람·시각: 새로 쓰는 내용(만들기 · 고치기)에는 수정자 = 나, 수정시각 = 이번 쓰기의 서버 시각 (최근 변경 목록 · 되돌리기 판단)
+        //   사람마다 누르는 것(투표 표 · 공지 읽음 · 좋아요)은 내용 변경이 아니라서 붙이지 않음. 예전 행에는 없어도 됨
+        function stamped() {
+          let d = request.resource.data;
+          return d.get('수정자', '') == me() && d.get('수정시각', null) == request.time;
+        }
+        // 정산 송금 완료: 송금 한 건(보낸 쪽 → 받는 쪽, 금액·통화)마다 행 하나. 두 사람(이 모임에서 쓰는 이름이 보낸 쪽·받는 쪽과 같음)이나 주인·관리자만
+        //   정산 단위 이름은 사람이 적은 글자라 계정과 묶여 있지 않음 → 내 이름(people.<나>.name)으로 확인 (같은 모임 문서라 조회 추가 없음)
+        //   정산 팀이면 그 팀의 누구나: 행의 팀 id(보낸팀 · 받는팀)가 모임 문서 teams 에 있고, 그 팀 이름이 보낸 쪽(받는 쪽)과 같고,
+        //   내 키(간단 모임 = uid · 여행 = 내 이름)가 그 팀의 members 에 있을 때 (같은 모임 문서 → 조회 추가 없음).
+        //   팀 구성은 멤버 누구나 고칠 수 있어서(고친 사람·시각이 남음) ‘지금 팀 설정의 팀원’까지만 보장함. 여행의 이름 키는 닉네임이 같을 때만.
+        function xfer(tab) { return tab == '송금'; }
+        function onTeam(g, t, side) {
+          let ts = g.get('teams', {});
+          return t is string && t != '' && t in ts && ts[t].get('name', '') == side
+            && (me() in ts[t].get('members', []) || g.get('people', {}).get(me(), {}).get('name', '-') in ts[t].get('members', []));
+        }
+        function xferShape() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['tab', '보낸쪽', '받는쪽', '보낸팀', '받는팀', '금액', '통화', '표시', '수정자', '수정시각'])
+            && d.get('보낸팀', '') is string && d.get('보낸팀', '').size() <= 40
+            && d.get('받는팀', '') is string && d.get('받는팀', '').size() <= 40
+            && d.get('보낸쪽', '') is string && d['보낸쪽'].size() >= 1 && d['보낸쪽'].size() <= 40
+            && d.get('받는쪽', '') is string && d['받는쪽'].size() >= 1 && d['받는쪽'].size() <= 40
+            && d['보낸쪽'] != d['받는쪽']
+            && d.get('금액', 0) is number && d['금액'] > 0
+            && d.get('통화', '') in ['원', '페소']
+            && d.get('표시', '') in ['보냄', '받음'];
+        }
+        function xferParty(d) {
+          let g = groupData(groupId);
+          return canManage(groupId) || g.get('people', {}).get(me(), {}).get('name', '-') in [d['보낸쪽'], d['받는쪽']]
+            || onTeam(g, d.get('보낸팀', ''), d['보낸쪽']) || onTeam(g, d.get('받는팀', ''), d['받는쪽']);
+        }
+        // 비용의 나누는 방식: 나누기 = '' | 팀 | 사람 | 직접, 대상 = 직접 고른 팀(t:<id>)·사람(멤버 키) 40개까지
+        function costShape() {
+          let d = request.resource.data;
+          return d.get('나누기', '') in ['', '팀', '사람', '직접']
+            && (d.get('대상', '') == '' || (d.get('대상', '') is list && d.get('대상', []).size() <= 40));
+        }
+
+        allow read: if isMember(groupId);
+        allow create: if isMember(groupId)
+          && request.resource.data.tab in ['일정', '숙소', '항공', '투어', '비용', '준비', '피드', '댓글', '공지', '투표', '참석', '공유', '회비', '송금']
+          && stamped()
+          && (!authored(request.resource.data.tab) || request.resource.data.uid == me())
+          && (!managed(request.resource.data.tab) || canManage(groupId))
+          && (request.resource.data.tab != '피드' || request.resource.data.get('좋아요', []) == [])
+          && noMap('표') && noMap('읽음') // 표 · 읽음은 빈 채로 만들고, 각자 자기 키만 채움
+          && (request.resource.data.tab != '투표' || pollShape(request.resource.data))
+          && (request.resource.data.tab != '참석' || rsvpShape())
+          && (request.resource.data.tab != '공유' || linkOk())
+          && (request.resource.data.tab != '비용' || costShape())
+          && (!xfer(request.resource.data.tab) || (xferShape() && xferParty(request.resource.data)));
+        allow update: if isMember(groupId)
+          && request.resource.data.tab == resource.data.tab
+          && (
+            // 사람마다 누르는 것 (고친 사람·시각을 붙이지 않음): 공지 읽음 · 자기 표 · 좋아요
+            (resource.data.tab == '공지' && readUpdate())
+            || (resource.data.tab == '투표' && voteUpdate())
+            || (resource.data.tab == '피드' && rowChanged().hasOnly(['좋아요']) && likesOk())
+            // 내용 고치기: 고친 사람·시각 필수
+            || (stamped() && (
+              // 글: 쓴 사람은 uid 빼고 전부, 다른 멤버는 좋아요·토픽만
+              (resource.data.tab == '피드' && likesOk() && (
+                (resource.data.uid == me() && request.resource.data.uid == me())
+                || rowChanged().hasOnly(['좋아요', '토픽', '수정자', '수정시각'])))
+              // 댓글: 쓴 사람만
+              || (resource.data.tab == '댓글' && resource.data.uid == me() && request.resource.data.uid == me())
+              // 공지: 주인·관리자는 내용(읽음 · 쓴 사람 빼고)
+              || (resource.data.tab == '공지' && canManage(groupId) && !rowChanged().hasAny(['uid', '읽음']))
+              // 투표: 만든 사람·주인·관리자는 내용·마감·닫기(표 · 만든 사람 빼고)
+              || (resource.data.tab == '투표' && (resource.data.uid == me() || canManage(groupId)) && !rowChanged().hasAny(['uid', '표']) && pollShape(request.resource.data))
+              // 참석: 자기 응답만
+              || (resource.data.tab == '참석' && resource.data.uid == me() && request.resource.data.uid == me() && rsvpShape())
+              // 공유함: 쓴 사람 · 주인 · 관리자 (쓴 사람은 그대로)
+              || (resource.data.tab == '공유' && (resource.data.uid == me() || canManage(groupId))
+                && request.resource.data.uid == resource.data.uid && linkOk())
+              // 회비 장부: 주인 · 관리자
+              || (resource.data.tab == '회비' && canManage(groupId))
+              // 송금 완료: 그 두 사람(팀이면 팀원) · 주인 · 관리자, 보낸 쪽·받는 쪽은 그대로 (예전 행에 팀 id 를 붙이는 것은 됨)
+              || (xfer(resource.data.tab) && xferShape() && (xferParty(resource.data) || xferParty(request.resource.data)) && rowChanged().hasOnly(['금액', '통화', '표시', '보낸팀', '받는팀', '수정자', '수정시각']))
+              // 일정 · 숙소 · 항공 · 투어 · 비용 · 준비: 멤버 누구나 (표 · 읽음 칸은 못 붙임, 비용은 나누는 방식 모양)
+              || (!authored(resource.data.tab) && !managed(resource.data.tab) && !xfer(resource.data.tab) && noMap('표') && noMap('읽음') && (resource.data.tab != '비용' || costShape()))
+            ))
+          );
+        allow delete: if isMember(groupId) && (
+          resource == null // 이미 없는 문서 (다른 기기에서 먼저 지운 경우)
+          || (!authored(resource.data.tab) && !managed(resource.data.tab) && !xfer(resource.data.tab))
+          || (authored(resource.data.tab) && resource.data.uid == me())
+          || canManage(groupId) // 주인 · 관리자: 글·댓글·공유·투표·참석 정리, 공지·회비 · 송금 표시
+          || (xfer(resource.data.tab) && xferParty(resource.data))
+          // 글이 같은 batch에서 지워지면 그 댓글은 누구 것이든 같이 지울 수 있다
+          || (resource.data.tab == '댓글' && !existsAfter(postRow()))
+          // 일정이 같은 batch에서 지워지면 그 참석 응답도 같이
+          || (resource.data.tab == '참석' && resource.data.get('일정id', 'g') != 'g' && !existsAfter(eventRow()))
+        );
+      }
+
+      // 사진: 한 장 = 문서 하나 (data는 Bytes). 고치기는 없다.
+      match /photos/{photoId} {
+        allow read: if isMember(groupId);
+        allow create: if isMember(groupId)
+          && request.resource.data.uid == me()
+          && request.resource.data.post is string
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 300000
+          && (!('bytes' in request.resource.data) || (request.resource.data.bytes is int && request.resource.data.bytes == request.resource.data.data.size()));
+        allow update: if false;
+        allow delete: if isMember(groupId) && (
+          resource == null
+          || resource.data.uid == me()
+          || canManage(groupId)
+          || !existsAfter(/databases/$(database)/documents/groups/$(groupId)/rows/$(resource.data.post))
+        );
+      }
+    }
+  }
+}
