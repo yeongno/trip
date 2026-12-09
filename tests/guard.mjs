@@ -10,8 +10,17 @@ const DOMAINS = ['firebaseapp.com', 'web.app']; // 이 아래 모든 주소(*.fi
 export const REAL_BACKEND = new RegExp(
   `^(https?|wss?)://(${HOSTS.map(h => h.replace(/\./g, '\\.')).join('|')}|([^/?#@]*\\.)?(${DOMAINS.map(h => h.replace(/\./g, '\\.')).join('|')}))(:\\d+)?([/?#]|$)`, 'i');
 
+// 지도 바깥 서버(OpenFreeMap 지도 그림 · Photon 장소 찾기)도 테스트에서는 진짜로 나가지 않는다:
+//   지도 테스트(tests/smoke.map.mjs)가 가로채서 작은 가짜 응답을 주거나 일부러 끊고(mapServed 에 표시), 그 밖의 요청은 위반으로 셈
+const MAP_DOMAINS = ['openfreemap.org', 'komoot.io'];
+export const MAP_BACKEND = /^https?:\/\/([^/?#@]*\.)?(openfreemap\.org|komoot\.io)(:\d+)?([/?#]|$)/i;
+/** 테스트가 가짜 응답으로 끝냈거나 일부러 끊은 지도 요청 (진짜 서버에 닿지 않은 것) */
+export const mapServed = new WeakSet();
+/** 지도 서버로 간 요청 수 (가짜 응답 포함) */
+export const mapSeen = { n: 0 };
+
 /** --host-resolver-rules 에 덧붙일 규칙 (이 주소들은 아예 찾지 못함) */
-export const BLOCK_REAL_HOSTS = [...HOSTS, ...DOMAINS.flatMap(d => [d, `*.${d}`])].map(h => `MAP ${h} ~NOTFOUND`).join(', ');
+export const BLOCK_REAL_HOSTS = [...HOSTS, ...DOMAINS.flatMap(d => [d, `*.${d}`]), ...MAP_DOMAINS.flatMap(d => [d, `*.${d}`])].map(h => `MAP ${h} ~NOTFOUND`).join(', ');
 
 /** 테스트 중 진짜 서버로 간 요청 ('[페이지] GET 주소') */
 export const realHits = [];
@@ -21,10 +30,14 @@ export function guardPage(page, name = 'page') {
   if (guarded.has(page)) return page;
   guarded.add(page);
   page.on('request', r => { if (REAL_BACKEND.test(r.url())) realHits.push(`[${name}] ${r.method()} ${r.url()} (페이지: ${page.url()})`); });
+  // 지도 서버: 끝났을 때 테스트의 가짜 응답(또는 일부러 끊음)이 아니었으면 위반
+  const mapDone = r => { if (!MAP_BACKEND.test(r.url())) return; mapSeen.n++; if (!mapServed.has(r)) realHits.push(`[${name}] 지도 서버 ${r.method()} ${r.url()} (페이지: ${page.url()})`); };
+  page.on('requestfinished', mapDone);
+  page.on('requestfailed', mapDone);
   return page;
 }
 /** 앱이 스스로 연 창(팝업 등)까지 지켜봄 */
 export function guardBrowser(browser) {
   browser.on('targetcreated', async t => { try { const p = await t.page(); if (p) guardPage(p, 'tab'); } catch (e) { /* 페이지가 아님 */ } });
 }
-export const guardSummary = () => `진짜 Firebase · Google 서버로 간 요청 ${realHits.length}건`;
+export const guardSummary = () => `진짜 Firebase · Google · 지도(OpenFreeMap · Photon) 서버로 간 요청 ${realHits.length}건`;

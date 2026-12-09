@@ -4,12 +4,14 @@
  *   아이콘 · manifest: 보관본 먼저 (바뀌면 VERSION 을 올림)
  *   글꼴(fonts/: IBM Plex Sans KR woff2 조각 + plex.css): 보관본 먼저. 화면에 나온 글자의 조각만 받으면서 보관 → 오프라인에서도 같은 글꼴
  *   Firebase SDK(gstatic, 버전이 주소에 박힌 파일): 보관본 먼저 — 같은 주소의 내용은 바뀌지 않아서 안전, 오프라인 시작에 필요
- *   그 밖(Firestore · Google 로그인 · AI 제공사 · 프로필 사진 · 에뮬레이터)은 가로채지 않음
+ *   vendor/(지도 라이브러리 MapLibre, 주소에 ?v=버전): 보관본 먼저. 지도를 처음 열 때만 받음 (앱 껍데기에 넣지 않음)
+ *   그 밖(Firestore · Google 로그인 · AI 제공사 · 프로필 사진 · 에뮬레이터 · 지도 그림 OpenFreeMap · 장소 찾기 Photon)은 가로채지 않음
  * 새 버전이 설치되면 바로 바꾸지 않고 기다림 → 앱이 ‘업데이트가 있어요 · 새로고침’을 보여 주고, 누르면 skip-waiting */
-const VERSION = '2026-12-10.3'; // 디자인 2b: 모임 기능 화면 · 창 · AI 화면 · 문구 정리 (앱 껍데기 바뀜). 캐시 이름 접두어 uritrip- 는 그대로
+const VERSION = '2026-12-10.4'; // 일정 지도: 장소 고르기 · 하루 경로 (앱 껍데기 바뀜, vendor/ 보관). 캐시 이름 접두어 uritrip- 는 그대로
 const SHELL = `uritrip-shell-${VERSION}`;
 const STATIC = `uritrip-static-${VERSION}`;
 const SDK = 'uritrip-firebase-sdk';
+const VENDOR = 'uritrip-vendor'; // 바깥 라이브러리(주소에 ?v=버전): 버전이 바뀌면 주소가 바뀌어서 VERSION 과 따로 둠
 const FONTS = 'uritrip-fonts'; // 글꼴 파일은 이름이 내용과 함께 바뀌므로(plex.css?v=) VERSION 과 따로 둠
 const BASE = new URL('./', self.location).href;               // 이 앱의 주소 (끝에 /)
 const INDEX = new URL('index.html', BASE).href;
@@ -29,7 +31,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    const keep = [SHELL, STATIC, SDK, FONTS];
+    const keep = [SHELL, STATIC, SDK, FONTS, VENDOR];
     for (const k of await caches.keys()) if (k.startsWith('uritrip-') && !keep.includes(k)) await caches.delete(k);
     await self.clients.claim();
   })());
@@ -80,5 +82,6 @@ self.addEventListener('fetch', e => {
   if (rel === 'ai.js') { e.respondWith(networkFirst(req, SHELL_FILES[1])); return; }
   if (rel === 'manifest.webmanifest' || rel.startsWith('icons/')) { e.respondWith(cacheFirst(STATIC, req)); return; }
   if (rel.startsWith('fonts/')) { e.respondWith(cacheFirst(FONTS, req)); return; }
+  if (rel.startsWith('vendor/')) { e.respondWith(cacheFirst(VENDOR, req)); return; }
   // 그 밖(sw.js 자신 등)은 가로채지 않음
 });

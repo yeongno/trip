@@ -1358,6 +1358,33 @@ describe('비용의 나누는 방식 (나누기 · 대상)', () => {
   });
 });
 
+describe('일정의 지도 위치 (위치 = {lat, lng, 이름, 주소})', () => {
+  const plan = extra => st('bob', { tab: '일정', 날짜: '2027-01-14', 시간: '', 제목: '오슬롭', 장소: '', 메모: '', 순서: 1, ...extra });
+  const here = { lat: 9.4627, lng: 123.3797, 이름: 'Oslob', 주소: 'Cebu, Philippines' };
+  test('멤버는 위치를 넣고 바꾸고 지운다 (주소 · 이름 없이 좌표만도 됨)', async () => {
+    await assertSucceeds(setDoc(row(db('bob'), 'p1'), plan({ 위치: here })));
+    await assertSucceeds(updateDoc(row(db('alice'), 'p1'), st('alice', { 위치: { lat: -33.8, lng: 151.2 } })));
+    await assertSucceeds(updateDoc(row(db('bob'), 'p1'), st('bob', { 위치: '' })));
+    await assertSucceeds(setDoc(row(db('bob'), 'p2'), plan({})));
+    await assertSucceeds(updateDoc(row(db('bob'), 'p2'), st('bob', { 위치: { lat: 90, lng: -180, 이름: 'x'.repeat(100), 주소: 'y'.repeat(200) } })));
+  });
+  test('범위 밖 좌표 · 글자 좌표 · 모르는 칸 · 긴 이름 · 일정이 아닌 표 · 비멤버는 거부', async () => {
+    await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: { ...here, lat: 91 } })));
+    await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: { ...here, lng: -180.5 } })));
+    await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: { ...here, lat: '9.46' } })));
+    await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: { lat: 9.4 } })));
+    await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: { ...here, 메모: 'x' } })));
+    await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: { ...here, 이름: 'x'.repeat(101) } })));
+    await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: { ...here, 주소: 'y'.repeat(201) } })));
+    await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: '9.46,123.37' })));
+    await assertFails(setDoc(row(db('bob'), 'p3'), st('bob', { tab: '준비', 할일: '짐', 위치: here })));
+    await assertSucceeds(setDoc(row(db('bob'), 'p4'), plan({})));
+    await assertFails(updateDoc(row(db('bob'), 'p4'), st('bob', { 위치: { ...here, lat: -91 } })));
+    await assertFails(updateDoc(row(db('carol'), 'p4'), st('carol', { 위치: here })));
+    await assertFails(setDoc(row(db('carol'), 'p5'), st('carol', { tab: '일정', 제목: 'x', 위치: here })));
+  });
+});
+
 describe('알림함: 친구 요청 수락 알림 (inbox/fa-<보낸 사람>, type friendAccepted)', () => {
   const fa = (from, extra = {}) => ({ type: 'friendAccepted', fromUid: from, fromName: from, fromPhoto: '', at: serverTimestamp(), ...extra });
   beforeEach(async () => { await asAdmin(d => setDoc(uref(d, 'carol', 'friends', 'alice'), { name: 'Alice', photo: '', at: Timestamp.now() })); });

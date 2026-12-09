@@ -26,6 +26,7 @@ description: 우리 모임 앱의 모듈·템플릿 영역 전담 — 모듈 레
 - 사람을 가리키는 저장 값은 앱의 멤버 키(`memberList`: 간단 모임·행사 로그인 = uid, 여행·데모 = ‘멤버’ 칸 이름)로. 화면·AI 에는 이름만 보인다(참조 → 이름 변환).
 - 정산 계산은 `SETTLE-CORE` 구간(순수 함수, `tests/settle.test.mjs` 가 node 에서 떼어 돌림)에만 둔다. 화면 코드는 `settlement()` 결과만 그린다. 돈은 원 단위 정수(비용마다 `splitInt`, 남는 원은 낸 사람 몫 먼저 → 목록 순서), 예전 정산 단위(`정산단위` 글자)만 있는 모임은 예전 길(`settleLegacy`) 그대로.
 - 모임 문서의 구조 칸(예: `teams`)을 멤버가 고치게 하면: `RAW_KEYS`, 고친 사람·시각(`teamsBy`·`teamsAt`, 규칙 확인)으로 최근 변경, `op.mod` 로 새 소식, 되돌리기는 같은 저장 길. 규칙의 모양 검사는 그 칸이 바뀔 때만 한 번(요청당 식 1000개 한도 — 꽉 찬 모임 문서 + 관리자 길로 재 봄).
+- 지도(일정 위치 · 경로)는 `vendor/maplibre`(MapLibre 5.24.1, 같은 출처 · 지도를 열 때만 — 바깥 라이브러리 금지의 의도된 예외) + OpenFreeMap 타일 + Photon 찾기. 테스트는 이 서버들에 나가지 않는다(`tests/guard.mjs` · `tests/smoke.map.mjs` 의 가짜 응답).
 
 ## 체크리스트
 - [ ] 규칙 테스트(+ `tests/settle.test.mjs`)·`tests/smoke.mjs`(모임 기능은 `tests/smoke.groups.mjs`, 정산 팀은 `tests/smoke.teams.mjs`, 개발 중엔 `SMOKE_ONLY=groups|teams`로 그 부분만)·`tests/ai.smoke.mjs`·`tests/ai.live.mjs` 통과(페이지는 `?emu` 또는 `?demo`로만, 브라우저 테스트는 `tests/guard.mjs`)

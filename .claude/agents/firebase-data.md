@@ -33,6 +33,7 @@ description: 우리 모임 앱의 Firebase 영역 전담 — Firestore 데이터
 - 실제 Firebase 프로젝트 만들기·배포·운영 데이터 삭제·요금제 변경은 하지 않는다(사용자 확인 사항). 개발은 에뮬레이터(`demo-uritrip`)에서.
 - 앱 이름은 화면 글자(`APP_NAME`·manifest·로고)일 뿐이다. 내부 이름은 바꾸지 않는다: localStorage 접두어 `uritrip:v1` · IndexedDB `uritrip-photos` · SW 캐시 `uritrip-*` · ICS UID `@uritrip`·PRODID · Firestore 경로 · `demo-uritrip` · 호스팅 주소(바꾸면 사용자 데이터·캐시·캘린더 항목이 끊김). 아이콘을 바꾸면 SW `VERSION` 을 올린다.
 - 프레임워크·번들러를 들이지 않는다. 기존 코드의 문체(주석 밀도·이름·한국어 UI 문구, ‘모임’이 일반, 여행이면 ‘여행’)를 따른다.
+- 지도(일정 위치 · 경로)는 `vendor/maplibre`(MapLibre 5.24.1, 같은 출처 · 지도를 열 때만 — 바깥 라이브러리 금지의 의도된 예외) + OpenFreeMap 타일 + Photon 찾기. 테스트는 이 서버들에 나가지 않는다(`tests/guard.mjs` · `tests/smoke.map.mjs` 의 가짜 응답). 일정 `위치`는 규칙 `placeOk`(좌표 범위 · 글자 길이)로, 맵 칸이라 `RAW_KEYS`.
 
 ## 체크리스트
 - [ ] 규칙 테스트 통과(`firebase emulators:exec --only firestore --project demo-uritrip "npm --prefix tests test"`, 정산 계산 단위 테스트 `settle.test.mjs` 포함) — 에뮬레이터는 Java 21 이상, 처음 한 번 `npm --prefix tests install`

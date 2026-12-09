@@ -22,6 +22,7 @@ description: 우리 모임 앱의 시각 디자인 전담 — 디자인 토큰(�
 - 색이 정해진 그림(로고·템플릿 그림)도 `fill` 값 대신 토큰 클래스(`.lg-a` 등)·`currentColor` 로. 다크에서 사라지지 않게.
 - 글꼴 파일·`fonts/plex.css` 를 바꾸면 `index.html` 의 `plex.css?v=` 를 올린다(Hosting 1년 immutable, 서비스 워커 보관본 먼저).
 - 프레임워크·CSS 라이브러리·새 제3자 스크립트 금지.
+- 지도(일정 위치 · 경로)는 `vendor/maplibre`(MapLibre 5.24.1, 같은 출처 · 지도를 열 때만 — 바깥 라이브러리 금지의 의도된 예외) + OpenFreeMap 타일 + Photon 찾기. 테스트는 이 서버들에 나가지 않는다(`tests/guard.mjs` · `tests/smoke.map.mjs` 의 가짜 응답). 지도 위 핀 · 선 · 출처 표시도 토큰 색(선은 `--accent` 를 읽어서).
 
 ## 체크리스트
 - [ ] 모든 화면을 390×844·360×640, 라이트/다크 스크린샷으로 직접 보고 고침(`tests/shots/`)

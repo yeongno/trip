@@ -927,6 +927,26 @@ try {
   await openCebu(page);
   await u.openChat();
 
+  /* ═════════ 8f. 지도 위치: 요약에는 수만, 좌표 제안은 도구 오류 (좌표를 지어내지 않게) ═════════ */
+  section('지도 위치 (요약은 수만 · 위치 칸 제안 거절)');
+  await u.newChat();
+  nCap = mock.requests.length;
+  mock.script([
+    { calls: [{ name: 'propose_changes', args: { summary: '위치 넣기', changes: [
+      { op: 'update', tab: '일정', ref: '일정3', fields: { 위치: { lat: 9.52, lng: 123.43, 이름: 'Oslob' } } },
+      { op: 'create', tab: '일정', fields: { 날짜: '2027-01-15', 제목: 'GEOMARK', 위도: 10.1, 경도: 123.9 } },
+    ] } }] },
+    { text: '일정 폼의 지도에서 고르기로 골라 주세요.' },
+  ]);
+  bot = await u.ask('오슬롭이랑 새 일정에 지도 좌표도 넣어 줘');
+  const gq = chatPosts(nCap);
+  const gsys = gq[0].body.system, gtools = JSON.stringify(gq[0].body.tools), gerr = lastResults('anthropic', gq[1])[0] || { text: '' };
+  check('요약: 지도 위치를 고른 일정 수만 (좌표 · 위치 칸 없음) · 도구 정의에 위치 칸 없음',
+    gsys.includes('지도 위치를 고른 일정 2건') && !/9\.52|123\.43|123\.39/.test(gsys) && !gtools.includes('위치('), gsys.slice(gsys.indexOf('일정 ('), gsys.indexOf('일정 (') + 120));
+  check('위치(위치 · 위도 · 경도) 제안은 카드 대신 도구 오류 · 일정은 그대로',
+    gerr.err && (gerr.text.match(/지도 위치\(좌표\)는 AI가 정할 수 없어요/g) || []).length === 2 && !(await D(() => S.data.일정.some(r => r.제목 === 'GEOMARK'))), gerr.text.slice(0, 300));
+  mock.clearScript();
+
   /* ═════════ 9. 키 지우기 · 설정 행 ═════════ */
   section('키 지우기 · 설정 행 · 다시 열기');
   await u.openSetFromChat();

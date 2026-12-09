@@ -99,14 +99,14 @@ a{color:inherit}
  * 누르는 것은 모두 같은 눌림(배경 한 단계) · 마우스 올림 · 꺼짐 · 초점(2px --accent 바깥선)을 씀.
  * :where() 로 묶어 특이도를 0 으로 둠 → 부품마다의 규칙이 그대로 이김 */
 :where(.btn,.sbtn,.fab,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
-  .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,
+  .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
   .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
   .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,.xbar button,.pv-dot,.pv-play,.check,
   button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,.more-info summary,button.gate-note){
   min-width:44px;transition:background-color .12s,color .12s,border-color .12s,box-shadow .12s;-webkit-user-select:none;user-select:none}
 :where(.btn,.sbtn,.fab,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
-  .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,
+  .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
   .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
   .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,.xbar button,.pv-play,
@@ -114,7 +114,7 @@ a{color:inherit}
   box-shadow:inset 0 0 0 999px var(--press)}
 @media (hover:hover) and (pointer:fine){
   :where(.btn,.sbtn,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
-    .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,
+    .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
     .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
     .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
     .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,.xbar button,.pv-play,
@@ -1482,6 +1482,71 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .mapb > span{display:inline-flex;align-items:center;gap:var(--s1)}
 .mapb .i{width:16px;height:16px}
 .tl-maps{margin:calc(-1 * var(--s3)) 0 0;padding:0 0 var(--s1) 44px}
+/* 지도: 장소 고르기 · 하루 경로 (MapLibre 는 지도를 열 때만 받음). 지도 그림 위 글자 · 핀도 토큰 색 */
+.day-acts{display:flex;border-top:1.5px solid var(--line)}
+.day-acts .day-add{border-top:0;flex:1;width:auto}
+.day-acts .day-add.rt{flex:none;padding:0 var(--s2)}
+.card-sub .sub-map{margin:calc(-1 * var(--s2)) calc(-1 * var(--s2)) calc(-1 * var(--s2)) auto;align-self:center}
+.field.geo{margin-top:var(--s1)}
+.geo-v{display:flex;align-items:flex-start;gap:var(--s2);margin:var(--s2) 0 0;font-size:var(--fs-14);line-height:1.5;color:var(--ink)}
+.geo-v .i{flex:none;margin-top:3px;color:var(--accent)}
+.geo-v span{min-width:0;display:flex;flex-direction:column}
+.geo-v b{font-weight:600}
+.geo-v small,.pp-sel small,.pp-r small{font-size:var(--fs-13);color:var(--muted)}
+.geo-acts{display:flex;flex-wrap:wrap;margin-left:calc(-1 * var(--s2))}
+.mapb.geo-x{color:var(--danger)}
+.i.flip{transform:scaleX(-1)}
+.ov.mapov .sheet{height:92vh;height:92dvh}
+.ov.mapov .sheet-b{flex:1 1 auto;min-height:0;padding-top:var(--s2)}
+.sheet-h h3 small{margin-left:var(--s2);font-size:var(--fs-14);font-weight:600;color:var(--muted)}
+.map-box{position:relative;flex:none;background:var(--chip);border-block:1.5px solid var(--line);overflow:hidden;touch-action:none}
+.map-box .map-c{position:absolute;inset:0}
+.rt-map{height:42vh;height:42dvh;min-height:200px}
+.pp-map{flex:1 1 auto;min-height:180px}
+.map-st{position:absolute;z-index:3;left:var(--s3);right:var(--s3);top:var(--s3);margin:0;padding:var(--s2) var(--s3);border-radius:var(--r-ctl);background:var(--surface);border:1.5px solid var(--line);color:var(--ink);font-size:var(--fs-14);line-height:1.5}
+.map-box.failed{height:auto;min-height:0;flex:none;touch-action:auto}
+.map-box.failed .map-c{display:none}
+.map-box.failed .map-st{position:static;margin:var(--s3) var(--s4)}
+.map-box .maplibregl-ctrl.maplibregl-ctrl-attrib{font-size:var(--fs-11);line-height:1.5;background:var(--surface);color:var(--muted)}
+.map-box .maplibregl-ctrl.maplibregl-ctrl-attrib a{color:var(--ink)}
+/* 핀: 번호(같은 순서) · 고른 것은 --ink. 보이는 30px, 누르는 곳은 44px */
+.mk{display:grid;place-items:center;width:30px;height:30px;padding:0;border-radius:50%;background:var(--accent);color:var(--on-accent);border:2px solid var(--surface);font-size:var(--fs-14);font-weight:700;line-height:1;cursor:pointer}
+.mk::before{content:"";position:absolute;inset:-7px;border-radius:50%}
+.mk .i{width:18px;height:18px}
+.mk.on{width:36px;height:36px;background:var(--ink);color:var(--bg);font-size:var(--fs-16)}
+.maplibregl-marker.mk.on{z-index:2}
+.mk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rt-list{list-style:none;margin:0;padding:0}
+.rt-row{display:flex;align-items:center;gap:var(--s1);border-top:1.5px solid var(--line)}
+.rt-row:first-child{border-top:0}
+.rt-main{flex:1;min-width:0;display:flex;align-items:flex-start;gap:var(--s3);min-height:56px;padding:var(--s3) var(--s2);text-align:left;border-radius:var(--r-ctl)}
+.rt-row.on .rt-main{background:var(--accent-soft)}
+.rt-n{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:var(--fs-14);font-weight:700}
+.rt-row.on .rt-n{background:var(--ink);color:var(--bg)}
+.rt-row.none .rt-n{background:none;border:1.5px dashed var(--line-strong)}
+.rt-b{min-width:0;display:flex;flex-direction:column;gap:2px}
+.rt-b .t{font-weight:600;font-size:var(--fs-16);line-height:1.25}
+.rt-b .d{display:flex;flex-wrap:wrap;gap:0 var(--s2);font-size:var(--fs-13);color:var(--muted);line-height:1.5}
+.rt-row .mapb{flex:none}
+.rt-note{margin:var(--s2) 0 0;font-size:var(--fs-13);color:var(--muted);line-height:1.5}
+.rt-empty{padding:var(--s4) 0;color:var(--muted)}
+.ov.mapov .sheet-f a.btn{flex:1;text-decoration:none}
+.pp-top{flex:none;display:flex;flex-direction:column;max-height:45%;padding:0 var(--s4) var(--s3)}
+.pp-q{display:flex;align-items:center;gap:var(--s2);flex:none;height:48px;padding:0 var(--s3);border:1.5px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--surface);transition:border-color .12s}
+.pp-q:focus-within{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
+.pp-q .i{flex:none;width:20px;height:20px;color:var(--muted)}
+.pp-q input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;padding:0;font:inherit;font-size:var(--fs-16);color:var(--ink);-webkit-appearance:none;appearance:none}
+.pp-st{margin:var(--s2) 0 0;font-size:var(--fs-14);color:var(--muted);line-height:1.5}
+.pp-res{list-style:none;margin:var(--s2) 0 0;padding:0;overflow-y:auto;overscroll-behavior:contain;min-height:0}
+.pp-res li + li{border-top:1.5px solid var(--line)}
+.pp-r{display:flex;align-items:flex-start;gap:var(--s2);width:100%;min-height:52px;padding:var(--s2);text-align:left;border-radius:var(--r-ctl)}
+.pp-r .i{flex:none;margin-top:3px;color:var(--muted)}
+.pp-r span{min-width:0;display:flex;flex-direction:column;line-height:1.5}
+.pp-r b{font-weight:600;font-size:var(--fs-16);line-height:1.25}
+.pp-sel{display:flex;align-items:flex-start;gap:var(--s2);flex:none;margin:0;padding:var(--s3) var(--s4) 0;font-size:var(--fs-14);line-height:1.5;min-height:44px}
+.pp-sel .i{flex:none;margin-top:3px;color:var(--accent)}
+.pp-sel span{min-width:0;display:flex;flex-direction:column}
+.pp-sel b{font-weight:600}
 .plan-foot{display:flex;flex-direction:column;align-items:center;gap:0;margin:var(--s5) 0 0;text-align:center}
 .plan-foot span{font-size:var(--fs-13);color:var(--muted)}
 .form-acts{display:flex;flex-wrap:wrap;gap:0 var(--s1);margin:var(--s1) 0 0 calc(-1 * var(--s2))}
@@ -1567,6 +1632,8 @@ html,body{overflow-anchor:none}
   <symbol id="i-coins" viewBox="0 0 24 24"><ellipse cx="9" cy="7" rx="5.5" ry="2.5"/><path d="M3.5 7v4c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5V7"/><path d="M9.5 15.4v2.1c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5v-6c0-1.3-2-2.3-4.6-2.5"/><path d="M9.5 15.4c1.4.7 3.3 1.1 5.5 1.1 3 0 5.5-1.1 5.5-2.5"/></symbol>
   <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7M12 8.5v12"/><path d="M12 8.5C10 4 6 4 6.5 6.6 6.9 8.5 12 8.5 12 8.5zm0 0c2-4.5 6-4.5 5.5-1.9-.4 1.9-5.5 1.9-5.5 1.9z"/></symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8v.4M12 16.8h.01"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4.5 3.5 6.5v13l5.5-2 6 2 5.5-2v-13l-5.5 2-6-2z"/><path d="M9 4.5v13M15 6.5v13"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></symbol>
   <symbol id="i-pin-on" viewBox="0 0 24 24"><path d="M9 3.5h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 13.5V21"/></symbol>
   <symbol id="i-out" viewBox="0 0 24 24"><path d="M13.5 4.5h6v6M19.5 4.5l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
   <symbol id="i-user-plus" viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.8"/><path d="M3 20.5a7 7 0 0 1 12.4-4.5M18.5 13.5v6M15.5 16.5h6"/></symbol>
@@ -1658,6 +1725,7 @@ const FIELDS = {
     { k: '제목', label: '제목', type: 'text', req: true, ph: '예: 오슬롭 고래상어' },
     { k: '분류', label: '분류', type: 'choice', options: PLAN_CATS, def: '기타' },
     { k: '장소', label: '장소', type: 'text', ph: '예: 모알보알' },
+    { k: '위치', label: '지도 위치', type: 'geo' }, // 고르면 { lat, lng, 이름, 주소 } (지도에서 고르기)
     { k: '메모', label: '메모', type: 'textarea' },
   ],
   숙소: [
@@ -1820,6 +1888,7 @@ const KIND_FIELDS = {
       { k: '시간', label: '시간', type: 'time', hint: '정해지지 않았으면 비워 둬요.' },
       { k: '제목', label: '제목', type: 'text', req: true, ph: '예: 저녁 모임' },
       { k: '장소', label: '장소', type: 'text', ph: '예: 역 앞 식당' },
+      { k: '위치', label: '지도 위치', type: 'geo' }, // 고르면 { lat, lng, 이름, 주소 } (지도에서 고르기)
       { k: '메모', label: '메모', type: 'textarea' },
     ],
     비용: [
@@ -1861,6 +1930,11 @@ function fieldsFor(sheet, g = curTrip()) {
   return list && list.some(f => f.mod || f.need) ? list.filter(f => (!f.mod || (g && hasMod(g, f.mod))) && (!f.need || (g && f.need(g)))) : list;
 }
 
+/* 예시 일정의 지도 위치: Photon(photon.komoot.io, OpenStreetMap)에서 이 이름(Oslob · Moalboal)으로 찾은 첫 결과(마을 중심, 2026-12-10)를 그대로 옮김. 지어낸 좌표 없음 */
+const SEED_GEO = {
+  'plan-03': { lat: 9.5204466, lng: 123.4335205, 이름: 'Oslob', 주소: 'Cebu, Philippines' },
+  'plan-04': { lat: 9.9372185, lng: 123.3921896, 이름: 'Moalboal', 주소: 'Cebu, Philippines' },
+};
 /* 세부 예시 데이터 (데모 모드의 첫 화면 · 로그인 모드의 ‘세부 예시로 시작’) */
 const SEED = {
   여행: [
@@ -1869,8 +1943,8 @@ const SEED = {
   일정: [
     { id: 'plan-01', 여행: '세부', 날짜: '2027-01-13', 시간: '', 분류: '이동', 제목: '출국 (밤 비행)', 장소: '', 메모: '항공편·시간 미정', 순서: 1 },
     { id: 'plan-02', 여행: '세부', 날짜: '2027-01-14', 시간: '', 분류: '이동', 제목: '세부 도착 · 새벽 출발', 장소: '', 메모: '', 순서: 2 },
-    { id: 'plan-03', 여행: '세부', 날짜: '2027-01-14', 시간: '', 분류: '투어', 제목: '오슬롭', 장소: '오슬롭', 메모: '오슬롭+모알보알 투어', 순서: 3 },
-    { id: 'plan-04', 여행: '세부', 날짜: '2027-01-14', 시간: '', 분류: '투어', 제목: '모알보알', 장소: '모알보알', 메모: '', 순서: 4 },
+    { id: 'plan-03', 여행: '세부', 날짜: '2027-01-14', 시간: '', 분류: '투어', 제목: '오슬롭', 장소: '오슬롭', 메모: '오슬롭+모알보알 투어', 순서: 3, 위치: SEED_GEO['plan-03'] },
+    { id: 'plan-04', 여행: '세부', 날짜: '2027-01-14', 시간: '', 분류: '투어', 제목: '모알보알', 장소: '모알보알', 메모: '', 순서: 4, 위치: SEED_GEO['plan-04'] },
     { id: 'plan-05', 여행: '세부', 날짜: '2027-01-14', 시간: '', 분류: '숙소', 제목: '숙소 (호텔)', 장소: '', 메모: '잠만 자는 저렴한 호텔', 순서: 5 },
     { id: 'plan-06', 여행: '세부', 날짜: '2027-01-15', 시간: '', 분류: '투어', 제목: '골드호핑', 장소: '', 메모: '', 순서: 6 },
     { id: 'plan-07', 여행: '세부', 날짜: '2027-01-15', 시간: '', 분류: '숙소', 제목: '리조트 체크인', 장소: '', 메모: '', 순서: 7 },
@@ -1954,6 +2028,8 @@ function demoSeed() {
 /** 예전에 저장해 둔 데모 데이터에 2단계 예시(공지·투표·참석·공유)를 채움 (예시 모임이 남아 있을 때만) */
 function upgradeDemo(data) {
   const seed = demoSeed(), meet = (data.여행 || []).find(t => t.id === 'meet-march');
+  // 지도 위치가 생기기 전에 저장된 세부 예시: 고친 적 없는 예시 일정(장소 그대로)에만 위치를 채움
+  (data.일정 || []).forEach(r => { const g = SEED_GEO[r.id]; if (g && r.여행 === '세부' && !('위치' in r) && r.장소 === (SEED.일정.find(x => x.id === r.id) || {}).장소) r.위치 = { ...g }; });
   if (!meet) return data;
   if (!Array.isArray(meet.modules)) meet.modules = seed.여행.find(t => t.id === 'meet-march').modules.slice();
   for (const t of ['공지', '투표', '참석', '공유']) if (!Array.isArray(data[t])) data[t] = seed[t];
@@ -2045,7 +2121,7 @@ function normStatus(v) {
   if (s === '+' || s === 'o' || s === 'v' || s === '✓' || s === '✔' || s === 'done' || s === 'y' || /완료|완/.test(s)) return '완료';
   return '미완';
 }
-const RAW_KEYS = ['memberUids', 'people', '좋아요uids', 'modules', 'admins', '표', '읽음', '선택지', 'next', 'joinMode', 'activity', 'bar', 'teams', '대상']; // 배열·맵 값 (글자로 바꾸지 않음)
+const RAW_KEYS = ['memberUids', 'people', '좋아요uids', 'modules', 'admins', '표', '읽음', '선택지', 'next', 'joinMode', 'activity', 'bar', 'teams', '대상', '위치']; // 배열·맵 값 (글자로 바꾸지 않음)
 // 일반 저장(commit)으로는 쓰지 않는 칸: 멤버·권한·초대·들어오는 방법은 전용 함수(규칙이 따로 확인)로만. 종류(kind)는 만든 뒤 바뀌지 않음.
 // 투표의 표 · 공지의 읽음은 사람마다 자기 키만(setMyKey), 다음 일정 요약(next)은 일정이 바뀔 때 nextWrites 로만, 새 소식 요약(activity)은 activityWrites 로만
 // 정산 팀을 고친 사람·시각(teamsBy · teamsAt)은 teams · 정산방식을 쓸 때 opWrites 가 붙임
@@ -4580,7 +4656,7 @@ function homePlan(trip) {
   const dayIdx = days.indexOf(focusDay);
   return `<section class="card" data-key="h-plan"><h2 class="card-h">${focusDay === TODAY ? '오늘 일정' : '다가오는 일정'}
       <button class="more" data-action="goto" data-tab="plan">전체 ${icon('chev', 'sm')}</button></h2>
-      ${dayPlans.length ? `<p class="card-sub"><b>${esc(md(focusDay))}</b>${dayIdx >= 0 ? `<span>${dayIdx + 1}일차</span>` : ''}</p>
+      ${dayPlans.length ? `<p class="card-sub"><b>${esc(md(focusDay))}</b>${dayIdx >= 0 ? `<span>${dayIdx + 1}일차</span>` : ''}${dayPlans.some(geoOf) ? `<button class="mapb sub-map" data-action="route" data-date="${focusDay}"><span>${icon('map', 'sm')}지도로 보기</span></button>` : ''}</p>
         <div class="tl-list${dayPlans.some(r => r.시간) ? '' : ' untimed'}">${dayPlans.slice(0, 5).map(r => tlItem(r)).join('')}</div>` : '<div class="empty sm"><b>예정된 일정이 없어요</b></div>'}</section>`;
 }
 /* 간단 모임 홈: 다음 일정 (날짜·시간·장소) 또는 추가하라는 안내 */
@@ -4717,7 +4793,7 @@ function tlItem(r, mock = false) {
   const tag = mock ? 'div' : 'button';
   return `<${tag} class="tl"${mock ? '' : ` data-action="edit" data-sheet="일정" data-id="${esc(r.id)}"`}>
       <span class="time${r.시간 ? '' : ' none'}">${r.시간 ? esc(r.시간) : '<span class="sr">시간 미정</span>'}</span>
-      <span class="ct"><span class="t">${cat ? `<span class="bub c-${cat}" aria-hidden="true">${icon(CAT_ICON[cat], 'sm')}</span>` : ''}<span>${esc(r.제목 || '(제목 없음)')}</span></span>${r.장소 ? `<span class="d">${icon('pin', 'sm')}${esc(r.장소)}</span>` : ''}${r.메모 ? `<span class="d">${esc(r.메모)}</span>` : ''}</span>
+      <span class="ct"><span class="t">${cat ? `<span class="bub c-${cat}" aria-hidden="true">${icon(CAT_ICON[cat], 'sm')}</span>` : ''}<span>${esc(r.제목 || '(제목 없음)')}</span></span>${r.장소 || geoOf(r) ? `<span class="d">${icon('pin', 'sm')}${esc(r.장소 || geoOf(r).이름)}</span>` : ''}${r.메모 ? `<span class="d">${esc(r.메모)}</span>` : ''}</span>
     </${tag}>`;
 }
 function viewPlan(trip) {
@@ -4741,7 +4817,7 @@ function viewPlan(trip) {
       <h2 class="sr">${esc(md(d))}${idx >= 0 ? `, ${idx + 1}일차` : ''}${d === TODAY ? ', 오늘' : ''}</h2>
       <div class="day-h" aria-hidden="true"><span class="dm">${dt.getMonth() + 1}월</span><b class="dd num">${dt.getDate()}</b><span class="dw ${wdClass(d)}">${WD[dt.getDay()]}</span>${idx >= 0 ? `<span class="dn">${idx + 1}일차</span>` : ''}${d === TODAY ? '<span class="dt-now">오늘</span>' : ''}</div>
       <div class="daycard">${items.length ? `<div class="tl-list${items.some(r => r.시간) ? '' : ' untimed'}">${items.map(planItem).join('')}</div>` : '<p class="day-empty">아직 정해진 일정이 없어요</p>'}
-        <button class="day-add" data-action="add" data-sheet="일정" data-date="${d}">${icon('plus', 'sm')}이 날에 추가</button></div>
+        <div class="day-acts"><button class="day-add" data-action="add" data-sheet="일정" data-date="${d}">${icon('plus', 'sm')}이 날에 추가</button>${items.some(geoOf) ? `<button class="day-add rt" data-action="route" data-date="${d}">${icon('map', 'sm')}지도로 보기</button>` : ''}</div></div>
     </section>`;
   }).join('');
   const undatedHTML = undated.length ? `<section class="day"><h2 class="sr">날짜 미정</h2><div class="day-h" aria-hidden="true"><span class="dm">날짜</span><b class="dd">미정</b></div><div class="daycard"><div class="tl-list${undated.some(r => r.시간) ? '' : ' untimed'}">${undated.map(planItem).join('')}</div></div></section>` : '';
@@ -5844,6 +5920,7 @@ function fieldInner(f, v, rec) {
     }
     case 'split': return splitFieldHTML(f, v, trip);
     case 'targets': return targetsFieldHTML(f, v, trip);
+    case 'geo': return geoFieldHTML(f, v);
     case 'tripdate': {
       const days = tripDays(trip);
       const opts = days.map(d => { const dt = pd(d); return { v: d, html: `${dt.getMonth() + 1}/${dt.getDate()}<small>${WD[dt.getDay()]}</small>` }; });
@@ -6016,7 +6093,7 @@ function openForm(sheet, id, preset) {
       toast(sheet === '공지' ? '공지를 올렸어요.' : sheet === '공유' ? '공유함에 추가했어요.' : `${LABEL[sheet]}${josa(LABEL[sheet], '을', '를')} 추가했어요.`);
     } else {
       const changes = {};
-      for (const f of fields) if (String(rec[f.k] ?? '') !== String(cur[f.k] ?? '')) changes[f.k] = rec[f.k];
+      for (const f of fields) if (f.type === 'geo' ? valSig(rec[f.k] || '') !== valSig(geoOf(cur) || '') : String(rec[f.k] ?? '') !== String(cur[f.k] ?? '')) changes[f.k] = rec[f.k];
       if (sheet === '여행' && kind !== 'trip' && String(cur.종료일 ?? '') !== rec.종료일) changes.종료일 = rec.종료일;
       if ((sheet === '공지' || sheet === '공유') && Object.keys(changes).length) changes.수정됨 = '예'; // 고친 시각은 수정시각(서버 시각)에 저절로
       if (sheet === '일정' && ('날짜' in changes || '시간' in changes)) { const o = orderFor(rec.날짜, rec.시간, cur); if (o !== num(cur.순서)) changes.순서 = o; }
@@ -6084,6 +6161,8 @@ function bindFormUI(form, { follow = false } = {}) {
   form.addEventListener('click', e => {
     const pk = e.target.closest('.pick[data-ref]');
     if (pk) { togglePick(form, pk.dataset.ref); return; }
+    if (e.target.closest('[data-geo-pick]')) { pickFormGeo(form); return; }
+    if (e.target.closest('[data-geo-clear]')) { setFormGeo(form, null); const b = form.querySelector('[data-geo-pick]'); if (b) b.focus({ preventScroll: true }); return; }
     const opt = e.target.closest('.opt');
     if (opt) {
       const box = opt.parentElement;
@@ -6156,6 +6235,7 @@ function readForm(form, fields) {
     const el = form.querySelector(`[name="${CSS.escape(f.k)}"]`);
     if (el && el.closest('.when[hidden]')) { rec[f.k] = ''; continue; } // 지금 종류에서 안 쓰는 칸은 비움
     if (f.type === 'targets') { rec[f.k] = el && el.value ? el.value.split('\n').filter(Boolean) : []; continue; }
+    if (f.type === 'geo') { rec[f.k] = readGeo(el) || ''; continue; } // 지도 위치: 맵 또는 ''
     let v = el ? el.value.trim() : '';
     if (f.type === 'money' || f.type === 'count') v = v === '' ? '' : num(v);
     if (f.type === 'decimal') v = v === '' ? '' : (hasNum(v) ? num(v.replace(',', '.')) : v);
@@ -8449,6 +8529,7 @@ function privacyHTML() {
     <h4>${icon('eye')}분석과 광고</h4>
     <ul>
       <li>방문 분석, 광고, 추적 도구를 쓰지 않아요.</li>
+      <li><b>지도</b>: 장소를 찾을 때 적은 검색어는 Photon(komoot)으로 가고, 지도 그림은 OpenFreeMap에서 받아요. 두 곳 모두 이 기기의 IP 주소를 볼 수 있어요. 고른 위치(좌표와 이름)는 그 일정에 저장돼 모임 멤버가 봐요.</li>
       <li>Firebase 프로그램(gstatic.com)을 받아 올 때와 Google 프로필 사진을 보여 줄 때 그 회사 서버에 접속 기록(IP 주소 등)이 남을 수 있어요. 글꼴은 이 앱 서버에서 받아요.</li>
     </ul>
     <p class="fine">로그인 없이 둘러볼 때는 바꾼 내용이 이 기기에만 저장되고 서버로 보내지 않아요.</p></div>`;
@@ -8987,6 +9068,380 @@ const mapsHTML = (q, cls = '') => `<div class="maps ${cls}"><a class="mapb" href
 /** 일정 목록의 한 줄: 장소가 있으면 아래에 지도 버튼 */
 const planItem = r => (String(r.장소 || '').trim() ? `<div class="tl-w" data-key="tw-${esc(r.id)}">${tlItem(r)}${mapsHTML(String(r.장소).trim(), 'tl-maps')}</div>` : tlItem(r));
 
+/* ═══════════════════════════ 지도: 일정 장소 고르기 · 하루 경로 ═══════════════════════════
+ * 지도 그림: MapLibre GL JS(vendor/maplibre, 이 앱 서버에서 받음 — AI 키가 있는 페이지라 바깥 CDN 스크립트를 들이지 않음) + OpenFreeMap 벡터 타일(무료, 키 없음).
+ *   지도를 처음 열 때만 스크립트를 한 번 넣음(첫 화면은 받지 않음). 출처 표시(OpenFreeMap · OpenMapTiles · OpenStreetMap)는 지도 아래에 늘 펼쳐 둠.
+ * 장소 찾기: Photon(komoot 공개 서버, 공정 사용) — 2글자 이상 · 입력이 450ms 멈춘 뒤 · 한 번에 하나(앞 요청은 취소) · 지도 가운데 쪽 결과 먼저.
+ *   공개 서버의 lang 은 default · de · en · fr 뿐(ko 는 400) → default(현지 이름: 한국은 한국어).
+ * 일정 행의 위치 칸 = { lat, lng, 이름, 주소 } 또는 '' (규칙 placeOk 가 모양 확인). AI 는 위치를 만들거나 고치지 못함(좌표를 지어내지 않게).
+ * 지도를 못 불러와도(오프라인 · 막힘 · WebGL 없음) 한 줄 안내만 띄우고 목록·저장은 그대로 씀. */
+const MAPLIB_V = '5.24.1';
+const MAP_STYLE = { light: 'https://tiles.openfreemap.org/styles/liberty', dark: 'https://tiles.openfreemap.org/styles/dark' };
+const PHOTON = 'https://photon.komoot.io';
+const MAP_FAIL = '지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요';
+const MAP_HOME = { lat: 36.5, lng: 127.8, zoom: 5 }; // 고른 곳이 하나도 없을 때 (한국 전체)
+/** 맨 위 창의 지도 { map, markers, coords } (창마다 하나: 경로 창 위에 고르기 창이 열려도 서로의 지도를 건드리지 않음 · 테스트에서 확인) */
+const topMap = () => { const o = overlays[overlays.length - 1]; return (o && o.el._mv) || null; };
+/** 일정 행의 위치 (없거나 모양이 틀리면 null) */
+function geoOf(r) {
+  const p = r && r.위치;
+  if (!p || typeof p !== 'object') return null;
+  const lat = Number(p.lat), lng = Number(p.lng);
+  if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { lat, lng, 이름: clip(p.이름, 100), 주소: clip(p.주소, 200) };
+}
+const mapDark = () => S.theme === 'dark' || (S.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let MAPLIB = null;
+/** MapLibre 를 한 번만 넣음 (스타일 → 스크립트). 실패하면 다음에 다시 시도 */
+function loadMapLib() {
+  if (window.maplibregl) return Promise.resolve(window.maplibregl);
+  if (MAPLIB) return MAPLIB;
+  MAPLIB = new Promise((res, rej) => {
+    const q = `?v=${MAPLIB_V}`;
+    const css = new Promise(ok => {
+      if (document.querySelector('link[data-maplib]')) { ok(); return; }
+      const l = document.createElement('link');
+      l.rel = 'stylesheet'; l.href = `vendor/maplibre/maplibre-gl.css${q}`; l.dataset.maplib = '';
+      l.onload = l.onerror = () => ok();
+      document.head.appendChild(l);
+    });
+    const s = document.createElement('script');
+    s.src = `vendor/maplibre/maplibre-gl.js${q}`; s.async = true;
+    s.onload = () => css.then(() => (window.maplibregl ? res(window.maplibregl) : rej(new Error('maplibre'))));
+    s.onerror = () => { s.remove(); MAPLIB = null; rej(new Error('maplibre')); };
+    document.head.appendChild(s);
+  });
+  return MAPLIB;
+}
+const mapBoxHTML = (cls = '') => `<div class="map-box ${cls}" data-map><div class="map-c"></div><p class="map-st" role="status" hidden></p></div>`;
+/** 지도 만들기: box(.map-box) 안에. 실패하면 한 줄 안내 + null. view = { center:{lat,lng}, zoom } | { pts:[…] } */
+async function makeMap(box, view) {
+  const st = box.querySelector('.map-st');
+  const fail = () => { box.classList.add('failed'); st.textContent = MAP_FAIL; st.hidden = false; };
+  if (navigator.onLine === false) { fail(); return null; }
+  let gl;
+  try { gl = await loadMapLib(); } catch (e) { fail(); return null; }
+  if (!box.isConnected) return null;
+  let map;
+  const opt = { container: box.querySelector('.map-c'), style: mapDark() ? MAP_STYLE.dark : MAP_STYLE.light, attributionControl: { compact: false },
+    dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0, fadeDuration: 0 };
+  const pts = view.pts || [];
+  if (pts.length > 1) Object.assign(opt, { bounds: boundsOf(pts), fitBoundsOptions: { padding: 48, maxZoom: 15 } });
+  else { const c = pts[0] || view.center || MAP_HOME; Object.assign(opt, { center: [c.lng, c.lat], zoom: pts[0] ? 14 : view.zoom ?? MAP_HOME.zoom }); }
+  try { map = new gl.Map(opt); } catch (e) { fail(); return null; } // WebGL 이 없는 기기
+  map.touchZoomRotate.disableRotation();
+  let loaded = false;
+  const t = setTimeout(() => { if (!loaded) fail(); }, 15000);
+  map.on('load', () => { loaded = true; clearTimeout(t); box.classList.add('ready'); });
+  map.on('error', () => { if (!loaded) { clearTimeout(t); fail(); } else if (st.hidden) { st.textContent = MAP_FAIL; st.hidden = false; } }); // 불러온 뒤의 타일 오류는 지도 위 한 줄만
+  // 지도 크기가 바뀌면(창이 다 올라옴 · 화면 회전) 사람이 아직 움직이지 않았을 때만 핀을 다시 맞춤
+  map._pts = pts; map._touched = false;
+  map.on('movestart', e => { if (e.originalEvent) map._touched = true; });
+  map.on('resize', () => { if (!map._touched && map._pts.length) fitPts(map, map._pts); });
+  setTimeout(() => { if (box.isConnected) map.resize(); }, 320);
+  // 라이트/다크가 바뀌면 지도 그림도 (선 · 핀은 style.load 에서 다시 그림)
+  const mq = matchMedia('(prefers-color-scheme: dark)'), restyle = () => { if (!box.isConnected) { mq.removeEventListener('change', restyle); return; } map.setStyle(mapDark() ? MAP_STYLE.dark : MAP_STYLE.light); };
+  mq.addEventListener('change', restyle);
+  map.on('remove', () => mq.removeEventListener('change', restyle));
+  return map;
+}
+function boundsOf(pts) {
+  const lats = pts.map(p => p.lat), lngs = pts.map(p => p.lng);
+  return [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];
+}
+function fitPts(map, pts) {
+  if (!map || !pts.length) return;
+  map._pts = pts;
+  if (pts.length === 1) map.jumpTo({ center: [pts[0].lng, pts[0].lat], zoom: Math.max(map.getZoom(), 13) });
+  else map.fitBounds(boundsOf(pts), { padding: 48, maxZoom: 15, duration: 0 });
+}
+function dropMap(ov) {
+  const mv = ov && ov._mv;
+  if (mv && mv.map) { try { mv.map.remove(); } catch (e) { /* 이미 없음 */ } }
+  if (mv) { mv.map = null; mv.markers = []; mv.coords = []; }
+}
+
+/* ── 구글 지도 길찾기 주소 (developers.google.com/maps/documentation/urls: dir/?api=1, 경유지는 | (%7C), 휴대폰 3곳 · 그 밖 9곳) ── */
+const GDIR_WAY = 9;
+const llText = p => `${Math.round(p.lat * 1e6) / 1e6},${Math.round(p.lng * 1e6) / 1e6}`;
+/** 순서대로의 위치 → 길찾기 주소. 하나면 도착지만(출발은 지금 위치). 출발 + 경유 9곳 + 도착까지만 */
+function gdirURL(pts) {
+  if (!pts.length) return '';
+  const q = ['api=1'];
+  if (pts.length === 1) q.push(`destination=${encodeURIComponent(llText(pts[0]))}`);
+  else {
+    const use = pts.slice(0, GDIR_WAY + 2);
+    q.push(`origin=${encodeURIComponent(llText(use[0]))}`, `destination=${encodeURIComponent(llText(use[use.length - 1]))}`);
+    const mid = use.slice(1, -1);
+    if (mid.length) q.push(`waypoints=${encodeURIComponent(mid.map(llText).join('|'))}`);
+  }
+  return `https://www.google.com/maps/dir/?${q.join('&')}`;
+}
+
+/* ── 장소 찾기 (Photon) ── */
+function photonPlace(f) {
+  const p = (f && f.properties) || {}, c = (f && f.geometry && f.geometry.coordinates) || [];
+  const lng = Number(c[0]), lat = Number(c[1]);
+  if (!isFinite(lat) || !isFinite(lng)) return null;
+  const road = [p.street, p.housenumber].filter(Boolean).join(' ');
+  const name = clip(p.name || road || p.city || p.district || p.state || p.country || '', 100);
+  const addr = [...new Set([road !== name ? road : '', p.district, p.city, p.county, p.state, p.country].map(x => clip(x, 60)).filter(x => x && x !== name))].join(', ');
+  return { lat, lng, 이름: name || '지도에서 고른 곳', 주소: clip(addr, 200) };
+}
+function photonURL(path, params) {
+  const u = new URL(`${PHOTON}/${path}`);
+  Object.entries({ ...params, lang: 'default' }).forEach(([k, v]) => { if (v !== '' && v != null) u.searchParams.set(k, String(v)); });
+  return u.href;
+}
+/** 이 모임에서 이미 고른 위치들 (찾기 결과를 이 근처 먼저) */
+const groupGeos = () => rowsOf('일정').map(geoOf).filter(Boolean);
+function nearOf(map) {
+  if (map && map.loaded()) { const c = map.getCenter(); return { lat: c.lat, lon: c.lng, zoom: Math.max(4, Math.min(14, Math.round(map.getZoom()))) }; }
+  const gs = groupGeos(); if (!gs.length) return null;
+  return { lat: sum(gs.map(g => g.lat)) / gs.length, lon: sum(gs.map(g => g.lng)) / gs.length, zoom: 10 };
+}
+const pinEl = (cls, n = '', label = '') => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = `mk ${cls}`.trim();
+  if (label) b.setAttribute('aria-label', label);
+  if (n) b.innerHTML = `<span class="num">${n}</span>`; else b.innerHTML = icon('pin');
+  return b;
+};
+
+/** 지도에서 고르기 창: 찾기 → 결과 → 지도에 핀, 지도를 눌러도 핀. ‘이 장소로’ → onPick({lat,lng,이름,주소}) */
+function openPlacePicker({ cur = null, query = '', onPick }) {
+  let sel = cur ? { ...cur } : null, results = [], map = null, marker = null, timer = 0, ctl = null, rctl = null;
+  const mv = { map: null, markers: [], coords: [] };
+  const inner = `<div class="sheet-grab"><span></span></div>
+    <div class="sheet-h"><h3>지도에서 고르기</h3><button class="x" data-close aria-label="닫기">${icon('x')}</button></div>
+    <div class="pp-top"><label class="pp-q">${icon('search')}<input type="search" name="pp-q" value="${esc(query)}" placeholder="장소 이름이나 주소" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="장소 찾기"></label>
+      <p class="pp-st" role="status" aria-live="polite" hidden></p><ul class="pp-res" hidden></ul></div>
+    ${mapBoxHTML('pp-map')}
+    <p class="pp-sel" data-pp-sel></p>
+    <div class="sheet-f"><button class="btn ghost" data-close>취소</button><button class="btn primary" data-pp-ok disabled>이 장소로</button></div>`;
+  const ov = openOverlay(inner, { label: '지도에서 고르기', cls: 'mapov', onClose: () => { clearTimeout(timer); if (ctl) ctl.abort(); if (rctl) rctl.abort(); dropMap(ov); } });
+  ov._mv = mv;
+  const input = ov.querySelector('input[name="pp-q"]'), stEl = ov.querySelector('.pp-st'), resEl = ov.querySelector('.pp-res');
+  const setSt = t => { stEl.textContent = t; stEl.hidden = !t; };
+  const paintSel = () => {
+    ov.querySelector('[data-pp-sel]').innerHTML = sel ? `${icon('pin', 'sm')}<span><b>${esc(sel.이름)}</b>${sel.주소 ? `<small>${esc(sel.주소)}</small>` : ''}</span>` : `<span class="muted">찾거나 지도를 눌러 골라 주세요</span>`;
+    ov.querySelector('[data-pp-ok]').disabled = !sel;
+  };
+  const placePin = (p, fly) => {
+    if (!map) return;
+    if (!marker) marker = new window.maplibregl.Marker({ element: pinEl('pick', '', '고른 곳'), anchor: 'center' }).setLngLat([p.lng, p.lat]).addTo(map);
+    else marker.setLngLat([p.lng, p.lat]);
+    mv.markers = [marker];
+    if (fly) { map._pts = [p]; map.jumpTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 15) }); }
+  };
+  const paintRes = () => {
+    resEl.innerHTML = results.map((p, i) => `<li><button type="button" class="pp-r" data-i="${i}">${icon('pin', 'sm')}<span><b>${esc(p.이름)}</b>${p.주소 ? `<small>${esc(p.주소)}</small>` : ''}</span></button></li>`).join('');
+    resEl.hidden = !results.length;
+  };
+  const search = async q => {
+    clearTimeout(timer);
+    if (ctl) ctl.abort();
+    const my = ctl = new AbortController();
+    setSt('찾는 중이에요');
+    try {
+      const near = nearOf(map);
+      const r = await fetch(photonURL('api/', { q, limit: 8, ...(near || {}) }), { signal: my.signal });
+      if (!r.ok) throw new Error(`photon ${r.status}`);
+      const j = await r.json();
+      if (my !== ctl) return;
+      results = (j.features || []).map(photonPlace).filter(Boolean);
+      paintRes();
+      setSt(results.length ? '' : '찾는 곳이 없어요. 다른 이름이나 주소로 찾아 주세요');
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      results = []; paintRes(); setSt('장소를 찾지 못했어요. 인터넷 연결을 확인해 주세요');
+    } finally { if (ctl === my) ctl = null; }
+  };
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) { if (ctl) ctl.abort(); results = []; paintRes(); setSt(''); return; }
+    timer = setTimeout(() => search(q), 450);
+  });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const q = input.value.trim(); if (q.length >= 2) search(q); input.blur(); } });
+  input.addEventListener('focus', () => { if (results.length) resEl.hidden = false; });
+  resEl.addEventListener('click', e => {
+    const b = e.target.closest('.pp-r'); if (!b) return;
+    sel = { ...results[+b.dataset.i] };
+    resEl.hidden = true; paintSel(); placePin(sel, true);
+  });
+  // 지도를 눌러 고르기: 핀을 먼저 두고, 주소는 Photon 역검색으로 (못 찾으면 ‘지도에서 고른 곳’)
+  const tapAt = async ll => {
+    sel = { lat: ll.lat, lng: ll.lng, 이름: '지도에서 고른 곳', 주소: '' };
+    resEl.hidden = true; placePin(sel, false); paintSel();
+    if (rctl) rctl.abort();
+    const my = rctl = new AbortController(), mine = sel;
+    try {
+      const r = await fetch(photonURL('reverse', { lat: ll.lat, lon: ll.lng, limit: 1 }), { signal: my.signal });
+      if (!r.ok) return;
+      const p = photonPlace(((await r.json()).features || [])[0]);
+      if (p && sel === mine) { sel = { ...p, lat: mine.lat, lng: mine.lng }; paintSel(); }
+    } catch (e) { /* 이름 없이 좌표만 */ }
+  };
+  ov.querySelector('[data-pp-ok]').addEventListener('click', () => { if (!sel) return; const p = { lat: sel.lat, lng: sel.lng, 이름: sel.이름, 주소: sel.주소 }; closeOverlay(); onPick(p); });
+  paintSel();
+  const gs = groupGeos();
+  requestAnimationFrame(() => makeMap(ov.querySelector('[data-map]'), cur ? { pts: [cur] } : gs.length ? { pts: gs } : {}).then(m => {
+    if (!m) return;
+    if (!ov.isConnected) { m.remove(); return; }
+    map = mv.map = m;
+    if (sel) placePin(sel, false);
+    m.on('click', e => tapAt(e.lngLat));
+    m.on('contextmenu', e => tapAt(e.lngLat)); // 길게 누르기(일부 브라우저) · 오른쪽 클릭
+  }));
+  if (query.trim().length >= 2 && !cur) search(query.trim());
+  return ov;
+}
+
+/* ── 하루 경로: 지도(번호 핀 + 순서대로 잇는 선) + 그날 일정 줄 ── */
+/** 위치가 있는 일정이 하나라도 있는 날 */
+const routeDays = () => [...new Set(rowsOf('일정').filter(r => r.날짜 && geoOf(r)).map(r => r.날짜))].sort();
+function openRoute(date) {
+  let day = date, focus = '', map = null, shown = -1;
+  const mv = { map: null, markers: [], coords: [] };
+  const inner = `<div class="sheet-grab"><span></span></div>
+    <div class="sheet-h"><h3 data-rt-title></h3><button class="ib" data-rt-step="-1" aria-label="이전 날">${icon('chev', 'flip')}</button><button class="ib" data-rt-step="1" aria-label="다음 날">${icon('chev')}</button><button class="x" data-close aria-label="닫기">${icon('x')}</button></div>
+    ${mapBoxHTML('rt-map')}
+    <div class="sheet-b"><ol class="rt-list" data-rt-list></ol><p class="rt-note" data-rt-note hidden></p></div>
+    <div class="sheet-f" data-rt-foot></div>`;
+  const ov = openOverlay(inner, { label: '지도로 보기', cls: 'mapov', onClose: () => { liveViews.delete(update); dropMap(ov); } });
+  ov._mv = mv;
+  const items = () => rowsOf('일정').filter(r => r.날짜 === day).sort(planSort);
+  const located = () => items().filter(geoOf);
+  const paintMap = () => {
+    if (!map) return;
+    mv.markers.forEach(m => m.remove());
+    const pts = located();
+    mv.markers = pts.map((r, i) => {
+      const g = geoOf(r);
+      const el = pinEl(r.id === focus ? 'on' : '', i + 1, `${i + 1}번 ${r.제목 || '(제목 없음)'}`);
+      el.dataset.rtPin = r.id;
+      el.addEventListener('click', ev => { ev.stopPropagation(); select(r.id, false); });
+      return new window.maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([g.lng, g.lat]).addTo(map);
+    });
+    mv.coords = pts.map(r => { const g = geoOf(r); return [g.lng, g.lat]; });
+    const data = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: mv.coords } };
+    const draw = () => {
+      const src = map.getSource('route');
+      if (src) src.setData(data);
+      else {
+        map.addSource('route', { type: 'geojson', data });
+        map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': cssVar('--accent') || '#1F4FD1', 'line-width': 3 } });
+      }
+    };
+    if (map.isStyleLoaded()) draw(); else map.once('style.load', draw);
+  };
+  const paint = (fit = false) => {
+    const all = items(), pts = all.filter(geoOf), days = routeDays();
+    const di = tripDays(curTrip()).indexOf(day);
+    ov.querySelector('[data-rt-title]').innerHTML = `${esc(md(day))}${di >= 0 && !isMeet(curTrip()) ? `<small>${di + 1}일차</small>` : ''}`;
+    const i = days.indexOf(day);
+    ov.querySelector('[data-rt-step="-1"]').disabled = !(i > 0 || (i < 0 && days.some(d => d < day)));
+    ov.querySelector('[data-rt-step="1"]').disabled = !(i >= 0 ? i < days.length - 1 : days.some(d => d > day));
+    let n = 0;
+    ov.querySelector('[data-rt-list]').innerHTML = all.map(r => {
+      const g = geoOf(r), k = g ? ++n : 0;
+      const place = String(r.장소 || '').trim() || (g ? g.이름 : '');
+      return `<li class="rt-row${r.id === focus ? ' on' : ''}${g ? '' : ' none'}" data-rt="${esc(r.id)}">
+        ${g ? `<button type="button" class="rt-main" data-rt-go="${esc(r.id)}" aria-pressed="${r.id === focus}">` : '<div class="rt-main">'}
+          <span class="rt-n${g ? ' num' : ''}" aria-hidden="true">${g ? k : ''}</span>
+          <span class="rt-b"><span class="t">${g ? `<span class="sr">${k}번, </span>` : ''}${esc(r.제목 || '(제목 없음)')}</span>
+            <span class="d">${r.시간 ? `<span class="num">${esc(r.시간)}</span>` : ''}${g ? (place ? `<span>${esc(place)}</span>` : '') : `<span>${place ? `${esc(place)}, ` : ''}위치 없음</span>`}</span></span>
+        ${g ? '</button>' : '</div>'}
+        ${g ? '' : `<button type="button" class="mapb" data-rt-pick="${esc(r.id)}"><span>${icon('pin', 'sm')}지도에서 고르기</span></button>`}</li>`;
+    }).join('') || '<li class="rt-empty">이 날에는 일정이 없어요</li>';
+    const url = gdirURL(pts.map(geoOf));
+    const way = Math.max(0, Math.min(pts.length, GDIR_WAY + 2) - 2);
+    const note = ov.querySelector('[data-rt-note]');
+    note.textContent = pts.length > GDIR_WAY + 2 ? `구글 지도에는 앞의 ${GDIR_WAY + 2}곳까지만 넣어요.` : way > 3 ? '휴대폰의 구글 지도 앱은 들르는 곳을 3곳까지만 보여 줄 수 있어요.' : '';
+    note.hidden = !note.textContent;
+    ov.querySelector('[data-rt-foot]').innerHTML = url
+      ? `<a class="btn primary" data-gdir href="${esc(url)}" target="_blank" rel="noopener noreferrer">${icon('arrow', 'sm')}구글 지도에서 길찾기</a>`
+      : '<button class="btn ghost" data-close>닫기</button>';
+    paintMap();
+    if ((fit || pts.length !== shown) && map && shown >= 0) fitPts(map, pts.map(geoOf)); // 날을 바꾸거나 위치가 늘고 줄면 다시 맞춤
+    if (map) shown = pts.length;
+  };
+  const select = (id, fromList) => {
+    focus = focus === id && fromList ? '' : id;
+    $$('.rt-row', ov).forEach(li => { const on = li.dataset.rt === focus; li.classList.toggle('on', on); const b = li.querySelector('[data-rt-go]'); if (b) b.setAttribute('aria-pressed', String(on)); });
+    $$('[data-rt-pin]', ov).forEach(el => el.classList.toggle('on', el.dataset.rtPin === focus));
+    const r = focus && items().find(x => x.id === focus), g = geoOf(r);
+    if (g && map && fromList) map.easeTo({ center: [g.lng, g.lat], duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300 });
+    if (!fromList && focus) { const li = ov.querySelector(`.rt-row[data-rt="${CSS.escape(focus)}"]`); if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  };
+  ov.addEventListener('click', e => {
+    const go = e.target.closest('[data-rt-go]');
+    if (go) { select(go.dataset.rtGo, true); return; }
+    const st = e.target.closest('[data-rt-step]');
+    if (st) {
+      const days = routeDays(), d = +st.dataset.rtStep;
+      const next = d > 0 ? days.find(x => x > day) : days.filter(x => x < day).pop();
+      if (next) { day = next; focus = ''; paint(true); }
+      return;
+    }
+    const pk = e.target.closest('[data-rt-pick]');
+    if (pk) {
+      const r = rowsOf('일정').find(x => x.id === pk.dataset.rtPick); if (!r) return;
+      openPlacePicker({ query: String(r.장소 || '').trim() || String(r.제목 || '').trim(), onPick: g => setPlanGeo(r.id, g) });
+    }
+  });
+  const update = () => { if (ov.isConnected) paint(false); };
+  liveViews.add(update);
+  paint(false);
+  requestAnimationFrame(() => makeMap(ov.querySelector('[data-map]'), { pts: located().map(geoOf) }).then(m => {
+    if (!m) return;
+    if (!ov.isConnected) { m.remove(); return; }
+    map = mv.map = m;
+    shown = located().length;
+    m.on('click', () => { if (focus) select(focus, true); }); // 빈 곳을 누르면 고른 것 풀기
+    let ready = false;
+    m.once('load', () => { ready = true; });
+    m.on('style.load', () => { if (ready) paintMap(); }); // 라이트/다크로 지도 그림을 바꾼 뒤 선을 다시
+    paintMap();
+  }));
+  return ov;
+}
+/** 일정 하나에 위치 넣기 (경로 창의 ‘지도에서 고르기’). 장소 글자가 비어 있으면 고른 이름으로 */
+function setPlanGeo(id, g) {
+  const r = rowsOf('일정').find(x => x.id === id); if (!r) return;
+  updateRow('일정', id, { 위치: g, ...(String(r.장소 || '').trim() ? {} : { 장소: g.이름 }) }, { undo: { msg: '위치를 넣었어요.' } });
+}
+
+/* ── 일정 폼의 위치 칸 (장소 바로 아래): 고른 곳 이름 · 주소 + 지도에서 고르기/바꾸기 · 지우기 ── */
+function geoFieldHTML(f, v) {
+  const g = geoOf({ 위치: v });
+  return `<div class="field geo" data-geo><input type="hidden" name="${esc(f.k)}" value="${esc(g ? JSON.stringify(g) : '')}">${geoInner(g)}</div>`;
+}
+function geoInner(g) {
+  return `${g ? `<p class="geo-v">${icon('pin', 'sm')}<span><b>${esc(g.이름 || '고른 위치')}</b>${g.주소 ? `<small>${esc(g.주소)}</small>` : ''}</span></p>` : ''}
+    <div class="geo-acts"><button type="button" class="mapb" data-geo-pick><span>${icon(g ? 'edit' : 'pin', 'sm')}${g ? '지도에서 바꾸기' : '지도에서 고르기'}</span></button>${g ? `<button type="button" class="mapb geo-x" data-geo-clear><span>${icon('x', 'sm')}지우기</span></button>` : ''}</div>`;
+}
+function setFormGeo(form, g) {
+  const box = form.querySelector('[data-geo]'); if (!box) return;
+  const input = box.querySelector('input');
+  input.value = g ? JSON.stringify(g) : '';
+  $$(':scope > :not(input)', box).forEach(x => x.remove());
+  box.insertAdjacentHTML('beforeend', geoInner(g));
+}
+function pickFormGeo(form) {
+  const input = form.querySelector('[data-geo] input');
+  let cur = null; try { cur = input.value ? geoOf({ 위치: JSON.parse(input.value) }) : null; } catch (e) { cur = null; }
+  const place = form.querySelector('[name="장소"]'), title = form.querySelector('[name="제목"]');
+  openPlacePicker({ cur, query: (place && place.value.trim()) || (title && title.value.trim()) || '', onPick: g => {
+    setFormGeo(form, g);
+    if (place && !place.value.trim()) place.value = g.이름;
+    const b = form.querySelector('[data-geo-pick]'); if (b) b.focus({ preventScroll: true });
+  } });
+}
+const readGeo = el => { try { return el && el.value ? geoOf({ 위치: JSON.parse(el.value) }) : null; } catch (e) { return null; } };
+
 /* ── 정산 송금 완료 ──
  * 송금 한 건(보낸 쪽 → 받는 쪽, 통화)마다 행 하나(id 가 쌍에서 나옴) — 다시 계산해도 같은 행을 찾음.
  * 금액도 같이 적어 두고, 계산한 금액이 달라지면(비용이 바뀜) 표시가 풀림. 보낸 사람·받는 사람(내 이름이 그 정산 단위 이름) · 주인·관리자만.
@@ -9216,6 +9671,7 @@ document.addEventListener('click', e => {
     case 'teams-convert': convertUnits(); break;
     case 'team-inside': TEAM_INSIDE = !TEAM_INSIDE; render(); break;
     case 'ics-all': exportIcs('all'); break;
+    case 'route': openRoute(d.date); break;
     case 'feed-mode': if (FEED_MODE !== d.m) { FEED_MODE = d.m === 'album' ? 'album' : 'posts'; NEW_COUNT = 0; showNewPill(); render(); } break;
     default: moduleAction(a);
   }

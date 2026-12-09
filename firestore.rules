@@ -467,6 +467,17 @@ service cloud.firestore {
             && (d.get('대상', '') == '' || (d.get('대상', '') is list && d.get('대상', []).size() <= 40));
         }
 
+        // 일정의 지도 위치: 없음('') 또는 {lat, lng, 이름, 주소} — 위도 -90~90 · 경도 -180~180 · 이름 100자 · 주소 200자, 일정에만 (조회 없음)
+        function placeOk(d) {
+          let p = d.get('위치', '');
+          return p == '' || (d.get('tab', '') == '일정' && p is map
+            && p.keys().hasOnly(['lat', 'lng', '이름', '주소']) && p.keys().hasAll(['lat', 'lng'])
+            && p.lat is number && p.lat >= -90 && p.lat <= 90
+            && p.lng is number && p.lng >= -180 && p.lng <= 180
+            && p.get('이름', '') is string && p.get('이름', '').size() <= 100
+            && p.get('주소', '') is string && p.get('주소', '').size() <= 200);
+        }
+
         allow read: if isMember(groupId);
         allow create: if isMember(groupId)
           && request.resource.data.tab in ['일정', '숙소', '항공', '투어', '비용', '준비', '피드', '댓글', '공지', '투표', '참석', '공유', '회비', '송금']
@@ -479,9 +490,11 @@ service cloud.firestore {
           && (request.resource.data.tab != '참석' || rsvpShape())
           && (request.resource.data.tab != '공유' || linkOk())
           && (request.resource.data.tab != '비용' || costShape())
+          && placeOk(request.resource.data)
           && (!xfer(request.resource.data.tab) || (xferShape() && xferParty(request.resource.data)));
         allow update: if isMember(groupId)
           && request.resource.data.tab == resource.data.tab
+          && placeOk(request.resource.data)
           && (
             // 사람마다 누르는 것 (고친 사람·시각을 붙이지 않음): 공지 읽음 · 자기 표 · 좋아요
             (resource.data.tab == '공지' && readUpdate())

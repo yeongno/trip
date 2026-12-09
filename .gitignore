@@ -6,6 +6,7 @@
 !/manifest.webmanifest
 !/icons/
 !/fonts/
+!/vendor/
 !/CLAUDE.md
 !/배포가이드.md
 !/로드맵.md

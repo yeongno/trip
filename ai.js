@@ -406,7 +406,9 @@ async function readSSE(res, onEvent) {
 const WRITE_TABS = ['일정', '숙소', '항공', '투어', '비용', '준비', '공지', '투표', '공유'];
 const ALL_TABS = WRITE_TABS.concat('여행');
 // AI가 바꾸지 않는 칸: 멤버(이름 목록) · 계좌(지어낸 계좌번호를 막으려고) · 비용을 나눌 일정(자동으로 날짜를 따름)
-const AI_BLOCKED = { 여행: ['멤버'], 공유: ['은행', '계좌번호', '예금주'], 비용: ['일정id'] };
+// 일정의 지도 위치(좌표)는 사람이 지도에서 직접 고른 것만 — 모델이 좌표를 지어내지 않게 (이름으로도 막음 GEO_KEYS)
+const AI_BLOCKED = { 여행: ['멤버'], 공유: ['은행', '계좌번호', '예금주'], 비용: ['일정id'], 일정: ['위치'] };
+const GEO_KEYS = ['위치', '위도', '경도', '좌표', '지도', '지도위치', '지도 위치', 'lat', 'lng', 'lon', 'latitude', 'longitude', 'location', 'coordinates', 'coords', 'geo', 'position'];
 // 정산 팀(팀 구성 · 나누는 기준)은 사람이 앱의 ‘정산 팀’ 창에서만 — 모임 정보 고치기(여행 update)로도 못 바꿈 (이름으로 막음)
 const TEAM_KEYS = ['teams', 'team', '팀', '정산팀', '정산 팀', '정산방식', 'teamsBy', 'teamsAt'];
 const SPLIT_SYN = { '': '', 기본: '', 팀: '팀', 팀끼리: '팀', 사람: '사람', 사람끼리: '사람', 모두: '사람', 직접: '직접', '직접 고르기': '직접', 고른사람: '직접', 고른_사람: '직접' };
@@ -746,7 +748,8 @@ function buildDigest(chat) {
     });
     const stray = plans.filter(r => !dset.has(r.날짜));
     if (stray.length) { if (!meet) plan.push('여행 기간 밖이거나 날짜가 없는 일정'); stray.forEach(r => plan.push(`${pline(r)}${str(r.날짜) ? ` (${dlabel(r.날짜)})` : meet ? ' (날짜 미정)' : ''}`)); }
-    add(`일정 (${plans.length}건)`, plan);
+    const geoN = plans.filter(r => safe(() => !!geoOf(r), false)).length; // 지도 위치는 수만 (좌표는 보내지 않음)
+    add(`일정 (${plans.length}건${geoN ? `, 지도 위치를 고른 일정 ${geoN}건` : ''})`, plan);
   }
 
   // 예약: 숙소 · 항공 · 투어 (예약 기능이 켜진 여행만)
@@ -1064,6 +1067,7 @@ function validateProposal(chat, args) {
     if (tab === '회비') { errors.push(`${at}: 회비 장부는 주인·관리자가 앱에서 직접 적어요. AI는 회비 기록을 제안할 수 없어요.`); return; }
     if (tab === '공유' && isObj(c.fields) && (str(c.fields.종류) === '계좌' || ['은행', '계좌번호', '예금주'].some(k => k in c.fields))) { errors.push(`${at}: 계좌는 AI가 제안할 수 없어요 (계좌번호를 지어내지 않게). 사용자가 공유함에 직접 적도록 안내하세요.`); return; }
     if (isObj(c.fields) && TEAM_KEYS.some(k => k in c.fields)) { errors.push(`${at}: 정산 팀(팀 구성·나누는 기준)은 AI가 바꿀 수 없어요. 사용자가 정산 화면의 ‘정산 팀’에서 직접 정하도록 안내하세요. 비용마다 나누는 방식(나누기·대상)은 제안할 수 있어요.`); return; }
+    if (isObj(c.fields) && Object.keys(c.fields).some(k => GEO_KEYS.includes(k.trim().toLowerCase()))) { errors.push(`${at}: 지도 위치(좌표)는 AI가 정할 수 없어요. 좌표를 지어내지 않도록, 사용자가 일정 폼의 ‘지도에서 고르기’로 직접 고르게 안내하세요. 장소 이름(장소 칸)은 제안할 수 있어요.`); return; }
     if (isObj(c.fields) && ['표', '읽음'].some(k => k in c.fields)) { errors.push(`${at}: 투표하기·공지 읽음은 사람마다 직접 해야 해서 AI가 대신할 수 없어요.`); return; }
     if (tab === '투표' && !opsFor('투표').includes(op)) { errors.push(`${at}: 투표는 새로 만들기(create)와 마감(close)만 제안할 수 있어요. 질문·선택지 고치기·지우기는 사용자가 앱에서 하고, 투표하기는 사람마다 직접 해요.`); return; }
     if (op === 'close' && tab !== '투표') { errors.push(`${at}: close(마감)는 투표에만 쓸 수 있어요.`); return; }
