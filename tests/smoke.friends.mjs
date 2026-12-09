@@ -107,7 +107,7 @@ export async function friendsFlow(h) {
   await L.waitForSelector('.ov.open .fr-ask [data-a], .ov.open [data-a="send"]');
   const lUid = await L.evaluate(() => myUid());
   const askT = await sheetText(L);
-  check(askT.includes('Kai') && askT.includes('친구 요청을 보낼까요') && askT.includes('이메일은 서로 보이지 않아요') && !!(await L.$('.ov.open [data-a="send"]')),
+  check(askT.includes('Kai') && askT.includes('친구 요청을 보낼까요') && askT.includes('이메일은 보이지 않아요') && !!(await L.$('.ov.open [data-a="send"]')),
     '리아: 친구 링크로 로그인하면 Kai 의 이름·사진과 ‘친구 요청 보내기’ 확인 창', askT.slice(0, 160));
   await noSideScroll(L, '친구 요청 확인');
   await shots(L, 'friend-ask');
@@ -188,13 +188,13 @@ export async function friendsFlow(h) {
   await openCard(K, g2);
   await tap(K, '[data-action="settings"]');
   await sheetReady(K, '.ov.open [data-act="joinmode"]');
-  check((await text(K, '.ov.open [data-act="joinmode"]')).includes('꺼짐 · 초대 링크로만'), '모임 설정에 ‘친구에게 보이기’ (처음엔 꺼짐)');
+  check((await text(K, '.ov.open [data-act="joinmode"]')).includes('꺼짐, 초대 링크로만'), '모임 설정에 ‘친구에게 보이기’ (처음엔 꺼짐)');
   await tap(K, '.ov.open [data-act="joinmode"]');
   await sheetReady(K, '.ov.open [data-jm="password"]');
   check(await K.$$eval('.ov.open .jm-opt', els => els.map(e => e.dataset.jm + ':' + e.getAttribute('aria-checked')).join()) === 'off:true,password:false,approval:false', '친구에게 보이기: 끄기 · 비밀번호 · 승인 (지금은 끄기)');
   await tap(K, '.ov.open [data-jm="password"]');
   await K.waitForSelector('.ov.open [data-key="jm-pw"]:not([hidden]) input[name="pw"]');
-  check((await sheetText(K)).includes('이름·날짜·다음 일정·인원이 보여요'), '비밀번호를 고르면: 비밀번호 칸 + ‘친구들에게 이름·날짜·인원이 보여요’ 안내');
+  check((await sheetText(K)).includes('이름, 날짜, 다음 일정, 인원만 보여요'), '비밀번호를 고르면: 비밀번호 칸 + ‘친구들에게 이름·날짜·인원이 보여요’ 안내');
   await K.type('.ov.open input[name="pw"]', 'moim');
   check(await K.$eval('.ov.open .pw-meter', m => m.dataset.lv) === '1', '비밀번호 세기: 6자 미만은 ‘짧음’');
   await tap(K, '.ov.open [data-jm-save]');
@@ -406,7 +406,7 @@ export async function friendsFlow(h) {
   await tap(L, `.ov.open [data-jr-ok="${nUid}"]`);
   await hasToast(L, 'Noa님이 들어왔어요');
   await N.waitForFunction(id => !!groupById(id), { timeout: 20000 }, g3);
-  await hasToast(N, '‘스모크 승인 행사’ 모임에 들어갔어요');
+  await hasToast(N, '스모크 승인 행사 모임에 들어갔어요');
   await until(async () => !(((await doc(`users/${nUid}`)) || {}).groupReqs || []).includes(g3), '노아의 보낸 참여 요청 정리');
   check((await doc(`groups/${g3}`)).memberUids.includes(nUid) && await gone(`groups/${g3}/requests/${nUid}`), '관리자 수락(한 batch): 노아가 멤버가 되고 요청은 지워짐 · 노아 화면에 새로고침 없이 그 모임 + ‘들어갔어요’');
   await closeSheets(L);
@@ -455,7 +455,7 @@ export async function friendsFlow(h) {
   await tap(K, '.ov.open [data-act="privacy"]');
   await sheetReady(K, '.ov.open .doc');
   const pv = await sheetText(K);
-  check(['친구가 볼 수 있는 것', '프로필 이름·사진', '친구에게 보이기', '계정 id나 친구 코드를 알 때만', '이메일로 찾을 수는 없어요', 'SHA-256'].every(s => pv.includes(s)), '개인정보 안내: 친구가 보는 것 · uid/코드를 알 때만 이름·사진 · 이메일 검색 없음 · 비밀번호 해시');
+  check(['친구가 볼 수 있는 것', '프로필 이름과 사진', '친구에게 보이기', '계정 id나 친구 코드를 알 때만', '이메일로 찾을 수는 없어요', 'SHA-256'].every(s => pv.includes(s)), '개인정보 안내: 친구가 보는 것 · uid/코드를 알 때만 이름·사진 · 이메일 검색 없음 · 비밀번호 해시');
   await closeSheets(K);
 
   /* ══════════ 노아 회원 탈퇴: 친구 정리 ══════════ */

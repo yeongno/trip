@@ -1,13 +1,13 @@
 {
   "name": "우리 모임",
   "short_name": "우리 모임",
-  "description": "여행도, 정기 모임도 한곳에 — 일행이 함께 보고 고치는 모임 앱",
+  "description": "여행과 정기 모임을 일행이 같이 보고 고치는 앱",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#EEF5F4",
-  "theme_color": "#04566A",
+  "background_color": "#EEF1F4",
+  "theme_color": "#EEF1F4",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

@@ -242,8 +242,11 @@ try {
   check('키 입력칸: type=password · autocomplete=off · 글자 16px 이상 · 비어 있음', kin.type === 'password' && kin.ac === 'off' && kin.fs >= 16 && kin.value === '', kin);
   const setText = await u.text(`${SET} .sheet-b`);
   check('안내: 요금은 각자의 AI 계정에 청구', setText.includes('요금은 각자의 AI 계정에 청구돼요'));
-  check('안내: 무엇이 전송되는지 (피드·모임 목록은 AI가 요청할 때만 · 영수증 사진은 내가 보낼 때만)', setText.includes('질문과 지금 보는 모임의 일정·예약·비용·할 일 내용(켜 둔 기능만)이 선택한 AI 회사로 전송돼요. 피드 글·댓글과 내 모임 목록은 AI가 필요하다고 요청할 때만 글자로 보내요. 영수증 사진은 내가 고르고 ‘보내기’를 누를 때만 그 한 장을 보내요. 그 밖의 사진·이메일·계정 정보는 보내지 않아요.'));
-  check('안내: AI는 제안만, 적용은 내가', setText.includes('AI는 바꿀 내용을 제안만 해요. 모임 데이터는 내가 ‘적용’을 눌렀을 때만 바뀌어요.'));
+  check('안내: 무엇이 전송되는지 한 줄 (자세히는 접혀 있음)', setText.includes('질문과 지금 보는 모임의 켜 둔 기능 내용이 고른 AI 회사로 전송돼요.') && !setText.includes('피드 글과 댓글'));
+  await page.click(`${SET} .ai-info details summary`); // ‘자세히’를 펼치면 나머지 안내
+  const setMore = await u.text(`${SET} .ai-info`);
+  check('안내 펼치기: 피드·모임 목록은 AI가 요청할 때만 · 영수증 사진은 내가 보낼 때만 · 그 밖의 사진·이메일·계정은 안 보냄', setMore.includes('피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 글자로 보내요.') && setMore.includes('영수증 사진은 내가 고르고 보내기를 누를 때만 그 한 장을 보내요.') && setMore.includes('그 밖의 사진, 이메일, 계정 정보는 보내지 않아요.'), setMore);
+  check('안내: AI는 제안만, 적용은 내가', setText.includes('AI는 제안만 하고, 데이터는 내가 적용을 눌러야 바뀌어요.'));
   check('안내: 키는 이 기기에만 저장', setText.includes('키는 이 기기(브라우저)에만 저장돼요'));
   check('Account 가 없으면 계정 저장 토글이 보이지 않음', !(await page.$(`${SET} .ai-sync`)));
   check('키 발급 링크는 새 창 + noopener', await page.$eval(`${SET} .ai-link`, a => a.href === 'https://platform.claude.com/keys/api-keys' && a.target === '_blank' && /noopener/.test(a.rel) && /noreferrer/.test(a.rel)));
@@ -277,7 +280,7 @@ try {
 
   /* ═════════ 3. 대화 — Anthropic ═════════ */
   section('대화 · 스트리밍 (Claude)');
-  check('연결 뒤: isReady() true · 빠른 질문 5개 · 모델 칩', await page.evaluate(() => AI.isReady()) && (await u.count(`${CHAT} .ai-chip`)) === 5 && (await u.text(`${CHAT} .ai-model`)).includes('Claude · Claude Opus 5.5'), await u.text(`${CHAT} .ai-model`));
+  check('연결 뒤: isReady() true · 빠른 질문 5개 · 모델 칩', await page.evaluate(() => AI.isReady()) && (await u.count(`${CHAT} .ai-chip`)) === 5 && (await u.text(`${CHAT} .ai-model`)).trim() === 'Claude Opus 5.5', await u.text(`${CHAT} .ai-model`));
   const chips = await page.$$eval(`${CHAT} .ai-chip`, a => a.map(b => b.textContent.trim()));
   check('빠른 질문 글자 (제안용 1개 포함)', ['일정 빈틈 찾아줘', '준비물 빠진 것 점검', '정산 결과 쉽게 설명', '남은 할 일 정리', '준비물 체크리스트 만들어줘'].every((c, i) => chips[i] === c), chips);
   const comp = await page.$eval(TA, el => ({ fs: parseFloat(getComputedStyle(el).fontSize), h: el.getBoundingClientRect().height, send: el.closest('form').querySelector('.ai-send').getBoundingClientRect().height }));
@@ -414,7 +417,7 @@ try {
     const ok = got.includes(want) && (where === 'err' ? !!bot.err : !bot.err) && (!o.retry || bot.retry) && (!o.set || bot.set) && (!o.partial || bot.text.includes('여기까지는 받았고'));
     check(`${mode} → “${want}”${o.partial ? ' (받은 데까지는 남김)' : ''}${o.retry ? ' + 다시 시도' : ''}${o.set ? ' + AI 설정' : ''}`, ok, bot);
   }
-  check('404 안내에 모델 이름이 들어감', await page.evaluate(() => [...document.querySelectorAll('.ov.ai-chat .ai-err')].some(e => e.textContent.includes('‘claude-opus-5-5’ 모델을 찾을 수 없어요'))));
+  check('404 안내에 모델 이름이 들어감', await page.evaluate(() => [...document.querySelectorAll('.ov.ai-chat .ai-err')].some(e => e.textContent.includes('claude-opus-5-5 모델을 찾을 수 없어요'))));
   await shot(page, '06-chat-error');
   // 다시 시도
   mock.setMode('ok');
@@ -501,7 +504,7 @@ try {
       check('Gemini 모델 목록 요청: GET /v1beta/models + x-goog-api-key 헤더 (주소에 key 없음)', lr.method === 'GET' && lr.headers['x-goog-api-key'] === KEYS.gemini && !('key' in lr.query) && lr.query.pageSize === '1000', lr.query);
     }
     await u.closeSet();
-    check(`${label}: 모델 칩이 바뀜`, (await u.text(`${CHAT} .ai-model`)).startsWith(`${label} · `), await u.text(`${CHAT} .ai-model`));
+    check(`${label}: 모델 칩이 바뀜`, (await u.text(`${CHAT} .ai-model`)).startsWith(label) && !(await u.text(`${CHAT} .ai-model`)).includes('Claude'), await u.text(`${CHAT} .ai-model`));
     await u.newChat();
     await page.evaluate(() => { window.__lens = []; window.__samp = setInterval(() => { const b = document.querySelector('.ov.ai-chat .ai-msg.live .ai-md'); if (b && !b.querySelector('.ai-dots')) window.__lens.push(b.textContent.length); }, 15); });
     await u.click(`${CHAT} .ai-chip:nth-child(3)`);
@@ -897,7 +900,7 @@ try {
   const tq = chatPosts(nCap);
   const tsys = tq[0].body.system, ttools = JSON.stringify(tq[0].body.tools);
   check('정산 팀 요약: 팀 구성 · 기본 나누기 · 결과의 나눈 방식 · 팀 안 몫(보기만) · 시스템 안내(팀 구성은 사람이)',
-    ['정산 팀: 민아·세윤(민아·세윤) / 지호(혼자) · 기본 나누기: 팀마다 한 몫', '나눈 방식: 낸 돈', '2몫(팀 1 · 혼자 1명)', '- 민아·세윤 (팀 2명)', '팀 안 몫(보기만): 민아 몫', '‘정산 팀’에서 직접 정합니다'].every(s => tsys.includes(s)), tsys.slice(tsys.indexOf('## 모임'), tsys.indexOf('## 모임') + 600) + ' … ' + tsys.slice(tsys.indexOf('더치페이 결과'), tsys.indexOf('더치페이 결과') + 600));
+    ['정산 팀: 민아·세윤(민아·세윤) / 지호(혼자) · 기본 나누기: 팀마다 한 몫', '나눈 방식: 낸 돈', '2몫(팀 1, 혼자 1명)', '- 민아·세윤 (팀 2명)', '팀 안 몫(보기만): 민아 몫', '‘정산 팀’에서 직접 정합니다'].every(s => tsys.includes(s)), tsys.slice(tsys.indexOf('## 모임'), tsys.indexOf('## 모임') + 600) + ' … ' + tsys.slice(tsys.indexOf('더치페이 결과'), tsys.indexOf('더치페이 결과') + 600));
   check('도구 설명: 비용의 나누기 · 대상 칸 (정산 팀 구성은 못 바꿈 안내)', ttools.includes('나누기(') && ttools.includes('대상(') && ttools.includes('정산 팀 구성·나누는 기준은 바꿀 수 없어요'), ttools.slice(ttools.indexOf('비용:'), ttools.indexOf('비용:') + 400));
   const terrs = tq.slice(1, 4).map(x => lastResults('anthropic', x)[0] || { text: '' });
   check('팀 구성(teams) · 나누는 기준(정산방식) 바꾸기 · 모르는 대상 · 팀 이름을 낸 사람으로 · 모르는 나누기는 도구 오류',
@@ -937,7 +940,7 @@ try {
   check('키 지우기: 그 제공사 키만 지워지고 입력칸으로 돌아감', afterDel.key.openai === '' && afterDel.key.anthropic && afterDel.key.gemini && afterDel.model.openai === '', { ...afterDel, key: Object.fromEntries(Object.entries(afterDel.key).map(([k, v]) => [k, v ? '(있음)' : ''])) });
   await u.click(`${SET} [data-ai-prov="anthropic"]`);
   await u.closeSet();
-  check('키가 있는 제공사 탭을 고르면 그 제공사로 대화', (await u.text(`${CHAT} .ai-model`)).startsWith('Claude · '));
+  check('키가 있는 제공사 탭을 고르면 그 제공사로 대화', (await u.text(`${CHAT} .ai-model`)).trim().startsWith('Claude'));
   // 대화 닫기 → 페이지의 설정 시트 안 AI 행
   await u.click(`${CHAT} .sheet-h [data-close]`);
   await u.gone('.ov.ai-chat');
@@ -946,7 +949,7 @@ try {
   await u.click('[data-action="settings"]');
   await page.waitForSelector('.ov.open .set-row[data-action="ai-settings"]', { visible: true, timeout: T }); await sleep(380);
   const row = await page.$eval('.set-row[data-action="ai-settings"]', el => ({ text: el.innerText, h: el.getBoundingClientRect().height }));
-  check('설정 시트의 AI 행: “AI 도우미 / Claude · 모델”', row.text.includes('AI 도우미') && row.text.includes('Claude · Claude Opus 5.5') && row.h >= 44, row);
+  check('설정 시트의 AI 행: “AI 도우미 / 모델”', row.text.includes('AI 도우미') && row.text.includes('Claude Opus 5.5') && row.h >= 44, row);
   await shot(page, '09-app-settings-ai-row', { dark: false });
   await u.click('.set-row[data-action="ai-settings"]');
   await page.waitForSelector(SET, { timeout: T }); await sleep(380);
@@ -954,7 +957,7 @@ try {
   await u.click(`${SET} [data-ai-prov="gemini"]`);
   await u.click(`${SET} .sheet-h [data-close]`);
   await u.gone('.ov.ai-set');
-  check('AI 설정을 닫으면 설정 시트의 AI 행이 새 값으로 바뀜', (await u.text('.set-row[data-action="ai-settings"]')).includes('Gemini · Gemini 4 Hydrogen'), await u.text('.set-row[data-action="ai-settings"]'));
+  check('AI 설정을 닫으면 설정 시트의 AI 행이 새 값으로 바뀜', (await u.text('.set-row[data-action="ai-settings"]')).includes('Gemini 4 Hydrogen'), await u.text('.set-row[data-action="ai-settings"]'));
   await page.keyboard.press('Escape');
   await u.gone('.ov');
 
@@ -973,13 +976,13 @@ try {
   await page.waitForFunction(() => window.AI, { timeout: T });
   check('새로고침 뒤에도 연결은 유지 (isReady)', await page.evaluate(() => AI.isReady()));
   await u.openChat();
-  check('새로고침하면 대화는 사라짐 (메모리에만 있었음)', (await u.count(`${CHAT} .ai-msg`)) === 0 && (await u.count(`${CHAT} .ai-chip`)) === 5 && (await u.text(`${CHAT} .ai-model`)).includes('Gemini · Gemini 4 Hydrogen'));
+  check('새로고침하면 대화는 사라짐 (메모리에만 있었음)', (await u.count(`${CHAT} .ai-msg`)) === 0 && (await u.count(`${CHAT} .ai-chip`)) === 5 && (await u.text(`${CHAT} .ai-model`)).includes('Gemini 4 Hydrogen'));
   await u.click(`${CHAT} .sheet-h [data-close]`);
   await u.gone('.ov.ai-chat');
 
   /* ═════════ 10. 헤더 · 폭 ═════════ */
   section('헤더 버튼 · 360~430px (데모 · 로그인 모드 연결 상태 글자)');
-  const PILLS = [['demo', '데모 모드'], ['ok', '실시간 연결됨'], ['offline', '오프라인 · 저장 대기'], ['loading', '연결 중…']];
+  const PILLS = [['demo', '데모 모드'], ['ok', '실시간 연결됨'], ['offline', '오프라인, 저장 대기'], ['loading', '연결 중…']];
   for (const w of [360, 390, 430]) {
     await page.setViewport({ ...VIEW, width: w, height: 780 });
     await sleep(250);

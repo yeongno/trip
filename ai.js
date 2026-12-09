@@ -207,6 +207,8 @@ function pullRemote(force) {
 }
 
 const modelName = (pid, id) => { const m = models[pid].list.find(x => x.id === id); return m && m.name ? m.name : id; };
+/** 화면에 보일 모델 이름: ‘Claude Opus 5.5’처럼 제공사 이름이 들어 있으면 그대로, 아니면 제공사 이름을 앞에 */
+const modelLine = pid => { const mn = modelName(pid, cfg.model[pid]); return String(mn).toLowerCase().includes(PROV[pid].label.toLowerCase()) ? mn : `${PROV[pid].label} ${mn}`; };
 function setModels(pid, list) {
   const custom = models[pid].custom || '';
   models[pid] = { at: Date.now(), custom, list: list.slice(0, CAP.models) };
@@ -231,16 +233,16 @@ function errText(kind, pid, model) {
   switch (kind) {
     case 'key': return `API 키가 올바르지 않아요. ${p.keySite || co}에서 키를 다시 복사해 붙여넣거나, 키가 지워지지 않았는지 확인해 주세요.`;
     case 'cors_org': return '이 Anthropic 조직은 브라우저에서 직접 부르는 것을 막아 두었어요(조직 보안 설정). 개인 계정의 키를 쓰거나 조직 관리자에게 문의해 주세요.';
-    case 'perm': return `이 키로는 쓸 권한이 없어요. ${co} 계정에서 키의 권한·프로젝트 설정을 확인해 주세요. 지원하지 않는 국가·지역에서도 이렇게 나와요.`;
-    case 'model': return `‘${model || '선택한'}’ 모델을 찾을 수 없어요. AI 설정에서 다른 모델을 골라 주세요.`;
+    case 'perm': return `이 키로는 쓸 권한이 없어요. ${co} 계정에서 키의 권한과 프로젝트 설정을 확인해 주세요. 지원하지 않는 국가나 지역에서도 이렇게 나와요.`;
+    case 'model': return `${model || '선택한'} 모델을 찾을 수 없어요. AI 설정에서 다른 모델을 골라 주세요.`;
     case 'rate': return `요청이 잠깐 몰려서 ${nm}가 막았어요. 1분쯤 뒤에 다시 시도해 주세요.${pid === 'gemini' ? ' 무료 등급은 하루 한도가 있어서, 계속되면 다른 모델을 고르거나 내일 다시 써야 해요.' : ''}`;
     case 'quota': return `${co} 계정의 크레딧(잔액)이나 사용 한도를 다 썼어요. ${co} 결제 설정에서 충전하거나 한도를 올린 뒤 다시 시도해 주세요.`;
     case 'billing': return `${co} 계정의 결제 설정에 문제가 있어요. 결제 수단과 잔액을 확인해 주세요.`;
-    case 'too_large': return '보내는 내용이 너무 길어요. ‘새 대화’로 다시 시작해 보세요.';
+    case 'too_large': return '보내는 내용이 너무 길어요. 새 대화로 다시 시작해 보세요.';
     case 'bad_image': return `${nm}가 사진이 붙은 요청을 받아들이지 않았어요. 고른 모델이 사진을 읽지 못하거나 사진이 너무 클 수 있어요. AI 설정에서 사진을 읽을 수 있는 모델로 바꾼 뒤 영수증을 다시 보내 주세요.`;
     case 'bad': return `${nm}가 요청을 받아들이지 않았어요. 이 모델이 지원하지 않는 요청이거나, 계정에 직접 정해 둔 사용 한도에 닿았을 수 있어요. 다른 모델로 바꿔 보세요.`;
     case 'server': return `${nm} 서버가 잠시 바쁘거나 문제가 있어요. 조금 뒤에 다시 시도해 주세요.`;
-    case 'network': return `${co} 서버에 연결하지 못했어요. 광고 차단 앱·확장 프로그램, 카카오톡·인스타그램 같은 앱 안 브라우저, 회사·학교 네트워크가 막고 있을 수 있어요. Chrome·Safari에서 열거나 차단을 끄고 다시 시도해 주세요. 조직 계정이 브라우저 직접 호출을 막아 둔 경우에도 이렇게 나와요.`;
+    case 'network': return `${co} 서버에 연결하지 못했어요. 광고 차단 앱이나 카카오톡 같은 앱 안 브라우저, 회사나 학교 네트워크가 막고 있을 수 있어요. Chrome이나 Safari에서 열거나 차단을 끄고 다시 시도해 주세요.`;
     case 'offline': return '인터넷에 연결되어 있지 않아요. 연결된 뒤에 다시 시도해 주세요.';
     case 'cut': return '답이 오다가 연결이 끊겼어요. 다시 시도해 주세요.';
     case 'internal': return '안전 확인에 실패해서 요청을 보내지 않았어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.';
@@ -1239,9 +1241,9 @@ async function applyCard(chat, card, which) {
           chunk.forEach(c => {
             c.st = 'failed';
             c.why = !denied ? '서버가 거절해서 되돌렸어요.'
-              : c.tab === '공지' ? (c.op === 'create' ? '공지는 주인·관리자만 올릴 수 있어서 서버가 거절했어요. 되돌렸어요.' : '공지는 주인·관리자만 고치거나 지울 수 있어서 서버가 거절했어요. 되돌렸어요.')
-              : c.tab === '공유' && c.op !== 'create' ? '공유함 항목은 쓴 사람·주인·관리자만 고치거나 지울 수 있어서 서버가 거절했어요. 되돌렸어요.'
-              : c.tab === '투표' && c.op === 'close' ? '투표는 만든 사람·주인·관리자만 마감할 수 있어서 서버가 거절했어요. 되돌렸어요.'
+              : c.tab === '공지' ? (c.op === 'create' ? '공지는 주인이나 관리자만 올릴 수 있어서 서버가 거절했어요. 되돌렸어요.' : '공지는 주인이나 관리자만 고치거나 지울 수 있어서 서버가 거절했어요. 되돌렸어요.')
+              : c.tab === '공유' && c.op !== 'create' ? '공유함 항목은 쓴 사람이나 주인, 관리자만 고치거나 지울 수 있어서 서버가 거절했어요. 되돌렸어요.'
+              : c.tab === '투표' && c.op === 'close' ? '투표는 만든 사람이나 주인, 관리자만 마감할 수 있어서 서버가 거절했어요. 되돌렸어요.'
               : '권한이 없어서 서버가 거절했어요. 되돌렸어요.';
           });
           if (was.length) note(chat, `제안 #${card.n}: 적용했던 ${was.length}건을 서버가 거절해서 되돌렸어요 (${was.map(changeLabel).join(', ')}).`);
@@ -1352,23 +1354,22 @@ const CSS = `
 .ov.ai-chat.kb .sheet{height:100%;border-radius:0}
 .ov.ai-chat.kb .sheet-grab{display:none}
 .ov.ai-chat.kb .sheet-h{padding-top:6px}
-.ai-chat .sheet-h h3{display:flex;align-items:center;gap:8px;min-width:0}
-.ai-chat .sheet-h h3 .i{color:var(--lagoon-strong)}
-.ai-new{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 12px;border-radius:14px;font-size:14.5px;font-weight:700;color:var(--lagoon-strong);flex:none;white-space:nowrap}
-.ai-new:active{background:var(--surface-2)}
-.ai-bar{display:flex;align-items:center;gap:8px;padding:0 16px 8px;border-bottom:1px solid var(--line);min-width:0}
-.ai-model{display:inline-flex;align-items:center;gap:6px;min-height:44px;min-width:0;max-width:100%;padding:0 12px 0 10px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);font-size:13.5px;font-weight:700}
-.ai-model .i{width:18px;height:18px;color:var(--lagoon-strong)}
+.ai-chat .sheet-h h3{display:flex;align-items:center;gap:var(--s2);min-width:0}
+.ai-chat .sheet-h h3 .i{color:var(--ink)}
+.ai-new{padding:0 var(--s3)}
+.ai-bar{display:flex;align-items:center;gap:var(--s2);padding:0 var(--s4) var(--s2);border-bottom:1.5px solid var(--line);min-width:0}
+.ai-model{display:inline-flex;align-items:center;gap:6px;min-height:44px;min-width:0;max-width:100%;padding:0 var(--s3) 0 var(--s2);border-radius:var(--r-ctl);background:var(--chip);color:var(--ink);font-size:var(--fs-14);font-weight:600}
+.ai-model .i{width:18px;height:18px;color:var(--ink)}
 .ai-model .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ai-model .chev{width:16px;height:16px;color:var(--muted);transform:rotate(90deg)}
-.ai-list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 16px 10px;display:flex;flex-direction:column;gap:12px}
+.ai-list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:var(--s4) var(--s4) var(--s3);display:flex;flex-direction:column;gap:var(--s3)}
 .ai-msg{display:flex;min-width:0;flex:none}
 .ai-msg.me{justify-content:flex-end}
 .ai-col{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;max-width:100%;width:100%}
 .ai-msg.me .ai-col{width:auto}
-.ai-bub{min-width:0;max-width:100%;padding:10px 14px;border-radius:18px;font-size:15.5px;line-height:1.55;overflow-wrap:anywhere;word-break:break-word}
-.ai-msg.me .ai-bub{max-width:86%;background:var(--lagoon);color:var(--on-accent,#fff);border-bottom-right-radius:6px;white-space:pre-wrap}
-.ai-msg.bot .ai-bub{background:var(--surface-2);color:var(--ink);border-bottom-left-radius:6px}
+.ai-bub{min-width:0;max-width:100%;padding:var(--s3);border-radius:var(--r-card);font-size:var(--fs-16);line-height:1.5}
+.ai-msg.me .ai-bub{max-width:86%;background:var(--accent);color:var(--on-accent);border-bottom-right-radius:var(--r-chip);white-space:pre-wrap}
+.ai-msg.bot .ai-bub{background:var(--chip);color:var(--ink);border-bottom-left-radius:var(--r-chip)}
 .ai-md > :first-child{margin-top:0}
 .ai-md > :last-child{margin-bottom:0}
 .ai-md p{margin:0 0 .6em}
@@ -1378,164 +1379,155 @@ const CSS = `
 .ai-md ol{list-style:decimal}
 .ai-md li{margin:.2em 0}
 .ai-md li > ul,.ai-md li > ol{margin:.2em 0 0}
-.ai-md code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;padding:.1em .35em;border-radius:6px;background:color-mix(in srgb,var(--ink) 9%,transparent)}
-.ai-md pre{margin:0 0 .6em;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--ink) 9%,transparent);max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.ai-md pre code{display:block;padding:0;background:none;white-space:pre;font-size:13px;line-height:1.5}
-.ai-md a{color:var(--lagoon-strong);text-decoration:underline;text-underline-offset:2px}
-.ai-md hr{border:0;border-top:1px solid var(--line-strong);margin:.7em 0}
-.ai-dots{display:inline-flex;gap:5px;padding:6px 2px}
-.ai-dots i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:aiDot 1.1s ease-in-out infinite}
+.ai-md code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;padding:.1em .35em;border-radius:var(--r-chip);background:var(--surface)}
+.ai-md pre{margin:0 0 .6em;padding:var(--s3);border-radius:var(--r-ctl);background:var(--surface);max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ai-md pre code{display:block;padding:0;background:none;white-space:pre;font-size:var(--fs-13);line-height:1.5;word-break:normal;overflow-wrap:normal}
+.ai-md a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.ai-md hr{border:0;border-top:1.5px solid var(--line-strong);margin:.7em 0}
+.ai-dots{display:inline-flex;gap:6px;padding:6px 2px}
+.ai-dots i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:aiDot 1.1s ease-in-out infinite}
 .ai-dots i:nth-child(2){animation-delay:.15s}
 .ai-dots i:nth-child(3){animation-delay:.3s}
-@keyframes aiDot{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+@keyframes aiDot{0%,60%,100%{opacity:.3}30%{opacity:1}}
 .ai-acts{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
-.ai-acts span{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 10px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:12.5px;font-weight:650}
+.ai-acts span{color:var(--muted);height:28px}
 .ai-acts .i{width:15px;height:15px}
-.ai-note{display:flex;gap:6px;align-items:flex-start;max-width:100%;padding:8px 12px;border-radius:12px;background:var(--warn-soft);color:var(--warn);font-size:13px;line-height:1.45}
-.ai-note.plain{background:none;padding:0 4px;color:var(--muted)}
-.ai-err{max-width:100%;padding:12px 14px;border-radius:16px;background:var(--coral-soft);color:var(--ink);font-size:14px;line-height:1.5}
-.ai-err .m{display:flex;gap:8px;align-items:flex-start}
-.ai-err .m .i{width:20px;height:20px;color:var(--coral-strong);margin-top:1px}
-.ai-err .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.ai-act{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:14px;background:var(--surface);font-weight:700;font-size:14.5px;color:var(--ink)}
-.ai-act.go{background:var(--lagoon);color:var(--on-accent,#fff)}
+.ai-note{display:flex;gap:6px;align-items:flex-start;max-width:100%;padding:var(--s2) var(--s3);border-radius:var(--r-ctl);background:var(--warn-soft);color:var(--warn);font-size:var(--fs-13);line-height:1.5}
+.ai-note.plain{background:none;padding:0 var(--s1);color:var(--muted)}
+.ai-err{max-width:100%;padding:var(--s3);border-radius:var(--r-ctl);background:var(--danger-soft);color:var(--ink);font-size:var(--fs-14);line-height:1.5}
+.ai-err .m{display:flex;gap:var(--s2);align-items:flex-start}
+.ai-err .m .i{width:20px;height:20px;color:var(--danger);margin-top:1px}
+.ai-err .acts{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s3)}
+.ai-act{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 var(--s3);border-radius:var(--r-ctl);background:var(--surface);border:1.5px solid var(--ink);font-weight:600;font-size:var(--fs-14);color:var(--ink)}
+.ai-act.go{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .ai-tools{display:flex;gap:2px;margin:-2px 0 0 -4px}
-.ai-tool{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 10px;border-radius:12px;font-size:13px;font-weight:650;color:var(--muted)}
-.ai-tool .i{width:17px;height:17px}
-.ai-tool:active{background:var(--surface-2)}
-.ai-prop{width:100%;max-width:100%;border:1.5px solid var(--line-strong);border-radius:18px;background:var(--surface);overflow:hidden}
-.ai-prop .cp-h{display:flex;align-items:center;gap:8px;padding:12px 14px 2px}
-.ai-prop .cp-h .i{width:20px;height:20px;color:var(--lagoon-strong);flex:none}
-.ai-prop .cp-h b{font-size:15px;font-weight:800;letter-spacing:-.02em}
-.ai-prop .cp-n{margin-left:auto;font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap}
-.ai-prop .cp-sum{margin:0;padding:0 14px 10px;font-size:14px;line-height:1.45;color:var(--ink-2);overflow-wrap:anywhere}
-.ai-prop .cp-list{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
-.ai-prop .cp-row{display:flex;align-items:flex-start;gap:8px;padding:10px 10px 10px 14px;border-bottom:1px solid var(--line);min-width:0}
+.ai-tool{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 var(--s2);border-radius:var(--r-ctl);font-size:var(--fs-13);font-weight:500;color:var(--muted)}
+.ai-tool .i{width:18px;height:18px}
+.ai-prop{width:100%;max-width:100%;border:1.5px solid var(--line);border-radius:var(--r-card);background:var(--surface);overflow:hidden}
+.ai-prop .cp-h{display:flex;align-items:center;gap:var(--s2);padding:var(--s3) var(--s3) 2px}
+.ai-prop .cp-h .i{width:20px;height:20px;color:var(--ink);flex:none}
+.ai-prop .cp-h b{font-size:var(--fs-16);font-weight:700}
+.ai-prop .cp-n{margin-left:auto;font-size:var(--fs-13);font-weight:500;color:var(--muted);white-space:nowrap}
+.ai-prop .cp-sum{margin:0;padding:0 var(--s3) var(--s3);font-size:var(--fs-14);line-height:1.5;color:var(--muted)}
+.ai-prop .cp-list{margin:0;padding:0;list-style:none;border-top:1.5px solid var(--line)}
+.ai-prop .cp-row{display:flex;align-items:flex-start;gap:var(--s2);padding:var(--s3) var(--s2) var(--s3) var(--s3);border-bottom:1.5px solid var(--line);min-width:0}
 .ai-prop .cp-row:last-child{border-bottom:0}
 .ai-prop .cp-main{flex:1;min-width:0}
-.ai-prop .cp-top{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 6px;min-width:0}
-.ai-prop .cp-op{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:7px;font-size:12px;font-weight:800;align-self:center}
+.ai-prop .cp-top{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--s1) 6px;min-width:0}
+.ai-prop .cp-op{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 6px;border-radius:var(--r-chip);font-size:var(--fs-12);font-weight:600;align-self:center}
 .ai-prop .op-create .cp-op{background:var(--ok-soft);color:var(--ok)}
-.ai-prop .op-update .cp-op{background:var(--lagoon-soft);color:var(--lagoon-strong)}
-.ai-prop .op-delete .cp-op{background:var(--coral-soft);color:var(--coral-strong)}
+.ai-prop .op-update .cp-op{background:var(--accent-soft);color:var(--accent)}
+.ai-prop .op-delete .cp-op{background:var(--danger-soft);color:var(--danger)}
 .ai-prop .op-close .cp-op{background:var(--warn-soft);color:var(--warn)}
-.ai-prop .cp-tab{flex:none;font-size:12.5px;font-weight:700;color:var(--muted)}
-.ai-prop .cp-t{min-width:0;flex-basis:100%;font-weight:750;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
-.ai-prop .op-delete{background:color-mix(in srgb,var(--coral-soft) 60%,transparent)}
-.ai-prop .op-delete .cp-t{text-decoration:line-through;text-decoration-color:var(--coral-strong);color:var(--coral-strong)}
-.ai-prop dl{margin:4px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;font-size:13.5px;line-height:1.45}
-.ai-prop dt{color:var(--muted);font-weight:650;white-space:nowrap}
-.ai-prop dd{margin:0;min-width:0;overflow-wrap:anywhere;color:var(--ink)}
-.ai-prop dd s{color:var(--muted);text-decoration-color:var(--coral-strong)}
-.ai-prop dd .to{font-weight:750}
-.ai-prop .ar{color:var(--muted);margin:0 4px}
+.ai-prop .cp-tab{flex:none;font-size:var(--fs-13);font-weight:500;color:var(--muted)}
+.ai-prop .cp-t{min-width:0;flex-basis:100%;font-weight:600;font-size:var(--fs-16);line-height:1.25}
+.ai-prop .op-delete .cp-t{text-decoration:line-through;text-decoration-color:var(--danger);color:var(--danger)}
+.ai-prop dl{margin:var(--s1) 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px var(--s3);font-size:var(--fs-14);line-height:1.5}
+.ai-prop dt{color:var(--muted);font-weight:500;white-space:nowrap}
+.ai-prop dd{margin:0;min-width:0;color:var(--ink)}
+.ai-prop dd s{color:var(--muted);text-decoration-color:var(--danger)}
+.ai-prop dd .to{font-weight:600}
+.ai-prop .ar{color:var(--muted);margin:0 var(--s1)}
+.ai-prop .ar .i{width:14px;height:14px;vertical-align:-2px}
 .ai-prop .cp-acts{flex:none;display:flex;flex-direction:column;gap:2px;margin:-4px -2px -4px 0}
-.ai-prop .cp-acts button{min-width:56px;min-height:44px;padding:0 10px;border-radius:12px;font-size:13.5px;font-weight:750;color:var(--lagoon-strong);background:var(--surface-2)}
-.ai-prop .cp-acts button.no{color:var(--muted);background:none}
-.ai-prop .cp-acts button:disabled{opacity:.45}
-.ai-prop .cp-res{display:flex;align-items:flex-start;gap:5px;margin:6px 0 0;font-size:12.5px;font-weight:700;line-height:1.4}
-.ai-prop .cp-res .i{width:15px;height:15px;flex:none;margin-top:1px}
+.ai-prop .cp-acts button{min-width:56px;min-height:44px;padding:0 var(--s3);border-radius:var(--r-ctl);font-size:var(--fs-14);font-weight:600;color:var(--accent)}
+.ai-prop .cp-acts button.no{color:var(--muted)}
+.ai-prop .cp-res{display:flex;align-items:flex-start;gap:6px;margin:6px 0 0;font-size:var(--fs-13);font-weight:600;line-height:1.5}
+.ai-prop .cp-res .i{width:16px;height:16px;flex:none;margin-top:2px}
 .ai-prop .cp-res.ok{color:var(--ok)}
 .ai-prop .cp-res.no{color:var(--muted)}
-.ai-prop .cp-res.bad{color:var(--coral-strong)}
-.ai-prop .st-cancelled .cp-main,.ai-prop .st-stale .cp-main,.ai-prop .st-gone .cp-main,.ai-prop .st-failed .cp-main{opacity:.8}
-.ai-prop .cp-hint{margin:0;padding:8px 14px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
-.ai-prop .cp-f{display:flex;gap:8px;padding:10px 12px 12px;border-top:1px solid var(--line);background:var(--surface-2)}
-.ai-prop .cp-f .btn{flex:1;min-height:48px}
+.ai-prop .cp-res.bad{color:var(--danger)}
+.ai-prop .st-cancelled .cp-main,.ai-prop .st-stale .cp-main,.ai-prop .st-gone .cp-main,.ai-prop .st-failed .cp-main{color:var(--muted)}
+.ai-prop .cp-hint{margin:0;padding:var(--s2) var(--s3);font-size:var(--fs-12);color:var(--muted);border-top:1.5px solid var(--line)}
+.ai-prop .cp-f{display:flex;gap:var(--s2);padding:var(--s3);border-top:1.5px solid var(--line)}
+.ai-prop .cp-f .btn{flex:1}
 .ai-prop .cp-f .btn.ghost{flex:0 0 auto}
-.ai-prop .cp-done{flex:1;display:flex;align-items:center;gap:6px;min-height:28px;margin:0;font-size:13.5px;font-weight:750;color:var(--ink-2)}
+.ai-prop .cp-done{flex:1;display:flex;align-items:center;gap:6px;min-height:28px;margin:0;font-size:var(--fs-14);font-weight:600;color:var(--ink)}
 .ai-prop .cp-done .i{width:18px;height:18px;color:var(--ok);flex:none}
 .ai-prop .cp-done.mixed .i{color:var(--warn)}
 .ai-prop .cp-done.none .i{color:var(--muted)}
-.ai-empty{margin:auto 0;padding:4px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
-.ai-empty .big{width:56px;height:56px;border-radius:20px;display:grid;place-items:center;background:var(--lagoon-soft);color:var(--lagoon-strong)}
+.ai-empty{margin:auto 0;padding:var(--s1) var(--s1) var(--s2);display:flex;flex-direction:column;align-items:center;gap:var(--s3);text-align:center}
+.ai-empty .big{width:56px;height:56px;border-radius:var(--r-card);display:grid;place-items:center;background:var(--chip);color:var(--ink)}
 .ai-empty .big .i{width:28px;height:28px}
-.ai-empty h4{margin:2px 0 0;font-size:18px;font-weight:800;letter-spacing:-.03em;overflow-wrap:anywhere}
-.ai-empty p{margin:0;font-size:14px;line-height:1.55;color:var(--muted)}
+.ai-empty h4{margin:2px 0 0;font-size:var(--fs-17);font-weight:700}
+.ai-empty p{margin:0;font-size:var(--fs-14);line-height:1.5;color:var(--muted)}
 .ai-empty .btn{margin-top:6px}
-.ai-empty .fine{font-size:12.5px}
-.ai-quick{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:8px}
-.ai-chip{display:flex;align-items:center;min-height:52px;padding:8px 14px;border-radius:16px;border:1.5px solid var(--line-strong);background:var(--surface);color:var(--ink);font-size:14.5px;font-weight:700;line-height:1.3;text-align:left}
+.ai-empty .fine{font-size:var(--fs-13)}
+.ai-quick{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);width:100%;margin-top:var(--s2)}
+.ai-chip{display:flex;align-items:center;min-height:52px;padding:var(--s2) var(--s3);font-size:var(--fs-14);font-weight:500;line-height:1.25;text-align:left}
 .ai-chip:last-child:nth-child(odd){grid-column:1/-1}
-.ai-chip.w .i{width:18px;height:18px;color:var(--lagoon-strong);margin-right:6px;flex:none}
-.ai-chip:active{background:var(--surface-2)}
-.ai-jumpbar{flex:none;display:flex;justify-content:center;padding:6px 12px 0;border-top:1px solid var(--line);background:var(--surface)}
-.ai-jump{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px 0 12px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);font-size:14px;font-weight:750}
-.ai-jump .i{width:18px;height:18px;color:var(--lagoon-strong)}
-.ai-jump:active{background:var(--line)}
+.ai-chip.w .i{width:18px;height:18px;color:var(--ink);margin-right:6px;flex:none}
+.ai-jumpbar{flex:none;display:flex;justify-content:center;padding:6px var(--s3) 0;border-top:1.5px solid var(--line);background:var(--surface)}
+.ai-jump{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 var(--s3);border-radius:var(--r-ctl);background:var(--surface);border:1.5px solid var(--ink);color:var(--ink);font-size:var(--fs-14);font-weight:600}
+.ai-jump .i{width:18px;height:18px}
 .ai-jumpbar:not([hidden]) + .ai-foot{border-top:0}
-.ai-foot{flex:none;padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--surface)}
-.ai-attach{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:48px;border-radius:16px;background:var(--surface-2);color:var(--lagoon-strong)}
+.ai-foot{flex:none;padding:var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom));border-top:1.5px solid var(--line);background:var(--surface)}
+.ai-attach{flex:none;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:var(--r-ctl);background:var(--chip);color:var(--ink)}
 .ai-attach .i{width:22px;height:22px}
-.ai-attach:disabled{opacity:.4}
-.ai-attach:active{background:var(--line)}
-.ai-draftbar{display:flex;align-items:center;gap:6px;min-height:44px;margin:0 0 8px;padding-left:12px;border-radius:14px;background:var(--lagoon-soft);color:var(--lagoon-strong);font-size:13.5px;font-weight:750}
-.ai-draftbar > .i{width:18px;height:18px;flex:none}
+.ai-draftbar{display:flex;align-items:center;gap:6px;min-height:44px;margin:0 0 var(--s2);padding-left:var(--s3);border-radius:var(--r-ctl);background:var(--accent-soft);color:var(--ink);font-size:var(--fs-14);font-weight:600}
+.ai-draftbar > .i{width:18px;height:18px;flex:none;color:var(--accent)}
 .ai-draftbar span{flex:1;min-width:0}
-.ai-draftbar button{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:inherit;flex:none}
-.ai-utag{display:inline-flex;align-items:center;gap:4px;padding:0 2px;font-size:12.5px;font-weight:750;color:var(--muted)}
-.ai-utag .i{width:15px;height:15px}
+.ai-draftbar button{color:var(--ink)}
+.ai-utag{display:inline-flex;align-items:center;gap:var(--s1);padding:0 2px;font-size:var(--fs-13);font-weight:500;color:var(--muted)}
+.ai-utag .i{width:16px;height:16px}
 .ai-msg.me .ai-col{align-items:flex-end}
-.ai-draftgo{width:100%;margin-top:8px;gap:10px;background:var(--lagoon-soft);border-color:transparent;color:var(--lagoon-strong)}
+.ai-draftgo{width:100%;margin-top:var(--s2);gap:var(--s3);justify-content:flex-start;text-align:left;padding:var(--s2) var(--s3)}
 .ai-draftgo > .i{width:24px;height:24px;flex:none}
 .ai-draftgo span{display:flex;flex-direction:column;gap:2px;min-width:0}
-.ai-draftgo small{font-size:12.5px;font-weight:650;color:var(--ink-2);line-height:1.35}
-.ai-ex{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:4px}
-.ai-chip.ex{gap:8px;font-weight:650}
-.ai-chip.ex .i{width:17px;height:17px;color:var(--lagoon-strong);flex:none}
-.ai-rc{display:flex;flex-direction:column;gap:12px}
-.ai-rc-img{display:block;max-width:100%;max-height:min(36vh,300px);margin:0 auto;border-radius:14px;object-fit:contain;background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line)}
-.ai-rc-to{display:flex;align-items:center;gap:8px;margin:0;padding:10px 12px;border-radius:14px;background:var(--warn-soft);color:var(--warn);font-size:15px;line-height:1.4}
+.ai-draftgo small{font-size:var(--fs-13);font-weight:400;color:var(--muted);line-height:1.5}
+.ai-ex{display:flex;flex-direction:column;gap:var(--s2);width:100%;margin-top:var(--s1)}
+.ai-chip.ex{gap:var(--s2)}
+.ai-chip.ex .i{width:18px;height:18px;color:var(--ink);flex:none}
+.ai-rc{display:flex;flex-direction:column;gap:var(--s3)}
+.ai-rc-img{display:block;max-width:100%;max-height:min(36vh,300px);margin:0 auto;border-radius:var(--r-ctl);object-fit:contain;background:var(--chip);border:1.5px solid var(--line)}
+.ai-rc-to{display:flex;align-items:center;gap:var(--s2);margin:0;padding:var(--s3);border-radius:var(--r-ctl);background:var(--warn-soft);color:var(--warn);font-size:var(--fs-14);line-height:1.5}
 .ai-rc-to .i{width:18px;height:18px;flex:none}
 .ai-rc .ai-info{margin:0}
-.ai-rc .field input{font-size:16px}
-.ai-rcov .sheet-f .btn .i{width:18px;height:18px;margin-right:6px}
-.ov.ai-chat.kb .ai-foot{padding-bottom:8px}
+.ai-rcov .sheet-f .btn .i{width:18px;height:18px}
+.ov.ai-chat.kb .ai-foot{padding-bottom:var(--s2)}
 .ov.ai-chat.kb .ai-fine{display:none}
-.ai-form{display:flex;align-items:flex-end;gap:8px}
-.ai-form textarea{flex:1;min-width:0;display:block;height:48px;min-height:48px;max-height:140px;resize:none;border-radius:18px;border:1.5px solid var(--line-strong);background:var(--surface-2);color:var(--ink);padding:11px 14px;font-size:16px;line-height:1.45}
-.ai-form textarea:focus{outline:none;border-color:var(--lagoon)}
-.ai-form textarea::placeholder{color:var(--muted)}
-.ai-send{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:48px;height:48px;border-radius:16px;background:var(--lagoon);color:var(--on-accent,#fff);font-weight:750;font-size:15px}
-.ai-send:disabled{opacity:.4}
-.ai-send.stop{padding:0 14px 0 10px;background:var(--coral);color:var(--on-coral,#fff)}
-.ai-fine{margin:6px 4px 0;font-size:11.5px;line-height:1.4;color:var(--muted);text-align:center}
-.ai-set .ai-lead{margin:2px 0 0;font-size:14px;line-height:1.5;color:var(--ink-2)}
-.ai-set .seg{margin-top:14px}
-.ai-set .field input{font-size:16px}
-.ai-card{display:flex;align-items:center;gap:12px;margin-top:16px;padding:10px 8px 10px 12px;border-radius:16px;background:var(--surface-2)}
-.ai-card .ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--surface);color:var(--lagoon-strong);flex:none}
+.ai-form{display:flex;align-items:flex-end;gap:var(--s2)}
+.ai-form textarea{flex:1;display:block;height:48px;max-height:140px}
+.ai-send{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:48px;height:48px;border-radius:var(--r-ctl);background:var(--accent);color:var(--on-accent);font-weight:600;font-size:var(--fs-14)}
+.ai-send.stop{padding:0 var(--s3) 0 var(--s2);background:var(--surface);border:1.5px solid var(--ink);color:var(--ink)}
+.ai-fine{margin:6px var(--s1) 0;font-size:var(--fs-12);line-height:1.5;color:var(--muted);text-align:center}
+.ai-set .ai-lead{margin:2px 0 0;font-size:var(--fs-14);line-height:1.5;color:var(--muted)}
+.ai-set .seg{margin-top:var(--s4)}
+.ai-card{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s4);padding:var(--s3) var(--s2) var(--s3) var(--s3);border-radius:var(--r-ctl);border:1.5px solid var(--line)}
+.ai-card .ico{width:40px;height:40px;border-radius:var(--r-ctl);display:grid;place-items:center;background:var(--chip);color:var(--ink);flex:none}
 .ai-card .body{flex:1;min-width:0}
-.ai-card .t{display:block;font-weight:750}
-.ai-card .d{display:block;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-.ai-on{display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:var(--lagoon);vertical-align:2px}
-.ai-txt{min-height:44px;padding:0 10px;border-radius:12px;font-size:14px;font-weight:700;color:var(--lagoon-strong);flex:none;white-space:nowrap}
-.ai-txt.danger{color:var(--coral-strong)}
-.ai-txt:active{background:var(--surface)}
-.ai-row{display:flex;gap:8px;margin-top:12px}
-.ai-select{display:block;width:100%;min-height:50px;border-radius:14px;border:1.5px solid var(--line-strong);background-color:var(--surface);color:var(--ink);padding:12px 40px 12px 14px;font-size:16px;text-overflow:ellipsis;appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 21px) 50%,calc(100% - 15px) 50%;background-size:6px 6px,6px 6px;background-repeat:no-repeat}
-.ai-select:focus{outline:none;border-color:var(--lagoon)}
-.ai-custom{display:flex;gap:8px;margin-top:8px}
-.ai-custom input{flex:1;min-width:0;min-height:50px;border-radius:14px;border:1.5px solid var(--line-strong);background:var(--surface);color:var(--ink);padding:12px 14px;font-size:16px}
-.ai-custom input:focus{outline:none;border-color:var(--lagoon)}
-.ai-custom .btn{min-height:50px;flex:none}
-.ai-link{display:inline-flex;align-items:center;gap:5px;min-height:44px;margin-top:4px;font-size:14px;font-weight:700;color:var(--lagoon-strong);text-decoration:none}
-.ai-link .i{width:17px;height:17px}
-.ai-info{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:8px}
-.ai-info li{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.5;color:var(--ink-2)}
-.ai-info li .i{width:17px;height:17px;margin-top:2px;color:var(--muted);flex:none}
-.ai-info li.warn{padding:9px 12px;border-radius:12px;background:var(--warn-soft);color:var(--warn)}
+.ai-card .t{display:block;font-weight:600}
+.ai-card .d{display:block;font-size:var(--fs-13);color:var(--muted);font-variant-numeric:tabular-nums}
+.ai-on{display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:var(--ok);vertical-align:2px}
+.ai-txt.danger{color:var(--danger)}
+.ai-row{display:flex;gap:var(--s2);margin-top:var(--s3)}
+.ai-select{display:block;padding-right:40px;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 21px) 50%,calc(100% - 15px) 50%;background-size:6px 6px,6px 6px;background-repeat:no-repeat}
+.ai-custom{display:flex;gap:var(--s2);margin-top:var(--s2)}
+.ai-custom input{flex:1}
+.ai-custom .btn{flex:none}
+.ai-link{gap:6px;margin-top:var(--s1);padding:0}
+.ai-link .i{width:18px;height:18px}
+.ai-info{margin:var(--s4) 0 0;padding:0;list-style:none;display:grid;gap:var(--s2)}
+.ai-info li{display:flex;gap:var(--s2);align-items:flex-start;font-size:var(--fs-13);line-height:1.5;color:var(--muted)}
+.ai-info li .i{width:18px;height:18px;margin-top:1px;color:var(--muted);flex:none}
+.ai-li{min-width:0}
+.ai-info .more-info{margin-top:0}
+.ai-info .more-info p{margin-top:var(--s1)}
+.ai-mhint{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s2)}
+.ai-mhint .ai-txt{padding:0 var(--s1)}
+.ai-info li.warn{padding:var(--s2) var(--s3);border-radius:var(--r-ctl);background:var(--warn-soft);color:var(--warn)}
 .ai-info li.warn .i{color:inherit}
-.ai-sync{display:flex;align-items:center;gap:12px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.ai-sync{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s4);padding-top:var(--s3);border-top:1.5px solid var(--line)}
 .ai-sync .body{flex:1;min-width:0}
-.ai-sync .t{display:block;font-weight:700}
-.ai-sync .d{display:block;font-size:13px;color:var(--muted);line-height:1.4}
-.ai-switch{position:relative;width:56px;height:44px;flex:none;border-radius:999px}
-.ai-switch::before{content:"";position:absolute;left:3px;right:3px;top:7px;bottom:7px;border-radius:999px;background:var(--line-strong);transition:background .18s}
-.ai-switch::after{content:"";position:absolute;left:6px;top:10px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s}
-.ai-switch[aria-checked="true"]::before{background:var(--lagoon)}
+.ai-sync .t{display:block;font-weight:600}
+.ai-sync .d{display:block;font-size:var(--fs-13);color:var(--muted);line-height:1.5}
+/* 켜고 끄기: 앱의 .sw 와 같은 모양 (48×28 바탕, 22 손잡이) */
+.ai-switch{position:relative;width:56px;height:44px;flex:none;border-radius:var(--r-ctl)}
+.ai-switch::before{content:"";position:absolute;left:4px;top:8px;width:48px;height:28px;border-radius:var(--r-card);background:var(--line-strong);transition:background-color .15s}
+.ai-switch::after{content:"";position:absolute;left:7px;top:11px;width:22px;height:22px;border-radius:50%;background:var(--knob);transition:transform .15s}
+.ai-switch[aria-checked="true"]::before{background:var(--accent)}
 .ai-switch[aria-checked="true"]::after{transform:translateX(20px)}
-.ai-switch:disabled{opacity:.5}
+.ai-switch:disabled{opacity:.45}
 .set-row .ico .i,.hbtn .i{flex:none}
 @media (prefers-reduced-motion:reduce){.ai-dots i{animation:none;opacity:.6}.ai-switch::before,.ai-switch::after{transition:none}}
 `;
@@ -1643,7 +1635,7 @@ const QUICK = [
 const QUICK_MEET = [
   ['다음 일정 알려줘', '다음 일정이 언제 어디인지, 그 전에 챙길 것을 알려줘.', false, '일정'],
   ['날짜 투표 만들어줘', '다음 모임 날짜를 정하는 날짜 투표를 만들자고 제안해줘. 후보는 앞으로 2~4주 안의 주말 3개 정도로, 마감은 1주 뒤로 해 줘. 시간은 내가 말하지 않았으니 비워 둬.', true, '투표'],
-  ['다음 모임 공지 초안', '다음 모임을 안내하는 공지 초안을 만들어서 공지로 올리자고 제안해줘. 날짜·시간·장소는 데이터에 있는 것만 써 줘.', true, '공지'],
+  ['다음 모임 공지 초안', '다음 모임을 안내하는 공지 초안을 만들어서 공지로 올리자고 제안해줘. 날짜, 시간, 장소는 데이터에 있는 것만 써 줘.', true, '공지'],
   ['더치페이 쉽게 설명', '더치페이 결과를 누가 누구에게 얼마를 보내면 되는지 쉽게 설명해줘. 정산 팀이 있으면 팀끼리 보낼 돈으로. 송금 완료 표시가 있으면 남은 것만.', false, '비용'],
   ['남은 할 일 정리', '아직 안 끝난 할 일을 급한 순서로 담당과 함께 정리해줘.', false, '준비'],
   ['모임 할 일 만들어줘', '이 모임에 맞는 할 일 목록을 만들어서 할 일에 추가하자고 제안해줘. 담당은 비워 두고, 이미 있는 건 빼 줘.', true, '준비'],
@@ -1653,7 +1645,7 @@ const QUICK_EVENT = [
   ['역할 분담 정리', '맡은 일을 담당별로 정리하고, 담당이 없는 일과 기한이 가까운 일을 알려줘.', false, '준비'],
   ['준비물 챙겨줘', '이 행사에 필요한 준비물을 체크리스트로 만들어서 역할 분담에 추가하자고 제안해줘. 담당은 비워 두고, 이미 있는 건 빼 줘.', true, '준비'],
   ['D-day 체크', '행사 날까지 며칠 남았는지와, 그 전에 끝내야 할 일과 아직 정하지 않은 것을 급한 순서로 알려줘.', false, '일정'],
-  ['행사 안내 공지 초안', '행사를 안내하는 공지 초안을 만들어서 공지로 올리자고 제안해줘. 날짜·시간·장소는 데이터에 있는 것만 써 줘.', true, '공지'],
+  ['행사 안내 공지 초안', '행사를 안내하는 공지 초안을 만들어서 공지로 올리자고 제안해줘. 날짜, 시간, 장소는 데이터에 있는 것만 써 줘.', true, '공지'],
   ['더치페이 쉽게 설명', '더치페이 결과를 누가 누구에게 얼마를 보내면 되는지 쉽게 설명해줘. 정산 팀이 있으면 팀끼리 보낼 돈으로. 송금 완료 표시가 있으면 남은 것만.', false, '비용'],
 ];
 const quickFor = g => (gKind(g) === 'event' ? QUICK_EVENT : gKind(g) !== 'trip' ? QUICK_MEET : QUICK);
@@ -1696,8 +1688,8 @@ function receiptPrompt(caption) {
 }
 const STOP_NOTE = {
   aborted: ['여기서 멈췄어요.', 'plain'],
-  max: ['답이 길어서 여기서 끊겼어요. “이어서 써줘”라고 보내면 이어서 받을 수 있어요.', ''],
-  ctx: ['대화가 너무 길어져서 여기서 끊겼어요. ‘새 대화’로 다시 시작해 주세요.', ''],
+  max: ['답이 길어서 여기서 끊겼어요. 이어서 써 달라고 보내면 나머지를 받아요.', ''],
+  ctx: ['대화가 너무 길어져서 여기서 끊겼어요. 새 대화로 다시 시작해 주세요.', ''],
   blocked: ['AI 회사의 안전 필터가 이 답을 막았어요. 질문을 바꿔서 다시 물어봐 주세요.', ''],
   refusal: ['AI가 이 질문에는 답하지 않았어요. 질문을 바꿔서 다시 물어봐 주세요.', ''],
   loop: ['AI가 도구를 너무 여러 번 써서 여기서 멈췄어요. 질문을 나눠서 다시 물어봐 주세요.', ''],
@@ -1746,17 +1738,17 @@ function cardHTML(m, ci, busy) {
     let dl = '';
     if (c.op === 'create') dl = keys.filter(k => k !== titleKey && c.fields[k] !== '').map(k => `<dt>${h(k)}</dt><dd>${showVal(c.tab, k, c.fields[k], c.fields)}</dd>`).join('');
     else if (c.op === 'close') dl = `<dt>마감</dt><dd>더는 표를 넣거나 바꿀 수 없어요${c.cur && toNum(c.cur.마감) > 0 ? ` (원래 ${h(safe(() => deadlineText(toNum(c.cur.마감)), ''))} 마감)` : ''}</dd>`;
-    else if (c.op === 'update') dl = keys.map(k => `<dt>${h(k)}</dt><dd><s>${showVal(c.tab, k, c.before[k], c.cur)}</s><span class="ar" aria-label="에서">→</span><span class="to">${showVal(c.tab, k, c.fields[k], { ...c.cur, ...c.fields })}</span></dd>`).join('');
+    else if (c.op === 'update') dl = keys.map(k => `<dt>${h(k)}</dt><dd><s>${showVal(c.tab, k, c.before[k], c.cur)}</s><span class="ar" aria-label="에서">${pico('arrow', 'sm')}</span><span class="to">${showVal(c.tab, k, c.fields[k], { ...c.cur, ...c.fields })}</span></dd>`).join('');
     const acts = many && c.st === 'pending' ? `<div class="cp-acts">${btn('apply', i, '적용')}${btn('cancel', i, '취소', 'no')}</div>` : '';
     return `<li class="cp-row op-${c.op} st-${c.st}"><div class="cp-main"><div class="cp-top"><span class="cp-op">${opWord[c.op]}</span><span class="cp-tab">${h(c.tab === '여행' ? `${gNoun(curG())} 정보` : tabLabel(curG(), c.tab))}</span><span class="cp-t">${h(clip(c.title, 80))}</span></div>${dl ? `<dl>${dl}</dl>` : ''}${res(c)}</div>${acts}</li>`;
   }).join('');
   let foot;
   if (pending) {
-    foot = `<p class="cp-hint">‘적용’을 눌러야 ${h(gNoun(curG()))}에 반영돼요.</p><div class="cp-f"><button type="button" class="btn primary" data-ai="card-apply" data-m="${m.idx}" data-c="${ci}" data-i="all"${lock}>${card.busy ? '<span class="spin"></span>적용하는 중…' : many ? `모두 적용 (${pending}건)` : '적용'}</button><button type="button" class="btn ghost" data-ai="card-cancel" data-m="${m.idx}" data-c="${ci}" data-i="all"${lock}>${many ? '모두 취소' : '취소'}</button></div>`;
+    foot = `<p class="cp-hint">적용을 눌러야 ${h(gNoun(curG()))}에 반영돼요.</p><div class="cp-f"><button type="button" class="btn primary" data-ai="card-apply" data-m="${m.idx}" data-c="${ci}" data-i="all"${lock}>${card.busy ? '<span class="spin"></span>적용하는 중…' : many ? `모두 적용 (${pending}건)` : '적용'}</button><button type="button" class="btn ghost" data-ai="card-cancel" data-m="${m.idx}" data-c="${ci}" data-i="all"${lock}>${many ? '모두 취소' : '취소'}</button></div>`;
   } else {
     const ok = card.changes.filter(c => c.st === 'ok').length, no = card.changes.filter(c => c.st === 'cancelled').length, bad = card.changes.length - ok - no;
     const cls = ok && !bad && !no ? '' : ok ? 'mixed' : 'none';
-    const msg = ok && !bad && !no ? `${ok}건 적용됨` : !ok && !bad ? '취소함' : !ok ? `적용 안 됨${no ? ` · ${no}건 취소` : ''}` : `일부만 적용됨 · ${ok}건 적용${no ? ` · ${no}건 취소` : ''}${bad ? ` · ${bad}건 안 됨` : ''}`;
+    const msg = ok && !bad && !no ? `${ok}건 적용됨` : !ok && !bad ? '취소함' : !ok ? `적용 안 됨${no ? ` (${no}건 취소)` : ''}` : `일부만 적용됨: ${[`${ok}건 적용`, no && `${no}건 취소`, bad && `${bad}건 안 됨`].filter(Boolean).join(', ')}`;
     foot = `<div class="cp-f"><p class="cp-done ${cls}" role="status">${ok ? I.check() : pico('alert')}${h(msg)}</p></div>`;
   }
   return `<section class="ai-prop" data-card="${m.idx}-${ci}" aria-label="변경 제안 ${card.n}"><div class="cp-h">${I.list()}<b>변경 제안</b><span class="cp-n">${card.changes.length}건</span></div>
@@ -1765,7 +1757,7 @@ function cardHTML(m, ci, busy) {
 function msgHTML(m, i, chat) {
   if (m.role === 'user') {
     const tag = m.kind === 'draft' ? `<span class="ai-utag">${I.wand()}초안 요청</span>`
-      : m.kind === 'receipt' ? `<span class="ai-utag">${I.cam()}영수증 사진 1장${m.image ? '' : ' · 보낸 뒤 지웠어요'}</span>` : '';
+      : m.kind === 'receipt' ? `<span class="ai-utag">${I.cam()}영수증 사진 1장${m.image ? '' : ', 보낸 뒤 지웠어요'}</span>` : '';
     return `<div class="ai-msg me"><div class="ai-col">${tag}<div class="ai-bub">${h(m.text)}</div></div></div>`;
   }
   m.idx = i;
@@ -1792,9 +1784,9 @@ function emptyHTML() {
     const some = PIDS.some(p => cfg.key[p]);
     return `<div class="ai-empty"><div class="big">${I.spark()}</div>
       <h4>${some ? '모델을 골라 주세요' : 'AI를 연결해 주세요'}</h4>
-      <p>내 AI 키(Claude · OpenAI · Gemini)를 연결하면<br>지금 보는 ${h(gNoun(curG()))}의 일정·비용·할 일 같은 내용을 보고 답해 줘요.</p>
+      <p>내 AI 키를 연결하면 지금 보는 ${h(gNoun(curG()))}의 내용을 보고 답해요.</p>
       <button type="button" class="btn primary" data-ai="settings">${I.key('sm')}${some ? 'AI 설정 열기' : 'AI 연결하기'}</button>
-      <p class="fine">키는 이 기기에만 저장되고, 요금은 각자의 AI 계정에 청구돼요.</p></div>`;
+      <p class="fine">요금은 각자의 AI 계정에 청구돼요.</p></div>`;
   }
   const g = curG(), name = str(g && g.이름), w = gNoun(g);
   const write = toolDefs().some(x => x.name === 'propose_changes');
@@ -1802,22 +1794,21 @@ function emptyHTML() {
   const Q = quickFor(g);
   const quick = Q.filter(c => (write || !c[2]) && (!c[3] || tabEnabled(g, c[3])) && (c[3] !== '공지' || safe(() => canManage(g), true) !== false)); // 공지 초안은 주인·관리자에게만
   // 지금 켜진 기능만 (행사에는 투표가 없는 등 종류·설정마다 다름)
-  const what = (gKind(g) !== 'trip' ? ['공지', '투표', '일정', '준비', '비용'] : ['일정', '숙소', '비용', '준비']).filter(t => tabEnabled(g, t)).map(t => (t === '숙소' ? '예약' : tabLabel(g, t))).join('·') || '내용';
   return `<div class="ai-empty"><div class="big">${I.spark()}</div>
     <h4>${name ? `${h(name)} ${h(w)}, 무엇이든 물어보세요` : '무엇이든 물어보세요'}</h4>
-    <p>${name ? `지금 ${h(w)}의 ${what}를 보고 답해요.${write ? '<br>추가·수정할 것은 제안하고, 적용은 내가 눌러요.' : ''}` : '모임을 열면 그 모임의 내용을 보고 답해요.'}</p>
+    <p>${name ? `${write ? '바꿀 것은 제안만 하고 적용은 내가 눌러요.' : `지금 ${h(w)}의 내용을 보고 답해요.`}` : '모임을 열면 그 모임의 내용을 보고 답해요.'}</p>
     ${write && g && nearlyEmpty(g) ? `<button type="button" class="ai-chip w ai-draftgo" data-ai="draft">${I.wand()}<span>AI로 초안 채우기<small>한 줄 설명으로 ${h(draftLabels(g))} 첫 내용을 제안해요</small></span></button>` : ''}
     <div class="ai-quick">${quick.map(c => `<button type="button" class="ai-chip${c[2] ? ' w' : ''}" data-ai="quick" data-i="${Q.indexOf(c)}">${c[2] ? pico('plus') : ''}${h(c[0])}</button>`).join('')}</div></div>`;
 }
-const draftLabels = g => writeTabs(g).filter(t => ['일정', '준비', '공지', '투표'].includes(t)).map(t => tabLabel(g, t)).join('·') || '모임';
+const draftLabels = g => writeTabs(g).filter(t => ['일정', '준비', '공지', '투표'].includes(t)).map(t => tabLabel(g, t)).join(', ') || '모임';
 /** 초안 입력: 한 줄 설명 예시 (누르면 입력칸에 채움) */
 function draftHTML(g) {
   const w = gNoun(g);
   return `<div class="ai-empty ai-draft"><div class="big">${I.wand()}</div>
     <h4>AI로 초안 채우기</h4>
-    <p>어떤 ${h(w)}인지 아래 입력칸에 한 줄로 적어 주세요.<br>켜진 기능(${h(draftLabels(g))})에 맞춰 첫 내용을 제안하고, 적용은 내가 골라요.</p>
+    <p>어떤 ${h(w)}인지 한 줄로 적어 주세요. ${h(draftLabels(g))}의 첫 내용을 제안해요.</p>
     <div class="ai-ex" role="group" aria-label="예시">${draftEx(g).map(x => `<button type="button" class="ai-chip ex" data-ai="ex" data-v="${h(x)}">${pico('edit')}<span>예: ${h(x)}</span></button>`).join('')}</div>
-    <p class="fine">가격·예약·실제 장소 이름은 지어내지 않아요. 모르는 건 비워 두고 물어봐요.</p>
+    <p class="fine">가격이나 예약, 실제 장소 이름은 지어내지 않아요.</p>
     <button type="button" class="ai-txt" data-ai="draft-off">초안 그만두기</button></div>`;
 }
 const toBottom = () => { const l = chatOv && q('[data-ai-list]'); if (l) l.scrollTop = l.scrollHeight; };
@@ -1825,7 +1816,7 @@ function paintBar() {
   const bar = q('[data-ai-bar]');
   const pid = cfg.provider, ready = isReady();
   bar.hidden = !ready;
-  if (ready) bar.innerHTML = `<button type="button" class="ai-model" data-ai="settings" aria-label="AI 모델 바꾸기 (지금: ${h(PROV[pid].label)} ${h(modelName(pid, cfg.model[pid]))})">${I.spark()}<span class="nm">${h(PROV[pid].label)} · ${h(modelName(pid, cfg.model[pid]))}</span>${pico('chev', 'chev')}</button>`;
+  if (ready) bar.innerHTML = `<button type="button" class="ai-model" data-ai="settings" aria-label="AI 모델 바꾸기 (지금: ${h(PROV[pid].label)} ${h(modelName(pid, cfg.model[pid]))})">${I.spark()}<span class="nm">${h(modelLine(pid))}</span>${pico('chev', 'chev')}</button>`;
 }
 function paintFoot() {
   const chat = curChat();
@@ -2058,11 +2049,11 @@ function receiptConsent(img, caption0) {
     const body = `<div class="ai-rc">${url ? `<img class="ai-rc-img" src="${h(url)}" alt="보낼 영수증 사진">` : ''}
       <p class="ai-rc-to">${pico('send')}<b>이 사진이 ${h(p.to)} 전송돼요</b></p>
       <ul class="ai-info">
-        <li>${I.list()}<span>사진에서 읽은 항목·금액·날짜로 비용 1건을 제안해요. 적용은 내가 눌러요. 낸 사람은 짐작하지 않고 물어봐요.</span></li>
-        <li>${I.lock()}<span>이 질문에 한 번만 보내고 앱·서버·이 기기 어디에도 저장하지 않아요. 보낸 뒤에는 대화에서도 지워요.</span></li>
-        <li>${I.eye()}<span>카드 번호처럼 남에게 보이면 안 되는 정보가 찍혔다면 가리고 다시 찍어 주세요.</span></li></ul>
-      <label class="field"><span class="f-label">덧붙일 말 (선택)</span><input type="text" data-ai-cap maxlength="${CAP.caption}" placeholder="예: 민아가 냈어요" enterkeyhint="send" autocomplete="off" value="${h(clip(caption0, CAP.caption).replace(/…\(줄임\)$/, ''))}"></label></div>`;
-    const foot = `<button type="button" class="btn ghost" data-close style="flex:1">취소</button><button type="button" class="btn primary" data-ai-ok style="flex:1.4">${I.cam('sm')}보내기</button>`;
+        <li>${I.list()}<span>읽은 항목과 금액으로 비용 1건을 제안해요. 낸 사람은 물어봐요.</span></li>
+        <li>${I.lock()}<span>이번 한 번만 보내고 어디에도 저장하지 않아요.</span></li>
+        <li>${I.eye()}<span>카드 번호가 찍혔다면 가리고 다시 찍어 주세요.</span></li></ul>
+      <label class="field"><span class="f-label">덧붙일 말 (선택)</span><input type="text" name="caption" data-ai-cap maxlength="${CAP.caption}" placeholder="예: 민아가 냈어요" enterkeyhint="send" autocomplete="off" value="${h(clip(caption0, CAP.caption).replace(/…\(줄임\)$/, ''))}"></label></div>`;
+    const foot = `<button type="button" class="btn ghost" data-close>취소</button><button type="button" class="btn primary" data-ai-ok>${I.cam('sm')}보내기</button>`;
     const ov = openOverlay(sheetShell('영수증 사진 보내기', body, foot), { label: '영수증 사진 보내기', cls: 'ai-rcov', onClose: () => { if (url) URL.revokeObjectURL(url); resolve(result); } });
     const cap = ov.querySelector('[data-ai-cap]');
     const go = () => { result = { caption: str(cap && cap.value).slice(0, CAP.caption) }; if (typeof closeOverlay === 'function') closeOverlay(); };
@@ -2083,10 +2074,10 @@ function open() {
     <div class="ai-list" data-ai-list role="log" aria-label="대화 내용" tabindex="-1"></div>
     <div class="ai-jumpbar" hidden><button type="button" class="ai-jump" data-ai="jump" aria-label="맨 아래로" hidden>${I.down()}<span>맨 아래로</span></button></div>
     <form class="ai-foot" data-ai-form autocomplete="off" hidden>
-      <div class="ai-draftbar" data-ai-draftbar hidden>${I.wand()}<span>초안 모드 · 한 줄로 설명해 주세요</span><button type="button" data-ai="draft-off" aria-label="초안 그만두기">${pico('x')}</button></div>
-      <div class="ai-form"><button type="button" class="ai-attach" data-ai="receipt" aria-label="영수증 사진으로 비용 제안" hidden>${I.cam()}</button><textarea rows="1" maxlength="${CAP.input}" placeholder="모임에 대해 물어보세요" aria-label="AI에게 보낼 말" enterkeyhint="${coarse() ? 'enter' : 'send'}" autocapitalize="off"></textarea>
+      <div class="ai-draftbar" data-ai-draftbar hidden>${I.wand()}<span>초안 모드, 한 줄로 설명해 주세요</span><button type="button" data-ai="draft-off" aria-label="초안 그만두기">${pico('x')}</button></div>
+      <div class="ai-form"><button type="button" class="ai-attach" data-ai="receipt" aria-label="영수증 사진으로 비용 제안" hidden>${I.cam()}</button><textarea name="ai-msg" autocomplete="off" rows="1" maxlength="${CAP.input}" placeholder="모임에 대해 물어보세요" aria-label="AI에게 보낼 말" enterkeyhint="${coarse() ? 'enter' : 'send'}" autocapitalize="off"></textarea>
         <button type="submit" class="ai-send" aria-label="보내기" disabled>${pico('send')}</button></div>
-      <p class="ai-fine">AI의 답은 틀릴 수 있어요. 예약·금액은 꼭 직접 확인해 주세요.</p>
+      <p class="ai-fine">AI의 답은 틀릴 수 있어요. 예약과 금액은 꼭 직접 확인해 주세요.</p>
     </form>`;
   const chatAtOpen = curChat();
   chatOv = openOverlay(shell, { label: 'AI 도우미', cls: 'ai-chat', onClose: () => { stopNow(chatAtOpen); dropImages(chatAtOpen); chatOv = null; } });
@@ -2161,8 +2152,8 @@ let setOv = null;
 function settingsRowHTML() {
   ensureCfg();
   const pid = cfg.provider;
-  const d = isReady() ? `${PROV[pid].label} · ${modelName(pid, cfg.model[pid])}` : (cfg.key[pid] ? '모델을 골라 주세요' : '연결 안 됨');
-  return `<button type="button" class="set-row" data-action="ai-settings"><span class="ico">${I.spark()}</span><span class="body"><span class="t" style="display:block">AI 도우미</span><span class="d" style="display:block">${h(d)}</span></span>${pico('chev', 'chev')}</button>`;
+  const d = isReady() ? modelLine(pid) : (cfg.key[pid] ? '모델을 골라 주세요' : '연결 안 됨');
+  return `<button type="button" class="set-row" data-action="ai-settings"><span class="ico">${I.spark()}</span><span class="body"><span class="t">AI 도우미</span><span class="d">${h(d)}</span></span>${pico('chev', 'chev')}</button>`;
 }
 function refreshOutside() { // 설정이 바뀌면 바깥의 표시(설정 행 · 대화 화면)를 새로 그림
   document.querySelectorAll('.set-row[data-action="ai-settings"]').forEach(el => { el.outerHTML = settingsRowHTML(); });
@@ -2176,7 +2167,7 @@ function openSettings() {
   const fromChat = !!chatOv;
   const ui = { pid: cfg.provider, edit: false, custom: false, busy: false, note: '' };
   let ctrl = null;
-  setOv = openOverlay(sheetShell('AI 설정', '<div data-ai-body></div>', '<button type="button" class="btn primary block" data-ai="done" style="flex:1">완료</button>'), {
+  setOv = openOverlay(sheetShell('AI 설정', '<div data-ai-body></div>', '<button type="button" class="btn primary block" data-ai="done">완료</button>'), {
     label: 'AI 설정', cls: 'ai-set',
     onClose: () => { if (ctrl) { try { ctrl.abort(); } catch (e) { /* 끝남 */ } } setOv = null; refreshOutside(); },
   });
@@ -2192,35 +2183,35 @@ function openSettings() {
       main = `<label class="field"><span class="f-label">${h(p.label)} API 키</span>
           <input type="password" data-ai-key name="ai-key-${pid}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="400" enterkeyhint="done" placeholder="${h(p.keyPh)}" aria-describedby="ai-key-err">
           <span class="f-err" id="ai-key-err" data-ai-err role="alert" hidden></span></label>
-        <div class="ai-row"><button type="button" class="btn primary" data-ai="connect" style="flex:1">연결 확인</button>${ui.edit ? '<button type="button" class="btn ghost" data-ai="cancel">취소</button>' : ''}</div>
+        <div class="ai-row"><button type="button" class="btn primary" data-ai="connect">연결 확인</button>${ui.edit ? '<button type="button" class="btn ghost" data-ai="cancel">취소</button>' : ''}</div>
         <a class="ai-link" href="${h(p.keyUrl)}" target="_blank" rel="noopener noreferrer">${h(p.keySite)}에서 키 만들기${I.out()}</a>`;
     } else {
       const opts = [];
       if (cur && !list.some(m => m.id === cur)) opts.push(`<option value="${h(cur)}" selected>${h(cur)} (직접 입력)</option>`);
       if (!cur) opts.push('<option value="" selected disabled>모델을 골라 주세요</option>');
       list.forEach(m => opts.push(`<option value="${h(m.id)}"${m.id === cur ? ' selected' : ''}>${h(m.name && m.name !== m.id ? `${m.name} (${m.id})` : m.id)}</option>`));
-      opts.push('<option value="__custom__">직접 입력…</option>');
+      opts.push('<option value="__custom__">직접 입력</option>');
       main = `<div class="ai-card"><span class="ico">${I.key()}</span><span class="body"><span class="t">${h(p.label)} 연결됨</span><span class="d">키 ${h(mask(key))}</span></span>
           <button type="button" class="ai-txt" data-ai="edit">바꾸기</button><button type="button" class="ai-txt danger" data-ai="del">키 지우기</button></div>
-        ${ui.note ? `<p class="note" style="margin-top:12px">${pico('alert', 'sm')}<span>${h(ui.note)}</span></p>` : ''}
+        ${ui.note ? `<p class="note">${pico('alert', 'sm')}<span>${h(ui.note)}</span></p>` : ''}
         <label class="field"><span class="f-label">모델</span>
-          <select class="ai-select" data-ai-model aria-label="모델">${opts.join('')}</select></label>
-        ${ui.custom ? `<div class="ai-custom"><input type="text" data-ai-custom autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" enterkeyhint="done" placeholder="모델 id 를 그대로 입력" aria-label="모델 id 직접 입력"><button type="button" class="btn primary" data-ai="apply">적용</button></div>` : ''}
-        <span class="f-hint">${list.length ? `${h(p.company)}에서 받아온 목록이에요 (${list.length}개). ` : '목록을 아직 받아오지 못했어요. '}<button type="button" class="ai-txt" data-ai="reload" style="min-height:44px;padding:0 6px">목록 새로고침</button></span>`;
+          <select class="ai-select" name="model" data-ai-model aria-label="모델">${opts.join('')}</select></label>
+        ${ui.custom ? `<div class="ai-custom"><input type="text" name="model-id" data-ai-custom autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" enterkeyhint="done" placeholder="예: claude-opus-5-5" aria-label="모델 id 직접 입력"><button type="button" class="btn primary" data-ai="apply">적용</button></div>` : ''}
+        <span class="f-hint ai-mhint">${list.length ? `${h(p.company)}에서 받은 모델 ${list.length}개` : '목록을 아직 받아오지 못했어요'}<button type="button" class="ai-txt" data-ai="reload">목록 새로고침</button></span>`;
     }
     const where = cfg.sync && acct && cfg.syncUid === acct.uid
-      ? '키는 이 기기와 내 계정(나만 읽을 수 있는 칸)에 저장돼 있어요. 로그인한 다른 기기에서도 쓸 수 있어요.'
-      : `키는 이 기기(브라우저)에만 저장돼요.${isLive() ? ' 이 기기에서도 내 계정으로 로그인했을 때만 쓰여요.' : ''} 모임 데이터나 일행에게는 보이지 않아요.`;
+      ? '키는 이 기기와 내 계정(나만 읽는 칸)에 저장돼 있어요.'
+      : `키는 이 기기(브라우저)에만 저장돼요.${isLive() ? ' 이 기기에서도 내 계정으로 로그인했을 때만 쓰여요.' : ' 일행에게는 보이지 않아요.'}`;
     const write = toolDefs().some(x => x.name === 'propose_changes');
     const info = `<ul class="ai-info">
         <li>${I.lock()}<span data-ai-where>${where}</span></li>
-        <li>${pico('send')}<span data-ai-sent>질문과 지금 보는 모임의 일정·예약·비용·할 일 내용(켜 둔 기능만)이 선택한 AI 회사로 전송돼요. 피드 글·댓글과 내 모임 목록은 AI가 필요하다고 요청할 때만 글자로 보내요. 영수증 사진은 내가 고르고 ‘보내기’를 누를 때만 그 한 장을 보내요. 그 밖의 사진·이메일·계정 정보는 보내지 않아요.</span></li>
-        ${write ? `<li>${pico('edit')}<span>AI는 바꿀 내용을 제안만 해요. 모임 데이터는 내가 ‘적용’을 눌렀을 때만 바뀌어요.</span></li>` : ''}
+        <li>${pico('send')}<div class="ai-li"><span data-ai-sent>질문과 지금 보는 모임의 켜 둔 기능 내용이 고른 AI 회사로 전송돼요.</span><details class="more-info"><summary>자세히</summary><p>피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 글자로 보내요. 영수증 사진은 내가 고르고 보내기를 누를 때만 그 한 장을 보내요. 그 밖의 사진, 이메일, 계정 정보는 보내지 않아요.</p></details></div></li>
+        ${write ? `<li>${pico('edit')}<span>AI는 제안만 하고, 데이터는 내가 적용을 눌러야 바뀌어요.</span></li>` : ''}
         <li>${pico('wallet')}<span>요금은 각자의 AI 계정에 청구돼요.</span></li>
         ${pid === 'gemini' ? `<li class="warn">${pico('alert')}<span>Gemini 무료 등급에서는 보낸 내용이 Google 제품 개선에 쓰일 수 있어요.</span></li>` : ''}</ul>`;
-    const sync = acct ? `<div class="ai-sync"><span class="body"><span class="t" id="ai-sync-t">내 계정에 저장</span><span class="d">다른 기기에서도 사용 · 끄면 계정에서 지워요</span></span>
+    const sync = acct ? `<div class="ai-sync"><span class="body"><span class="t" id="ai-sync-t">내 계정에 저장</span><span class="d">다른 기기에서도 써요. 끄면 계정에서 지워요</span></span>
         <button type="button" class="ai-switch" role="switch" aria-checked="${cfg.sync && cfg.syncUid === acct.uid}" aria-labelledby="ai-sync-t" data-ai="sync"></button></div>` : '';
-    body.innerHTML = `<p class="ai-lead">각자 자기 AI 키를 연결해서 써요. 쓸 AI 회사를 고르고 키를 넣어 주세요.</p>${tabs}${main}${info}${sync}`;
+    body.innerHTML = `<p class="ai-lead">쓸 AI 회사를 고르고 내 키를 넣어 주세요.</p>${tabs}${main}${info}${sync}`;
     doneBtn.textContent = !fromChat && isReady() ? 'AI 도우미 열기' : '완료';
     const kin = body.querySelector('[data-ai-key]');
     if (kin) kin.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); connect(); } });
@@ -2249,9 +2240,9 @@ function openSettings() {
       const list = await listModels(pid, key, sig);
       if (!setOv || !sameUser(forName)) return;
       cfg.key[pid] = key; cfg.provider = pid; setModels(pid, list); persist();
-      ui.edit = false; ui.note = list.length ? '' : '모델 목록이 비어 있어요. ‘직접 입력’으로 모델 id 를 넣어 주세요.'; ui.busy = false;
+      ui.edit = false; ui.note = list.length ? '' : '모델 목록이 비어 있어요. 직접 입력으로 모델 id를 넣어 주세요.'; ui.busy = false;
       paintSet();
-      say(`${PROV[pid].label} 연결됐어요${list.length ? ` · 모델 ${list.length}개` : ''}`);
+      say(`${PROV[pid].label} 연결됐어요${list.length ? `. 모델 ${list.length}개` : ''}`);
     } catch (e) {
       if (sig.aborted || !setOv || !sameUser(forName)) return;
       const er = asErr(e, pid);
@@ -2281,7 +2272,7 @@ function openSettings() {
   function applyCustom() {
     const input = body.querySelector('[data-ai-custom]');
     const v = str(input && input.value).replace(/^models\//, '');
-    if (!modelOK(v)) { say('모델 id 를 확인해 주세요. 영문·숫자·점·하이픈만 쓸 수 있어요.', { type: 'error' }); if (input) input.focus(); return; }
+    if (!modelOK(v)) { say('모델 id를 확인해 주세요. 영문, 숫자, 점, 하이픈만 쓸 수 있어요.', { type: 'error' }); if (input) input.focus(); return; }
     cfg.model[ui.pid] = v; ui.custom = false;
     models[ui.pid].custom = models[ui.pid].list.some(m => m.id === v) ? '' : v; saveModels();
     persist(); paintSet();

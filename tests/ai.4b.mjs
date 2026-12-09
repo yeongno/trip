@@ -222,7 +222,7 @@ export async function ai4b(X) {
     check(`${label}: 낸 사람을 짐작한 제안(결제자 민아, 사용자는 말한 적 없음)은 거절 → 결제자 없이 다시 제안`, posts.length === 3 && pe.err && pe.text.includes('사용자가 말해 준 적이 없어요'), pe.text.slice(0, 160));
     check(`${label}: 첫 요청 뒤에는 사진 바이트가 어디에도 없음 (같은 질문의 다음 요청 · 저장소 · 화면)`,
       posts.slice(1).every(q => !(q.images || []).length && !JSON.stringify(q.body).includes(head)) && !(await storageText()).includes(head) && !(await page.evaluate(() => document.documentElement.outerHTML)).includes(head)
-      && (await page.evaluate(() => { const r = [...document.querySelectorAll('.ov.ai-chat .ai-msg.me')].pop(); return r ? r.innerText : ''; })).includes('영수증 사진 1장 · 보낸 뒤 지웠어요'), posts.map(q => (q.images || []).length));
+      && (await page.evaluate(() => { const r = [...document.querySelectorAll('.ov.ai-chat .ai-msg.me')].pop(); return r ? r.innerText : ''; })).includes('영수증 사진 1장, 보낸 뒤 지웠어요'), posts.map(q => (q.images || []).length));
     card = await cardInfo();
     check(`${label}: 영수증 → 비용 1건 카드 (항목 · 금액 · 날짜 · 분류, 낸 사람 없음) · 답에 누가 냈는지 질문`, card.rows.length === 1 && card.rows[0].cls.includes('op-create') && card.text.includes(`RCPT-${tag} 저녁`) && card.text.includes('48,000원') && !card.text.includes('결제자') && (await u.lastBot()).text.includes(`RCPTQ-${tag}`), card.text);
     if (pid === 'anthropic') await shot(page, 'ai-35-receipt-card');

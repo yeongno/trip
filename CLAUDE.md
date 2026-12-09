@@ -8,12 +8,14 @@
 - `index.html` — 앱 본체(HTML+CSS+바닐라 JS, 빌드 없음). `FIREBASE_CONFIG.projectId`가 비면 **데모 모드**(예시 데이터, localStorage에만). 설정이 있어도 ‘로그인 없이 둘러보기’(`?demo`, 이 탭의 sessionStorage)는 같은 데모. 초대 링크(`?join=`)가 둘러보기보다 먼저.
 - 첫 화면 **내 모임**(카드: 진행 중·다가오는 순 → 날짜 없음 → 보관함). 모임이 딱 하나면 그 모임을 바로 엶, 같은 탭 새로고침은 보던 화면 그대로. 모임 안의 맨 위 ‘‹’가 내 모임으로(안드로이드 ‘뒤로’도).
 - **템플릿(KINDS)**: 여행(`trip`) · 간단 모임(`meetup`) · 행사(`event`, 문장에선 ‘모임’). **기능(MODULES)**: plan·book·feed·money·prep + 모임 기능 notice(공지)·poll(투표)·rsvp(참석)·share(공유함)·dues(회비) — 탭바(6칸 넘으면 `KINDS.bar` 4개 + 더보기)·추가 버튼·홈 칸·다시 그릴 조건(`tabs`+`uses`)이 모두 이 표에서 나옴. 새 기능은 표에 한 줄 + 화면 함수.
-- 로그인 화면: 앱 미리보기 5장(둘러보기 예시로 그린 여행 D-day · 고정 공지+참석 · 날짜 투표 · 정산 · AI, 누를 수 없음) + Google 버튼 + 이 기기 계정 기억 + 개인정보·데이터 안내. 새 계정은 ‘일행에게 보일 이름’ 단계를 한 번. 로고는 인라인 SVG(세 사람), 아이콘 PNG 는 그 로고를 headless Chrome 으로 그린 불투명 RGB.
+- 로그인 화면: 브랜드 티켓(앱 이름 + 앱 미리보기 5장: 둘러보기 예시로 그린 여행 D-day · 고정 공지+참석 · 날짜 투표 · 정산 · AI, 누를 수 없음, 볼 차례인 장만 그림) + Google 버튼 + 이 기기 계정 기억 + 개인정보·데이터 안내. 새 계정은 ‘일행에게 보일 이름’ 단계를 한 번. 로고는 인라인 SVG(세 사람), 아이콘 PNG 는 그 로고를 headless Chrome 으로 그린 불투명 RGB.
 - **친구**(3단계): 내 모임 맨 위 친구 버튼(배지 = 받은 요청 + 받은 초대) → 친구 창(내 코드·QR·링크 `?friend=`, 코드로 찾기, 요청·수락·끊기). 같은 모임 멤버에서 ‘친구 추가’, 초대 창의 ‘친구 초대’(→ 받은 초대), 모임 설정 ‘친구에게 보이기’(끄기·비밀번호·승인) → 친구의 내 모임에 ‘친구의 모임’. 이메일 검색은 없음. QR 은 `index.html` 안의 인코더(바깥 스크립트 없음).
-- `ai.js` — AI 도우미. `index.html`의 전역 헬퍼를 쓰는 일반 스크립트(`<script src="ai.js">`). 종류별 빠른 질문 · 모임 초안(`AI.draft()`, 새 모임 알림·거의 빈 모임) · 영수증 → 비용 제안(`AI.receipt()`, 대화 📷 · 비용 폼).
-- `sw.js` — 서비스 워커(오프라인 앱 껍데기): index.html·ai.js·화면 열기는 네트워크 먼저, 아이콘·manifest·Firebase SDK(버전 주소)는 보관본 먼저, Firestore·로그인·AI 요청은 가로채지 않음. 새 버전은 ‘업데이트가 있어요 · 새로고침’. https·localhost 에서만, 자동화 브라우저는 `?sw` 일 때만.
+- `ai.js` — AI 도우미. `index.html`의 전역 헬퍼를 쓰는 일반 스크립트(`<script src="ai.js">`). 종류별 빠른 질문 · 모임 초안(`AI.draft()`, 새 모임 알림·거의 빈 모임) · 영수증 → 비용 제안(`AI.receipt()`, 대화의 카메라 버튼 · 비용 폼).
+- `sw.js` — 서비스 워커(오프라인 앱 껍데기): index.html·ai.js·화면 열기는 네트워크 먼저, 아이콘·manifest·글꼴(`fonts/`)·Firebase SDK(버전 주소)는 보관본 먼저, Firestore·로그인·AI 요청은 가로채지 않음. 새 버전은 ‘업데이트가 있어요 · 새로고침’. https·localhost 에서만, 자동화 브라우저는 `?sw` 일 때만.
 - `firestore.rules`(권한의 유일한 방어선) · `firebase.json` · `tests/`(규칙 · 정산 계산 · 화면 스모크 · AI 테스트, 에뮬레이터 `demo-uritrip`). 화면 테스트는 늘 `?emu`/`?demo`로 열고 `tests/guard.mjs`가 진짜 서버 요청을 막고 실패시킴.
-- 영역 전담 에이전트: `.claude/agents/firebase-data.md`(데이터·로그인·규칙), `.claude/agents/ai-assistant.md`(AI), `.claude/agents/group-modules.md`(모임 기능·템플릿).
+- 디자인: `디자인.md`(컨셉 A ‘탑승권’ — 토큰·버튼·부품·쓰지 않는 문구). 색·모서리·간격·그림자·글꼴 크기는 `index.html` 맨 앞의 CSS 변수로만. 글꼴은 IBM Plex Sans KR 자체 호스팅(`fonts/` woff2 조각 + `plex.css`, OFL), 바깥 글꼴 CDN 없음.
+- 디자인: `디자인.md`(컨셉 A ‘탑승권’). 티켓(`.tk`)은 홈 D-day · 안 보낸 송금 · 초대 · 항공 · 로그인 브랜드에만, 나머지는 줄과 구분선. 화면 글은 ‘쓰지 않는 문구’(`·` 잇기 · 대시 · 이모지 · 설명 문단 등)를 따름.
+- 영역 전담 에이전트: `.claude/agents/firebase-data.md`(데이터·로그인·규칙), `.claude/agents/ai-assistant.md`(AI), `.claude/agents/group-modules.md`(모임 기능·템플릿), `.claude/agents/design-system.md`(디자인·공통 부품).
 
 ## 데이터 (Firestore)
 - `groups/{id}` — 모임 정보(이름·날짜·멤버 이름·정산단위·환율·메모·토픽) + `kind` · `modules[]` · `owner` · `admins[]` · `memberUids[]` · `people{uid:{name,photo}}` · `inviteCode` · `joinMode{friends: off|password|approval}` · `passHash`(SHA-256(모임id:비밀번호)). 화면 코드에서는 예전 이름 그대로 `S.data.여행`이 모임 목록, 행의 `여행` 칸이 모임 키.

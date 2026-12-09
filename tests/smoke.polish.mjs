@@ -231,7 +231,7 @@ export async function polishFlow(h) {
   await tap(P, '.ov.open [data-act="save-tpl"]');
   await sheetReady(P, '.ov.open [name="tname"]');
   const saveTxt = await topText(P);
-  check(saveTxt.includes('할 일 2개') && saveTxt.includes('일정') && saveTxt.includes('날짜·멤버·담당·비용·회비·글·사진은 저장하지 않아요'), '템플릿으로 저장 창: 이름 · 시작 내용(할 일 · 일정) · 저장하지 않는 것 안내', saveTxt.slice(0, 200));
+  check(saveTxt.includes('할 일 2개') && saveTxt.includes('일정') && saveTxt.includes('날짜, 멤버, 담당, 비용, 회비, 글, 사진은 저장하지 않아요'), '템플릿으로 저장 창: 이름 · 시작 내용(할 일 · 일정) · 저장하지 않는 것 안내', saveTxt.slice(0, 200));
   await noSideScroll(P, '템플릿으로 저장');
   await P.$eval('.ov.open [name="tname"]', el => { el.value = '스모크 정기 모임 틀'; });
   await tap(P, '.ov.open [data-ok]');

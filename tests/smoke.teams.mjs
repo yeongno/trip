@@ -120,9 +120,9 @@ export async function teamsFlow(h) {
     ok(`${n} 화면: Val → Tia·Ula 12,000원 (세 화면이 같은 송금)`);
   }
   const tags = await T.$$eval('#view [data-key^="ct-"] .split-tag', els => els.map(e => e.textContent.trim()));
-  check(['모두 · 2몫', '사람끼리 3명', '팀끼리 2몫', '고른 2몫이 나눔 · Tia, Val'].every(s => tags.includes(s)), '낸 돈 목록의 꼬리표: 기본(모두 2몫) · 사람끼리 3명 · 팀끼리 2몫 · 고른 2몫(Tia, Val)', tags);
+  check(['모두 2몫', '사람끼리 3명', '팀끼리 2몫', '고른 2몫: Tia, Val'].every(s => tags.includes(s)), '낸 돈 목록의 꼬리표: 기본(모두 2몫) · 사람끼리 3명 · 팀끼리 2몫 · 고른 2몫(Tia, Val)', tags);
   const sub = await text(T, '#view .settle .sub');
-  check(sub.includes('2몫(팀 1 · 혼자 1명)으로 똑같이 나눴어요') && sub.includes('1건은 팀끼리') && sub.includes('1건은 사람끼리') && sub.includes('1건은 고른 사람끼리'), '결과 문구: 팀마다 한 몫 + 비용마다 다르게 나눈 건수', sub);
+  check(sub.includes('2몫(팀 1, 혼자 1명)으로 똑같이 나눴어요') && sub.includes('1건은 팀끼리') && sub.includes('1건은 사람끼리') && sub.includes('1건은 고른 사람끼리'), '결과 문구: 팀마다 한 몫 + 비용마다 다르게 나눈 건수', sub);
 
   /* ══════════ 송금 표시: 돈을 내지 않은 팀원(울라)도 팀으로 ‘받았어요’ ══════════ */
   const uBtns = await U.$$eval('#view .settle .xf-b', els => els.map(e => `${e.dataset.to}:${e.dataset.st}:${e.dataset.tteam}`));
@@ -169,11 +169,11 @@ export async function teamsFlow(h) {
   await closeSheets(U);
   await tap(U, '[data-action="settings"]');
   await sheetReady(U, '.ov.open [data-act="teams"]');
-  check((await text(U, '.ov.open [data-act="teams"]')).includes('Tia·Ula / Val · 팀마다 한 몫'), '모임 설정에 ‘정산 팀’ 줄 (팀 요약)');
+  check((await text(U, '.ov.open [data-act="teams"]')).includes('Tia·Ula, Val (팀마다 한 몫)'), '모임 설정에 ‘정산 팀’ 줄 (팀 요약)');
   await tap(U, '.ov.open [data-act="history"]');
   await sheetReady(U, '.ov.open [data-hist]');
   await U.waitForFunction(() => document.querySelector('.ov.open [data-hist]').textContent.includes('정산 팀 고침'));
-  check((await text(U, '.ov.open .hist-row[data-sheet="정산팀"]')).includes('Tia · 정산 팀 고침'), '최근 변경: ‘Tia · 정산 팀 고침’ (모임 문서의 고친 사람 · 시각)');
+  check((await text(U, '.ov.open .hist-row[data-sheet="정산팀"]')).includes('Tia 정산 팀 고침'), '최근 변경: ‘Tia · 정산 팀 고침’ (모임 문서의 고친 사람 · 시각)');
   await closeSheets(U);
 
   /* ══════════ 비용의 나누는 방식 고치기 → 되돌리기 ══════════ */
@@ -269,7 +269,7 @@ export async function teamsFlow(h) {
   await D.evaluate(() => document.querySelector('.ov.open [data-choice="나누기"]').closest('.field').scrollIntoView({ block: 'start' }));
   await sleep(250);
   const formTxt = await D.evaluate(() => document.querySelector('.ov.open [data-pk-sum]').textContent);
-  check(formTxt.includes('2몫으로 나눠요 · 민아·호균, 지호'), '비용 폼(둘러보기 여행): 팀 칩 + 사람 칩, 고른 몫 요약', formTxt);
+  check(formTxt.includes('2몫으로 나눠요: 민아·호균, 지호'), '비용 폼(둘러보기 여행): 팀 칩 + 사람 칩, 고른 몫 요약', formTxt);
   await noSideScroll(D, '비용 폼(직접 고르기 · 여행)');
   await shots(D, 'teams-form');
   await phoneShotForm(D);

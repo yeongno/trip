@@ -26,8 +26,8 @@ export async function groupModules(h) {
   /* ── 템플릿 고르기: 카드 셋 → 행사 ── */
   await tap(U, '#view [data-action="new-group"]');
   await sheetReady(U, '.ov.open .tpl[data-kind="event"]');
-  const cards = await U.$$eval('.ov.open .tpl', els => els.map(e => ({ k: e.dataset.kind, art: !!e.querySelector('.art svg rect') })));
-  check(cards.map(c => c.k).join() === 'trip,meetup,event' && cards.every(c => c.art), '새 모임: 템플릿 카드 셋(여행 · 간단 모임 · 행사), 카드마다 그림', cards);
+  const cards = await U.$$eval('.ov.open .tpl', els => els.map(e => ({ k: e.dataset.kind, art: (e.querySelector('.art svg use') || { getAttribute: () => '' }).getAttribute('href') })));
+  check(cards.map(c => c.k).join() === 'trip,meetup,event' && cards.map(c => c.art).join() === '#i-plane,#i-users,#i-gift', '새 모임: 템플릿 카드 셋(여행 · 간단 모임 · 행사), 카드마다 그 종류의 그림(선 아이콘)', cards);
   await noSideScroll(U, '템플릿 고르기(카드 셋)');
   await shots(U, 'picker3');
   await shotsAt(U, 'picker3', 360, 640);
@@ -92,7 +92,7 @@ export async function groupModules(h) {
   await V.waitForSelector(`#view [data-key="hn-${noteId}"].new`);
   check((await text(V, '#view [data-key="h-notice"]')).includes('읽음 1/2'), '빅의 홈: 고정 공지가 맨 위에 · 안 읽음 표시 · 읽음 1/2 (쓴 사람은 읽은 것으로)');
   await goTab(V, 'notice');
-  check(await V.evaluate(() => document.querySelector('#fab').hidden && document.querySelector('#view').textContent.includes('공지는 주인·관리자만')), '멤버: 공지 쓰기 버튼 없음 · ‘주인·관리자만’ 안내');
+  check(await V.evaluate(() => document.querySelector('#fab').hidden && document.querySelector('#view').textContent.includes('공지는 주인과 관리자만')), '멤버: 공지 쓰기 버튼 없음 · ‘주인·관리자만’ 안내');
   // 공지 탭을 보면 읽음 → 우마 화면에 2/2, Firestore 의 읽음 맵에 빅의 키(서버 시각)
   await U.waitForFunction(id => { const n = S.data.공지.find(x => x.id === id); return n && Object.keys(n.읽음 || {}).length === 1; }, { timeout: 15000 }, noteId);
   const readDoc = fields((await restGet(`groups/${gM}/rows/${noteId}`)).doc);
@@ -192,7 +192,7 @@ export async function groupModules(h) {
   await tap(V, '.ov.open [data-opt-add]');
   await V.evaluate(() => { const os = document.querySelectorAll('.ov.open input[name="oc"]'); os[2].value = '파스타'; });
   await V.$eval('.ov.open [data-choice="익명"] [data-v="예"]', b => b.click());
-  check((await text(V, '.ov.open .choice-only')).includes('기술적으로는 확인할 수 있어요'), '익명 투표 안내: 화면에선 숨기지만 기록에는 남는다고 솔직하게');
+  check((await text(V, '.ov.open .choice-only')).includes('기록에는 계정이 남아요'), '익명 투표 안내: 화면에선 숨기지만 기록에는 남는다고 솔직하게');
   await tap(V, '.ov.open [data-ok]');
   await V.waitForFunction(() => S.data.투표.some(p => p.질문 === '뭐 먹을까요?'));
   await settled(V);
@@ -271,15 +271,15 @@ export async function groupModules(h) {
   await sleep(500);
   const rs = (await restList(`groups/${gM}/rows`)).map(d => ({ id: d.name.split('/').pop(), ...fields(d) })).filter(r => r.tab === '참석');
   check(rs.length === 2 && rs.some(r => r.id === `rsvp-${evId}-${uUid}` && r.답 === '참석' && r.uid === uUid) && rs.some(r => r.id === `rsvp-${evId}-${vUid}` && r.답 === '참석'), '두 사람이 동시에 참석 → 사람마다 행 하나(rsvp-<일정>-<uid>)로 둘 다 남음', rs);
-  await U.waitForFunction(ev => document.querySelector(`#view [data-key="rs-${ev}"]`).textContent.includes('참석 2'), {}, evId);
-  ok('홈의 참석: 참석 2 · 얼굴');
+  await U.waitForFunction(ev => { const r = document.querySelector(`#view [data-key="rs-${ev}"]`); return r && r.querySelector('[data-a="참석"] small').textContent === '2' && r.querySelectorAll('.rs-who .pav').length === 2; }, {}, evId);
+  ok('홈의 참석: 참석 버튼에 2 · 얼굴 둘');
   await goTab(V, 'rsvp');
   await V.waitForSelector(`#view form[data-form="rsvp-memo"][data-ev="${evId}"]`);
   await tap(V, `#view [data-action="rsvp"][data-ev="${evId}"][data-a="미정"]`);
   await V.type(`#view form[data-form="rsvp-memo"][data-ev="${evId}"] input`, '조금 늦어요');
   await V.keyboard.press('Enter');
   await hasToast(V, '한마디를 남겼어요');
-  await U.waitForFunction(ev => { const t = document.querySelector(`#view [data-key="rs-${ev}"]`).textContent; return t.includes('참석 1') && t.includes('미정 1'); }, {}, evId);
+  await U.waitForFunction(ev => { const r = document.querySelector(`#view [data-key="rs-${ev}"]`); const n = a => r && r.querySelector(`[data-a="${a}"] small`).textContent; return n('참석') === '1' && n('미정') === '1'; }, {}, evId);
   await goTab(U, 'rsvp');
   await U.waitForFunction(() => document.querySelector('#view').textContent.includes('조금 늦어요'));
   ok('빅이 미정 + 한마디(조금 늦어요) → 우마 화면에 바로');
@@ -296,11 +296,11 @@ export async function groupModules(h) {
   await settled(U);
   await goTab(U, 'money');
   await U.waitForFunction(() => document.querySelector('#view .settle .big') && document.querySelector('#view .settle').textContent.includes('15,000'));
-  check((await text(U, '#view .settle')).includes('Vic') && (await text(U, '#view')).includes('참석 2명이 나눔'), '그날 일정의 참석자 2명이 나눔 → 빅 → 우마 15,000원');
+  check((await text(U, '#view .settle')).includes('Vic') && (await text(U, '#view')).includes('참석 2명:'), '그날 일정의 참석자 2명이 나눔 → 빅 → 우마 15,000원');
   await tap(V, `#view [data-action="rsvp"][data-ev="${evId}"][data-a="불참"]`).catch(async () => { await goTab(V, 'rsvp'); await tap(V, `#view [data-action="rsvp"][data-ev="${evId}"][data-a="불참"]`); });
   await settled(V);
   await U.waitForFunction(() => document.querySelector('#view .settle').textContent.includes('정산 끝'));
-  check((await text(U, '#view')).includes('참석 1명이 나눔 · Uma'), '빅이 불참으로 바꾸면 그 비용은 참석한 우마 혼자 → 주고받을 돈 없음');
+  check((await text(U, '#view')).includes('참석 1명: Uma'), '빅이 불참으로 바꾸면 그 비용은 참석한 우마 혼자 → 주고받을 돈 없음');
   await U.evaluate(() => createRow('비용', { 항목: '단체 선물', 금액: 10000, 결제자: getMe(), 지불: '완료', 분류: '선물', 날짜: '', 메모: '', 일정id: '' }));
   await settled(U);
   await U.waitForFunction(() => document.querySelector('#view .settle .big') && document.querySelector('#view .settle').textContent.includes('5,000'));
@@ -323,7 +323,7 @@ export async function groupModules(h) {
   await V.waitForSelector('.ov.open .field.invalid input[name="링크"]');
   check((await text(V, '.ov.open .f-err')).includes('https://'), '공유함 링크: http(s) 가 아닌 주소는 저장 전에 막음');
   await V.$eval('.ov.open input[name="링크"]', el => { el.value = 'https://example.com/booking'; });
-  check((await text(V, '.ov.open form')).includes('제목을 가져오지는 않아요'), '링크: 제목은 직접 적는다고 살짝 안내');
+  check((await text(V, '.ov.open form')).includes('알아보기 쉬운 제목을 위에 적어 주세요'), '링크: 제목은 직접 적는다고 살짝 안내');
   await tap(V, '.ov.open [data-save]');
   await V.waitForFunction(() => S.data.공유.some(r => r.제목 === '예약 페이지'));
   await addShare('장소', { 제목: '모임 장소', 주소: '역 앞 1번 출구' });
@@ -402,7 +402,7 @@ export async function groupModules(h) {
   check(['회비 잔액', '25,000', '입금 40,000원', '지출 15,000원', 'Uma', 'Vic', '케이크', '영수증은 단톡방', '잔액 25,000원', '더치페이와 따로'].every(s => dues.includes(s)), '회비 장부: 잔액 · 입금/지출 합계 · 사람별 입금 · 장부(누적 잔액 · 영수증 메모) · 더치페이와 따로', dues.slice(0, 300));
   await goTab(V, 'dues');
   await V.waitForFunction(() => document.querySelector('#view .settle.dues') && document.querySelector('#view .settle.dues').textContent.includes('25,000'));
-  check(await V.evaluate(() => document.querySelector('#fab').hidden && !document.querySelector('#view [data-sheet="회비"]') && document.querySelector('#view').textContent.includes('주인·관리자만')), '멤버: 회비는 읽기만 (기록 버튼 없음 · 줄을 눌러 고칠 수 없음)');
+  check(await V.evaluate(() => document.querySelector('#fab').hidden && !document.querySelector('#view [data-sheet="회비"]') && document.querySelector('#view').textContent.includes('주인과 관리자만')), '멤버: 회비는 읽기만 (기록 버튼 없음 · 줄을 눌러 고칠 수 없음)');
   const duDenied = await denied(V, async () => { try { await FB.F.setDoc(rowRef(S.trip, 'dues-hack'), { tab: '회비', 구분: '입금', 이름: 'Vic', 금액: 999999, 수정자: myUid(), 수정시각: FB.F.serverTimestamp() }); return 'ok'; } catch (e) { return e.code; } });
   check(duDenied === 'permission-denied', '멤버가 회비를 직접 쓰면 permission-denied');
   await noSideScroll(U, '회비 장부', false);
@@ -413,8 +413,8 @@ export async function groupModules(h) {
   await U.evaluate(() => createRow('피드', { 작성자: getMe(), 본문: '다들 이번 달에 봐요!', 좋아요: '', 작성시각: isoLocal(), 수정시각: '', 토픽: '', 사진정보: '', uid: myUid(), 좋아요uids: [] }));
   await settled(U);
   const order = await U.$$eval('#view > .view > *', els => els.map(e => e.getAttribute('data-key') || e.className));
-  check(['hero', 'h-notice', 'h-next', 'h-polls', 'h-post', 'h-dutch'].every((k, i, a) => i === 0 || order.findIndex(x => String(x).includes(a[i - 1])) < order.findIndex(x => String(x).includes(k))),
-    '간단 모임 홈 순서: 고정 공지 → 다음 일정 + 내 참석 → 진행 중인 투표 → 최근 글 → 더치페이', order);
+  check(['hero', 'h-next', 'h-notice', 'h-polls', 'h-post', 'h-dutch'].every((k, i, a) => i === 0 || order.findIndex(x => String(x).includes(a[i - 1])) < order.findIndex(x => String(x).includes(k))),
+    '간단 모임 홈 순서: 맨 위 티켓 바로 아래 다음 일정 + 내 참석 → 고정 공지 → 진행 중인 투표 → 최근 글 → 더치페이', order);
   await noSideScroll(U, '간단 모임 홈(모든 칸)', false);
   await fullShots(U, 'meetup-home-full');
   await shotsAt(U, 'meetup-home', 360, 640);

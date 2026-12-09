@@ -269,7 +269,7 @@ try {
   await sleep(600);
   allowDenied = false;
   const bobCard = await bob.evaluate(() => [...document.querySelectorAll('.ov.ai-chat .ai-prop')].pop().innerText);
-  check(bobCard.includes('공지는 주인·관리자만 올릴 수 있어서 서버가 거절했어요') && !(await restDocs(`groups/${meetId}/rows`)).some(d => d.제목 === 'BOBNOTE 멤버 공지') && await bob.evaluate(() => !S.data.공지.some(n => n.제목 === 'BOBNOTE 멤버 공지')),
+  check(bobCard.includes('공지는 주인이나 관리자만 올릴 수 있어서 서버가 거절했어요') && !(await restDocs(`groups/${meetId}/rows`)).some(d => d.제목 === 'BOBNOTE 멤버 공지') && await bob.evaluate(() => !S.data.공지.some(n => n.제목 === 'BOBNOTE 멤버 공지')),
     '멤버가 적용한 공지 제안은 규칙이 거절 → 카드에 ‘공지는 주인·관리자만’ 오류 · 화면과 Firestore 에 남지 않음', bobCard.slice(0, 300));
   await bob.screenshot({ path: join(SHOTS, 'ai-live-16c-notice-denied.png') });
   await bob.close(); await ctxB.close();

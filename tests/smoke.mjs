@@ -341,15 +341,15 @@ try {
     arts: [...document.querySelectorAll('#gate .pv-art')].map(a => a.textContent.replace(/\s+/g, ' ')),
     brand: document.querySelector('#gate .gate-brand h1').textContent, logo: document.querySelectorAll('#gate .gate-brand svg circle').length, tag: document.querySelector('#gate .gate-top p').textContent,
   }));
-  check(pv.caps.join('|') === '여행도, 정기 모임도 한곳에|공지와 참석을 한눈에|날짜는 투표로 정해요|정산·더치페이는 자동으로|AI 도우미가 정리를 도와요' && pv.art && pv.noTab && pv.dots.length === 5 && pv.dots[3].includes('정산·더치페이는 자동으로'),
+  check(pv.caps.join('|') === '여행 일정과 예약을 같이 봐요|공지와 참석을 홈에서 봐요|날짜는 투표로 정해요|송금할 금액을 계산해요|AI 도우미가 정리를 도와요' && pv.art && pv.noTab && pv.dots.length === 5 && pv.dots[3].includes('송금할 금액을 계산해요'),
     '미리보기 5장(여행 2 · 간단 모임 2 · AI 1): 그림은 읽기 전용(aria-hidden · inert · 누를 것 없음), 장마다 글자 캡션, 점 버튼에 이름');
-  check(pv.brand === '우리 모임' && pv.logo === 3 && pv.tag === '여행도, 정기 모임도 한곳에서 함께 정리해요', '로그인 화면: 앱 이름 ‘우리 모임’ · 새 로고(세 사람) · 한 줄 소개', { brand: pv.brand, logo: pv.logo, tag: pv.tag });
+  check(pv.brand === '우리 모임' && pv.logo === 3 && pv.tag === '여행도, 정기 모임도 일행과 같이 정리해요', '로그인 화면: 앱 이름 ‘우리 모임’ · 새 로고(세 사람) · 한 줄 소개', { brand: pv.brand, logo: pv.logo, tag: pv.tag });
   check(pv.arts[0].includes('D-') && pv.arts[0].includes('세부'), '미리보기 1장 = 세부 여행 D-day 와 일정');
-  check(pv.arts[1].includes('3월 모임 안내') && pv.arts[1].includes('읽음 2/3') && pv.arts[1].includes('저녁 모임') && pv.arts[1].includes('참석 2') && pv.arts[1].includes('미정 1'), '미리보기 2장 = 간단 모임 예시의 고정 공지 + 다음 일정 참석', pv.arts[1]);
+  check(pv.arts[1].includes('3월 모임 안내') && pv.arts[1].includes('읽음 2/3') && pv.arts[1].includes('저녁 모임') && pv.arts[1].includes('참석2') && pv.arts[1].includes('미정1'), '미리보기 2장 = 간단 모임 예시의 고정 공지 + 다음 일정 참석', pv.arts[1]);
   check(pv.arts[2].includes('4월 모임 언제 할까요?') && pv.arts[2].includes('가장 많이 되는 날') && pv.arts[2].includes('4/17'), '미리보기 3장 = 간단 모임 예시의 날짜 투표 (가장 많이 되는 날 4/17)', pv.arts[2]);
   check(pv.arts[3].includes('세윤 측') && pv.arts[3].includes('민아 측') && pv.arts[3].includes('700,517'), '미리보기의 정산 장 = 세부 예시 그대로 세윤 측 → 민아 측 700,517원');
   const lt = await text(L, '#gate .gate-panel');
-  check(lt.includes('처음이면 자동으로 가입돼요 · 비밀번호는 필요 없어요') && lt.includes('Google 계정의 이름·이메일·프로필 사진만 받아요') && lt.includes('로그인 없이 둘러보기'),
+  check(lt.includes('처음이면 자동으로 가입돼요. 비밀번호는 필요 없어요.') && lt.includes('Google 계정의 이름, 이메일, 프로필 사진만 받아요') && lt.includes('로그인 없이 둘러보기'),
     '로그인 화면: 가입 안내 · 받는 정보 안내 · 로그인 없이 둘러보기');
   await noSideScroll(L, '로그인 화면');
   await fits(L, '로그인 화면');
@@ -377,7 +377,7 @@ try {
   await tap(L, '#gate [data-action="privacy"]');
   await sheetReady(L, '.ov.open .doc');
   const pv1 = await text(L, '.ov.open .sheet');
-  check(['무엇을 어디에 저장하나요', 'Google Cloud Firestore(서울 리전)', '누가 볼 수 있나요', '그 모임의 멤버만', 'AI 키는 기본으로 이 기기에만', '내가 고른 AI 회사', '내 데이터 내보내기', '회원 탈퇴', '방문 분석·광고·추적 도구를 쓰지 않아요'].every(s => pv1.includes(s)),
+  check(['무엇을 어디에 저장하나요', 'Google Cloud Firestore(서울 리전)', '누가 볼 수 있나요', '그 모임의 멤버만', 'AI 키는 기본으로 이 기기에만', '내가 고른 AI 회사', '내 데이터 내보내기', '회원 탈퇴', '방문 분석, 광고, 추적 도구를 쓰지 않아요'].every(s => pv1.includes(s)),
     '개인정보·데이터 안내: 저장 위치(서울) · 누가 보는지 · AI 키와 전송 내용 · 내보내기·탈퇴 방법 · 분석·광고 없음');
   await noSideScroll(L, '개인정보 안내');
   await shots(L, 'privacy');
@@ -431,8 +431,8 @@ try {
   await L.waitForSelector('#view .stat.lagoon');
   check(await L.evaluate(() => !document.querySelector('#back').hidden && document.querySelector('#brand-t').textContent === '세부'), '모임 안: 맨 위에 ‘내 모임’ 버튼과 모임 이름');
   check(await L.evaluate(() => MODE === 'demo' && EXPLORE && !location.search.includes('demo') && document.querySelector('#gate').hidden
-    && document.querySelector('#xbar').textContent.includes('둘러보기 중 · 저장은 이 기기에만 돼요') && document.querySelector('#sync-text').textContent === '둘러보기'),
-    '둘러보기: 로그인 없이 예시 데이터로 열리고, 맨 위에 ‘둘러보기 중 · 저장은 이 기기에만 돼요’ 띠');
+    && document.querySelector('#xbar').textContent.includes('둘러보는 중이에요. 저장은 이 기기에만 돼요') && document.querySelector('#sync-text').textContent === '둘러보기'),
+    '둘러보기: 로그인 없이 예시 데이터로 열리고, 맨 위에 ‘둘러보는 중이에요. 저장은 이 기기에만 돼요’ 띠');
   await checkSettlement(L, '둘러보기');
   await goTab(L, 'prep');
   await L.waitForSelector('#quick-input');
@@ -546,8 +546,8 @@ try {
   await L.waitForSelector('#gate:not([hidden]) [data-action="login"]');
   check(await L.evaluate(() => MODE === 'live' && !EXPLORE && !sessionStorage.getItem('uritrip:v1:explore') && document.querySelector('#xbar').hidden && !FB.user) && await onEmulator(L),
     '둘러보던 탭에서 초대 링크(?join=)를 열면 둘러보기를 끝내고 로그인 화면으로 (데모로 열리지 않음)');
-  check((await text(L, '#gate .inv-t')) === 'Alice님이 ‘세부’ 여행에 초대했어요' && (await L.$eval('#gate .inv-t b', el => el.textContent)) === '‘세부’'
-    && !(await L.evaluate(() => /join=|[?&]t=|by=/.test(location.search))), '초대 링크로 열면 ‘Alice님이 ‘세부’ 여행에 초대했어요’(여행 이름 강조), 주소에서 초대 정보는 지워짐');
+  check((await text(L, '#gate .inv-t')) === 'Alice님이 세부 여행에 초대했어요' && (await L.$eval('#gate .inv-t b', el => el.textContent)) === '세부'
+    && !(await L.evaluate(() => /join=|[?&]t=|by=/.test(location.search))), '초대 링크로 열면 ‘Alice님이 세부 여행에 초대했어요’(여행 이름은 굵게, 따옴표 없이), 주소에서 초대 정보는 지워짐');
   await noSideScroll(L, '로그인 화면(초대)');
   await fits(L, '로그인 화면(초대)');
   await shots3(L, 'gate-invite', 2);
@@ -557,7 +557,7 @@ try {
   await L.waitForSelector('#gate .inv-t');
   await sleep(400);
   const probe = await L.evaluate(() => ({ hacked: window.hacked, tags: document.querySelectorAll('#gate .gate-inv img, #gate .gate-inv b b, #gate img[src="x"]').length, t: document.querySelector('#gate .inv-t').textContent, name: document.querySelector('#gate .inv-t b').textContent }));
-  check(!probe.hacked && !probe.tags && probe.t.startsWith('<b>말로리</b>님이 ‘<img src=x onerror=') && !probe.t.includes(rlo) && [...probe.name].length === 42,
+  check(!probe.hacked && !probe.tags && probe.t.startsWith('<b>말로리</b>님이 <img src=x onerror=') && !probe.t.includes(rlo) && [...probe.name].length === 40,
     '초대 링크의 t · by 는 글자로만 보이고(태그 · 스크립트 안 됨, 보이지 않는 방향 글자 제거) 여행 이름은 40자에서 잘림');
   await L.goto(`${BASE}?emu&join=${seedId}.${'y'.repeat(22)}`, { waitUntil: 'domcontentloaded' });
   await L.waitForSelector('#gate .inv-t');
@@ -608,9 +608,9 @@ try {
   await A.keyboard.type('A가 오프라인에서 추가');
   await A.keyboard.press('Enter');
   await viewHas(A, 'A가 오프라인에서 추가');
-  await A.waitForFunction(() => document.querySelector('#sync-text').textContent === '오프라인 · 저장 대기');
+  await A.waitForFunction(() => document.querySelector('#sync-text').textContent === '오프라인, 저장 대기');
   await sleep(1200);
-  check(await B.evaluate(() => !S.data.준비.some(r => r.할일 === 'A가 오프라인에서 추가')), 'A: 오프라인에서 추가한 할 일이 화면에 바로 보이고 ‘오프라인 · 저장 대기’로 표시됨 (B에는 아직 없음)');
+  check(await B.evaluate(() => !S.data.준비.some(r => r.할일 === 'A가 오프라인에서 추가')), 'A: 오프라인에서 추가한 할 일이 화면에 바로 보이고 ‘오프라인, 저장 대기’로 표시됨 (B에는 아직 없음)');
   await A.setOfflineMode(false);
   await B.waitForFunction(() => S.data.준비.some(r => r.할일 === 'A가 오프라인에서 추가'), { timeout: 60000 });
   await A.waitForFunction(() => document.querySelector('#sync').dataset.state === 'ok', { timeout: 60000 });
@@ -793,7 +793,7 @@ try {
   await tap(C, '#gate [data-action="login"]');
   await C.waitForSelector('#gate form[data-welcome] input[name="nick"]');
   const hello = await C.evaluate(() => ({ v: document.querySelector('#gate input[name="nick"]').value, t: document.querySelector('#gate').textContent.replace(/\s+/g, ' '), app: document.querySelector('#app').hidden }));
-  check(hello.v === 'Carol' && hello.app && hello.t.includes('일행에게 보일 이름') && hello.t.includes('‘세부’ 여행에 함께하게 돼요') && hello.t.includes('carol@example.com'),
+  check(hello.v === 'Carol' && hello.app && hello.t.includes('일행에게 보일 이름') && hello.t.includes('세부 여행에 함께하게 돼요') && hello.t.includes('carol@example.com'),
     'C(새 계정 · 초대 링크): 로그인하면 ‘일행에게 보일 이름’ 단계 — Google 이름이 채워져 있고 들어갈 여행 이름이 보임');
   await C.waitForFunction(id => S.data.여행.some(t => t.id === id), {}, seedId);
   check(await C.evaluate(() => !!FB.welcome && !document.querySelector('#toasts').textContent.includes('참여했어요')), 'C: 이름을 정하는 동안 초대받은 여행 참여는 뒤에서 끝남');
@@ -977,7 +977,7 @@ try {
   const mTabs = await O.$$eval('#tabbar .tab', els => els.map(e => e.textContent.trim()));
   await O.waitForFunction(() => members(curTrip()).includes('Olive'));
   const mHome = await text(O, '#view');
-  check(mTabs.join('|') === '홈|일정|투표|피드|더치페이|더보기' && ['날짜를 정해 주세요', 'D-?', '다음 일정', '다가오는 일정이 없어요', '진행 중인 투표가 없어요', '최근 글', '아직 글이 없어요', '더치페이', '아직 낸 돈이 없어요'].every(s => mHome.includes(s)) && !mHome.includes('현장 지불') && !mHome.includes('숙소') && !mHome.includes('환율') && !mHome.includes('할 일'),
+  check(mTabs.join('|') === '홈|일정|투표|피드|더치페이|더보기' && ['날짜를 정해 주세요', '미정', '다음 일정', '다가오는 일정이 없어요', '진행 중인 투표가 없어요', '최근 글', '아직 글이 없어요', '더치페이', '아직 낸 돈이 없어요'].every(s => mHome.includes(s)) && !mHome.includes('D-?') && !mHome.includes('현장 지불') && !mHome.includes('숙소') && !mHome.includes('환율') && !mHome.includes('할 일'),
     '간단 모임: 탭은 홈·일정·투표·피드·더치페이·더보기(공지·참석·공유함), 홈은 다음 일정·투표·최근 글·더치페이 (비어 있으면 추가 안내)', { mTabs });
   // 홈의 ‘일정 추가’ → 분류 칸 없는 일정 폼
   await tap(O, '#view [data-action="add"][data-sheet="일정"]');
@@ -988,9 +988,10 @@ try {
   await O.type('.ov.open input[name="장소"]', '모임 장소');
   await tap(O, '.ov.open [data-save]');
   await O.waitForFunction(() => document.querySelector('#view .next') && document.querySelector('#view .next').textContent.includes('첫 저녁'));
-  const nx = await text(O, '#view .next');
-  check(nx.includes('첫 저녁') && nx.includes('19:00') && nx.includes('모임 장소') && nx.includes('D-10'), '홈의 다음 일정: 날짜·D-day·시간·장소', nx);
+  const nx = await O.waitForFunction(() => { const e = document.querySelector('#view .next'); return e && e.textContent.includes('첫 저녁') ? e.textContent : ''; }).then(h => h.jsonValue());
   const heroFix = await text(O, '#view .hero');
+  // 맨 위 티켓과 같은 일정이면 날짜·D-day·시간·장소는 티켓에만 (아래 ‘다음 일정’은 제목 + 참석, 같은 말을 두 번 쓰지 않음)
+  check(nx.includes('첫 저녁') && !nx.includes('D-10') && heroFix.includes('D-10') && heroFix.includes('19:00') && heroFix.includes('모임 장소'), '홈의 다음 일정: 일정 제목, 날짜·D-day·시간·장소는 맨 위 티켓에 한 번', { nx, heroFix });
   check(heroFix.includes('다음 일정까지') && heroFix.includes('D-10') && heroFix.includes('19:00') && heroFix.includes('모임 장소') && !heroFix.includes('날짜를 정해 주세요') && !heroFix.includes('D-?'),
     '(1단계 리뷰 수정) 날짜를 안 정한 간단 모임의 맨 위: 다음 일정의 날짜·시간·장소로 D-10 (‘날짜를 정해 주세요 D-?’가 아님)', heroFix);
   // 더치페이: 원만, 통화·환율 칸 없음
@@ -1037,7 +1038,7 @@ try {
   check(/&k=m$/.test(inviteO) && new URL(inviteO).searchParams.get('t') === '스모크 모임', '간단 모임의 초대 링크에는 종류(k=m)가 붙음', inviteO);
   await L.goto(`${inviteO}&emu`, { waitUntil: 'domcontentloaded' });
   await L.waitForSelector('#gate .inv-t');
-  check((await text(L, '#gate .inv-t')) === 'Olive님이 ‘스모크 모임’ 모임에 초대했어요', '간단 모임 초대 링크로 연 로그인 화면: ‘…모임에 초대했어요’');
+  check((await text(L, '#gate .inv-t')) === 'Olive님이 스모크 모임 모임에 초대했어요', '간단 모임 초대 링크로 연 로그인 화면: ‘…모임에 초대했어요’');
   const ctxP = await browser.createBrowserContext(), ctxQ = await browser.createBrowserContext();
   const P = await open(ctxP, `${inviteO}&emu&as=pete`, 'P');
   await signedIn(P);
@@ -1213,7 +1214,7 @@ try {
   await tap(R, '.ov.open [data-act="delete-account"]');
   await sheetReady(R, '.ov.open input[name="mine"]');
   const st1 = await text(R, '.ov.open .sheet-b');
-  check(st1.includes('리타 혼자') && st1.includes('내용·사진까지 모두 지워요') && st1.includes('스모크 모임') && st1.includes('이 모임에서 나가요') && st1.includes('내 계정 문서') && st1.includes('로그인 계정') && st1.includes('내가 쓴 글·댓글·사진도 지우기') && await R.$eval('.ov.open input[name="mine"]', el => !el.checked),
+  check(st1.includes('리타 혼자') && st1.includes('내용과 사진까지 지워요') && st1.includes('스모크 모임') && st1.includes('이 모임에서 나가요') && st1.includes('내 계정 문서') && st1.includes('로그인 계정') && st1.includes('내가 쓴 글과 댓글, 사진도 지우기') && await R.$eval('.ov.open input[name="mine"]', el => !el.checked),
     '탈퇴 1단계: 지울 모임(혼자)·나갈 모임·계정·이 기기 정리를 보여 주고, ‘내가 쓴 글도 지우기’는 기본으로 꺼짐');
   await noSideScroll(R, '탈퇴 1단계');
   await shots(R, 'delete-step1');

@@ -5,9 +5,11 @@
 !/sw.js
 !/manifest.webmanifest
 !/icons/
+!/fonts/
 !/CLAUDE.md
 !/배포가이드.md
 !/로드맵.md
+!/디자인.md
 !/firebase.json
 !/.firebaserc
 !/firestore.rules
