@@ -11,6 +11,7 @@
  *   (모임) fieldsFor · kindOf · gWord · modulesOf · tabOn · modLabel · MODULES · KINDS — 없으면 예전처럼 ‘여행’ 하나로 동작
  *   (4b) decodeImage(사진 풀기 · HEIC 안내) · xferState(송금 완료 표시) · pollOpenNow · canManage
  *   (정산 팀) teamUnits · splitModel · unitLabel · splitSummary — 팀 구성은 읽기만(제안 못 함), 비용의 나누기 · 대상은 제안 가능
+ *   (예약 가격) bkCostOps · costBooking — 예약 제안을 적용할 때 연결 비용도 같은 묶음, 연결 비용의 잠긴 칸은 예약 쪽 제안으로만
  *  모임 = 여행 표(S.data.여행)의 한 행. 종류(kind: trip|meetup)에 따라 말투·칸이 다르고, 꺼진 기능(modules)의 표는 보내지도 제안받지도 않는다.
  *
  * 지키는 것
@@ -409,7 +410,12 @@ const WRITE_TABS = ['일정', '숙소', '항공', '투어', '비용', '준비', 
 const ALL_TABS = WRITE_TABS.concat('여행');
 // AI가 바꾸지 않는 칸: 멤버(이름 목록) · 계좌(지어낸 계좌번호를 막으려고) · 비용을 나눌 일정(자동으로 날짜를 따름)
 // 일정의 지도 위치(좌표)는 사람이 지도에서 직접 고른 것만 — 모델이 좌표를 지어내지 않게 (이름으로도 막음 GEO_KEYS)
-const AI_BLOCKED = { 여행: ['멤버'], 공유: ['은행', '계좌번호', '예금주'], 비용: ['일정id'], 일정: ['위치'], 숙소: ['위치'] };
+// 투어의 예전 칸(인당 선결제 · 인당 현장)은 정산에 안 들어가는 읽기용이라 제안하지 않음(가격은 금액 칸으로)
+const AI_BLOCKED = { 여행: ['멤버'], 공유: ['은행', '계좌번호', '예금주'], 비용: ['일정id'], 일정: ['위치'], 숙소: ['위치'], 투어: ['위치', '인당 선결제(원)', '인당 현장(페소)'] };
+// 예약(숙소 · 항공 · 투어)의 가격에서 나온 비용: 이 칸들은 예약을 따라가서 비용으로는 못 바꿈(예약의 금액 · 통화 · 결제자 · 지불 · 이름 · 날짜를 고치는 제안으로). 나누기 · 대상 · 분류 · 메모는 됨
+const BK_LOCK_AI = ['항목', '금액', '통화', '결제자', '지불', '날짜'];
+const BK_TABS_AI = ['숙소', '항공', '투어'];
+const linkedBooking = c => (c && c.예약id ? safe(() => costBooking(c), null) : null);
 const GEO_KEYS = ['위치', '위도', '경도', '좌표', '지도', '지도위치', '지도 위치', 'lat', 'lng', 'lon', 'latitude', 'longitude', 'location', 'coordinates', 'coords', 'geo', 'position'];
 // 정산 팀(팀 구성 · 나누는 기준)은 사람이 앱의 ‘정산 팀’ 창에서만 — 모임 정보 고치기(여행 update)로도 못 바꿈 (이름으로 막음)
 const TEAM_KEYS = ['teams', 'team', '팀', '정산팀', '정산 팀', '정산방식', 'teamsBy', 'teamsAt'];
@@ -466,7 +472,10 @@ const SPEC_NOTE = {
   공지: '주인·관리자만 올리고 고치고 지울 수 있어요(아니면 적용할 때 서버가 거절해요). 고정은 "예" 또는 빈 글자',
   투표: 'create 또는 close(마감, ref 만)만. 종류가 날짜면 선택지는 후보 날짜(1~20개), 선택이면 글자 2~20개. 복수·익명은 선택 투표에서만',
   공유: '링크면 링크(https 주소)가 꼭 필요, 장소면 주소는 선택(모르면 비움). 고칠 때 종류는 그대로. 쓴 사람·주인·관리자만 고치고 지울 수 있어요. 계좌는 사람이 직접 적어요',
-  비용: '나누기는 보통 비워 둠(모임 기본). 사용자가 “셋이서만”처럼 말했을 때만 직접 + 대상(이름 배열). 정산 팀 구성·나누는 기준은 바꿀 수 없어요(앱의 정산 팀에서 사람이)',
+  비용: '나누기는 보통 비워 둠(모임 기본). 사용자가 “셋이서만”처럼 말했을 때만 직접 + 대상(이름 배열). 정산 팀 구성·나누는 기준은 바꿀 수 없어요(앱의 정산 팀에서 사람이). 예약에서 나온 비용(“예약에서 나옴” 표시)의 항목·금액·통화·결제자·지불·날짜는 그 예약을 고치는 제안으로, 지우려면 예약의 금액을 비우는 제안으로',
+  숙소: '금액(가격)은 선택. 넣으면 정산에 비용 1건이 저절로 생기고 예약을 고치면 따라 바뀌어요. 같은 비용을 따로 만들지 않아요. 결제자는 정산의 낸 사람 이름',
+  항공: '금액(가격)은 선택. 넣으면 정산에 비용 1건이 저절로 생겨요. 같은 비용을 따로 만들지 않아요',
+  투어: '금액(가격)은 선택. 넣으면 정산에 비용 1건이 저절로 생겨요. 같은 비용을 따로 만들지 않아요. 시간은 시작 시각',
 };
 // 도구 정의는 모임의 종류·켜진 기능이 같으면 그대로 (한 질문 동안은 모임이 바뀌지 않음)
 let TOOLS = null, TOOLS_SIG = '';
@@ -756,28 +765,30 @@ function buildDigest(chat) {
     const geoN = plans.filter(r => safe(() => !!geoOf(r), false)).length; // 지도 위치는 수만 (좌표는 보내지 않음)
     if (held.length) plan.push(`보류 ${held.length}건 (날짜 없이 담아 둔 것, 날마다의 일정 · 다음 일정에서 빠짐): ${held.map(r => `${tag('일정', r)}${clip(r.제목, 60) || '(제목 없음)'}`).join(', ')}`);
     if (on('숙소') && rowsIn('숙소').some(r => isYMD(r.체크인) && isYMD(r.체크아웃))) plan.push('숙소는 일정 화면에도 체크인 · 숙소 · 체크아웃 줄로 저절로 보임 (아래 숙소 표에서 나온 것, 일정 행이 아님)');
+    if ((on('항공') && rowsIn('항공').some(r => isYMD(r.날짜))) || (on('투어') && rowsIn('투어').some(r => isYMD(r.날짜)))) plan.push('항공 · 투어도 일정 화면의 그 날짜(출발 시각 · 시작 시간 자리)에 줄로 저절로 보임 (아래 항공 · 투어 표에서 나온 것, 일정 행이 아님)');
     add(`일정 (${plans.length}건${geoN ? `, 지도 위치를 고른 일정 ${geoN}건` : ''})`, plan);
   }
 
-  // 예약: 숙소 · 항공 · 투어 (예약 기능이 켜진 여행만)
+  // 예약: 숙소 · 항공 · 투어 (예약 기능이 켜진 여행만). 가격(금액)이 있으면 정산의 비용 1건과 이어져 있음
+  const price = r => (toNum(r.금액) > 0 ? `가격 ${n0(r.금액)}${r.통화 === '페소' ? '페소' : '원'}${str(r.결제자) ? ` (결제자 ${clip(r.결제자, 30)})` : ''}${r.지불 === '예정' ? ' 낼 예정' : ''}` : '');
   if (on('숙소')) {
     const stay = rowsIn('숙소');
-    add(`숙소 (${stay.length}건)`, stay.map(r => `- ${tag('숙소', r)}${joinDot([clip(r.숙소명, 100) || '(이름 없음)', str(r.유형), (str(r.체크인) || str(r.체크아웃)) && `체크인 ${dlabel(r.체크인) || '?'} ~ 체크아웃 ${dlabel(r.체크아웃) || '?'}`, kv('주소', r.주소), kv('예약 담당', r.예약담당), kv('상태', r.상태)])}${memo(r)}`));
+    add(`숙소 (${stay.length}건)`, stay.map(r => `- ${tag('숙소', r)}${joinDot([clip(r.숙소명, 100) || '(이름 없음)', str(r.유형), (str(r.체크인) || str(r.체크아웃)) && `체크인 ${dlabel(r.체크인) || '?'} ~ 체크아웃 ${dlabel(r.체크아웃) || '?'}`, kv('주소', r.주소), kv('예약 담당', r.예약담당), kv('상태', r.상태), price(r)])}${memo(r)}`));
   }
   if (on('항공')) {
     const air = rowsIn('항공');
-    add(`항공 (${air.length}건)`, air.map(r => `- ${tag('항공', r)}${joinDot([clip(r.구간, 60) || '(구간 없음)', dlabel(r.날짜), kv('편명', r.편명), `${clip(r.출발지, 40) || '?'} ${str(r.출발시각)} → ${clip(r.도착지, 40) || '?'} ${str(r.도착시각)}`.replace(/\s+/g, ' '), kv('예약 담당', r.예약담당), kv('상태', r.상태)])}${memo(r)}`));
+    add(`항공 (${air.length}건)`, air.map(r => `- ${tag('항공', r)}${joinDot([clip(r.구간, 60) || '(구간 없음)', dlabel(r.날짜), kv('편명', r.편명), `${clip(r.출발지, 40) || '?'} ${str(r.출발시각)} → ${clip(r.도착지, 40) || '?'} ${str(r.도착시각)}`.replace(/\s+/g, ' '), kv('예약 담당', r.예약담당), kv('상태', r.상태), price(r)])}${memo(r)}`));
   }
   if (on('투어')) {
     const tour = rowsIn('투어');
-    add(`투어 (${tour.length}건)`, tour.map(r => `- ${tag('투어', r)}${joinDot([clip(r.투어명, 100) || '(이름 없음)', dlabel(r.날짜), kv('업체', r.업체), str(r.인원) && `인원 ${n0(r.인원)}명`, str(r['인당 선결제(원)']) && `인당 선결제 ${n0(r['인당 선결제(원)'])}원`, str(r['인당 현장(페소)']) && `인당 현장 결제 ${n0(r['인당 현장(페소)'])}페소`, kv('예약 담당', r.예약담당), kv('상태', r.상태)])}${memo(r)}`));
+    add(`투어 (${tour.length}건)`, tour.map(r => `- ${tag('투어', r)}${joinDot([clip(r.투어명, 100) || '(이름 없음)', dlabel(r.날짜), kv('시작', r.시간), kv('업체', r.업체), str(r.인원) && `인원 ${n0(r.인원)}명`, str(r['인당 선결제(원)']) && `인당 선결제 ${n0(r['인당 선결제(원)'])}원`, str(r['인당 현장(페소)']) && `인당 현장 결제 ${n0(r['인당 현장(페소)'])}페소 (예전 칸, 정산에 안 들어감)`, kv('예약 담당', r.예약담당), kv('상태', r.상태), price(r)])}${memo(r)}`));
   }
 
   if (on('비용')) {
     // 비용 (간단 모임: 더치페이 내역, 원만)
     const cost = rowsIn('비용');
     const how = r => (!SPLIT_LABEL[r.나누기] || !r.나누기 ? '' : r.나누기 === '직접' ? `나누기 직접: ${refNames(r.대상).join(', ') || '고른 사람 없음'}` : `나누기 ${SPLIT_LABEL[r.나누기]}`);
-    add(`${meet ? '더치페이 내역' : '비용'} (${cost.length}건)`, cost.map(r => `- ${tag('비용', r)}${joinDot([`${clip(r.항목, 100) || '(항목 없음)'}${str(r.분류) ? ` [${clip(r.분류, 20)}]` : ''}`, `${n0(r.금액)}${r.통화 === '페소' ? '페소' : '원'}`, str(r.결제자) ? `결제자 ${clip(r.결제자, 30)}` : '결제자 미정', `지불 ${str(r.지불) || '미정'}`, isYMD(r.날짜) && dlabel(r.날짜), how(r)])}${memo(r)}`));
+    add(`${meet ? '더치페이 내역' : '비용'} (${cost.length}건)`, cost.map(r => `- ${tag('비용', r)}${joinDot([`${clip(r.항목, 100) || '(항목 없음)'}${str(r.분류) ? ` [${clip(r.분류, 20)}]` : ''}`, `${n0(r.금액)}${r.통화 === '페소' ? '페소' : '원'}`, str(r.결제자) ? `결제자 ${clip(r.결제자, 30)}` : '결제자 미정', `지불 ${str(r.지불) || '미정'}`, isYMD(r.날짜) && dlabel(r.날짜), how(r), linkedBooking(r) && (on(r.예약탭) ? `${r.예약탭} 예약에서 나옴 [${refOf(chat, r.예약탭, r.예약id)}]` : `${r.예약탭} 예약에서 나옴`)])}${memo(r)}`));
 
     // 정산 결과 — 앱의 계산(settlement)을 그대로 옮긴다. 여기서 다시 계산하지 않는다.
     const st = [];
@@ -1099,6 +1110,9 @@ function validateProposal(chat, args) {
       if (!row) { errors.push(`${at}: ref “${clip(ref, 20)}” 인 ${tab} 행을 찾지 못했어요. ${w} 데이터에 있는 이름표를 그대로 써 주세요.`); return; }
       if (op === 'close' && !safe(() => pollOpenNow(row), row.진행 !== '닫힘')) { errors.push(`${at}: ${ref} 투표는 이미 마감됐어요.`); return; }
       if (tab === '준비' && isGroupHeadRow(row)) { errors.push(`${at}: 묶음 머리 행은 바꿀 수 없어요.`); return; }
+      const lb = tab === '비용' ? linkedBooking(row) : null; // 예약 가격에서 나온 비용
+      if (lb && op === 'delete') { errors.push(`${at}: ${ref} 비용은 ${row.예약탭} 예약의 가격에서 나온 거라 따로 지울 수 없어요. 그 ${row.예약탭} 예약의 금액을 비우는 update 로 제안하세요.`); return; }
+      if (lb && isObj(c.fields) && BK_LOCK_AI.some(k => k in c.fields)) { errors.push(`${at}: ${ref} 비용은 ${row.예약탭} 예약의 가격에서 나와서 ${BK_LOCK_AI.filter(k => k in c.fields).join(', ')}은(는) 비용으로 못 바꿔요. 그 ${row.예약탭} 예약(금액 · 통화 · 결제자 · 지불)을 고치는 update 로 제안하세요. 나누기 · 대상 · 분류 · 메모는 비용에서 바꿀 수 있어요.`); return; }
       if (seen.has(`${tab}:${row.id}`)) { errors.push(`${at}: 같은 행(${ref})을 한 제안에서 두 번 바꿀 수 없어요.`); return; }
       seen.add(`${tab}:${row.id}`);
     }
@@ -1176,6 +1190,25 @@ function orderWith(extra, date, time, held = false) {
 }
 function buildOps(chunk) {
   const ops = [], applies = [], rollbacks = [], extra = [];
+  // 예약(숙소 · 항공 · 투어)의 가격 → 정산의 연결 비용: 앱의 예약 폼과 같은 작업(bkCostOps)을 같은 묶음에 (만들기 · 맞추기 · 지우기)
+  const costFn = safe(() => bkCostOps, null);
+  const withCost = (tab, row, gone) => {
+    if (!costFn || !BK_TABS_AI.includes(tab) || !row) return;
+    (costFn(tab, row, { gone }) || []).forEach(o => {
+      ops.push(o);
+      if (o.action === 'create') { applies.push(() => { S.data.비용 = S.data.비용.filter(r => r.id !== o.id).concat(o.record); }); rollbacks.push(() => { S.data.비용 = S.data.비용.filter(r => r.id !== o.id); }); }
+      else if (o.action === 'update') {
+        const cur = S.data.비용.find(r => r.id === o.id), prev = {};
+        Object.keys(o.record).forEach(k => { prev[k] = cur && cur[k] != null ? cur[k] : ''; });
+        applies.push(() => { S.data.비용 = S.data.비용.map(r => (r.id === o.id ? normRow('비용', { ...r, ...o.record }) : r)); });
+        rollbacks.push(() => { S.data.비용 = S.data.비용.map(r => (r.id === o.id ? { ...r, ...prev } : r)); });
+      } else {
+        const keep = S.data.비용.find(r => r.id === o.id);
+        applies.push(() => { S.data.비용 = S.data.비용.filter(r => r.id !== o.id); });
+        rollbacks.push(() => { if (keep && !S.data.비용.some(r => r.id === o.id)) S.data.비용 = S.data.비용.concat(keep); });
+      }
+    });
+  };
   chunk.forEach(c => {
     const tab = c.tab;
     if (c.op === 'create') {
@@ -1191,6 +1224,7 @@ function buildOps(chunk) {
       ops.push({ action: 'create', sheet: tab, id: rec.id, record: rec });
       applies.push(() => { S.data[tab] = S.data[tab].filter(r => r.id !== rec.id).concat(rec); });
       rollbacks.push(() => { S.data[tab] = S.data[tab].filter(r => r.id !== rec.id); });
+      withCost(tab, rec, false);
     } else if (c.op === 'update' || c.op === 'close') {
       const cur = S.data[tab].find(r => r.id === c.id);
       const changes = { ...c.fields };
@@ -1204,9 +1238,11 @@ function buildOps(chunk) {
       ops.push({ action: 'update', sheet: tab, id: c.id, record: changes });
       applies.push(() => { S.data[tab] = S.data[tab].map(r => (r.id === c.id ? normRow(tab, { ...r, ...changes }) : r)); });
       rollbacks.push(() => { S.data[tab] = S.data[tab].map(r => (r.id === c.id ? { ...r, ...prev } : r)); });
+      withCost(tab, normRow(tab, { ...cur, ...changes }), false);
     } else {
       const idx = S.data[tab].findIndex(r => r.id === c.id), prev = S.data[tab][idx];
       ops.push({ action: 'delete', sheet: tab, id: c.id, record: null });
+      withCost(tab, prev, true);
       applies.push(() => { S.data[tab] = S.data[tab].filter(r => r.id !== c.id); });
       rollbacks.push(() => { if (!S.data[tab].some(r => r.id === c.id)) { const a = S.data[tab].slice(); a.splice(Math.min(idx, a.length), 0, prev); S.data[tab] = a; } });
       // 일정을 지우면 그 일정의 참석 응답도 같은 묶음에서, 일정 뒤에 (앱의 일정 지우기와 같음 — 규칙: 일정이 먼저 없어져야 남의 응답도 지움)

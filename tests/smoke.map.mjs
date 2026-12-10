@@ -724,8 +724,13 @@ async function kakaoFlow(h, M, mode, { day2 }) {
   // 다크: 토큰 색을 다시 보냄 (카카오맵에는 어두운 지도 그림이 없어서 지도 그림은 그대로, 핀 · 선 색만)
   await M.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove()));
   await M.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
-  await sleep(300);
-  const dk = { app: await M.evaluate(() => cssVar('--accent')), fr: await inK(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()) };
+  // theme 메시지가 iframe 에 닿기까지 기다림 (한 번만 재면 느린 기계에서 가끔 늦음)
+  let dk = {};
+  for (let i = 0; i < 20; i++) {
+    await sleep(250);
+    dk = { app: await M.evaluate(() => cssVar('--accent')), fr: await inK(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()) };
+    if (dk.app === dk.fr) break;
+  }
   await M.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
   check(dk.app === dk.fr && dk.app.toLowerCase() === '#7096ff', '다크로 바뀌면 iframe 의 핀 색(--accent)도 다크 토큰으로 (theme 메시지)', dk);
   await shotsAt(M, 'kmap-route', 390, 844);

@@ -992,6 +992,64 @@ try {
   await D(() => { S.data.일정 = S.data.일정.filter(r => !/^HELD/.test(r.제목)); persist(); render(); });
   await sleep(200);
 
+  /* ═════════ 8h. 예약 가격 → 정산: 예약 금액 제안을 적용하면 연결 비용도 · 요약에 가격 · 연결 비용의 잠긴 칸 · 지우기는 예약 쪽으로 ═════════ */
+  section('예약 가격 (예약 제안 → 연결 비용 · 요약 · 잠긴 칸 거절 · 예약 지우기)');
+  const bkBefore = await D(() => JSON.stringify(settlement(curTrip()).map(g => g.transfers.map(t => [t.from.name, t.to.name, Math.round(t.amount)]))));
+  await D(() => createRow('숙소', { id: 'stay-bkai', 숙소명: 'BKMARK 호텔', 유형: '호텔', 체크인: '2027-01-14', 체크아웃: '2027-01-15', 주소: '', 예약담당: '세윤', 상태: '완료', 메모: '' }));
+  await sleep(300);
+  await u.newChat();
+  nCap = mock.requests.length;
+  mock.script([{ text: '네.' }]);
+  await u.ask('숙소 목록 알려 줘');
+  const bsys0 = chatPosts(nCap)[0].body.system;
+  const sRef = (bsys0.match(/\[(숙소\d+)\] BKMARK 호텔/) || [])[1];
+  const btools = JSON.stringify(chatPosts(nCap)[0].body.tools);
+  check('도구 설명: 숙소 · 항공 · 투어의 금액(가격) 칸 · 같은 비용을 따로 만들지 않음 안내 · 투어 예전 칸은 없음',
+    !!sRef && /숙소: [^\n]*금액\(/.test(btools.replace(/\\n/g, '\n')) && btools.includes('같은 비용을 따로 만들지 않아요') && !btools.includes('인당 선결제'), { sRef, t: btools.slice(btools.indexOf('숙소:'), btools.indexOf('숙소:') + 300) });
+  mock.script([
+    { calls: [{ name: 'propose_changes', args: { summary: '숙소 가격', changes: [{ op: 'update', tab: '숙소', ref: sRef, fields: { 금액: 500000, 결제자: '세윤', 지불: '완료', 통화: '원' } }] } }] },
+    { text: '카드에서 적용해 주세요.' },
+  ]);
+  await u.ask('BKMARK 호텔 50만원 세윤이 냈어');
+  await cardClick('apply');
+  const bcost = await D(() => { const c = S.data.비용.find(r => r.예약id === 'stay-bkai'); return c && { 항목: c.항목, 금액: c.금액, 결제자: c.결제자, 분류: c.분류, 예약탭: c.예약탭, 날짜: c.날짜 }; });
+  check('예약 가격 제안을 적용하면 연결 비용 1건이 같은 묶음으로 (항목 = 숙소 이름 · 분류 숙소 · 날짜 = 체크인)',
+    !!bcost && bcost.항목 === 'BKMARK 호텔' && bcost.금액 === 500000 && bcost.결제자 === '세윤' && bcost.분류 === '숙소' && bcost.예약탭 === '숙소' && bcost.날짜 === '2027-01-14', bcost);
+  await u.newChat();
+  nCap = mock.requests.length;
+  mock.script([{ text: '네.' }]);
+  await u.ask('정산 내역 알려 줘');
+  const bsys = chatPosts(nCap)[0].body.system;
+  const sRef2 = (bsys.match(/\[(숙소\d+)\] BKMARK 호텔/) || [])[1], cRef = (bsys.match(/\[(비용\d+)\] BKMARK 호텔/) || [])[1];
+  const sLine = (bsys.match(/\[숙소\d+\] BKMARK 호텔[^\n]*/) || [''])[0], cLine = (bsys.match(/\[비용\d+\] BKMARK 호텔[^\n]*/) || [''])[0];
+  check('요약: 숙소 줄에 가격(결제자) · 비용 줄에 ‘숙소 예약에서 나옴 [그 숙소 이름표]’',
+    sLine.includes('가격 500,000원 (결제자 세윤)') && cLine.includes(`숙소 예약에서 나옴 [${sRef2}]`), { sLine, cLine });
+  mock.script([
+    { calls: [{ name: 'propose_changes', args: { summary: '금액 바꾸기', changes: [{ op: 'update', tab: '비용', ref: cRef, fields: { 금액: 1000, 메모: 'x' } }] } }] },
+    { calls: [{ name: 'propose_changes', args: { summary: '비용 지우기', changes: [{ op: 'delete', tab: '비용', ref: cRef }] } }] },
+    { calls: [{ name: 'propose_changes', args: { summary: '메모', changes: [{ op: 'update', tab: '비용', ref: cRef, fields: { 메모: 'BKMEMO', 분류: '기타' } }] } }] },
+    { text: '카드에서 적용해 주세요.' },
+  ]);
+  await u.ask('그 비용 금액 1000원으로 바꾸고 지워 줘. 아니면 메모만');
+  const bq = chatPosts(nCap);
+  const be = [bq[2], bq[3]].map(x => lastResults('anthropic', x)[0] || { text: '' });
+  check('연결 비용의 금액 고치기 · 지우기 제안은 도구 오류 (예약 쪽 제안으로 안내)',
+    be.every(e => e.err) && be[0].text.includes('숙소 예약의 가격에서 나와서 금액') && be[1].text.includes('예약의 금액을 비우는 update'), be.map(e => e.text.slice(0, 200)));
+  await cardClick('apply');
+  const bmemo = await D(() => { const c = S.data.비용.find(r => r.예약id === 'stay-bkai'); return c && { 메모: c.메모, 분류: c.분류, 금액: c.금액 }; });
+  check('연결 비용의 메모 · 분류는 비용으로 제안 · 적용 (금액은 그대로)', !!bmemo && bmemo.메모 === 'BKMEMO' && bmemo.분류 === '기타' && bmemo.금액 === 500000, bmemo);
+  mock.script([
+    { calls: [{ name: 'propose_changes', args: { summary: '숙소 지우기', changes: [{ op: 'delete', tab: '숙소', ref: sRef2 }] } }] },
+    { text: '카드에서 적용해 주세요.' },
+  ]);
+  await u.ask('BKMARK 호텔 지워 줘');
+  await cardClick('apply');
+  const bgone = await D(() => ({ s: S.data.숙소.some(r => r.id === 'stay-bkai'), c: S.data.비용.some(r => r.예약id === 'stay-bkai') }));
+  check('예약 지우기 제안을 적용하면 연결 비용도 같이 지워짐', !bgone.s && !bgone.c, bgone);
+  const bkAfter = await D(() => JSON.stringify(settlement(curTrip()).map(g => g.transfers.map(t => [t.from.name, t.to.name, Math.round(t.amount)]))));
+  check('지운 뒤 정산은 예약 가격을 넣기 전과 같음', bkAfter === bkBefore, { bkBefore, bkAfter });
+  mock.clearScript();
+
   /* ═════════ 9. 키 지우기 · 설정 행 ═════════ */
   section('키 지우기 · 설정 행 · 다시 열기');
   await u.openSetFromChat();

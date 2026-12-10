@@ -1424,6 +1424,57 @@ describe('일정의 지도 위치 (위치 = {lat, lng, 이름, 주소})', () => 
   });
 });
 
+describe('예약 가격 → 정산 (숙소 · 항공 · 투어의 금액 · 통화 · 결제자 · 지불, 비용의 예약id · 예약탭)', () => {
+  const stay = extra => st('bob', { tab: '숙소', 숙소명: '시내 호텔', 유형: '호텔', 체크인: '2027-01-15', 체크아웃: '2027-01-17', 주소: '', 예약담당: 'Bob', 상태: '완료', 메모: '', ...extra });
+  const cost = extra => st('bob', { tab: '비용', 항목: '시내 호텔', 금액: 300000, 통화: '원', 결제자: 'Bob', 지불: '완료', 분류: '숙소', 날짜: '2027-01-15', 나누기: '', 메모: '', ...extra });
+  test('멤버는 예약에 가격을 넣고 연결 비용을 같은 batch 로 만들고 · 고치고 · 같이 지운다', async () => {
+    const B = db('bob'), A = db('alice');
+    const b = writeBatch(B);
+    b.set(row(B, 'stay1'), stay({ 금액: 300000, 통화: '원', 결제자: 'Bob', 지불: '완료' }));
+    b.set(row(B, 'cost1'), cost({ 예약id: 'stay1', 예약탭: '숙소' }));
+    await assertSucceeds(b.commit());
+    const b2 = writeBatch(A);
+    b2.update(row(A, 'stay1'), st('alice', { 금액: 350000, 통화: '페소', 지불: '예정' }));
+    b2.update(row(A, 'cost1'), st('alice', { 금액: 350000, 통화: '페소', 지불: '예정' }));
+    await assertSucceeds(b2.commit());
+    await assertSucceeds(updateDoc(row(db('dave'), 'cost1'), st('dave', { 나누기: '직접', 대상: ['Bob', 'Dave'] }))); // 나누는 방식은 비용에서
+    await assertSucceeds(updateDoc(row(db('bob'), 'stay1'), st('bob', { 금액: '', 통화: '', 결제자: '', 지불: '' })));
+    const b3 = writeBatch(B);
+    b3.delete(row(B, 'stay1')); b3.delete(row(B, 'cost1'));
+    await assertSucceeds(b3.commit());
+    await assertSucceeds(setDoc(row(db('bob'), 'air1'), st('bob', { tab: '항공', 구간: '가는 편', 날짜: '2027-01-13', 출발시각: '09:30', 금액: 0, 통화: '', 결제자: '', 지불: '' })));
+    await assertSucceeds(setDoc(row(db('bob'), 'tour1'), st('bob', { tab: '투어', 투어명: '스노클링', 날짜: '2027-01-14', 시간: '08:00', 금액: 120000, 통화: '원', 결제자: 'Dave', 지불: '예정' })));
+    await assertSucceeds(setDoc(row(db('bob'), 'cost2'), cost({ 예약id: 'tour1', 예약탭: '투어', 분류: '투어' })));
+    await assertSucceeds(setDoc(row(db('bob'), 'cost3'), cost({ 예약id: '', 예약탭: '' })));
+  });
+  test('글자 금액 · 음수 · 모르는 통화 · 지불 · 긴 결제자 · 비용이 아닌 표의 예약id · 짝 없는 예약id · 모르는 예약탭 · 비멤버는 거부', async () => {
+    await assertFails(setDoc(row(db('bob'), 's2'), stay({ 금액: '30만' })));
+    await assertFails(setDoc(row(db('bob'), 's2'), stay({ 금액: -1 })));
+    await assertFails(setDoc(row(db('bob'), 's2'), stay({ 금액: 1000, 통화: '달러' })));
+    await assertFails(setDoc(row(db('bob'), 's2'), stay({ 금액: 1000, 지불: '반' })));
+    await assertFails(setDoc(row(db('bob'), 's2'), stay({ 금액: 1000, 결제자: 'x'.repeat(41) })));
+    await assertFails(setDoc(row(db('bob'), 's2'), st('bob', { tab: '항공', 구간: '오는 편', 금액: 1000, 통화: 7 })));
+    await assertFails(setDoc(row(db('bob'), 's2'), stay({ 예약id: 'stay9', 예약탭: '숙소' })));
+    await assertFails(setDoc(row(db('bob'), 'c4'), cost({ 예약id: 'stay1' })));
+    await assertFails(setDoc(row(db('bob'), 'c4'), cost({ 예약탭: '숙소' })));
+    await assertFails(setDoc(row(db('bob'), 'c4'), cost({ 예약id: 'stay1', 예약탭: '일정' })));
+    await assertFails(setDoc(row(db('bob'), 'c4'), cost({ 예약id: 'x'.repeat(101), 예약탭: '숙소' })));
+    await assertFails(setDoc(row(db('bob'), 'c4'), cost({ 예약id: 12, 예약탭: '숙소' })));
+    await assertSucceeds(setDoc(row(db('bob'), 's3'), stay({})));
+    await assertFails(updateDoc(row(db('bob'), 's3'), st('bob', { 금액: '많이' })));
+    await assertFails(updateDoc(row(db('carol'), 's3'), st('carol', { 금액: 1000 })));
+    await assertFails(setDoc(row(db('carol'), 'c5'), st('carol', { tab: '비용', 항목: 'x', 금액: 1, 예약id: 's3', 예약탭: '숙소' })));
+  });
+  test('투어도 지도 위치(같은 모양) · 항공은 거부', async () => {
+    const here = { lat: 9.4627, lng: 123.3797, 이름: 'Oslob', 주소: 'Cebu, Philippines' };
+    await assertSucceeds(setDoc(row(db('bob'), 't1'), st('bob', { tab: '투어', 투어명: '스노클링', 날짜: '2027-01-14', 위치: here })));
+    await assertSucceeds(updateDoc(row(db('alice'), 't1'), st('alice', { 위치: { src: 'kakao', kakaoId: '27', q: '스노클링' } })));
+    await assertSucceeds(updateDoc(row(db('bob'), 't1'), st('bob', { 위치: { lat: 9.4, lng: 123.3, placeId: 'ChIJx', at: 1796000000000 } })));
+    await assertFails(updateDoc(row(db('bob'), 't1'), st('bob', { 위치: { src: 'kakao', kakaoId: '27', 이름: '스노클링' } })));
+    await assertFails(setDoc(row(db('bob'), 'a1'), st('bob', { tab: '항공', 구간: '가는 편', 위치: here })));
+  });
+});
+
 describe('일정의 보류 (보류 = 예 면 날짜 없이)', () => {
   const plan = extra => st('bob', { tab: '일정', 날짜: '', 시간: '', 제목: '가고 싶은 곳', 장소: '', 메모: '', 순서: 9, ...extra });
   test('멤버는 보류로 만들고(날짜 없이) 일정에 넣고(보류 풀기) 다시 보류로', async () => {

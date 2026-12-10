@@ -467,7 +467,22 @@ service cloud.firestore {
             && (d.get('대상', '') == '' || (d.get('대상', '') is list && d.get('대상', []).size() <= 40));
         }
 
-        // 일정 · 숙소의 지도 위치: 없음('') 또는 {lat, lng, 이름?, 주소?, placeId?, at?} — 위도 -90~90 · 경도 -180~180 · 이름 100자 · 주소 200자 · 구글 장소 ID 300자 · at = 좌표를 받은 시각(ms 숫자), 일정 · 숙소에만 (조회 없음)
+        // 예약(숙소 · 항공 · 투어)의 가격 (선택): 금액 = 없음('') 또는 0 이상 숫자, 통화 · 지불 = 비움 또는 비용과 같은 값, 낸 사람 40자 (조회 없음)
+        //   가격이 있으면 화면이 같은 batch 에서 비용 행 하나를 예약id · 예약탭 으로 이어 둠(정산은 비용만 읽음)
+        function bookPriceOk(d) {
+          return !(d.get('tab', '') in ['숙소', '항공', '투어']) || (
+            (d.get('금액', '') == '' || (d.get('금액', '') is number && d['금액'] >= 0 && d['금액'] <= 1000000000000))
+            && d.get('통화', '') in ['', '원', '페소']
+            && d.get('지불', '') in ['', '완료', '예정']
+            && d.get('결제자', '') is string && d.get('결제자', '').size() <= 40);
+        }
+        // 예약에서 나온 비용: 예약id(예약 행 id 100자) · 예약탭(숙소 · 항공 · 투어), 비용에만, 둘 다 있거나 둘 다 없음 (예약이 있는지는 보지 않음 — 조회 없음)
+        function costLinkOk(d) {
+          return (d.get('예약id', '') == '' && d.get('예약탭', '') == '')
+            || (d.get('tab', '') == '비용' && d.get('예약id', '') is string && d['예약id'].size() >= 1 && d['예약id'].size() <= 100
+              && d.get('예약탭', '') in ['숙소', '항공', '투어']);
+        }
+        // 일정 · 숙소 · 투어의 지도 위치: 없음('') 또는 {lat, lng, 이름?, 주소?, placeId?, at?} — 위도 -90~90 · 경도 -180~180 · 이름 100자 · 주소 200자 · 구글 장소 ID 300자 · at = 좌표를 받은 시각(ms 숫자), 일정 · 숙소 · 투어에만 (조회 없음)
         // 구글에서 고른 곳은 {lat, lng, placeId, at} 만 (이름 · 주소는 구글 약관상 저장하지 않음, 화면이 지킴), OpenStreetMap(Photon)에서 고른 곳은 {lat, lng, 이름, 주소}
         // 카카오(국내, 카카오 운영정책: 로컬 API 결과는 저장 불가, 장소 ID 와 사람이 적은 글만): 찾기에서 고른 곳 {src: 'kakao', kakaoId(숫자 글자 30자), q(사람이 적은 찾을 말 100자)?}
         //   · 카카오맵을 눌러 고른 점 {lat, lng, src: 'kakao'} — 둘 다 이름 · 주소 · placeId 칸을 받지 않음
@@ -477,7 +492,7 @@ service cloud.firestore {
         }
         function placeOk(d) {
           let p = d.get('위치', '');
-          return p == '' || (d.get('tab', '') in ['일정', '숙소'] && p is map && (
+          return p == '' || (d.get('tab', '') in ['일정', '숙소', '투어'] && p is map && (
             (p.keys().hasOnly(['lat', 'lng', '이름', '주소', 'placeId', 'at']) && p.keys().hasAll(['lat', 'lng']) && llOk(p)
               && p.get('이름', '') is string && p.get('이름', '').size() <= 100
               && p.get('주소', '') is string && p.get('주소', '').size() <= 200
@@ -507,11 +522,15 @@ service cloud.firestore {
           && (request.resource.data.tab != '비용' || costShape())
           && placeOk(request.resource.data)
           && holdOk(request.resource.data)
+          && bookPriceOk(request.resource.data)
+          && costLinkOk(request.resource.data)
           && (!xfer(request.resource.data.tab) || (xferShape() && xferParty(request.resource.data)));
         allow update: if isMember(groupId)
           && request.resource.data.tab == resource.data.tab
           && placeOk(request.resource.data)
           && holdOk(request.resource.data)
+          && bookPriceOk(request.resource.data)
+          && costLinkOk(request.resource.data)
           && (
             // 사람마다 누르는 것 (고친 사람·시각을 붙이지 않음): 공지 읽음 · 자기 표 · 좋아요
             (resource.data.tab == '공지' && readUpdate())
