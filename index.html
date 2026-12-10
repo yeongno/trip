@@ -459,6 +459,23 @@ main{padding:0 var(--s4)}
 .tl .bub .i{width:16px;height:16px}
 .tl .d{display:flex;align-items:flex-start;gap:var(--s1);margin-top:var(--s1);font-size:var(--fs-13);color:var(--muted);line-height:1.5}
 .tl .d .i{width:14px;height:14px;margin-top:3px;flex:none}
+/* 일정 순서 바꾸기: 그날 일정이 둘 이상이면 줄 오른쪽에 손잡이(누르는 곳 44px, 칸은 36px + 카드 안쪽 여백). 끌면 줄이 들리고 놓을 자리에 --accent 선, 놓을 수 없는 자리는 점선 */
+.tl-w.dnd{display:grid;grid-template-columns:minmax(0,1fr) 36px}
+.tl-w.dnd > .tl{grid-column:1;grid-row:1}
+.tl-w.dnd > .tl-maps{grid-column:1;grid-row:2}
+.tl-grip{grid-column:2;grid-row:1 / span 2;align-self:start;display:grid;place-items:center;width:44px;height:44px;margin:var(--s1) calc(-1 * var(--s2)) 0 0;color:var(--muted);border-radius:var(--r-ctl);
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.tl-grip:active{background:var(--press);color:var(--ink)}
+.tl-w.lift .tl-grip{color:var(--ink)}
+@media (hover:hover){.tl-grip:hover:not(:active){background:var(--hover)}}
+.tl-w.lift{position:relative;z-index:6;background:var(--surface);box-shadow:var(--shadow-float);border-radius:var(--r-ctl);border-top-color:transparent;transition:transform .12s ease}
+.tl-w.lift + .tl-w{border-top-color:transparent}
+.tl-w.settle{transition:transform .18s ease}
+body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabbing}
+.dnd-line{position:fixed;z-index:7;height:0;border-top:3px solid var(--accent);border-radius:2px;pointer-events:none}
+.dnd-line.bad{border-top-style:dashed;border-top-color:var(--line-strong)}
+.dnd-line[hidden]{display:none}
+#dnd-live,#dnd-help{position:fixed;top:0;left:0;margin:0} /* 읽어 주는 글: 문서 끝에 붙어 세로 스크롤을 만들지 않게 */
 .day-add{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0 2px;border-top:1.5px solid var(--line);color:var(--accent);font-weight:600;font-size:var(--fs-14);border-radius:0}
 .day-add:focus-visible{outline-offset:-2px}
 .day-empty{margin:0;padding:var(--s3) 0;color:var(--muted);font-size:var(--fs-14)}
@@ -1613,6 +1630,7 @@ html,body{overflow-anchor:none}
   <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v4.7M12 16.2h.01"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.3s-7.6-4.6-9.1-9.5C1.8 7.3 4.2 4.3 7.4 4.3c2 0 3.5 1.1 4.6 2.8 1.1-1.7 2.6-2.8 4.6-2.8 3.2 0 5.6 3 4.5 6.5-1.5 4.9-9.1 9.5-9.1 9.5z"/></symbol>
   <symbol id="i-comment" viewBox="0 0 24 24"><path d="M20.5 11.6a8.2 8.2 0 0 1-12 7.2L4 20l1.3-4.2a8.2 8.2 0 1 1 15.2-4.2z"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.2"/></symbol>
   <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17.5 4.6-4.6 3.4 3.4 2.6-2.6 5.4 5.4"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5 10.2 13.8M20.5 3.5 14 20.5l-3.8-6.7L3.5 10z"/></symbol>
@@ -1673,6 +1691,8 @@ html,body{overflow-anchor:none}
   <nav class="tabbar" id="tabbar" aria-label="모임 메뉴"></nav>
 </div>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<div class="sr" id="dnd-live" aria-live="assertive"></div>
+<p class="sr" id="dnd-help">누르면 위로, 아래로 옮길 수 있어요. 스페이스로 들고 위아래 화살표로 옮긴 다음 스페이스로 놓아요.</p>
 
 <script>
 'use strict';
@@ -3743,7 +3763,8 @@ function nightsDays(trip) {
 function planSort(a, b) {
   const d = String(a.날짜).localeCompare(String(b.날짜)); if (d) return d;
   if (a.시간 && b.시간 && a.시간 !== b.시간) return a.시간.localeCompare(b.시간);
-  return num(a.순서) - num(b.순서);
+  // 시간이 같거나 한쪽이 시간 미정이면 저장된 순서(손으로 바꾼 순서 포함), 같으면 id (늘 같은 결과)
+  return num(a.순서) - num(b.순서) || String(a.id).localeCompare(String(b.id));
 }
 /** 새 일정의 순서: 시간이 있으면 같은 날 시간순 자리, 없으면 맨 끝 */
 function orderFor(date, time, cur) {
@@ -3764,6 +3785,264 @@ function orderFor(date, time, cur) {
     return keep > a ? keep : mid(a, b);
   }
   return keep;
+}
+
+/* ── 일정 순서 바꾸기 (같은 날 안에서) ──
+ * 시간 미정 일정은 어디로든(시간 있는 일정 사이도), 같은 시간끼리는 서로 자리를 바꿈. 시간 있는 일정끼리는 늘 시간 순서 (어기는 자리는 놓지 않음).
+ * 저장: 옮긴 행 하나의 순서만 앞뒤 사이 값으로. 사이에 자리가 없거나(같은 값 · 소수 셋째 자리까지) 그날 순서 값이 화면 순서와 어긋나 있으면 그날 일정을 1, 2, 3… 으로 한 번에(commitBatch).
+ * 손잡이: 끌기(누르고 250ms 또는 4px 움직이면 듦) · 누르면 메뉴(위로 · 아래로) · 키보드(스페이스로 들고 화살표로 옮기고 스페이스로 놓음, Esc 취소). */
+const PLAN_MOVE_BAD = '시간 순서와 맞지 않아요. 시간을 바꾸려면 일정을 고쳐 주세요.';
+/** 끄는 중인 상태. on 인 동안 일정 화면의 다시 그리기는 미뤄 둠(stale) */
+let DND = { on: false, stale: false };
+let dndEatUntil = 0; // 끌고 놓은 바로 뒤의 click(손잡이 메뉴)은 먹음
+const planDayRows = date => rowsOf('일정').filter(r => r.날짜 === date).sort(planSort);
+/** order[i](옮긴 일정)가 시간 순서와 맞는지: 시간이 있으면 앞쪽 가장 가까운 시간 있는 일정보다 이르지 않고, 뒤쪽 것보다 늦지 않음 */
+function planFits(order, i) {
+  const t = order[i] && order[i].시간; if (!t) return true;
+  for (let k = i - 1; k >= 0; k--) if (order[k].시간) { if (order[k].시간 > t) return false; break; }
+  for (let k = i + 1; k < order.length; k++) if (order[k].시간) { if (order[k].시간 < t) return false; break; }
+  return true;
+}
+/** 일정 id 를 그날 목록(자기를 뺀)의 to 번째로. 결과: 'one'(한 행) · 'all'(그날 다시 매김) · 'same' · 'bad'(시간 순서) · 'gone' */
+function movePlan(id, to) {
+  const cur = rowsOf('일정').find(r => r.id === id); if (!cur) return 'gone';
+  const list = planDayRows(cur.날짜), from = list.findIndex(r => r.id === id);
+  const order = list.filter(r => r.id !== id);
+  to = Math.max(0, Math.min(order.length, to));
+  if (to === from) return 'same';
+  order.splice(to, 0, cur);
+  if (!planFits(order, to)) { toast(PLAN_MOVE_BAD); return 'bad'; }
+  const undo = { msg: '순서를 바꿨어요.' };
+  const prev = order[to - 1], next = order[to + 1];
+  const a = prev ? num(prev.순서) : num(next.순서) - 1;
+  const b = next ? num(next.순서) : a + 1;
+  const mid = Math.round(((a + b) / 2) * 1000) / 1000; // orderFor 와 같은 자릿수
+  const want = order.map(r => r.id).join();
+  const trial = order.map(r => (r.id === id ? { ...r, 순서: mid } : r)).sort(planSort).map(r => r.id).join();
+  if (mid > a && mid < b && trial === want) { updateRow('일정', id, { 순서: mid }, { undo }); return 'one'; }
+  const ops = order.map((r, i) => ({ r, n: i + 1 })).filter(x => !hasNum(x.r.순서) || num(x.r.순서) !== x.n)
+    .map(x => ({ action: 'update', sheet: '일정', id: x.r.id, record: { 순서: x.n } }));
+  runOps(ops, { undo });
+  return 'all';
+}
+/** 화면에서 놓은 자리(앞 · 뒤 일정 id) → 지금 데이터의 자리 (끄는 사이 목록이 바뀌었어도 이웃 기준으로) */
+function movePlanNear(id, prevId, nextId, gap) {
+  const cur = rowsOf('일정').find(r => r.id === id); if (!cur) return 'gone';
+  const order = planDayRows(cur.날짜).filter(r => r.id !== id);
+  const p = prevId ? order.findIndex(r => r.id === prevId) : -1, n = nextId ? order.findIndex(r => r.id === nextId) : -1;
+  return movePlan(id, p >= 0 ? p + 1 : n >= 0 ? n : prevId ? order.length : nextId ? 0 : gap);
+}
+/** 손잡이를 눌렀을 때(끌지 않고): 위로 · 아래로 */
+function openPlanMove(id) {
+  if (Date.now() < dndEatUntil) return;
+  const r = rowsOf('일정').find(x => x.id === id); if (!r) return;
+  const list = planDayRows(r.날짜), i = list.findIndex(x => x.id === id);
+  const can = dir => { const j = i + dir; if (j < 0 || j >= list.length) return null; const o = list.filter(x => x.id !== id); o.splice(j, 0, r); return planFits(o, j); };
+  const up = can(-1), dn = can(1);
+  const row = (dir, ic, t, okv) => `<button class="set-row" data-mv="${dir}"${okv ? '' : ' disabled'}><span class="ico">${icon(ic)}</span><span class="body"><span class="t">${t}</span></span></button>`;
+  const title = r.제목 || '(제목 없음)';
+  const ov = openOverlay(sheetShell(title, `${row(-1, 'arrow-up', '위로', up)}${row(1, 'arrow-down', '아래로', dn)}
+    ${up === false || dn === false ? '<p class="f-hint">시간이 정해진 일정끼리는 시간 순서대로 놓여요. 시간을 바꾸려면 일정을 고쳐 주세요.</p>' : ''}`), { label: `${title} 순서 바꾸기` });
+  ov.addEventListener('click', e => {
+    const b = e.target.closest('[data-mv]'); if (!b || b.disabled) return;
+    closeOverlay();
+    movePlan(id, i + num(b.dataset.mv));
+  });
+}
+
+/* 끌기 · 키보드 공통: 들기 → 자리(gap: 자기를 뺀 목록에서 몇 번째 앞) 고르기 → 놓기 */
+const dndLive = msg => { const el = $('#dnd-live'); if (el) { el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 30); } };
+function dndOthers() { return [...DND.list.children].filter(c => c !== DND.w && c.matches('.tl-w')); }
+/** 지금 gap 에 놓으면 시간 순서가 맞는지 (화면의 이웃 + 지금 데이터) */
+function dndGapOk(gap) {
+  const rows = dndOthers().map(c => rowsOf('일정').find(r => r.id === c.dataset.pid)).filter(Boolean);
+  const me = rowsOf('일정').find(r => r.id === DND.id); if (!me) return false;
+  const k = Math.min(gap, rows.length); rows.splice(k, 0, me);
+  return planFits(rows, k);
+}
+function dndLine(gap) {
+  let ln = $('#dnd-line');
+  if (!ln) { ln = document.createElement('div'); ln.id = 'dnd-line'; ln.className = 'dnd-line'; ln.setAttribute('aria-hidden', 'true'); document.body.appendChild(ln); }
+  const o = dndOthers();
+  if (gap === DND.from || !o.length) { ln.hidden = true; return true; }
+  const y = gap < o.length ? o[gap].getBoundingClientRect().top : o[o.length - 1].getBoundingClientRect().bottom;
+  const lr = DND.list.getBoundingClientRect();
+  const good = dndGapOk(gap);
+  ln.hidden = false;
+  ln.classList.toggle('bad', !good);
+  ln.style.top = `${Math.round(y - 1.5)}px`; ln.style.left = `${Math.round(lr.left)}px`; ln.style.width = `${Math.round(lr.width)}px`;
+  return good;
+}
+function dndStart(grip, mode) {
+  const w = grip.closest('.tl-w'), list = w && w.parentElement;
+  if (!w || !list || !list.matches('.tl-list')) return false;
+  const kids = [...list.children].filter(c => c.matches('.tl-w'));
+  DND = { on: true, stale: false, mode, id: w.dataset.pid, w, list, grip, from: kids.indexOf(w), gap: kids.indexOf(w), n: kids.length };
+  w.classList.add('lift');
+  grip.setAttribute('aria-pressed', 'true');
+  if (mode === 'ptr') document.body.classList.add('dnd-on');
+  return true;
+}
+/** 들었던 줄을 내려놓는 모양 정리. back: 원래 자리로 미끄러지듯 돌아감 (그동안에도 다시 그리기는 미룸) */
+function dndClear({ back = false } = {}) {
+  const { w, grip } = DND;
+  const ln = $('#dnd-line'); if (ln) ln.remove();
+  document.body.classList.remove('dnd-on');
+  cancelAnimationFrame(DND.raf || 0);
+  if (grip) grip.removeAttribute('aria-pressed');
+  const me = DND;
+  const done = () => {
+    if (w) { w.classList.remove('lift', 'settle'); w.style.transform = ''; }
+    if (DND !== me) return; // 그사이 그만두고 새로 들었으면 건드리지 않음
+    const stale = DND.stale; DND = { on: false, stale: false };
+    if (stale) paint();
+  };
+  if (back && w && w.style.transform && !RM.matches) {
+    DND.mode = 'settle';
+    w.classList.add('settle');
+    requestAnimationFrame(() => { w.style.transform = ''; setTimeout(done, 200); });
+    return;
+  }
+  done();
+}
+function dndAbort() { if (DND.on) { DND.stale = false; dndClear(); } } // paint 안에서 부름: 미룬 다시 그리기는 그 paint 가 함
+/** 놓기: 같은 자리면 그대로, 시간 순서를 어기면 되돌아가며 알림, 아니면 저장하고 새 자리로 미끄러짐 */
+function dndDrop() {
+  const { id, w, from, gap, grip } = DND;
+  if (gap === from) { dndClear({ back: true }); return 'same'; }
+  const o = dndOthers();
+  const prevId = gap > 0 ? o[gap - 1].dataset.pid : '', nextId = gap < o.length ? o[gap].dataset.pid : '';
+  if (!dndGapOk(gap)) { dndClear({ back: true }); toast(PLAN_MOVE_BAD); return 'bad'; }
+  const y0 = w.getBoundingClientRect().top;
+  const stale = DND.stale;
+  const ln = $('#dnd-line'); if (ln) ln.remove();
+  document.body.classList.remove('dnd-on');
+  cancelAnimationFrame(DND.raf || 0);
+  if (grip) grip.removeAttribute('aria-pressed');
+  DND = { on: false, stale: false };
+  w.classList.remove('lift'); w.style.transform = '';
+  const res = movePlanNear(id, prevId, nextId, gap);
+  if (stale && res !== 'one' && res !== 'all') paint();
+  // 새 자리로 미끄러지기 (같은 노드가 새 자리에 있음. 움직임 줄이기면 바로)
+  const nw = document.querySelector(`#view .tl-w[data-pid="${CSS.escape(id)}"]`);
+  if (nw && !RM.matches && (res === 'one' || res === 'all')) {
+    const dy = y0 - nw.getBoundingClientRect().top;
+    if (Math.abs(dy) > 1) {
+      nw.style.transform = `translateY(${dy}px)`;
+      requestAnimationFrame(() => { nw.classList.add('settle'); nw.style.transform = ''; setTimeout(() => nw.classList.remove('settle'), 220); });
+    }
+  }
+  return res;
+}
+
+/* 포인터(손가락 · 마우스 · 펜): 손잡이에서만. touch-action:none 이라 손잡이 위 끌기는 화면을 밀지 않음 */
+let dndArm = null;
+document.addEventListener('pointerdown', e => {
+  if (DND.on && DND.mode === 'kb') { dndClear(); dndLive('옮기지 않았어요.'); } // 키보드로 든 채 다른 곳을 누르면 그만둠
+  const g = e.target.closest && e.target.closest('#view .tl-grip');
+  if (!g || DND.on || dndArm || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  try { g.setPointerCapture(e.pointerId); } catch (x) { /* 이미 놓음 */ }
+  dndArm = { g, pid: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, timer: setTimeout(() => dndLift(), 250) };
+});
+function dndLift() {
+  const a = dndArm; if (!a || DND.on) return;
+  clearTimeout(a.timer);
+  if (!a.g.isConnected || !dndStart(a.g, 'ptr')) { dndArm = null; return; }
+  Object.assign(DND, { pid: a.pid, y: a.y, ty: 0, nat: DND.w.getBoundingClientRect().top + window.scrollY });
+  const days = $('#view .days'), bar = $('#tabbar');
+  DND.top = Math.max(days ? days.getBoundingClientRect().bottom : 0, $('#top').getBoundingClientRect().bottom);
+  DND.bottom = bar && !bar.hidden ? bar.getBoundingClientRect().top : innerHeight;
+  if (navigator.vibrate) try { navigator.vibrate(10); } catch (x) { /* 막힘 */ }
+  dndMove();
+  const tick = () => {
+    if (!DND.on || DND.mode !== 'ptr') return;
+    const z = 56, y = DND.y;
+    let v = 0;
+    if (y < DND.top + z) v = -Math.ceil(((DND.top + z - y) / z) * 14);
+    else if (y > DND.bottom - z) v = Math.ceil(((y - (DND.bottom - z)) / z) * 14);
+    if (v) { const s0 = window.scrollY; window.scrollBy(0, v); if (window.scrollY !== s0) dndMove(); }
+    DND.raf = requestAnimationFrame(tick);
+  };
+  DND.raf = requestAnimationFrame(tick);
+}
+/** 손가락 높이로 놓을 자리(gap)를 고르고, 들린 줄은 그 자리의 선 바로 아래에 붙여 보여 줌 (제자리면 원래 칸) */
+function dndMove() {
+  if (!DND.on || DND.mode !== 'ptr' || !DND.w) return;
+  const o = dndOthers();
+  let gap = o.length;
+  for (let i = 0; i < o.length; i++) { const r = o[i].getBoundingClientRect(); if (DND.y < r.top + r.height / 2) { gap = i; break; } }
+  DND.gap = gap;
+  dndLine(gap);
+  let ty = 0;
+  if (gap !== DND.from && o.length) {
+    const y = gap < o.length ? o[gap].getBoundingClientRect().top : o[o.length - 1].getBoundingClientRect().bottom;
+    ty = Math.round(y + 3 - (DND.nat - window.scrollY)); // 원래 칸 위치(든 때 잰 것)에서 (움직이는 중의 위치는 transition 이라 쓰지 않음)
+  }
+  if (ty !== DND.ty) { DND.ty = ty; DND.w.style.transform = ty ? `translateY(${ty}px)` : ''; }
+}
+document.addEventListener('pointermove', e => {
+  if (dndArm && e.pointerId === dndArm.pid && !DND.on) {
+    dndArm.y = e.clientY;
+    if (Math.abs(e.clientY - dndArm.y0) > 4 || Math.abs(e.clientX - dndArm.x0) > 4) dndLift();
+    return;
+  }
+  if (!DND.on || DND.mode !== 'ptr' || e.pointerId !== DND.pid) return;
+  e.preventDefault();
+  DND.y = e.clientY;
+  dndMove();
+}, { passive: false });
+let dndEscPid = null; // Esc 로 그만둔 끌기: 손을 뗄 때의 click 도 메뉴를 열지 않게
+function dndUp(e, cancel) {
+  if (dndArm && e.pointerId === dndArm.pid) { clearTimeout(dndArm.timer); dndArm = null; }
+  if (dndEscPid !== null && e.pointerId === dndEscPid) { dndEscPid = null; dndEatUntil = Date.now() + 350; }
+  if (!DND.on || DND.mode !== 'ptr' || e.pointerId !== DND.pid || !DND.w) return;
+  dndEatUntil = Date.now() + 350;
+  if (cancel) dndClear({ back: true }); else dndDrop();
+}
+document.addEventListener('pointerup', e => dndUp(e, false));
+document.addEventListener('pointercancel', e => dndUp(e, true));
+document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.tl-grip')) e.preventDefault(); });
+// 끌고 놓은 바로 뒤의 click 은 메뉴를 열지 않음
+document.addEventListener('click', e => { if (Date.now() < dndEatUntil && e.target.closest && e.target.closest('.tl-grip')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+
+/* 키보드: 손잡이에서 스페이스로 들고 위아래 화살표로 자리, 스페이스(또는 Enter)로 놓기, Esc 로 취소 */
+const dndPos = () => `${DND.n}개 중 ${DND.gap + 1}번째`;
+document.addEventListener('keydown', e => {
+  if (DND.on && DND.mode === 'ptr' && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); dndEscPid = DND.pid; dndEatUntil = Infinity; dndClear({ back: true }); return; }
+  const g = e.target.closest && e.target.closest('#view .tl-grip');
+  if (!g) return;
+  const kb = DND.on && DND.mode === 'kb' && DND.grip === g;
+  if (e.key === ' ' || e.key === 'Spacebar' || (kb && e.key === 'Enter')) {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (!DND.on) {
+      if (!dndStart(g, 'kb')) return;
+      dndLine(DND.gap);
+      dndLive(`들었어요. ${dndPos()}. 위아래 화살표로 옮기고 스페이스로 놓아요.`);
+    } else if (kb) dndKbDrop();
+    return;
+  }
+  if (!kb) return;
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    DND.gap = Math.max(0, Math.min(DND.n - 1, DND.gap + (e.key === 'ArrowUp' ? -1 : 1)));
+    const good = dndLine(DND.gap);
+    const ln = $('#dnd-line');
+    if (ln && !ln.hidden) { const y = ln.getBoundingClientRect().top; if (y < 120 || y > innerHeight - 120) { window.scrollBy(0, y < 120 ? y - 160 : y - innerHeight + 160); dndLine(DND.gap); } }
+    dndLive(`${dndPos()}${good ? '' : ', 시간 순서와 맞지 않는 자리'}`);
+  } else if (e.key === 'Escape') {
+    e.preventDefault(); e.stopImmediatePropagation();
+    dndClear(); dndLive('옮기지 않았어요.');
+  } else if (e.key === 'Tab') { dndClear(); dndLive('옮기지 않았어요.'); }
+}, true);
+// 스페이스를 뗄 때 버튼이 눌리지 않게 (메뉴는 Enter 나 누르기로)
+document.addEventListener('keyup', e => { if ((e.key === ' ' || e.key === 'Spacebar') && e.target.closest && e.target.closest('#view .tl-grip')) e.preventDefault(); }, true);
+function dndKbDrop() {
+  const id = DND.id, gap = DND.gap, n = DND.n;
+  const res = dndDrop();
+  const g = document.querySelector(`#view .tl-w[data-pid="${CSS.escape(id)}"] .tl-grip`);
+  if (g && document.activeElement !== g) g.focus({ preventScroll: true });
+  dndLive(res === 'one' || res === 'all' ? `${n}개 중 ${gap + 1}번째로 옮겼어요.` : res === 'bad' ? PLAN_MOVE_BAD : '옮기지 않았어요.');
 }
 
 /**
@@ -4176,7 +4455,10 @@ function paint() {
   const sect = trip ? S.tab : 'hub';
   const key = `${trip ? S.trip : '-'}/${sect}${wait ? '/wait' : ''}`;
   const deps = sectionDeps(sect, trip).map(t => S.data[t]).concat([uiVer]);
-  if (key !== lastView.key || !depsEqual(deps, lastView.deps)) {
+  if (DND.on && key !== lastView.key) dndAbort(); // 끄는 중에 다른 화면으로 가면 그만둠
+  // 일정을 끄는 중에 온 바뀜(다른 사람의 쓰기 등)은 놓은 뒤에 그림 (끄는 줄을 화면에서 떼어 내지 않게)
+  if (DND.on && key === lastView.key) DND.stale = true;
+  else if (key !== lastView.key || !depsEqual(deps, lastView.deps)) {
     let html;
     if (wait) html = viewWait();
     else if (!trip) html = viewHub();
@@ -4832,11 +5114,11 @@ function viewPlan(trip) {
     return `<section class="day${d === TODAY ? ' today' : ''}" id="day-${d}">
       <h2 class="sr">${esc(md(d))}${idx >= 0 ? `, ${idx + 1}일차` : ''}${d === TODAY ? ', 오늘' : ''}</h2>
       <div class="day-h" aria-hidden="true"><span class="dm">${dt.getMonth() + 1}월</span><b class="dd num">${dt.getDate()}</b><span class="dw ${wdClass(d)}">${WD[dt.getDay()]}</span>${idx >= 0 ? `<span class="dn">${idx + 1}일차</span>` : ''}${d === TODAY ? '<span class="dt-now">오늘</span>' : ''}</div>
-      <div class="daycard">${items.length ? `<div class="tl-list${items.some(r => r.시간) ? '' : ' untimed'}">${items.map(planItem).join('')}</div>` : '<p class="day-empty">아직 정해진 일정이 없어요</p>'}
+      <div class="daycard">${items.length ? `<div class="tl-list${items.some(r => r.시간) ? '' : ' untimed'}" data-day="${d}">${items.map(r => planItem(r, items.length > 1)).join('')}</div>` : '<p class="day-empty">아직 정해진 일정이 없어요</p>'}
         <div class="day-acts"><button class="day-add" data-action="add" data-sheet="일정" data-date="${d}">${icon('plus', 'sm')}이 날에 추가</button>${items.some(geoOf) ? `<button class="day-add rt" data-action="route" data-date="${d}">${icon('map', 'sm')}지도로 보기</button>` : ''}</div></div>
     </section>`;
   }).join('');
-  const undatedHTML = undated.length ? `<section class="day"><h2 class="sr">날짜 미정</h2><div class="day-h" aria-hidden="true"><span class="dm">날짜</span><b class="dd">미정</b></div><div class="daycard"><div class="tl-list${undated.some(r => r.시간) ? '' : ' untimed'}">${undated.map(planItem).join('')}</div></div></section>` : '';
+  const undatedHTML = undated.length ? `<section class="day"><h2 class="sr">날짜 미정</h2><div class="day-h" aria-hidden="true"><span class="dm">날짜</span><b class="dd">미정</b></div><div class="daycard"><div class="tl-list${undated.some(r => r.시간) ? '' : ' untimed'}" data-day="">${undated.map(r => planItem(r, undated.length > 1)).join('')}</div></div></section>` : '';
   const ics = plans.some(p => pd(p.날짜)) || pd(trip.시작일) ? `<div class="plan-foot" data-key="pl-ics"><button class="btn text" data-action="ics-all">${icon('calendar', 'sm')}캘린더로 내보내기</button><span>휴대폰 캘린더에 ${esc(gWord(trip))} 일정을 한 번에 넣어요</span></div>` : '';
   return (days.length > 1 ? strip : '<div class="days-gap"></div>') + sections + undatedHTML + ics; // 날짜가 하나면 날짜 줄은 생략
 }
@@ -9082,7 +9364,12 @@ function openIcsSheet(fname, text, n) {
 const mapURL = { kakao: q => `https://map.kakao.com/link/search/${encodeURIComponent(q)}`, google: q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` };
 const mapsHTML = (q, cls = '') => `<div class="maps ${cls}"><a class="mapb" href="${esc(mapURL.kakao(q))}" target="_blank" rel="noopener noreferrer" aria-label="카카오맵에서 ${esc(q)} 찾기"><span>${icon('pin', 'sm')}카카오맵</span></a><a class="mapb" href="${esc(mapURL.google(q))}" target="_blank" rel="noopener noreferrer" aria-label="구글 지도에서 ${esc(q)} 찾기"><span>${icon('pin', 'sm')}구글 지도</span></a></div>`;
 /** 일정 목록의 한 줄: 장소가 있으면 아래에 지도 버튼 */
-const planItem = r => (String(r.장소 || '').trim() ? `<div class="tl-w" data-key="tw-${esc(r.id)}">${tlItem(r)}${mapsHTML(String(r.장소).trim(), 'tl-maps')}</div>` : tlItem(r));
+/** 일정 한 줄(+ 장소가 있으면 지도 버튼). grip: 그날 일정이 둘 이상이면 순서 바꾸기 손잡이 */
+const planItem = (r, grip = false) => {
+  const place = String(r.장소 || '').trim();
+  const h = grip ? `<button type="button" class="tl-grip" data-action="plan-grip" data-id="${esc(r.id)}" aria-label="${esc(r.제목 || '(제목 없음)')} 순서 바꾸기" aria-describedby="dnd-help">${icon('grip')}</button>` : '';
+  return `<div class="tl-w${grip ? ' dnd' : ''}" data-key="tw-${esc(r.id)}" data-pid="${esc(r.id)}">${tlItem(r)}${h}${place ? mapsHTML(place, 'tl-maps') : ''}</div>`;
+};
 
 /* ═══════════════════════════ 지도: 일정 장소 고르기 · 하루 경로 ═══════════════════════════
  * 세 엔진. 국내(대한민국 안, inKorea)는 KAKAO_JS_KEY 가 있으면 카카오맵(따로 된 사이트의 iframe, 아래 ‘카카오맵’ 절).
@@ -10207,6 +10494,7 @@ document.addEventListener('click', e => {
     case 'team-inside': TEAM_INSIDE = !TEAM_INSIDE; render(); break;
     case 'ics-all': exportIcs('all'); break;
     case 'route': openRoute(d.date); break;
+    case 'plan-grip': openPlanMove(d.id); break;
     case 'feed-mode': if (FEED_MODE !== d.m) { FEED_MODE = d.m === 'album' ? 'album' : 'posts'; NEW_COUNT = 0; showNewPill(); render(); } break;
     default: moduleAction(a);
   }

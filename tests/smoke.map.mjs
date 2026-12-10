@@ -20,7 +20,7 @@ const FAKE = [
 const feature = (p, q = '') => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { name: q ? `${q} ${p.name}` : p.name, city: p.city, country: p.country, osm_key: 'place', osm_value: 'village' } });
 
 /** 이 페이지의 지도 요청을 가짜로 끝냄. mode.block = true 면 일부러 끊음(오프라인 · 막힘 흉내). 받은 주소는 mode.log 에 */
-async function fakeMapServers(page, mode) {
+export async function fakeMapServers(page, mode) {
   await page.setRequestInterception(true);
   page.on('request', async r => {
     const u = r.url();
