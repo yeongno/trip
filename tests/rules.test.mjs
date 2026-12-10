@@ -1389,6 +1389,27 @@ describe('일정의 지도 위치 (위치 = {lat, lng, 이름, 주소})', () => 
     await assertFails(updateDoc(row(db('carol'), 'p4'), st('carol', { 위치: here })));
     await assertFails(setDoc(row(db('carol'), 'p5'), st('carol', { tab: '일정', 제목: 'x', 위치: here })));
   });
+  test('카카오: 찾기에서 고른 곳은 {src, kakaoId, q} 만 · 카카오맵을 누른 점은 {lat, lng, src} 만 (이름 · 주소 · 좌표를 같이 저장 못 함)', async () => {
+    await assertSucceeds(setDoc(row(db('bob'), 'k1'), plan({ 위치: { src: 'kakao', kakaoId: '8130498', q: '광장시장' } })));
+    await assertSucceeds(updateDoc(row(db('alice'), 'k1'), st('alice', { 위치: { src: 'kakao', kakaoId: '1'.repeat(30) } })));
+    await assertSucceeds(updateDoc(row(db('bob'), 'k1'), st('bob', { 위치: { src: 'kakao', kakaoId: '27', q: 'q'.repeat(100) } })));
+    await assertSucceeds(updateDoc(row(db('bob'), 'k1'), st('bob', { 위치: { lat: 37.57, lng: 126.99, src: 'kakao' } })));
+    // 로컬 API 결과(이름 · 주소 · 좌표)를 카카오 ID 와 같이 저장하는 모양은 거절
+    await assertFails(setDoc(row(db('bob'), 'k2'), plan({ 위치: { src: 'kakao', kakaoId: '8130498', q: '광장', 이름: '광장시장' } })));
+    await assertFails(setDoc(row(db('bob'), 'k2'), plan({ 위치: { src: 'kakao', kakaoId: '8130498', 주소: '서울 종로구' } })));
+    await assertFails(setDoc(row(db('bob'), 'k2'), plan({ 위치: { src: 'kakao', kakaoId: '8130498', lat: 37.57, lng: 126.99 } })));
+    await assertFails(setDoc(row(db('bob'), 'k2'), plan({ 위치: { lat: 37.57, lng: 126.99, src: 'kakao', 주소: '서울 종로구' } })));
+    await assertFails(setDoc(row(db('bob'), 'k2'), plan({ 위치: { lat: 37.57, lng: 126.99, src: 'kakao', placeId: 'ChIJx' } })));
+    await assertFails(setDoc(row(db('bob'), 'k2'), plan({ 위치: { lat: 37.57, lng: 126.99, src: 'naver' } })));
+    await assertFails(setDoc(row(db('bob'), 'k2'), plan({ 위치: { src: 'google', kakaoId: '8130498' } })));
+    await assertFails(setDoc(row(db('bob'), 'k2'), plan({ 위치: { src: 'kakao', kakaoId: 'abc' } })));
+    await assertFails(setDoc(row(db('bob'), 'k2'), plan({ 위치: { src: 'kakao', kakaoId: 8130498 } })));
+    await assertFails(setDoc(row(db('bob'), 'k2'), plan({ 위치: { src: 'kakao', kakaoId: '1'.repeat(31) } })));
+    await assertFails(setDoc(row(db('bob'), 'k2'), plan({ 위치: { src: 'kakao', kakaoId: '27', q: 'q'.repeat(101) } })));
+    await assertFails(setDoc(row(db('bob'), 'k2'), plan({ 위치: { src: 'kakao' } })));
+    await assertFails(setDoc(row(db('bob'), 'k2'), plan({ 위치: { lat: 91, lng: 126.99, src: 'kakao' } })));
+    await assertFails(setDoc(row(db('carol'), 'k3'), st('carol', { tab: '일정', 제목: 'x', 위치: { src: 'kakao', kakaoId: '27' } })));
+  });
 });
 
 describe('알림함: 친구 요청 수락 알림 (inbox/fa-<보낸 사람>, type friendAccepted)', () => {

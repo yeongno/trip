@@ -6,8 +6,9 @@
  *   Firebase SDK(gstatic, 버전이 주소에 박힌 파일): 보관본 먼저 — 같은 주소의 내용은 바뀌지 않아서 안전, 오프라인 시작에 필요
  *   vendor/(지도 라이브러리 MapLibre, 주소에 ?v=버전): 보관본 먼저. 지도를 처음 열 때만 받음 (앱 껍데기에 넣지 않음)
  *   그 밖(Firestore · Google 로그인 · AI 제공사 · 프로필 사진 · 에뮬레이터 · 지도 그림 OpenFreeMap · 장소 찾기 Photon · 구글 지도 maps.googleapis.com/maps.gstatic.com)은 가로채지 않음
+ *   카카오맵은 따로 된 사이트(uri-trip-map.web.app, 저장소 mapsite/)의 iframe 이라 이 서비스 워커의 범위 밖(다른 출처) · 카카오 SDK · 타일도 가로채지 않고 보관하지 않음(카카오: 리소스를 따로 저장하지 않음)
  * 새 버전이 설치되면 바로 바꾸지 않고 기다림 → 앱이 ‘업데이트가 있어요 · 새로고침’을 보여 주고, 누르면 skip-waiting */
-const VERSION = '2026-12-10.5'; // 일정 지도: 구글 지도(키가 있을 때) + MapLibre 대신 길 (앱 껍데기 바뀜). 캐시 이름 접두어 uritrip- 는 그대로
+const VERSION = '2026-12-10.6'; // 일정 지도: 국내는 카카오맵(따로 된 사이트 iframe), 해외는 구글 지도 (앱 껍데기 바뀜). 캐시 이름 접두어 uritrip- 는 그대로
 const SHELL = `uritrip-shell-${VERSION}`;
 const STATIC = `uritrip-static-${VERSION}`;
 const SDK = 'uritrip-firebase-sdk';

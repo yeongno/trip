@@ -1501,6 +1501,8 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .sheet-h h3 small{margin-left:var(--s2);font-size:var(--fs-14);font-weight:600;color:var(--muted)}
 .map-box{position:relative;flex:none;background:var(--chip);border-block:1.5px solid var(--line);overflow:hidden;touch-action:none}
 .map-box .map-c{position:absolute;inset:0}
+.map-box .kk-f{position:absolute;inset:0;width:100%;height:100%;border:0;display:block} /* 카카오맵: 따로 된 사이트의 iframe (핀 · 선은 그 페이지가 같은 토큰 색으로) */
+.pp-side{margin:0 0 var(--s3)}
 .rt-map{height:42vh;height:42dvh;min-height:200px}
 .pp-map{flex:1 1 auto;min-height:180px}
 .map-st{position:absolute;z-index:3;left:var(--s3);right:var(--s3);top:var(--s3);margin:0;padding:var(--s2) var(--s3);border-radius:var(--r-ctl);background:var(--surface);border:1.5px solid var(--line);color:var(--ink);font-size:var(--fs-14);line-height:1.5}
@@ -1690,6 +1692,12 @@ const FIREBASE_CONFIG = { apiKey: 'AIzaSyDY-3nfPKuJfP8p7Jfjyfdhcx4GFnpSC-s', aut
  *                   비워 두면 구글 문서의 'DEMO_MAP_ID'(시험용)를 씀 → 운영에서는 만든 지도 ID 를 넣어 주세요. */
 const GOOGLE_MAPS_KEY = '';
 const GOOGLE_MAP_ID = '';
+/* KAKAO_JS_KEY     : 국내(대한민국 안) 일정 지도를 카카오맵으로. Kakao Developers 앱의 ‘JavaScript 키’(공개 값, 등록한 도메인에서만 동작).
+ *                    카카오 스크립트는 이 페이지(AI 키가 있음)에서 돌리지 않음: 따로 된 Hosting 사이트(KAKAO_MAP_ORIGIN, 저장소의 mapsite/)를 iframe 으로 넣고 postMessage 로만 주고받음.
+ *                    비워 두면 국내도 해외와 같은 길(구글 키가 있으면 구글, 없으면 MapLibre). 키가 있는데 카카오를 못 불러오면 국내 지도는 한 줄 안내(카카오 결과를 다른 지도에 그리지 않음).
+ * KAKAO_MAP_ORIGIN : 그 지도 사이트의 출처(끝에 / 없음). Kakao Developers 의 JavaScript SDK 도메인에도 이 주소를 등록. */
+const KAKAO_JS_KEY = '';
+const KAKAO_MAP_ORIGIN = 'https://uri-trip-map.web.app';
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/13.4.0';
 const EMU = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('emu');
 const EMU_CONFIG = { apiKey: 'demo', projectId: 'demo-uritrip', authDomain: 'demo-uritrip.firebaseapp.com' };
@@ -8537,7 +8545,7 @@ function privacyHTML() {
     <h4>${icon('eye')}분석과 광고</h4>
     <ul>
       <li>방문 분석, 광고, 추적 도구를 쓰지 않아요.</li>
-      <li><b>지도</b>: ${gmKey() ? '지도를 열면 지도 그림, 장소를 찾을 때 적은 검색어, 지도에서 누른 곳은 Google 지도로 가요. 구글 지도에서 고른 곳은 좌표와 구글 장소 ID만 일정에 저장하고 이름과 주소는 저장하지 않아요. 좌표는 30일이 지나면 지도를 열 때 다시 받아요. 구글 지도를 못 쓰는 때에는 검색어가 Photon(komoot)으로 가요.' : '장소를 찾을 때 적은 검색어는 Photon(komoot)으로 가고, 지도 그림은 OpenFreeMap에서 받아요.'} 어느 곳이든 이 기기의 IP 주소를 볼 수 있어요. 고른 위치(좌표와 이름)는 그 일정에 저장돼 모임 멤버가 봐요.</li>
+      <li><b>지도</b>: ${kkKey() ? '국내 장소를 찾거나 국내 지도를 열면 검색어와 지도에서 누른 곳이 카카오로 가요. 카카오맵은 따로 된 사이트에서 열려서 카카오는 이 앱의 AI 키나 모임 내용을 보지 못해요. 카카오에서 고른 곳은 카카오 장소 ID와 내가 적은 검색어만 저장하고, 위치는 지도를 열 때마다 카카오에서 다시 받아요. ' : ''}${gmKey() ? `${kkKey() ? '해외는 ' : ''}지도를 열면 지도 그림, 장소를 찾을 때 적은 검색어, 지도에서 누른 곳은 Google 지도로 가요. 구글 지도에서 고른 곳은 좌표와 구글 장소 ID만 일정에 저장하고 이름과 주소는 저장하지 않아요. 좌표는 30일이 지나면 지도를 열 때 다시 받아요. 구글 지도를 못 쓰는 때에는 검색어가 Photon(komoot)으로 가요.` : `${kkKey() ? '해외는 ' : ''}장소를 찾을 때 적은 검색어는 Photon(komoot)으로 가고, 지도 그림은 OpenFreeMap에서 받아요.`} 어느 곳이든 이 기기의 IP 주소를 볼 수 있어요. 고른 위치(좌표와 이름)는 그 일정에 저장돼 모임 멤버가 봐요.</li>
       <li>Firebase 프로그램(gstatic.com)을 받아 올 때와 Google 프로필 사진을 보여 줄 때 그 회사 서버에 접속 기록(IP 주소 등)이 남을 수 있어요. 글꼴은 이 앱 서버에서 받아요.</li>
     </ul>
     <p class="fine">로그인 없이 둘러볼 때는 바꾼 내용이 이 기기에만 저장되고 서버로 보내지 않아요.</p></div>`;
@@ -9077,7 +9085,9 @@ const mapsHTML = (q, cls = '') => `<div class="maps ${cls}"><a class="mapb" href
 const planItem = r => (String(r.장소 || '').trim() ? `<div class="tl-w" data-key="tw-${esc(r.id)}">${tlItem(r)}${mapsHTML(String(r.장소).trim(), 'tl-maps')}</div>` : tlItem(r));
 
 /* ═══════════════════════════ 지도: 일정 장소 고르기 · 하루 경로 ═══════════════════════════
- * 두 엔진. 위의 GOOGLE_MAPS_KEY 가 있으면 구글 지도(그림 · 장소 찾기 · 지도 눌러 고르기), 없으면 아래의 MapLibre 길.
+ * 세 엔진. 국내(대한민국 안, inKorea)는 KAKAO_JS_KEY 가 있으면 카카오맵(따로 된 사이트의 iframe, 아래 ‘카카오맵’ 절).
+ *   해외(와 카카오 키가 없는 국내)는 GOOGLE_MAPS_KEY 가 있으면 구글 지도(그림 · 장소 찾기 · 지도 눌러 고르기), 없으면 아래의 MapLibre 길.
+ *   위치마다 출처(geoSrc): 구글(placeId) · 카카오(src: 'kakao') · 그 밖(OpenStreetMap 찾기 · 사람이 누른 점). 구글 것은 구글 지도에만, 카카오 것은 카카오맵에만 그림(geoShown).
  * 구글 약관(https://cloud.google.com/maps-platform/terms/maps-service-terms · https://developers.google.com/maps/documentation/javascript/policies): 구글 콘텐츠를 구글이 아닌 지도와 같이 쓰지 않음, 저장은 place_id(무기한)와 Places 좌표(30일)뿐
  *   → 키가 있으면 구글을 못 불러와도 MapLibre 로 바꾸지 않고 한 줄 안내(찾기는 Photon) · 키가 없으면 placeId 가 있는 위치는 그리지 않음
  *   → 구글에서 고른 곳은 {lat, lng, placeId, at} 만 저장(이름 · 주소는 고르기 창에서 보여 주기만), 30일이 지난 좌표는 구글 지도를 열 때 placeId 로 다시 받아 조용히 저장
@@ -9105,11 +9115,16 @@ const topMap = () => { const o = overlays[overlays.length - 1]; return (o && o.e
 function geoOf(r) {
   const p = r && r.위치;
   if (!p || typeof p !== 'object') return null;
+  // 카카오 찾기에서 고른 곳: 장소 ID 와 사람이 적은 찾을 말만 (좌표 · 이름 · 주소는 저장 못 함 · 카카오 운영정책) → 지도를 열 때 카카오에서 다시 받음
+  if (p.src === 'kakao' && /^\d{1,30}$/.test(String(p.kakaoId || ''))) return { src: 'kakao', kakaoId: String(p.kakaoId), q: clip(p.q, 100) };
   const lat = Number(p.lat), lng = Number(p.lng);
   if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  if (p.src === 'kakao') return { lat, lng, src: 'kakao' }; // 카카오맵을 눌러 고른 점 (카카오맵에만 그림)
   const pid = typeof p.placeId === 'string' ? clip(p.placeId, 300) : '', name = clip(p.이름, 100), addr = clip(p.주소, 200), at = Number(p.at);
   return { lat, lng, ...(name ? { 이름: name } : {}), ...(addr ? { 주소: addr } : {}), ...(pid ? { placeId: pid } : {}), ...(pid && isFinite(at) && at > 0 ? { at } : {}) };
 }
+/** 좌표가 들어 있는 위치인지 (카카오 장소 ID 만 있는 위치는 지도를 열 때 받아야 함) */
+const hasLL = g => !!g && isFinite(g.lat) && isFinite(g.lng);
 const mapDark = () => S.theme === 'dark' || (S.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const llOf = p => ({ lat: Number(p.lat), lng: Number(p.lng) }); // 구글은 모르는 칸이 붙은 좌표를 받지 않음
@@ -9122,10 +9137,36 @@ const GM_POI_FIELDS = ['displayName', 'formattedAddress', 'location']; // 지도
 /** 키 (개발용 에뮬레이터 주소에서만 테스트가 가짜 키를 넣을 수 있음) */
 const gmKey = () => GOOGLE_MAPS_KEY || (EMU && typeof window.__GMAPS_TEST_KEY__ === 'string' ? window.__GMAPS_TEST_KEY__ : '');
 const useGoogle = () => !!gmKey() && !GM.failed;
-/** 지도를 그릴 엔진: 키가 있으면 구글만 (못 쓰면 'none' = 한 줄 안내. 구글 콘텐츠를 구글이 아닌 지도에 섞지 않음 · 약관), 키가 없으면 MapLibre */
-const mapEngine = () => (gmKey() ? (GM.failed ? 'none' : 'google') : 'maplibre');
-/** 이 위치를 지도에 그려도 되나: 구글에서 고른 곳(placeId)은 구글 지도에만 */
-const geoShown = g => !!g && (!g.placeId || !!gmKey());
+/** 해외(와 카카오 키가 없는 국내) 엔진: 구글 키가 있으면 구글, 없으면 MapLibre */
+const worldEngine = () => (gmKey() ? 'google' : 'maplibre');
+/** 실제로 그릴 엔진: 구글 키가 거절된 기기면 'none' = 한 줄 안내 (구글 콘텐츠를 구글이 아닌 지도에 섞지 않음 · 약관) */
+const mapEngine = (want = worldEngine()) => (want === 'google' && GM.failed ? 'none' : want);
+/** 위치의 출처: 구글(placeId) · 카카오(src) · 그 밖(OpenStreetMap 찾기 · 사람이 누른 점) */
+const geoSrc = g => (!g ? '' : g.placeId ? 'google' : g.src === 'kakao' ? 'kakao' : 'free');
+/** 이 위치를 이 엔진의 지도에 그려도 되나: 구글에서 고른 곳은 구글 지도에만, 카카오에서 고른 곳은 카카오맵에만 (두 회사 약관) */
+const geoShown = (g, eng) => { const s = geoSrc(g); return !!s && (s === 'free' || s === eng); };
+/** 다른 지도에서 고른 곳이라 이 지도에 그리지 않는 줄의 짧은 안내 */
+const geoNote = g => ({ google: '구글 지도에서 고른 곳', kakao: '카카오맵에서 고른 곳' })[geoSrc(g)] || '';
+/** 하루 경로의 엔진: 그날 위치가 모두 국내이고 카카오 키가 있으면 카카오맵, 아니면 worldEngine */
+const dayEngine = geos => (kkKey() && geos.length && geos.every(inKorea) ? 'kakao' : worldEngine());
+
+/* ── 국내 · 해외: 대한민국 안인지 (대략) ──
+ * 육지 · 제주 · 서해 섬(백령도 · 가거도) · 울릉도 · 독도를 감싸고, 북한(휴전선 대략) · 쓰시마 · 규슈 · 중국은 빼는 다각형(위도, 경도) 안이면 국내.
+ * 경계(휴전선 · 대한해협) 근처 몇 km 는 틀릴 수 있음. 엔진 고르기와 길찾기 앱 고르기에만 씀 */
+const KR_POLY = [[38.1, 124.0], [37.75, 125.6], [37.93, 126.6], [38.3, 127.2], [38.33, 128.0], [38.62, 128.36], [38.7, 129.0], [37.6, 131.0], [37.3, 132.0], [36.9, 132.0],
+  [35.9, 130.0], [35.2, 129.4], [34.75, 129.0], [33.9, 128.4], [32.9, 127.0], [32.9, 125.9], [33.5, 124.8], [34.0, 124.0]];
+function inKorea(p) {
+  if (!p) return false;
+  if (p.src === 'kakao') return true; // 카카오 로컬은 국내 장소만
+  const y = Number(p.lat), x = Number(p.lng);
+  if (!isFinite(y) || !isFinite(x)) return false;
+  let inside = false;
+  for (let i = 0, j = KR_POLY.length - 1; i < KR_POLY.length; j = i++) {
+    const [yi, xi] = KR_POLY[i], [yj, xj] = KR_POLY[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside; // 반직선 세기
+  }
+  return inside;
+}
 /** 구글 Places 좌표는 30일까지만 둘 수 있음(Service Specific Terms) → 지난 것은 구글 지도를 열 때 placeId 로 다시 받음 (기기에서 한 곳에 한 번) */
 const GM_TTL = 30 * 864e5;
 const gmStale = g => !!(g && g.placeId) && !(g.at > 0 && Date.now() - g.at < GM_TTL);
@@ -9144,7 +9185,7 @@ function gmAuthFailed() {
   GM.failed = true;
   overlays.forEach(o => { const mv = o.el._mv; if (mv && mv.kind === 'google' && mv.remount) mv.remount('none'); });
 }
-function mapFailed(box) { const st = box.querySelector('.map-st'); box.classList.add('failed'); st.textContent = MAP_FAIL; st.hidden = false; }
+function mapFailed(box, msg = MAP_FAIL) { const st = box.querySelector('.map-st'); box.classList.add('failed'); st.textContent = msg; st.hidden = false; }
 function gmBoot() {
   if (!GM.booted) { GM.booted = true; window.gm_authFailure = gmAuthFailed; }
   if (window.google && google.maps && google.maps.importLibrary) return;
@@ -9199,6 +9240,91 @@ function gmFit(map, pts) {
   const lats = pts.map(p => p.lat), lngs = pts.map(p => p.lng);
   map.fitBounds({ south: Math.min(...lats), west: Math.min(...lngs), north: Math.max(...lats), east: Math.max(...lngs) }, 48);
   const once = map.addListener('idle', () => { once.remove(); if (map.getZoom() > 15) map.setZoom(15); });
+}
+
+/* ── 카카오맵 (국내): 따로 된 사이트의 iframe ──
+ * 카카오 지도 SDK 는 이 페이지(사람들의 AI 키가 있음)에서 돌리지 않는다. KAKAO_MAP_ORIGIN(Hosting 사이트 uri-trip-map, 저장소 mapsite/)의 kakao.html 을
+ * iframe 으로 넣고 postMessage 로만 주고받음: 이쪽은 그 출처 · 그 iframe 에서 온 메시지만, 저쪽은 앱 출처에서 온 메시지만 받음(mapsite/kakao.js).
+ * 보내는 것은 키(공개 · 도메인 등록) · 색 토큰 · 좌표 · 번호 · 이름표 · 찾을 말뿐. 메시지 모양 { ns: 'uritrip-map', v: 1, t, … } 은 mapsite/kakao.js 맨 위.
+ * 카카오 운영정책(https://developers.kakao.com/terms/latest/ko/site-policies 제5조 · 지도/로컬 FAQ https://devtalk.kakao.com/t/faq-api/125610
+ *   · 문의 답변 https://devtalk.kakao.com/t/local-api/151190 · https://devtalk.kakao.com/t/local-api/151263): 로컬 API 결과(이름 · 주소 · 좌표)는 어떤 형태로도 저장하지 않고 실시간으로만,
+ *   장소 ID 와 사용자가 직접 적은 글은 저장 가능 → 찾기에서 고른 곳은 { src: 'kakao', kakaoId, q(찾을 때 적은 말) } 만 저장하고 지도를 열 때마다 q 로 다시 찾아 그 ID 의 좌표를 받음(화면에만).
+ *   카카오맵을 눌러 고른 점은 { lat, lng, src: 'kakao' } (역검색 주소는 보여 주기만). 카카오 출처 위치는 카카오맵에만 그림.
+ * 카카오를 못 불러오면(키 거절 · 도메인 미등록 · 오프라인 · 12초) 국내 지도 자리는 한 줄 안내, 다른 지도로 바꾸지 않음. */
+const KK_NS = 'uritrip-map', KK_V = 1, KK_WAIT = 12000;
+const KK_FAIL = '카카오맵을 불러오지 못했어요. 인터넷 연결을 확인해 주세요';
+/** 키 · 지도 사이트 출처 (개발용 에뮬레이터 주소에서만 테스트가 가짜 값을 넣을 수 있음) */
+const kkKey = () => KAKAO_JS_KEY || (EMU && typeof window.__KAKAO_TEST_KEY__ === 'string' ? window.__KAKAO_TEST_KEY__ : '');
+const kkOrigin = () => (EMU && typeof window.__KAKAO_TEST_ORIGIN__ === 'string' && window.__KAKAO_TEST_ORIGIN__) || KAKAO_MAP_ORIGIN;
+/** 지도 페이지에 보낼 색 (CSS 변수는 출처를 넘지 못함) */
+const kkTheme = () => ({ accent: cssVar('--accent'), 'on-accent': cssVar('--on-accent'), ink: cssVar('--ink'), bg: cssVar('--bg'), surface: cssVar('--surface'), chip: cssVar('--chip'), dark: mapDark() });
+/** mv 의 카카오 지도가 다 열리면 (찾기 · 장소 ID 풀기가 기다림). 다른 지도로 바뀌거나 못 열면 거절 */
+const kkReady = mv => (mv.kk ? mv.kk.ready : new Promise((res, rej) => (mv.kkq = mv.kkq || []).push({ res, rej })));
+/** 카카오맵 iframe 만들기 → 열리면 손잡이(h), 못 열면 null. 손잡이: send(종류, 값) · ask(종류, 값) → 답 · on.tap/on.pin · destroy() */
+function kkMake(box, view, mv) {
+  const origin = kkOrigin(), f = document.createElement('iframe');
+  f.className = 'kk-f'; f.title = '카카오맵'; f.src = `${origin}/kakao.html`;
+  f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'); // 다른 출처라 이 페이지에 손대지 못함 (카카오 로고 링크만 새 창)
+  f.referrerPolicy = 'strict-origin-when-cross-origin';
+  let seq = 0, ok, no, done = false;
+  const wait = new Map(), mq = matchMedia('(prefers-color-scheme: dark)');
+  const h = {
+    frame: f, origin, on: {}, set: new Set(), n: 0,
+    ready: new Promise((a, b) => { ok = a; no = b; }),
+    send: (t, d = {}) => { if (f.contentWindow) f.contentWindow.postMessage({ ns: KK_NS, v: KK_V, t, ...d }, origin); },
+    ask: (t, d = {}, ms = 10000) => new Promise((res, rej) => {
+      const id = ++seq;
+      wait.set(id, { res, rej });
+      setTimeout(() => { if (wait.delete(id)) rej(new Error('kakao timeout')); }, ms);
+      h.send(t, { ...d, seq: id });
+    }),
+    destroy: () => {
+      window.removeEventListener('message', onMsg); mq.removeEventListener('change', retheme);
+      wait.forEach(w => w.rej(new Error('closed'))); wait.clear();
+      if (!done) { done = true; clearTimeout(timer); no(new Error('closed')); }
+      f.remove();
+    },
+  };
+  h.ready.catch(() => { });
+  const finish = good => {
+    if (done) return;
+    done = true; clearTimeout(timer);
+    if (good) { box.classList.add('ready'); ok(h); } else { h.destroy(); no(new Error('kakao')); }
+  };
+  const onMsg = e => {
+    if (e.origin !== origin || e.source !== f.contentWindow) return; // 그 출처의 그 iframe 에서 온 것만
+    const m = e.data;
+    if (!m || typeof m !== 'object' || m.ns !== KK_NS || m.v !== KK_V) return;
+    if (m.t === 'loaded') { finish(true); return; }
+    if (m.t === 'error' && m.what === 'load') { finish(false); return; }
+    if (['results', 'address', 'resolved', 'error'].includes(m.t) && wait.has(m.seq)) { const w = wait.get(m.seq); wait.delete(m.seq); if (m.t === 'error') w.rej(new Error('kakao')); else w.res(m); return; }
+    if (m.t === 'tap' && h.on.tap) h.on.tap({ lat: Number(m.lat), lng: Number(m.lng) });
+    if (m.t === 'pin' && h.on.pin) h.on.pin(String(m.id || ''));
+  };
+  const retheme = () => { if (!box.isConnected) { h.destroy(); return; } h.send('theme', { theme: kkTheme() }); };
+  window.addEventListener('message', onMsg);
+  mq.addEventListener('change', retheme);
+  const timer = setTimeout(() => finish(false), KK_WAIT);
+  f.addEventListener('load', () => h.send('init', { key: kkKey(), theme: kkTheme(), view: { pts: (view.pts || []).filter(hasLL).map(llOf), center: view.center ? llOf(view.center) : null, zoom: view.zoom ?? null } }), { once: true });
+  box.querySelector('.map-c').appendChild(f);
+  mv.kk = h;
+  (mv.kkq || []).forEach(w => h.ready.then(w.res, w.rej)); mv.kkq = [];
+  return h.ready.then(() => h, () => null);
+}
+/** 카카오 핀 목록을 한 번에 보냄 (같은 차례에 여러 번 바뀌어도 한 번) */
+function kkFlush(mv) {
+  const h = mv.kk; if (!h || h.flushing) return;
+  h.flushing = true;
+  queueMicrotask(() => { h.flushing = false; h.send('setMarkers', { list: [...h.set].map(mk => ({ id: mk.id, ...mk.p, n: mk.n, label: mk.label, pick: mk.pick, click: !!mk.click })) }); });
+}
+/** 카카오 장소 ID 만 있는 위치들 → 지금 좌표 · 이름 (화면에만, 저장하지 않음). 사람이 적은 찾을 말로 다시 찾아 같은 ID 를 고름 */
+async function kkResolve(mv, geos) {
+  const want = geos.filter(g => g && g.src === 'kakao' && g.kakaoId && !hasLL(g) && g.q);
+  if (!want.length || mv.kind !== 'kakao' || !mv.kk) return new Map();
+  try {
+    const m = await mv.kk.ask('resolve', { list: want.slice(0, 30).map(g => ({ id: g.kakaoId, q: g.q })) }, 15000);
+    return new Map((m.list || []).filter(x => x && isFinite(x.lat) && isFinite(x.lng)).map(x => [String(x.id), { lat: Number(x.lat), lng: Number(x.lng), 이름: clip(x.이름, 100) }]));
+  } catch (e) { return new Map(); }
 }
 
 let MAPLIB = null;
@@ -9268,26 +9394,32 @@ function fitPts(map, pts) {
 function dropMap(ov) {
   const mv = ov && ov._mv;
   if (!mv) return;
+  if (mv.kk) { mv.kk.destroy(); mv.kk = null; }
+  (mv.kkq || []).forEach(w => w.rej(new Error('closed'))); mv.kkq = [];
   if (mv.kind === 'google') {
     mv.markers.forEach(mk => { mk.map = null; });
     if (mv.line) mv.line.setMap(null);
-  } else if (mv.map) { try { mv.map.remove(); } catch (e) { /* 이미 없음 */ } }
+  } else if (mv.kind === 'maplibre' && mv.map) { try { mv.map.remove(); } catch (e) { /* 이미 없음 */ } }
   mv.map = null; mv.markers = []; mv.coords = []; mv.line = null; mv.pick = null;
 }
 
 /* ── 두 엔진 공통 (창의 mv 로): 지도 붙이기 · 핀 · 선 · 옮기기 ── */
-/** 창의 지도 칸에 지도를 (키가 있으면 구글, 못 쓰면 한 줄 안내 · 키가 없으면 MapLibre). view(엔진) → 처음 보일 곳. ready(mv) 는 지도가 생길 때마다(엔진이 바뀌어도) 불림: 핀 · 선 · 듣기를 다시 */
-function mountMap(ov, view, ready) {
+/** 창의 지도 칸에 지도를. want = 'kakao' | 'google' | 'maplibre' (못 쓰면 한 줄 안내 = 'none'. 카카오 · 구글은 다른 지도로 바꾸지 않음 · 약관).
+ * view(엔진) → 처음 보일 곳. ready(mv) 는 지도가 생길 때마다(엔진이 바뀌어도) 불림: 핀 · 선 · 듣기를 다시. mv.want = 고른 엔진 */
+function mountMap(ov, view, ready, want = worldEngine()) {
   const mv = ov._mv, box = ov.querySelector('[data-map]');
   let gen = 0;
   const go = async eng => {
     const my = ++gen;
     let m = null;
+    if (eng !== 'none') mv.want = eng;
+    eng = mapEngine(eng);
     if (eng === 'google') { m = await gmMake(box, view(eng), mv); if (!m) eng = 'none'; } // 키가 있으면 다른 지도로 바꾸지 않음
-    if (my !== gen || !ov.isConnected) return;
-    if (eng === 'none') { mv.kind = 'none'; box.classList.remove('gm'); mapFailed(box); return; }
+    if (eng === 'kakao') { box.classList.add('kk'); m = await kkMake(box, view(eng), mv); if (!m) eng = 'none'; }
+    if (my !== gen || !ov.isConnected) { if (eng === 'kakao' && m) m.destroy(); return; }
+    if (eng === 'none') { mv.kind = 'none'; mv.kk = null; box.classList.remove('gm', 'kk'); mapFailed(box, mv.want === 'kakao' ? KK_FAIL : MAP_FAIL); return; }
     if (eng === 'maplibre') {
-      box.classList.remove('gm');
+      box.classList.remove('gm', 'kk');
       m = await makeMap(box, view(eng));
       if (!m) return;
       if (my !== gen || !ov.isConnected) { m.remove(); return; }
@@ -9298,15 +9430,22 @@ function mountMap(ov, view, ready) {
   mv.remount = eng => {
     dropMap(ov);
     mv.kind = '';
-    box.classList.remove('failed', 'ready', 'gm');
+    box.classList.remove('failed', 'ready', 'gm', 'kk');
     box.querySelector('.map-c').replaceWith(Object.assign(document.createElement('div'), { className: 'map-c' }));
     box.querySelector('.map-st').hidden = true;
     go(eng);
   };
-  requestAnimationFrame(() => go(mapEngine()));
+  mv.want = want;
+  requestAnimationFrame(() => go(want));
 }
 /** 핀 하나. click 이 있으면 누를 수 있음 */
 function mvMarker(mv, p, el, { click = null, label = '' } = {}) {
+  if (mv.kind === 'kakao') { // 핀은 지도 페이지가 그림: 번호 · 고른 것 · 이름표만 보냄
+    const pick = el.classList.contains('pick');
+    const mk = { id: el.dataset.rtPin || `pick-${++mv.kk.n}`, p: llOf(p), n: pick ? '' : el.textContent.trim(), pick, label, click, content: el };
+    mv.kk.set.add(mk); kkFlush(mv);
+    return mk;
+  }
   if (mv.kind === 'google') {
     const mk = new mv.G.Marker({ map: mv.map, position: llOf(p), content: el, anchorLeft: '-50%', anchorTop: '-50%', gmpClickable: !!click, title: label });
     if (click) mk.addEventListener('gmp-click', () => click());
@@ -9315,11 +9454,12 @@ function mvMarker(mv, p, el, { click = null, label = '' } = {}) {
   if (click) el.addEventListener('click', ev => { ev.stopPropagation(); click(); });
   return new window.maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([p.lng, p.lat]).addTo(mv.map);
 }
-const mvMove = (mv, mk, p) => { if (mv.kind === 'google') mk.position = llOf(p); else mk.setLngLat([p.lng, p.lat]); };
-const mvDrop = (mv, mk) => { if (mv.kind === 'google') mk.map = null; else mk.remove(); };
+const mvMove = (mv, mk, p) => { if (mv.kind === 'kakao') { mk.p = llOf(p); kkFlush(mv); } else if (mv.kind === 'google') mk.position = llOf(p); else mk.setLngLat([p.lng, p.lat]); };
+const mvDrop = (mv, mk) => { if (mv.kind === 'kakao') { if (mv.kk) { mv.kk.set.delete(mk); kkFlush(mv); } } else if (mv.kind === 'google') mk.map = null; else mk.remove(); };
 /** 순서대로 잇는 선 (coords = [[lng, lat], …]) */
 function mvLine(mv, coords) {
   const color = cssVar('--accent') || '#1F4FD1';
+  if (mv.kind === 'kakao') { mv.line = { path: coords.map(([lng, lat]) => ({ lat, lng })) }; mv.kk.send('setLine', { coords: mv.line.path }); return; } // 색은 지도 페이지가 받은 --accent
   if (mv.kind === 'google') {
     const path = coords.map(([lng, lat]) => ({ lat, lng }));
     if (mv.line) mv.line.setPath(path);
@@ -9338,16 +9478,25 @@ function mvLine(mv, coords) {
   if (map.isStyleLoaded()) draw(); else map.once('style.load', draw);
 }
 function mvJump(mv, p, zoom) {
-  if (mv.kind === 'google') { mv.map._pts = [p]; mv.map.setCenter(llOf(p)); mv.map.setZoom(Math.max(mv.map.getZoom() || 0, zoom)); }
+  if (mv.kind === 'kakao') mv.kk.send('view', { ...llOf(p), zoom });
+  else if (mv.kind === 'google') { mv.map._pts = [p]; mv.map.setCenter(llOf(p)); mv.map.setZoom(Math.max(mv.map.getZoom() || 0, zoom)); }
   else { mv.map._pts = [p]; mv.map.jumpTo({ center: [p.lng, p.lat], zoom: Math.max(mv.map.getZoom(), zoom) }); }
 }
 function mvEase(mv, p) {
-  if (mv.kind === 'google') mv.map.panTo(llOf(p));
+  if (mv.kind === 'kakao') mv.kk.send('pan', llOf(p));
+  else if (mv.kind === 'google') mv.map.panTo(llOf(p));
   else mv.map.easeTo({ center: [p.lng, p.lat], duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300 });
 }
-const mvFit = (mv, pts) => (mv.kind === 'google' ? gmFit(mv.map, pts) : fitPts(mv.map, pts));
+const mvFit = (mv, pts) => (mv.kind === 'kakao' ? mv.kk.send('fitBounds', { pts: pts.map(llOf) }) : mv.kind === 'google' ? gmFit(mv.map, pts) : fitPts(mv.map, pts));
+/** 고른 핀 강조 (카카오는 지도 페이지에 알림, 구글 · MapLibre 는 핀 요소의 class) */
+const mvFocus = (mv, id) => { if (mv.kind === 'kakao' && mv.kk) mv.kk.send('highlight', { id }); };
 /** 지도를 누름: fn({lat, lng}, placeId?) — 구글 장소 아이콘이면 기본 정보 창을 막고 placeId 를 넘김 */
 function mvOnTap(mv, fn) {
+  if (mv.kind === 'kakao') {
+    mv.kk.on.tap = p => { if (isFinite(p.lat) && isFinite(p.lng)) fn(p, ''); };
+    mv.kk.on.pin = id => { const mk = [...mv.kk.set].find(x => x.id === id); if (mk && mk.click) mk.click(); };
+    return;
+  }
   if (mv.kind === 'google') {
     mv.map.addListener('click', e => {
       if (!e || !e.latLng) return;
@@ -9376,6 +9525,21 @@ function gdirURL(pts) {
   }
   return `https://www.google.com/maps/dir/?${q.join('&')}`;
 }
+/* ── 카카오맵 길찾기 주소 (https://apis.map.kakao.com/web/guide/#routeurl): /link/to/이름,위도,경도 · /link/to/장소ID · /link/from/…/to/…
+ *   · /link/by/{car|traffic|walk|bicycle}/이름,위도,경도/… (경유지 5곳까지, 대중교통은 경유지 없음) ── */
+const KDIR_MAX = 7; // 출발 + 경유 5곳 + 도착
+/** 주소 안의 이름: 쉼표 · 빗금은 칸 구분이라 빼고 */
+const kName = s => encodeURIComponent(String(s || '').replace(/[,/\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || '장소');
+const kPt = p => `${kName(p.name)},${Math.round(p.lat * 1e6) / 1e6},${Math.round(p.lng * 1e6) / 1e6}`;
+/** 순서대로의 곳 → 카카오맵 길찾기. 하나면 도착지만(출발은 지금 위치, 장소 ID 가 있으면 ID 로), 둘이면 출발 → 도착(이동 수단은 카카오맵에서 고름), 셋 이상은 자동차 길찾기에 경유지 */
+function kdirURL(pts) {
+  if (pts.length === 1 && pts[0].kakaoId && !hasLL(pts[0])) return `https://map.kakao.com/link/to/${encodeURIComponent(pts[0].kakaoId)}`;
+  const use = pts.filter(hasLL).slice(0, KDIR_MAX);
+  if (!use.length) return pts[0] && pts[0].kakaoId ? `https://map.kakao.com/link/to/${encodeURIComponent(pts[0].kakaoId)}` : '';
+  if (use.length === 1) return use[0].kakaoId ? `https://map.kakao.com/link/to/${encodeURIComponent(use[0].kakaoId)}` : `https://map.kakao.com/link/to/${kPt(use[0])}`;
+  if (use.length === 2) return `https://map.kakao.com/link/from/${kPt(use[0])}/to/${kPt(use[1])}`;
+  return `https://map.kakao.com/link/by/car/${use.map(kPt).join('/')}`;
+}
 
 /* ── 장소 찾기 (Photon) ── */
 function photonPlace(f) {
@@ -9393,7 +9557,7 @@ function photonURL(path, params) {
   return u.href;
 }
 /** 이 모임에서 이미 고른 위치들 (찾기 결과를 이 근처 먼저) */
-const groupGeos = () => rowsOf('일정').map(geoOf).filter(Boolean);
+const groupGeos = () => rowsOf('일정').map(geoOf).filter(hasLL);
 /** 찾기를 치우칠 곳: 지금 지도 가운데(움직였으면 그곳) → 없으면 이 모임의 위치들 가운데 */
 function nearOf(mv, noGoogle = false) {
   const map = mv && mv.map;
@@ -9425,14 +9589,31 @@ const pinEl = (cls, n = '', label = '', plain = false) => {
  *   구글 찾기 결과 · 구글 장소 아이콘 = { lat, lng, placeId, at(좌표를 받은 이 기기 시각 ms) } — 이름 · 주소는 이 창에서 보여 주기만
  *   구글 지도의 빈 곳 = { lat, lng } (사람이 직접 누른 점) — 역검색 주소는 보여 주기만
  *   Photon(OpenStreetMap) = { lat, lng, 이름, 주소 }
+ *   카카오 찾기 결과 = { src: 'kakao', kakaoId, q(사람이 적은 찾을 말) } — 이름 · 주소 · 좌표는 저장 못 함(카카오 운영정책), 지도를 열 때 q 로 다시 찾아 받음
+ *   카카오맵의 빈 곳 = { lat, lng, src: 'kakao' } (사람이 누른 점, 카카오맵에만 그림) — 역검색 주소는 보여 주기만
  * 장소 칸이 비어 있으면 고른 이름(자동완성의 mainText · 장소 아이콘의 이름 · Photon 이름)을 넣어 줌 — 사람이 고칠 수 있는 그 사람의 글.
+ *   카카오는 결과 이름을 넣지 않고 사람이 적은 찾을 말을 넣음 (결과 이름으로 채우는 것도 저장으로 봄 · 카카오 답변 https://devtalk.kakao.com/t/local-api/151505)
+ * 카카오 키가 있으면 맨 위 ‘국내 · 해외’: 국내 = 카카오 찾기 · 카카오맵, 해외 = 구글(키가 있으면) 또는 MapLibre + Photon. 고른 쪽은 모임마다 이 기기에 기억.
  * onFresh(위치): 열어 둔 위치가 30일이 지난 구글 좌표라 다시 받았을 때 (폼의 값만 바꿈) */
+/** 고르기 창이 처음 볼 쪽: 열어 둔 위치 → 이 모임에서 지난번에 고른 쪽 → 이 모임 위치들의 대부분 → 기기 언어 */
+function pickSide(cur) {
+  if (cur) return geoSrc(cur) === 'kakao' ? '국내' : geoSrc(cur) === 'google' ? '해외' : inKorea(cur) ? '국내' : '해외';
+  const last = loadLS(`mapside:${S.trip}`, '');
+  if (last === '국내' || last === '해외') return last;
+  const gs = rowsOf('일정').map(geoOf).filter(Boolean);
+  if (gs.length) return gs.filter(inKorea).length * 2 >= gs.length ? '국내' : '해외';
+  return /^ko\b/i.test(navigator.language || '') ? '국내' : '해외';
+}
 function openPlacePicker({ cur = null, query = '', onPick, onFresh = null }) {
   let sel = cur ? { ...cur } : null, results = [], timer = 0, ctl = null, rctl = null, token = null;
   const mv = { kind: '', map: null, markers: [], coords: [], tokens: 0 };
+  let side = kkKey() ? pickSide(cur) : ''; // 카카오 키가 없으면 ‘국내 · 해외’를 보이지 않음 (전과 같은 한 길)
+  const sideEng = () => (side === '국내' ? 'kakao' : worldEngine());
+  const kakaoSide = () => side === '국내';
+  const sideHTML = () => (side ? `<div class="seg pp-side" role="tablist" aria-label="찾을 곳">${['국내', '해외'].map(x => `<button type="button" role="tab" data-pp-side="${x}" aria-selected="${x === side}">${x}</button>`).join('')}</div>` : '');
   const inner = `<div class="sheet-grab"><span></span></div>
     <div class="sheet-h"><h3>지도에서 고르기</h3><button class="x" data-close aria-label="닫기">${icon('x')}</button></div>
-    <div class="pp-top"><label class="pp-q">${icon('search')}<input type="search" name="pp-q" value="${esc(query)}" placeholder="장소 이름이나 주소" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="장소 찾기"></label>
+    <div class="pp-top">${sideHTML()}<label class="pp-q">${icon('search')}<input type="search" name="pp-q" value="${esc(query)}" placeholder="장소 이름이나 주소" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="장소 찾기"></label>
       <p class="pp-st" role="status" aria-live="polite" hidden></p><ul class="pp-res" hidden></ul></div>
     ${mapBoxHTML('pp-map')}
     <p class="pp-sel" data-pp-sel></p>
@@ -9442,13 +9623,15 @@ function openPlacePicker({ cur = null, query = '', onPick, onFresh = null }) {
   const input = ov.querySelector('input[name="pp-q"]'), stEl = ov.querySelector('.pp-st'), resEl = ov.querySelector('.pp-res');
   const setSt = t => { stEl.textContent = t; stEl.hidden = !t; };
   const paintSel = () => {
-    const nm = sel && (sel.이름 || (sel.show && sel.show.이름) || (sel.placeId ? '구글 지도에서 고른 곳' : '지도에서 고른 곳'));
+    const nm = sel && (sel.이름 || (sel.show && sel.show.이름) || geoNote(sel) || '지도에서 고른 곳');
     const ad = sel && (sel.주소 || (sel.show && sel.show.주소) || '');
     ov.querySelector('[data-pp-sel]').innerHTML = sel ? `${icon('pin', 'sm')}<span><b>${esc(nm)}</b>${ad ? `<small>${esc(ad)}</small>` : ''}</span>` : `<span class="muted">찾거나 지도를 눌러 골라 주세요</span>`;
     ov.querySelector('[data-pp-ok]').disabled = !sel;
   };
   const placePin = (p, fly) => {
-    if (!mv.map || (mv.kind !== 'google' && p.placeId)) return; // 구글 좌표는 구글 지도에만
+    if (!mv.map || !geoShown(p, mv.kind)) return; // 구글 좌표는 구글 지도에만, 카카오는 카카오맵에만
+    if (!hasLL(p)) p = sel && sel.live; // 카카오 장소 ID 만 있는 곳: 지금 받은 좌표로 (화면에만)
+    if (!hasLL(p)) return;
     if (!mv.pick) mv.pick = mvMarker(mv, p, pinEl('pick', '', '고른 곳', mv.kind === 'google'), { label: '고른 곳' });
     else mvMove(mv, mv.pick, p);
     mv.markers = [mv.pick];
@@ -9464,6 +9647,13 @@ function openPlacePicker({ cur = null, query = '', onPick, onFresh = null }) {
     return ((await r.json()).features || []).map(photonPlace).filter(Boolean);
   };
   // 구글 자동완성: 고를 때까지 같은 세션 토큰 (고르면 fetchFields 가 세션을 끝냄 → 다음 찾기는 새 토큰)
+  // 카카오 찾기: 지도 페이지(iframe)가 keywordSearch. 결과(이름 · 주소 · 좌표)는 이 창에서 보여 주기만
+  const kkSearch = async q => {
+    await kkReady(mv);
+    const m = await mv.kk.ask('search', { q });
+    return (m.list || []).map(d => ({ lat: Number(d.lat), lng: Number(d.lng), 이름: clip(d.이름, 100) || '이름 없는 곳', 주소: clip(d.주소, 200), kakaoId: String(d.kakaoId || ''), q }))
+      .filter(d => hasLL(d) && /^\d{1,30}$/.test(d.kakaoId));
+  };
   const gmSearch = async q => {
     const { AutocompleteSuggestion, AutocompleteSessionToken } = await gmLib('places');
     if (!token) { token = new AutocompleteSessionToken(); mv.tokens++; }
@@ -9480,7 +9670,8 @@ function openPlacePicker({ cur = null, query = '', onPick, onFresh = null }) {
     setSt('찾는 중이에요');
     try {
       let found = null;
-      if (useGoogle()) { try { found = await gmSearch(q); } catch (e) { found = null; } } // 구글이 안 되면 Photon 으로 (OpenStreetMap 결과는 구글 지도 위에 그려도 됨)
+      if (kakaoSide()) { try { found = await kkSearch(q); } catch (e) { found = null; } } // 카카오가 안 되면 Photon 으로 (OpenStreetMap 결과는 어느 지도에나)
+      else if (useGoogle()) { try { found = await gmSearch(q); } catch (e) { found = null; } } // 구글이 안 되면 Photon 으로 (OpenStreetMap 결과는 구글 지도 위에 그려도 됨)
       if (my !== ctl) return;
       if (!found) found = await photonSearch(q, my);
       if (my !== ctl) return;
@@ -9496,7 +9687,7 @@ function openPlacePicker({ cur = null, query = '', onPick, onFresh = null }) {
     clearTimeout(timer);
     const q = input.value.trim();
     if (q.length < 2) { if (ctl) ctl.abort(); results = []; paintRes(); setSt(''); return; }
-    timer = setTimeout(() => search(q), useGoogle() ? 300 : 450);
+    timer = setTimeout(() => search(q), kakaoSide() || useGoogle() ? 300 : 450);
   });
   input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const q = input.value.trim(); if (q.length >= 2) search(q); input.blur(); } });
   input.addEventListener('focus', () => { if (results.length) resEl.hidden = false; });
@@ -9505,6 +9696,10 @@ function openPlacePicker({ cur = null, query = '', onPick, onFresh = null }) {
     const b = e.target.closest('.pp-r'); if (!b) return;
     const r = results[+b.dataset.i]; if (!r) return;
     resEl.hidden = true;
+    if (r.kakaoId) { // 카카오: 저장은 ID 와 찾을 말만, 이름 · 주소 · 좌표는 이 창에서 보여 주기만
+      sel = { src: 'kakao', kakaoId: r.kakaoId, q: r.q, live: { lat: r.lat, lng: r.lng }, show: { 이름: r.이름, 주소: r.주소 }, label: r.q };
+      paintSel(); placePin(sel, true); return;
+    }
     if (!r.pred) { sel = { lat: r.lat, lng: r.lng, 이름: r.이름, 주소: r.주소, label: r.이름 }; paintSel(); placePin(sel, true); return; }
     // 구글 결과: 고를 때만 좌표를 받음 (세션 끝). 주소는 이 창에서 보여 주기만
     const my = ++pickSeq;
@@ -9540,11 +9735,16 @@ function openPlacePicker({ cur = null, query = '', onPick, onFresh = null }) {
     return { lat: ll.lat, lng: ll.lng, show: { 이름: clip((poi && poi.long_name) || road, 100) || '지도에서 고른 곳', 주소: clip(g.formatted_address, 200) } };
   };
   const tapAt = async (ll, placeId) => {
-    sel = { lat: ll.lat, lng: ll.lng };
+    sel = { lat: ll.lat, lng: ll.lng, ...(mv.kind === 'kakao' ? { src: 'kakao' } : {}) };
     resEl.hidden = true; placePin(sel, false); paintSel();
     if (rctl) rctl.abort();
     const my = rctl = new AbortController(), mine = sel;
     try {
+      if (mv.kind === 'kakao') { // 카카오 역검색(coord2Address): 주소는 보여 주기만
+        const a = await mv.kk.ask('reverse', { lat: ll.lat, lng: ll.lng });
+        if (sel === mine && (a.이름 || a.주소)) { sel = { ...mine, show: { 이름: clip(a.이름, 100) || '지도에서 고른 곳', 주소: clip(a.주소, 200) } }; paintSel(); }
+        return;
+      }
       if (mv.kind === 'google') {
         const p = await gmName(ll, placeId);
         if (p && sel === mine) { const moved = p.moved; delete p.moved; sel = p; paintSel(); if (moved) placePin(sel, false); }
@@ -9558,18 +9758,34 @@ function openPlacePicker({ cur = null, query = '', onPick, onFresh = null }) {
   };
   ov.querySelector('[data-pp-ok]').addEventListener('click', () => {
     if (!sel) return;
-    const p = geoOf({ 위치: { lat: sel.lat, lng: sel.lng, 이름: sel.이름, 주소: sel.주소, placeId: sel.placeId, at: sel.at } }); // show(구글 이름 · 주소)는 넣지 않음
+    const p = geoOf({ 위치: { lat: sel.lat, lng: sel.lng, 이름: sel.이름, 주소: sel.주소, placeId: sel.placeId, at: sel.at, src: sel.src, kakaoId: sel.kakaoId, q: sel.q } }); // show(구글 · 카카오 이름 · 주소) · live(카카오 좌표)는 넣지 않음
     const label = clip(sel.label, 100);
     closeOverlay(); onPick(p, label);
   });
   paintSel();
+  // 국내 · 해외 바꾸기: 지도를 그쪽 엔진으로 다시 만들고, 적어 둔 말로 다시 찾음
+  ov.addEventListener('click', e => {
+    const b = e.target.closest('[data-pp-side]'); if (!b || b.dataset.ppSide === side) return;
+    side = b.dataset.ppSide;
+    saveLS(`mapside:${S.trip}`, side);
+    $$('[data-pp-side]', ov).forEach(x => x.setAttribute('aria-selected', String(x.dataset.ppSide === side)));
+    clearTimeout(timer); if (ctl) ctl.abort(); if (rctl) rctl.abort();
+    results = []; paintRes(); setSt(''); token = null;
+    mv.remount(sideEng());
+    const q = input.value.trim(); if (q.length >= 2) search(q);
+  });
   mountMap(ov, eng => {
-    const gs = groupGeos().filter(g => eng === 'google' || !g.placeId);
-    return { poi: true, ...(sel && (eng === 'google' || !sel.placeId) ? { pts: [sel] } : gs.length ? { pts: gs } : {}) };
+    const gs = groupGeos().filter(g => geoShown(g, eng));
+    return { poi: true, ...(sel && hasLL(sel) && geoShown(sel, eng) ? { pts: [sel] } : gs.length ? { pts: gs } : {}) };
   }, () => {
     mv.pick = null;
     if (sel) placePin(sel, false);
     mvOnTap(mv, tapAt);
+    // 열어 둔 곳이 카카오 장소 ID 만 있는 곳이면 지금 좌표를 받아 핀 (화면에만)
+    if (mv.kind === 'kakao' && sel && sel.kakaoId && !sel.live) {
+      const mine = sel;
+      kkResolve(mv, [sel]).then(live => { const x = live.get(mine.kakaoId); if (!x || sel !== mine || !ov.isConnected) return; sel = { ...mine, live: x, show: { 이름: x.이름 } }; paintSel(); placePin(sel, true); });
+    }
     // 열어 둔 곳이 30일이 지난 구글 좌표면 다시 받아 그 자리에 (폼 값도)
     if (mv.kind === 'google' && cur && gmStale(cur)) gmRefresh(cur.placeId).then(g => {
       if (!g || !ov.isConnected || !sel || sel.placeId !== g.placeId) return;
@@ -9577,7 +9793,7 @@ function openPlacePicker({ cur = null, query = '', onPick, onFresh = null }) {
       placePin(sel, true);
       if (onFresh) onFresh(geoOf({ 위치: { ...cur, ...g } }));
     });
-  });
+  }, sideEng());
   if (query.trim().length >= 2 && !cur) search(query.trim());
   return ov;
 }
@@ -9586,7 +9802,9 @@ function openPlacePicker({ cur = null, query = '', onPick, onFresh = null }) {
 /** 위치가 있는 일정이 하나라도 있는 날 */
 const routeDays = () => [...new Set(rowsOf('일정').filter(r => r.날짜 && geoOf(r)).map(r => r.날짜))].sort();
 function openRoute(date) {
-  let day = date, focus = '', shown = -1;
+  let day = date, focus = '', shown = -1, want = '';
+  // 카카오 장소 ID 만 있는 위치의 지금 좌표 · 이름: 이 창이 열려 있는 동안 화면에만 (저장 · 다른 창과 나누지 않음 · 카카오 운영정책)
+  let live = new Map(), asked = new Set();
   const mv = { kind: '', map: null, markers: [], coords: [] };
   const inner = `<div class="sheet-grab"><span></span></div>
     <div class="sheet-h"><h3 data-rt-title></h3><button class="ib" data-rt-step="-1" aria-label="이전 날">${icon('chev', 'flip')}</button><button class="ib" data-rt-step="1" aria-label="다음 날">${icon('chev')}</button><button class="x" data-close aria-label="닫기">${icon('x')}</button></div>
@@ -9596,8 +9814,16 @@ function openRoute(date) {
   const ov = openOverlay(inner, { label: '지도로 보기', cls: 'mapov', onClose: () => { liveViews.delete(update); dropMap(ov); } });
   ov._mv = mv;
   const items = () => rowsOf('일정').filter(r => r.날짜 === day).sort(planSort);
-  const located = () => items().filter(r => geoShown(geoOf(r))); // 키가 없으면 구글에서 고른 곳(placeId)은 그리지 않음
-  const pinOn = () => { if (mv.kind === 'google') mv.markers.forEach(mk => { mk.zIndex = mk.content && mk.content.dataset.rtPin === focus ? 2 : null; }); };
+  const dayGeos = () => items().map(geoOf).filter(Boolean);
+  /** 지도에 둘 좌표: 저장된 좌표, 카카오 장소 ID 면 지금 받은 좌표 */
+  const posOf = g => (hasLL(g) ? g : g && g.kakaoId ? live.get(g.kakaoId) || null : null);
+  /** 이 날의 지도(want 엔진)에 그릴 수 있는 위치: 출처가 맞고 좌표가 있음 (구글 것은 구글 지도에만, 카카오 것은 카카오맵에만) */
+  const drawable = g => !!g && geoShown(g, want) && !!posOf(g);
+  const located = () => items().filter(r => drawable(geoOf(r)));
+  const pinOn = () => {
+    if (mv.kind === 'google') mv.markers.forEach(mk => { mk.zIndex = mk.content && mk.content.dataset.rtPin === focus ? 2 : null; });
+    mvFocus(mv, focus);
+  };
   const paintMap = () => {
     if (!mv.map) return;
     mv.markers.forEach(mk => mvDrop(mv, mk));
@@ -9606,14 +9832,40 @@ function openRoute(date) {
       const label = `${i + 1}번 ${r.제목 || '(제목 없음)'}`;
       const el = pinEl(r.id === focus ? 'on' : '', i + 1, label, mv.kind === 'google');
       el.dataset.rtPin = r.id;
-      return mvMarker(mv, geoOf(r), el, { click: () => select(r.id, false), label });
+      return mvMarker(mv, posOf(geoOf(r)), el, { click: () => select(r.id, false), label });
     });
     pinOn();
-    mv.coords = pts.map(r => { const g = geoOf(r); return [g.lng, g.lat]; });
+    mv.coords = pts.map(r => { const g = posOf(geoOf(r)); return [g.lng, g.lat]; });
     mvLine(mv, mv.coords);
   };
+  /** 카카오맵이면 이 날의 카카오 장소 ID 들을 지금 좌표로 (한 창에서 한 곳에 한 번) */
+  const resolveLive = () => {
+    if (mv.kind !== 'kakao') return;
+    const need = dayGeos().filter(g => g.kakaoId && !live.has(g.kakaoId) && !asked.has(g.kakaoId));
+    if (!need.length) return;
+    need.forEach(g => asked.add(g.kakaoId));
+    const k = mv.kk;
+    kkResolve(mv, need).then(m => { if (!ov.isConnected || mv.kk !== k || !m.size) return; m.forEach((v, id) => live.set(id, v)); paint(true); });
+  };
+  /** 길찾기 버튼: 국내 날은 카카오맵, 해외 날은 구글 지도. 다른 회사 지도에서 고른 곳은 넣지 않음 */
+  const directions = (all, domestic) => {
+    const rows = all.map(r => ({ r, g: geoOf(r) })).filter(x => x.g);
+    if (domestic) {
+      const use = rows.filter(x => geoSrc(x.g) !== 'google' && (posOf(x.g) || x.g.kakaoId));
+      const pts = use.map(({ r, g }) => ({ ...(posOf(g) || {}), kakaoId: g.kakaoId || '', name: (g.kakaoId && posOf(g) && posOf(g).이름) || String(r.장소 || '').trim() || r.제목 || '' }));
+      const notes = [rows.some(x => geoSrc(x.g) === 'google') ? '구글 지도에서 고른 곳은 카카오맵 길찾기에 넣지 않아요.' : '', pts.filter(hasLL).length > KDIR_MAX ? `카카오맵에는 앞의 ${KDIR_MAX}곳까지만 넣어요.` : ''];
+      return { url: kdirURL(pts), attr: 'data-kdir', text: '카카오맵에서 길찾기', note: notes.filter(Boolean).join(' ') };
+    }
+    const geos = rows.map(x => x.g).filter(g => geoSrc(g) !== 'kakao' && hasLL(g)); // 길찾기는 구글 지도 앱이라 구글에서 고른 곳도 넣음, 카카오에서 고른 곳은 넣지 않음
+    const way = Math.max(0, Math.min(geos.length, GDIR_WAY + 2) - 2);
+    return { url: gdirURL(geos), attr: 'data-gdir', text: '구글 지도에서 길찾기', note: geos.length > GDIR_WAY + 2 ? `구글 지도에는 앞의 ${GDIR_WAY + 2}곳까지만 넣어요.` : way > 3 ? '휴대폰의 구글 지도 앱은 들르는 곳을 3곳까지만 보여 줄 수 있어요.' : '' };
+  };
   const paint = (fit = false) => {
-    const all = items(), pts = all.filter(r => geoShown(geoOf(r))), days = routeDays();
+    const all = items(), geos = dayGeos(), days = routeDays();
+    // 날마다 엔진: 그날 위치가 모두 국내 + 카카오 키 → 카카오맵, 아니면 구글/MapLibre. 바뀌면 지도를 그 엔진으로 다시 만듦
+    const w = dayEngine(geos);
+    if (w !== want) { const first = !want; want = w; live = new Map(); asked = new Set(); if (!first && mv.remount) { shown = -1; mv.remount(w); } }
+    const pts = all.filter(r => drawable(geoOf(r)));
     const di = tripDays(curTrip()).indexOf(day);
     ov.querySelector('[data-rt-title]').innerHTML = `${esc(md(day))}${di >= 0 && !isMeet(curTrip()) ? `<small>${di + 1}일차</small>` : ''}`;
     const i = days.indexOf(day);
@@ -9621,34 +9873,34 @@ function openRoute(date) {
     ov.querySelector('[data-rt-step="1"]').disabled = !(i >= 0 ? i < days.length - 1 : days.some(d => d > day));
     let n = 0;
     ov.querySelector('[data-rt-list]').innerHTML = all.map(r => {
-      const g0 = geoOf(r), g = geoShown(g0) ? g0 : null, k = g ? ++n : 0;
-      const place = String(r.장소 || '').trim() || (g0 && g0.이름) || '';
+      const g0 = geoOf(r), g = drawable(g0) ? g0 : null, k = g ? ++n : 0;
+      const place = String(r.장소 || '').trim() || (g0 && g0.이름) || (g0 && posOf(g0) && posOf(g0).이름) || '';
       return `<li class="rt-row${r.id === focus ? ' on' : ''}${g ? '' : ' none'}" data-rt="${esc(r.id)}">
         ${g ? `<button type="button" class="rt-main" data-rt-go="${esc(r.id)}" aria-pressed="${r.id === focus}">` : '<div class="rt-main">'}
           <span class="rt-n${g ? ' num' : ''}" aria-hidden="true">${g ? k : ''}</span>
           <span class="rt-b"><span class="t">${g ? `<span class="sr">${k}번, </span>` : ''}${esc(r.제목 || '(제목 없음)')}</span>
-            <span class="d">${r.시간 ? `<span class="num">${esc(r.시간)}</span>` : ''}${g ? (place ? `<span>${esc(place)}</span>` : '') : `<span>${place ? `${esc(place)}, ` : ''}${g0 ? '구글 지도에서 고른 곳' : '위치 없음'}</span>`}</span></span>
+            <span class="d">${r.시간 ? `<span class="num">${esc(r.시간)}</span>` : ''}${g ? (place ? `<span>${esc(place)}</span>` : '') : `<span>${place ? `${esc(place)}, ` : ''}${g0 ? geoNote(g0) || '지도에서 고른 곳' : '위치 없음'}</span>`}</span></span>
         ${g ? '</button>' : '</div>'}
         ${g || g0 ? '' : `<button type="button" class="mapb" data-rt-pick="${esc(r.id)}"><span>${icon('pin', 'sm')}지도에서 고르기</span></button>`}</li>`;
     }).join('') || '<li class="rt-empty">이 날에는 일정이 없어요</li>';
-    const url = gdirURL(all.map(geoOf).filter(Boolean)); // 길찾기는 구글 지도 앱이라 구글에서 고른 곳도 넣음
-    const way = Math.max(0, Math.min(pts.length, GDIR_WAY + 2) - 2);
+    const dir = directions(all, geos.length > 0 && geos.every(inKorea));
     const note = ov.querySelector('[data-rt-note]');
-    note.textContent = pts.length > GDIR_WAY + 2 ? `구글 지도에는 앞의 ${GDIR_WAY + 2}곳까지만 넣어요.` : way > 3 ? '휴대폰의 구글 지도 앱은 들르는 곳을 3곳까지만 보여 줄 수 있어요.' : '';
+    note.textContent = dir.note;
     note.hidden = !note.textContent;
-    ov.querySelector('[data-rt-foot]').innerHTML = url
-      ? `<a class="btn primary" data-gdir href="${esc(url)}" target="_blank" rel="noopener noreferrer">${icon('arrow', 'sm')}구글 지도에서 길찾기</a>`
+    ov.querySelector('[data-rt-foot]').innerHTML = dir.url
+      ? `<a class="btn primary" ${dir.attr} href="${esc(dir.url)}" target="_blank" rel="noopener noreferrer">${icon('arrow', 'sm')}${dir.text}</a>`
       : '<button class="btn ghost" data-close>닫기</button>';
     paintMap();
-    if ((fit || pts.length !== shown) && mv.map && shown >= 0) mvFit(mv, pts.map(geoOf)); // 날을 바꾸거나 위치가 늘고 줄면 다시 맞춤 (지도는 그대로 다시 씀)
+    if ((fit || pts.length !== shown) && mv.map && shown >= 0) mvFit(mv, pts.map(r => posOf(geoOf(r)))); // 날을 바꾸거나 위치가 늘고 줄면 다시 맞춤 (지도는 그대로 다시 씀)
     if (mv.map) shown = pts.length;
+    resolveLive();
   };
   const select = (id, fromList) => {
     focus = focus === id && fromList ? '' : id;
     $$('.rt-row', ov).forEach(li => { const on = li.dataset.rt === focus; li.classList.toggle('on', on); const b = li.querySelector('[data-rt-go]'); if (b) b.setAttribute('aria-pressed', String(on)); });
     $$('[data-rt-pin]', ov).forEach(el => el.classList.toggle('on', el.dataset.rtPin === focus));
     pinOn();
-    const r = focus && items().find(x => x.id === focus), g = geoOf(r);
+    const r = focus && items().find(x => x.id === focus), g = posOf(geoOf(r));
     if (g && mv.map && fromList) mvEase(mv, g);
     if (!fromList && focus) { const li = ov.querySelector(`.rt-row[data-rt="${CSS.escape(focus)}"]`); if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   };
@@ -9676,7 +9928,7 @@ function openRoute(date) {
   const update = () => { if (ov.isConnected) paint(false); };
   liveViews.add(update);
   paint(false);
-  mountMap(ov, () => ({ pts: located().map(geoOf) }), () => {
+  mountMap(ov, () => ({ pts: located().map(r => posOf(geoOf(r))) }), () => {
     shown = located().length;
     mvOnTap(mv, () => { if (focus) select(focus, true); }); // 빈 곳을 누르면 고른 것 풀기
     if (mv.kind === 'google') refreshStale();
@@ -9687,7 +9939,8 @@ function openRoute(date) {
       m.on('style.load', () => { if (ready) paintMap(); }); // 라이트/다크로 지도 그림을 바꾼 뒤 선을 다시
     }
     paintMap();
-  });
+    resolveLive();
+  }, want);
   return ov;
 }
 /** 일정 하나에 위치 넣기 (경로 창의 ‘지도에서 고르기’). 장소 글자가 비어 있으면 고른 이름으로 */
@@ -9702,8 +9955,8 @@ function geoFieldHTML(f, v) {
   return `<div class="field geo" data-geo><input type="hidden" name="${esc(f.k)}" value="${esc(g ? JSON.stringify(g) : '')}">${geoInner(g)}</div>`;
 }
 function geoInner(g, label = '') {
-  return `${g ? `<p class="geo-v">${icon('pin', 'sm')}<span><b>${esc(g.이름 || label || (g.placeId ? '구글 지도에서 고른 곳' : '지도에서 고른 곳'))}</b>${g.주소 ? `<small>${esc(g.주소)}</small>` : ''}</span></p>` : ''}
-    <div class="geo-acts"><button type="button" class="mapb" data-geo-pick><span>${icon(g ? 'edit' : 'pin', 'sm')}${g ? '지도에서 바꾸기' : '지도에서 고르기'}</span></button>${g ? `<button type="button" class="mapb geo-x" data-geo-clear><span>${icon('x', 'sm')}지우기</span></button>` : ''}</div>`;
+  return `${g ? `<p class="geo-v">${icon('pin', 'sm')}<span><b>${esc(g.이름 || label || geoNote(g) || '지도에서 고른 곳')}</b>${g.주소 ? `<small>${esc(g.주소)}</small>` : ''}</span></p>` : ''}
+    <div class="geo-acts"><button type="button" class="mapb" data-geo-pick><span>${icon(g ? 'edit' : 'pin', 'sm')}${g ? '지도에서 바꾸기' : '지도에서 고르기'}</span></button>${g && g.kakaoId ? `<a class="mapb" data-geo-kakao href="https://map.kakao.com/link/map/${esc(encodeURIComponent(g.kakaoId))}" target="_blank" rel="noopener noreferrer"><span>${icon('map', 'sm')}카카오맵에서 보기</span></a>` : ''}${g ? `<button type="button" class="mapb geo-x" data-geo-clear><span>${icon('x', 'sm')}지우기</span></button>` : ''}</div>`;
 }
 function setFormGeo(form, g, label = '') {
   const box = form.querySelector('[data-geo]'); if (!box) return;

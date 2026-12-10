@@ -4,7 +4,9 @@
 //   첫 화면은 MapLibre 를 받지 않음 → 일정 폼 ‘지도에서 고르기’(찾기 · 450ms 쉬고 한 번 · 2글자 이상) → 고르기 → 저장(Firestore 에 위치)
 //   → 하루 경로(번호 핀 순서 = 목록 순서 · 선 좌표 순서) → 핀 ↔ 줄 강조 → 구글 길찾기 주소 → 위치 없는 일정에 고르기 + 되돌리기
 //   → 지도 서버가 막힌 때(한 줄 안내 · 목록과 저장은 그대로) → 화면 캡처(390 · 360, 라이트/다크)
-import { MAP_BACKEND, mapServed, mapSeen } from './guard.mjs';
+import { MAP_BACKEND, KAKAO_BACKEND, mapServed, mapSeen } from './guard.mjs';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 /** 가짜 지도 스타일: 바탕 한 겹 + 빈 GeoJSON(출처 글만, 진짜 OpenFreeMap TileJSON 의 attribution 과 같은 글) — 타일 · 글꼴 · 스프라이트 요청 없음 */
 const ATTR = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
@@ -20,13 +22,27 @@ const feature = (p, q = '') => ({ type: 'Feature', geometry: { type: 'Point', co
 /** 이 페이지의 지도 요청을 가짜로 끝냄. mode.block = true 면 일부러 끊음(오프라인 · 막힘 흉내). 받은 주소는 mode.log 에 */
 async function fakeMapServers(page, mode) {
   await page.setRequestInterception(true);
-  page.on('request', r => {
+  page.on('request', async r => {
     const u = r.url();
+    // 카카오 지도 사이트(에뮬레이터의 두 번째 Hosting 포트): Hosting 에뮬레이터가 firebase.json 의 headers 를 붙이지 않아서, 그 CSP 를 테스트가 그대로 붙여 줌
+    if (mode.mapOrigin && u.startsWith(`${mode.mapOrigin}/kakao.html`) && r.resourceType() === 'document') {
+      try { const res = await fetch(u); r.respond({ status: res.status, contentType: 'text/html; charset=utf-8', headers: MAP_SITE_HEADERS, body: await res.text() }); } catch (e) { r.abort(); }
+      return;
+    }
     if (!MAP_BACKEND.test(u)) { r.continue(); return; }
     mapServed.add(r);
     mode.log.push(u);
     if (mode.block) { r.abort('internetdisconnected'); return; }
     const url = new URL(u);
+    if (KAKAO_BACKEND.test(u)) { // 카카오: 지도 페이지(iframe)만 불러야 함. 가짜 SDK 를 줌 (mode.kakaoFail 이면 401, 키 거절 흉내)
+      if (r.frame() === page.mainFrame()) mode.kkMain.push(u); else mode.kkFrame.push(u);
+      if (url.hostname === 'dapi.kakao.com' && url.pathname === '/v2/maps/sdk.js') {
+        mode.sdk.push(Object.fromEntries(url.searchParams));
+        if (mode.kakaoFail) return r.respond({ status: 401, contentType: 'application/json', body: '{"errorType":"AccessDeniedError"}' });
+        return r.respond({ status: 200, contentType: 'text/javascript; charset=utf-8', body: `(${FAKE_KAKAO})();` });
+      }
+      return r.respond({ status: 404, contentType: 'text/plain', body: 'not in fixture' });
+    }
     const json = body => r.respond({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
     if (url.hostname === 'tiles.openfreemap.org' && url.pathname.startsWith('/styles/')) return json(STYLE(url.pathname.endsWith('/dark')));
     if (url.hostname === 'photon.komoot.io' && url.pathname === '/api/') return json({ type: 'FeatureCollection', features: FAKE.map(p => feature(p, url.searchParams.get('q'))) });
@@ -37,7 +53,7 @@ async function fakeMapServers(page, mode) {
 
 export async function mapFlow(h) {
   const { browser, BASE, open, check, ok, tap, sheetReady, text, signedIn, hasToast, goTab, onHub, openCard, shotsAt, noSideScroll, restGet, fields, ymdOff, mkGroup, sleep } = h;
-  const mode = { block: false, log: [] };
+  const mode = { block: false, log: [], kkMain: [], kkFrame: [], sdk: [], kakaoFail: false, mapOrigin: await findMapSite(BASE) };
   const ctx = await browser.createBrowserContext();
   const M = await open(ctx, `${BASE}?emu&as=mira`, 'M');
   await fakeMapServers(M, mode);
@@ -225,6 +241,7 @@ export async function mapFlow(h) {
 
   check(mode.log.length > 0 && mode.log.length <= mapSeen.n + 5, `지도 서버 요청 ${mode.log.length}건은 모두 가짜 응답 · 일부러 끊음으로 끝남 (진짜 서버로 나간 것은 guard 가 셈)`);
   await googleFlow(h, M, mode, { day, day2, gid, libReq });
+  await kakaoFlow(h, M, mode, { day2 });
 
   await M.close();
   await ctx.close();
@@ -537,4 +554,280 @@ async function googleFlow(h, M, mode, { day, day2, gid, libReq }) {
   await M.evaluate(() => { while (overlays.length) closeOverlay(); });
   await sleep(300);
   check(!M.requests.some(u => GMAPS.test(u)), '구글 지도 서버(maps.googleapis.com · maps.gstatic.com)로 간 요청 0건 (가짜 google.maps 만 씀)');
+}
+
+/* ══════════════ 카카오맵 (국내, KAKAO_JS_KEY 가 있을 때) ══════════════
+ * 카카오 스크립트는 앱 페이지가 아니라 따로 된 Hosting 사이트(mapsite/ → 에뮬레이터의 두 번째 Hosting 포트)의 iframe 에서만.
+ * 진짜 dapi.kakao.com 에는 나가지 않음: 그 주소의 sdk.js 요청을 가로채서 아래의 가짜 kakao.maps 를 줌(guard.mjs 가 그 밖의 카카오 요청을 셈). */
+/** firebase.json 의 지도 사이트(target map) 헤더 (CSP · frame-ancestors 등) */
+const MAP_SITE_HEADERS = (() => {
+  const cfg = JSON.parse(readFileSync(fileURLToPath(new URL('../firebase.json', import.meta.url)), 'utf8'));
+  const site = (Array.isArray(cfg.hosting) ? cfg.hosting : []).find(x => x.target === 'map');
+  return Object.fromEntries(((site && site.headers) || []).flatMap(x => x.headers).map(x => [x.key, x.value]));
+})();
+/** 에뮬레이터가 지도 사이트를 띄운 포트 찾기 (앱 다음의 빈 포트, 보통 5005) */
+async function findMapSite(BASE) {
+  if (process.env.SMOKE_MAP_URL) return process.env.SMOKE_MAP_URL.replace(/\/$/, '');
+  const b = new URL(BASE);
+  for (let p = +b.port + 1; p <= +b.port + 20; p++) {
+    try { const r = await fetch(`http://${b.hostname}:${p}/kakao.html`); if (r.ok && (await r.text()).includes('kakao.js')) return `http://${b.hostname}:${p}`; } catch (e) { /* 이 포트는 아님 */ }
+  }
+  throw new Error('지도 사이트(mapsite/)를 띄운 Hosting 에뮬레이터 포트를 찾지 못했어요 (firebase.json 의 hosting target map)');
+}
+/** 가짜 카카오 지도 SDK (iframe 안에서 돎). 흉내: load · LatLng · Map(click · setBounds · panTo · setLevel) · CustomOverlay · Polyline · LatLngBounds · event
+ *   · services.Places.keywordSearch(이름 · 주소 · 좌표 · id) · services.Geocoder.coord2Address(x = 경도, y = 위도) · Status. 부른 것은 window.__kk 에 */
+function FAKE_KAKAO() {
+  const log = window.__kk = { maps: [], ks: [], c2a: [], loads: 0 };
+  class LatLng { constructor(a, b) { this.a = +a; this.b = +b; } getLat() { return this.a; } getLng() { return this.b; } }
+  class LatLngBounds { constructor() { this.pts = []; } extend(p) { this.pts.push(p); } }
+  class Map {
+    constructor(el, o) {
+      if (!(o.center instanceof LatLng)) throw new Error('fake kakao: center 는 LatLng');
+      this.el = el; this.c = o.center; this.l = o.level; this.ls = {}; this.ovs = new Set(); this.lines = [];
+      log.maps.push(this);
+      el.innerHTML = '<div style="position:absolute;inset:0;background:#eef0e8;background-image:linear-gradient(#dfe3d6 1px,transparent 1px),linear-gradient(90deg,#dfe3d6 1px,transparent 1px);background-size:40px 40px"></div><svg class="fk-l" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg><div class="fk-o" style="position:absolute;inset:0"></div><div style="position:absolute;left:6px;bottom:4px;font:700 12px sans-serif;color:#333">kakao (가짜)</div>';
+    }
+    fire(t, a) { (this.ls[t] || []).forEach(f => f(a)); }
+    s() { return 2 ** (20 - this.l) * 256 / 360 / 8; }
+    xy(p) { const w = this.el.clientWidth || 300, h = this.el.clientHeight || 300, s = this.s(); return [w / 2 + (p.getLng() - this.c.getLng()) * s, h / 2 - (p.getLat() - this.c.getLat()) * s]; }
+    layout() {
+      this.ovs.forEach(o => { const [x, y] = this.xy(o.pos); o.wrap.style.left = `${x}px`; o.wrap.style.top = `${y}px`; });
+      this.el.querySelector('.fk-l').innerHTML = this.lines.map(l => `<polyline fill="none" stroke="${l.o.strokeColor}" stroke-width="${l.o.strokeWeight}" points="${l.path.map(p => this.xy(p).join(',')).join(' ')}"/>`).join('');
+    }
+    getCenter() { return this.c; }
+    setCenter(c) { this.c = c; this.layout(); }
+    getLevel() { return this.l; }
+    setLevel(l) { this.l = l; this.layout(); }
+    panTo(c) { this.panned = c; this.c = c; this.layout(); }
+    setBounds(b, ...pad) {
+      this.fitted = { n: b.pts.length, pad };
+      const la = b.pts.map(p => p.getLat()), ln = b.pts.map(p => p.getLng());
+      this.c = new LatLng((Math.min(...la) + Math.max(...la)) / 2, (Math.min(...ln) + Math.max(...ln)) / 2);
+      const span = Math.max(Math.max(...la) - Math.min(...la), Math.max(...ln) - Math.min(...ln), 1e-4);
+      this.l = Math.max(1, Math.min(14, Math.round(20 - Math.log2(((this.el.clientWidth || 300) - 96) / span * 360 / 256 * 8))));
+      this.layout();
+    }
+    relayout() { this.layout(); }
+  }
+  class CustomOverlay {
+    constructor(o) {
+      if (!(o.position instanceof LatLng)) throw new Error('fake kakao: position 은 LatLng');
+      this.o = o; this.pos = o.position; this.m = null;
+      this.wrap = document.createElement('div'); this.wrap.className = 'fk-w';
+      this.wrap.style.cssText = `position:absolute;transform:translate(${-(o.xAnchor ?? 0.5) * 100}%,${-(o.yAnchor ?? 0.5) * 100}%);z-index:${o.zIndex || 0}`;
+      this.wrap.append(o.content);
+    }
+    setMap(m) { if (this.m) { this.m.ovs.delete(this); this.wrap.remove(); } this.m = m; if (m) { m.ovs.add(this); m.el.querySelector('.fk-o').append(this.wrap); m.layout(); } }
+    getMap() { return this.m; }
+    setPosition(p) { this.pos = p; if (this.m) this.m.layout(); }
+    setZIndex(z) { this.z = z; this.wrap.style.zIndex = String(z); }
+  }
+  class Polyline {
+    constructor(o) { this.o = o; this.path = o.path; this.m = null; this.setMap(o.map); }
+    setMap(m) { if (this.m) this.m.lines = this.m.lines.filter(l => l !== this); this.m = m; if (m) { m.lines.push(this); m.layout(); } }
+    setPath(p) { this.path = p; if (this.m) this.m.layout(); }
+    setOptions(o) { Object.assign(this.o, o); if (this.m) this.m.layout(); }
+  }
+  const event = { addListener(t, type, fn) { (t.ls[type] = t.ls[type] || []).push(fn); } };
+  const Status = { OK: 'OK', ZERO_RESULT: 'ZERO_RESULT', ERROR: 'ERROR' };
+  const PLACES = [
+    { id: '1001', name: '테스트 궁', road: '서울 테스트구 궁길 1', x: '126.9770', y: '37.5796' },
+    { id: '1002', name: '테스트 타워', road: '서울 테스트구 남산길 2', x: '126.9882', y: '37.5512' },
+    { id: '1003', name: '테스트 시장', road: '', addr: '서울 테스트구 시장동 3', x: '127.0000', y: '37.5700' },
+  ];
+  class Places {
+    keywordSearch(q, cb, opt = {}) {
+      log.ks.push({ q, size: opt.size, loc: !!opt.location });
+      setTimeout(() => {
+        if (/없는/.test(q)) { cb([], Status.ZERO_RESULT); return; }
+        cb(PLACES.map(p => ({ id: p.id, place_name: `${q} ${p.name}`, road_address_name: p.road, address_name: p.addr || p.road, x: p.x, y: p.y, place_url: `http://place.map.kakao.com/${p.id}` })), Status.OK);
+      }, 20);
+    }
+  }
+  class Geocoder {
+    coord2Address(x, y, cb) { log.c2a.push({ x, y }); setTimeout(() => cb([{ address: { address_name: '서울 테스트구 가짜동 7' }, road_address: { address_name: '서울 테스트구 테스트로 7', building_name: '테스트 빌딩' } }], Status.OK), 20); }
+  }
+  window.kakao = { maps: { load(cb) { log.loads++; setTimeout(cb, 0); }, LatLng, LatLngBounds, Map, CustomOverlay, Polyline, event, services: { Places, Geocoder, Status } } };
+}
+
+async function kakaoFlow(h, M, mode, { day2 }) {
+  const { check, ok, tap, sheetReady, shotsAt, noSideScroll, restGet, fields, ymdOff, sleep, browser, BASE } = h;
+  const ORIGIN = mode.mapOrigin;
+  const CSP = MAP_SITE_HEADERS['Content-Security-Policy'] || '';
+  ok(`지도 사이트(mapsite/)가 에뮬레이터의 다른 포트에서 열림: ${ORIGIN}`);
+  check(/frame-ancestors [^;]*https:\/\/uri-trip-yeongno\.web\.app/.test(CSP) && /script-src [^;]*https:\/\/dapi\.kakao\.com/.test(CSP) && !/script-src [^;]*unsafe/.test(CSP),
+    'firebase.json 지도 사이트: CSP(script-src = 자기 + dapi.kakao.com + *.kakaocdn.net, frame-ancestors = 앱 주소 + 개발 localhost)', MAP_SITE_HEADERS);
+  check(await M.evaluate(() => typeof window.kakao === 'undefined' && !document.querySelector('iframe.kk-f')) && !mode.kkMain.length && !mode.kkFrame.length, '카카오 키가 비어 있으면 카카오를 부르지 않음 (iframe 도 없음)');
+  const day3 = ymdOff(22); // 이 여행의 마지막 날 (위 테스트들은 이 날에 일정을 두지 않음)
+  const P = { k1: { lat: 37.5704, lng: 126.9997, 이름: '가 시장', 주소: '' }, k2: { src: 'kakao', kakaoId: '1001', q: '테스트 궁' }, k3: { lat: 37.5512, lng: 126.9882, placeId: 'gp-x', at: Date.now() }, k4: { lat: 37.5636, lng: 126.9827, src: 'kakao' }, k5: { src: 'kakao', kakaoId: '1002', q: '테스트 타워' } };
+  await M.evaluate((day3, day2, P, o) => {
+    window.__KAKAO_TEST_KEY__ = '0123456789abcdef0123456789abcdef';
+    window.__KAKAO_TEST_ORIGIN__ = o;
+    const mk = (id, 날짜, 시간, 제목, 장소, 위치) => createRow('일정', { id, 날짜, 시간, 제목, 분류: '기타', 장소, 메모: '', 위치, 순서: orderFor(날짜, 시간) });
+    mk('plan-k1', day3, '09:00', '시장 구경', '가 시장', P.k1); mk('plan-k2', day3, '11:00', '궁 산책', '', P.k2); mk('plan-k3', day3, '13:00', '타워', '', P.k3); mk('plan-k4', day3, '15:00', '카페', '골목 카페', P.k4);
+    mk('plan-k5', day2, '20:00', '야경', '', P.k5); // 해외 날에 섞인 카카오 장소 → MapLibre 지도에는 그리지 않음
+  }, day3, day2, P, ORIGIN);
+  await M.waitForFunction(() => S.pending === 0);
+  const kframe = () => M.frames().filter(f => f.url().startsWith(`${ORIGIN}/kakao.html`)).pop();
+  const inK = async (fn, ...a) => { const f = kframe(); return f ? f.evaluate(fn, ...a) : null; };
+  const waitK = async (fn, what, ms = 15000) => {
+    const t = Date.now();
+    for (;;) {
+      try { if (await inK(fn)) return; } catch (e) { /* 아직 불러오는 중 */ }
+      if (Date.now() - t > ms) throw new Error(`카카오 iframe 기다림 실패: ${what}`);
+      await sleep(100);
+    }
+  };
+
+  /* ── 국내 날의 경로: 카카오맵 iframe · 번호 핀 · 선 · 장소 ID 는 지금 좌표로 · 구글 것은 안 그림 ── */
+  await tap(M, `#view [data-action="route"][data-date="${day3}"]`);
+  await sheetReady(M, '.ov.open [data-rt-list] .rt-row');
+  await M.waitForFunction(() => topMap() && topMap().kind === 'kakao' && document.querySelectorAll('.ov.open [data-rt-go]').length === 3, { timeout: 20000 });
+  await waitK(() => document.querySelectorAll('[data-pin]').length === 3 && window.__kk.maps[0].lines[0] && window.__kk.maps[0].lines[0].path.length === 3, '핀 3개 · 선');
+  const r1 = await M.evaluate(() => { const f = document.querySelector('.ov.open iframe.kk-f'); return { list: [...document.querySelectorAll('.ov.open [data-rt-go]')].map(b => b.dataset.rtGo), none: [...document.querySelectorAll('.ov.open .rt-row.none')].map(li => li.dataset.rt + ':' + li.textContent.replace(/\s+/g, ' ').trim()), f: f && { src: f.src, sb: f.getAttribute('sandbox') } }; });
+  const k1 = await inK(() => ({ pins: [...document.querySelectorAll('[data-pin]')].sort((x, y) => +x.textContent - +y.textContent).map(e => e.dataset.pin), nums: [...document.querySelectorAll('[data-pin]')].map(e => +e.textContent.trim()).sort().join(), path: window.__kk.maps[0].lines[0].path.map(p => `${p.getLat()},${p.getLng()}`), color: window.__kk.maps[0].lines[0].o.strokeColor, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(), ks: window.__kk.ks.slice() }));
+  const appAccent = await M.evaluate(() => cssVar('--accent'));
+  check(r1.list.join() === 'plan-k1,plan-k2,plan-k4' && k1.pins.join() === r1.list.join() && k1.nums === '1,2,3', '국내 날 → 카카오맵: 핀 번호 · 순서 = 목록 순서 (카카오 장소 ID 만 있는 곳도 지금 좌표로 받아 2번)', { r1, k1 });
+  check(k1.path.join('|') === '37.5704,126.9997|37.5796,126.977|37.5636,126.9827' && k1.color === appAccent && k1.accent === appAccent, '카카오맵: 선이 같은 순서 · 앱의 --accent 색(init 으로 보낸 토큰)', k1);
+  check(k1.ks.length === 1 && k1.ks[0].q === '테스트 궁' && k1.ks[0].size === 15, '장소 ID 만 저장된 곳은 사람이 적은 찾을 말로 다시 찾아(keywordSearch) 같은 ID 의 좌표를 받음 (저장하지 않음)', k1.ks);
+  check(r1.none.length === 1 && r1.none[0].startsWith('plan-k3:') && r1.none[0].includes('구글 지도에서 고른 곳') && r1.f && r1.f.src === `${ORIGIN}/kakao.html` && r1.f.sb.includes('allow-scripts') && !r1.f.sb.includes('allow-top-navigation'),
+    '구글에서 고른 곳은 카카오맵에 그리지 않고 목록에 ‘구글 지도에서 고른 곳’ · iframe 은 지도 사이트 주소 · sandbox', r1);
+  const appK = await M.evaluate(() => ({ g: typeof window.kakao, s: [...document.scripts].filter(s => /kakao|daum/.test(s.src)).length }));
+  check(appK.g === 'undefined' && appK.s === 0 && mode.kkMain.length === 0 && mode.kkFrame.some(u => u.startsWith('https://dapi.kakao.com/v2/maps/sdk.js')),
+    '앱 페이지는 카카오 스크립트를 받지 않음 (kakao 전역 · script 없음) · sdk.js 는 iframe 만', { appK, main: mode.kkMain });
+  const sdk = mode.sdk.at(-1);
+  check(sdk.appkey === '0123456789abcdef0123456789abcdef' && sdk.autoload === 'false' && sdk.libraries === 'services', 'iframe 이 sdk.js 를 appkey · autoload=false · libraries=services 로 부름', sdk);
+  const kdir = await M.$eval('.ov.open [data-kdir]', a => ({ href: a.getAttribute('href'), t: a.target, rel: a.rel, txt: a.textContent.trim() }));
+  const note = await M.$eval('.ov.open [data-rt-note]', n => (n.hidden ? '' : n.textContent));
+  const expK = `https://map.kakao.com/link/by/car/${encodeURIComponent('가 시장')},37.5704,126.9997/${encodeURIComponent('테스트 궁 테스트 궁')},37.5796,126.977/${encodeURIComponent('골목 카페')},37.5636,126.9827`;
+  check(kdir.href === expK && kdir.t === '_blank' && kdir.rel.includes('noopener') && kdir.rel.includes('noreferrer') && kdir.txt === '카카오맵에서 길찾기' && !await M.$('.ov.open [data-gdir]'),
+    '국내 날: ‘카카오맵에서 길찾기’ = /link/by/car/이름,위도,경도/… (출발 · 경유 · 도착 순서, 구글 것은 빼고)', kdir);
+  check(note.includes('구글 지도에서 고른 곳은 카카오맵 길찾기에 넣지 않아요'), '구글에서 고른 곳을 뺐다는 한 줄', note);
+  // 핀 → 줄
+  await kframe().click('[data-pin="plan-k4"]');
+  await M.waitForFunction(() => document.querySelector('.ov.open .rt-row[data-rt="plan-k4"]').classList.contains('on'));
+  await waitK(() => document.querySelector('[data-pin="plan-k4"]').classList.contains('on'), '핀 강조');
+  ok('카카오 핀을 누르면(iframe → pin 메시지) 그 줄이 강조되고 핀도 강조');
+  // 줄 → 핀
+  await tap(M, '.ov.open [data-rt-go="plan-k1"]');
+  await waitK(() => document.querySelector('[data-pin="plan-k1"]').classList.contains('on') && !document.querySelector('[data-pin="plan-k4"]').classList.contains('on') && window.__kk.maps[0].panned && window.__kk.maps[0].panned.getLat() === 37.5704, '줄 → 핀');
+  ok('줄을 누르면 iframe 의 그 핀이 강조되고 지도가 그쪽으로(panTo)');
+  // 다른 출처 · 다른 창의 메시지는 무시: 앱 자신이 보낸 것, 다른 출처(localhost:지도 포트)의 iframe 이 보낸 것
+  await M.evaluate(() => window.postMessage({ ns: 'uritrip-map', v: 1, t: 'pin', id: 'plan-k4' }, '*'));
+  const other = ORIGIN.replace('127.0.0.1', 'localhost');
+  await M.evaluate(u => new Promise(res => { const f = document.createElement('iframe'); f.id = 'evil'; f.src = `${u}/kakao.html`; f.style.cssText = 'width:1px;height:1px;position:fixed;left:-9px'; f.onload = res; document.body.appendChild(f); }), other);
+  const evil = M.frames().find(f => f.url().startsWith(`${other}/kakao.html`));
+  await evil.evaluate(() => { parent.postMessage({ ns: 'uritrip-map', v: 1, t: 'pin', id: 'plan-k4' }, '*'); parent.postMessage({ ns: 'uritrip-map', v: 1, t: 'tap', lat: 37.5, lng: 127 }, '*'); });
+  await sleep(400);
+  check(await M.evaluate(() => { const on = document.querySelector('.ov.open .rt-row.on'); document.getElementById('evil').remove(); return !!on && on.dataset.rt === 'plan-k1'; }),
+    '앱은 그 iframe · 그 출처에서 온 메시지만 받음 (앱 자신 · 다른 출처 iframe 의 pin · tap 은 무시)');
+  // 다크: 토큰 색을 다시 보냄 (카카오맵에는 어두운 지도 그림이 없어서 지도 그림은 그대로, 핀 · 선 색만)
+  await M.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove()));
+  await M.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+  await sleep(300);
+  const dk = { app: await M.evaluate(() => cssVar('--accent')), fr: await inK(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()) };
+  await M.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+  check(dk.app === dk.fr && dk.app.toLowerCase() === '#7096ff', '다크로 바뀌면 iframe 의 핀 색(--accent)도 다크 토큰으로 (theme 메시지)', dk);
+  await shotsAt(M, 'kmap-route', 390, 844);
+  await shotsAt(M, 'kmap-route', 360, 640);
+  await noSideScroll(M, '카카오 경로 창', false);
+  // 해외 날로 넘기면 MapLibre(구글 키 없음) · 카카오 장소는 그리지 않음 · 구글 길찾기
+  await tap(M, '.ov.open [data-rt-step="-1"]');
+  await M.waitForFunction(() => { const m = topMap(); return m && m.kind === 'maplibre' && m.map && m.map.loaded() && !document.querySelector('.ov.open iframe.kk-f'); }, { timeout: 15000 });
+  const ov2 = await M.evaluate(() => { const g = document.querySelector('.ov.open [data-gdir]'); return { none: [...document.querySelectorAll('.ov.open .rt-row.none')].map(li => li.dataset.rt + ':' + li.textContent.replace(/\s+/g, ' ').trim() + ':' + !!li.querySelector('[data-rt-pick]')), pins: topMap().markers.map(mk => mk.getElement().dataset.rtPin), g: g && g.getAttribute('href'), k: !!document.querySelector('.ov.open [data-kdir]') }; });
+  const k5 = ov2.none.find(x => x.startsWith('plan-k5:'));
+  check(k5 && k5.includes('카카오맵에서 고른 곳') && k5.endsWith(':false') && !ov2.pins.includes('plan-k5') && ov2.g && !ov2.k,
+    '해외 날 → 카카오 iframe 을 걷고 MapLibre · 카카오에서 고른 곳은 핀 없이 ‘카카오맵에서 고른 곳’ · 구글 길찾기', ov2);
+  await tap(M, '.ov.open [data-rt-step="1"]');
+  await M.waitForFunction(() => topMap() && topMap().kind === 'kakao' && document.querySelectorAll('.ov.open [data-rt-go]').length === 3, { timeout: 20000 });
+  ok('다시 국내 날로 넘기면 카카오맵으로 다시 만듦');
+  await M.evaluate(() => { while (overlays.length) closeOverlay(); });
+  await sleep(300);
+  check(!await M.$('iframe.kk-f'), '창을 닫으면 카카오 iframe 도 없어짐');
+
+  /* ── 지도 사이트가 다른 출처의 부모를 무시하는지: 앱이 아닌 주소(uritrip.test)의 페이지에 넣고 init 을 보내 봄 ── */
+  const ctx = await browser.createBrowserContext();
+  const E = await ctx.newPage();
+  const sdkN = mode.sdk.length;
+  await E.setRequestInterception(true);
+  E.on('request', r => { if (KAKAO_BACKEND.test(r.url())) { mapServed.add(r); mode.sdk.push({ from: 'evil' }); r.respond({ status: 200, contentType: 'text/javascript', body: `(${FAKE_KAKAO})();` }); } else r.continue(); });
+  await E.goto(`http://uritrip.test:${new URL(BASE).port}/manifest.webmanifest`, { waitUntil: 'domcontentloaded' });
+  await E.evaluate(u => new Promise(res => { const f = document.createElement('iframe'); f.src = `${u}/kakao.html`; f.onload = () => { f.contentWindow.postMessage({ ns: 'uritrip-map', v: 1, t: 'init', key: '0123456789abcdef0123456789abcdef', theme: {}, view: {} }, '*'); res(); }; document.body.appendChild(f); }), ORIGIN);
+  await sleep(800);
+  const ef = E.frames().find(f => f.url().startsWith(`${ORIGIN}/kakao.html`));
+  check(!!ef && mode.sdk.length === sdkN && await ef.evaluate(() => typeof window.kakao === 'undefined' && !document.querySelector('#map').children.length), '지도 사이트는 앱이 아닌 출처(uritrip.test)에서 온 init 을 무시 (SDK 를 부르지 않음)');
+  await E.close(); await ctx.close();
+
+  /* ── 고르기 창: 국내 · 해외 · 카카오 찾기 · 지도 누르기(역검색) · 저장 모양(카카오 운영정책) ── */
+  await M.evaluate(d => openForm('일정', null, { 날짜: d }), day3);
+  await sheetReady(M, '.ov.open form [data-geo-pick]');
+  await M.type('.ov.open input[name="제목"]', '궁 구경');
+  mode.log.length = 0;
+  await tap(M, '.ov.open [data-geo-pick]');
+  await sheetReady(M, '.ov.open input[name="pp-q"]');
+  const side0 = await M.evaluate(() => [...document.querySelectorAll('.ov.open [data-pp-side]')].map(b => b.textContent + ':' + b.getAttribute('aria-selected')).join());
+  check(side0 === '국내:false,해외:true', '카카오 키가 있으면 맨 위 ‘국내 · 해외’, 처음엔 이 모임 위치들의 대부분 쪽(해외)', side0);
+  await M.waitForSelector('.ov.open .pp-res:not([hidden]) .pp-r');
+  check(mode.log.some(u => u.includes('photon.komoot.io/api/')) && !await M.$('.ov.open iframe.kk-f'), '해외: Photon 찾기 · 카카오 iframe 없음');
+  mode.log.length = 0;
+  await tap(M, '.ov.open [data-pp-side="국내"]');
+  await M.waitForFunction(() => topMap() && topMap().kind === 'kakao' && document.querySelector('.ov.open .pp-r') && document.querySelector('.ov.open .pp-r').textContent.includes('테스트 궁'), { timeout: 20000 });
+  const ks = await inK(() => window.__kk.ks.slice());
+  check(ks.length === 1 && ks[0].q === '궁 구경' && ks[0].size === 8 && !mode.log.some(u => u.includes('photon')) && await M.evaluate(() => loadLS(`mapside:${S.trip}`, '') === '국내'),
+    '국내로 바꾸면 지도를 카카오맵으로 · 적어 둔 말로 카카오 keywordSearch 한 번 · Photon 안 부름 · 이 모임은 국내로 기억', { ks, log: mode.log });
+  await shotsAt(M, 'kmap-picker-results', 390, 844);
+  // 지도를 누름 → 카카오 역검색(coord2Address(경도, 위도)) → 주소는 보여 주기만 → 저장은 {lat, lng, src}
+  await inK(() => window.__kk.maps.at(-1).fire('click', { latLng: new kakao.maps.LatLng(37.56, 126.97) }));
+  await M.waitForFunction(() => document.querySelector('.ov.open [data-pp-sel]').textContent.includes('테스트로 7'));
+  await waitK(() => document.querySelectorAll('[data-pin].pick').length === 1, '누른 자리에 핀');
+  const c2a = await inK(() => window.__kk.c2a.slice());
+  check(c2a.length === 1 && c2a[0].x === 126.97 && c2a[0].y === 37.56, '카카오맵을 누르면 그 자리에 핀 · coord2Address(x = 경도, y = 위도) 로 주소를 보여 줌', c2a);
+  await tap(M, '.ov.open [data-pp-ok]');
+  await M.waitForFunction(() => overlays.length === 1 && !!document.querySelector('.ov.open .geo-v'));
+  const tapGeo = await M.evaluate(() => ({ v: JSON.parse(document.querySelector('.ov.open [data-geo] input').value), place: document.querySelector('.ov.open input[name="장소"]').value, shown: document.querySelector('.ov.open .geo-v').textContent }));
+  check(JSON.stringify(tapGeo.v) === JSON.stringify({ lat: 37.56, lng: 126.97, src: 'kakao' }) && tapGeo.place === '' && tapGeo.shown.includes('카카오맵에서 고른 곳') && !tapGeo.shown.includes('테스트로'),
+    '카카오맵을 눌러 고른 점 = {lat, lng, src: kakao} 만 (역검색 주소 · 이름은 저장 안 함, 장소 칸도 비워 둠)', tapGeo);
+  // 다시 열면 국내(기억) → 찾기 결과로 바꿈 → 저장 = {src, kakaoId, q} 만
+  await tap(M, '.ov.open [data-geo-pick]');
+  await sheetReady(M, '.ov.open input[name="pp-q"]');
+  check(await M.evaluate(() => document.querySelector('.ov.open [data-pp-side="국내"]').getAttribute('aria-selected') === 'true'), '열어 둔 위치가 카카오 것이면 국내');
+  await M.waitForFunction(() => topMap() && topMap().kind === 'kakao' && topMap().kk);
+  await M.$eval('.ov.open input[name="pp-q"]', el => { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await M.type('.ov.open input[name="pp-q"]', '궁 나들이');
+  await M.waitForFunction(() => { const r = document.querySelector('.ov.open .pp-r[data-i="0"]'); return r && r.textContent.includes('궁 나들이 테스트 궁'); }, { timeout: 15000 });
+  await tap(M, '.ov.open .pp-r[data-i="0"]');
+  await M.waitForFunction(() => document.querySelector('.ov.open [data-pp-sel]').textContent.includes('궁 나들이 테스트 궁') && document.querySelector('.ov.open [data-pp-sel]').textContent.includes('궁길 1'));
+  await waitK(() => { const p = document.querySelector('[data-pin].pick'); const m = window.__kk.maps.at(-1); return p && Math.abs(m.getCenter().getLat() - 37.5796) < 1e-6; }, '고른 결과에 핀 · 가운데');
+  ok('카카오 찾기 결과를 고르면 이름 · 주소를 보여 주고 지도 가운데에 핀');
+  await shotsAt(M, 'kmap-picker-picked', 390, 844);
+  await shotsAt(M, 'kmap-picker-picked', 360, 640);
+  await noSideScroll(M, '카카오 고르기 창', false);
+  await tap(M, '.ov.open [data-pp-ok]');
+  await M.waitForFunction(() => overlays.length === 1 && !!document.querySelector('.ov.open .geo-v'));
+  const fg = await M.evaluate(() => ({ v: JSON.parse(document.querySelector('.ov.open [data-geo] input').value), place: document.querySelector('.ov.open input[name="장소"]').value, link: (document.querySelector('.ov.open [data-geo-kakao]') || {}).href || '' }));
+  check(JSON.stringify(fg.v) === JSON.stringify({ src: 'kakao', kakaoId: '1001', q: '궁 나들이' }) && fg.place === '궁 나들이' && fg.link === 'https://map.kakao.com/link/map/1001',
+    '카카오 찾기에서 고른 곳 = {src, kakaoId, q} 만 · 장소 칸은 결과 이름이 아니라 내가 적은 말로 · ‘카카오맵에서 보기’(/link/map/장소ID)', fg);
+  await tap(M, '.ov.open [data-save]');
+  await M.waitForFunction(() => S.pending === 0 && rowsOf('일정').some(r => r.제목 === '궁 구경'));
+  const ids = await M.evaluate(() => ({ g: S.trip, r: rowsOf('일정').find(r => r.제목 === '궁 구경').id }));
+  let saved = null;
+  for (let i = 0; i < 40 && !(saved && saved.위치); i++) { const r = await restGet(`groups/${ids.g}/rows/${ids.r}`); saved = r.status === 200 ? fields(r.doc) : null; if (!(saved && saved.위치)) await sleep(250); }
+  check(saved && JSON.stringify(saved.위치) === JSON.stringify({ src: 'kakao', kakaoId: '1001', q: '궁 나들이' }) && saved.장소 === '궁 나들이',
+    '저장된 일정 문서의 위치 = {src: kakao, kakaoId, q} (카카오의 이름 · 주소 · 좌표 없음, 에뮬레이터에서 직접 읽음)', saved && { 위치: saved.위치, 장소: saved.장소 });
+
+  /* ── 카카오를 못 불러올 때 (키 거절 흉내 = sdk.js 401): 국내 지도는 한 줄 안내 · 다른 지도로 바꾸지 않음 · 목록 · 길찾기는 그대로 ── */
+  mode.kakaoFail = true; M.offline = true;
+  await tap(M, `#view [data-action="route"][data-date="${day3}"]`);
+  await M.waitForSelector('.ov.open .map-box.failed .map-st:not([hidden])', { timeout: 20000 });
+  const kf = await M.evaluate(() => ({ kind: topMap().kind, st: document.querySelector('.ov.open .map-st').textContent, ml: !!document.querySelector('.ov.open .maplibregl-map'), fr: !!document.querySelector('.ov.open iframe.kk-f'), rows: [...document.querySelectorAll('.ov.open .rt-row')].map(li => li.dataset.rt + (li.classList.contains('none') ? '-' : '+')).join(), kdir: !!document.querySelector('.ov.open [data-kdir]') }));
+  check(kf.kind === 'none' && kf.st === '카카오맵을 불러오지 못했어요. 인터넷 연결을 확인해 주세요' && !kf.ml && !kf.fr && kf.kdir && kf.rows.includes('plan-k2-') && kf.rows.includes('plan-k1+'),
+    '카카오를 못 불러오면 한 줄 안내 · MapLibre/구글로 바꾸지 않음 · 장소 ID 만 있는 곳은 핀 번호 없이 · 길찾기 그대로', kf);
+  await M.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove()));
+  await shotsAt(M, 'kmap-fail', 390, 844);
+  await M.evaluate(() => { while (overlays.length) closeOverlay(); });
+  await sleep(300);
+  mode.kakaoFail = false; M.offline = false;
+
+  check(!mode.kkMain.length && mode.kkFrame.length > 0, `카카오 요청 ${mode.kkFrame.length}건은 모두 지도 사이트 iframe 에서 (앱 페이지 0건) · 모두 가짜 응답`, mode.kkMain);
+  await M.evaluate(() => { window.__KAKAO_TEST_KEY__ = ''; });
 }

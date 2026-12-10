@@ -469,16 +469,24 @@ service cloud.firestore {
 
         // 일정의 지도 위치: 없음('') 또는 {lat, lng, 이름?, 주소?, placeId?, at?} — 위도 -90~90 · 경도 -180~180 · 이름 100자 · 주소 200자 · 구글 장소 ID 300자 · at = 좌표를 받은 시각(ms 숫자), 일정에만 (조회 없음)
         // 구글에서 고른 곳은 {lat, lng, placeId, at} 만 (이름 · 주소는 구글 약관상 저장하지 않음, 화면이 지킴), OpenStreetMap(Photon)에서 고른 곳은 {lat, lng, 이름, 주소}
+        // 카카오(국내, 카카오 운영정책: 로컬 API 결과는 저장 불가, 장소 ID 와 사람이 적은 글만): 찾기에서 고른 곳 {src: 'kakao', kakaoId(숫자 글자 30자), q(사람이 적은 찾을 말 100자)?}
+        //   · 카카오맵을 눌러 고른 점 {lat, lng, src: 'kakao'} — 둘 다 이름 · 주소 · placeId 칸을 받지 않음
+        function llOk(p) {
+          return p.lat is number && p.lat >= -90 && p.lat <= 90
+            && p.lng is number && p.lng >= -180 && p.lng <= 180;
+        }
         function placeOk(d) {
           let p = d.get('위치', '');
-          return p == '' || (d.get('tab', '') == '일정' && p is map
-            && p.keys().hasOnly(['lat', 'lng', '이름', '주소', 'placeId', 'at']) && p.keys().hasAll(['lat', 'lng'])
-            && p.lat is number && p.lat >= -90 && p.lat <= 90
-            && p.lng is number && p.lng >= -180 && p.lng <= 180
-            && p.get('이름', '') is string && p.get('이름', '').size() <= 100
-            && p.get('주소', '') is string && p.get('주소', '').size() <= 200
-            && p.get('placeId', '') is string && p.get('placeId', '').size() <= 300
-            && p.get('at', 0) is number && p.get('at', 0) >= 0);
+          return p == '' || (d.get('tab', '') == '일정' && p is map && (
+            (p.keys().hasOnly(['lat', 'lng', '이름', '주소', 'placeId', 'at']) && p.keys().hasAll(['lat', 'lng']) && llOk(p)
+              && p.get('이름', '') is string && p.get('이름', '').size() <= 100
+              && p.get('주소', '') is string && p.get('주소', '').size() <= 200
+              && p.get('placeId', '') is string && p.get('placeId', '').size() <= 300
+              && p.get('at', 0) is number && p.get('at', 0) >= 0)
+            || (p.keys().hasOnly(['src', 'kakaoId', 'q']) && p.keys().hasAll(['src', 'kakaoId']) && p.src == 'kakao'
+              && p.kakaoId is string && p.kakaoId.matches('^[0-9]{1,30}$')
+              && p.get('q', '') is string && p.get('q', '').size() <= 100)
+            || (p.keys().hasOnly(['lat', 'lng', 'src']) && p.keys().hasAll(['lat', 'lng', 'src']) && p.src == 'kakao' && llOk(p))));
         }
 
         allow read: if isMember(groupId);

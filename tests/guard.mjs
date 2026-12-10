@@ -11,10 +11,12 @@ const DOMAINS = ['firebaseapp.com', 'web.app']; // 이 아래 모든 주소(*.fi
 export const REAL_BACKEND = new RegExp(
   `^(https?|wss?)://(${HOSTS.map(h => h.replace(/\./g, '\\.')).join('|')}|([^/?#@]*\\.)?(${DOMAINS.map(h => h.replace(/\./g, '\\.')).join('|')}))(:\\d+)?([/?#]|$)`, 'i');
 
-// 지도 바깥 서버(OpenFreeMap 지도 그림 · Photon 장소 찾기)도 테스트에서는 진짜로 나가지 않는다:
-//   지도 테스트(tests/smoke.map.mjs)가 가로채서 작은 가짜 응답을 주거나 일부러 끊고(mapServed 에 표시), 그 밖의 요청은 위반으로 셈
-const MAP_DOMAINS = ['openfreemap.org', 'komoot.io'];
-export const MAP_BACKEND = /^https?:\/\/([^/?#@]*\.)?(openfreemap\.org|komoot\.io)(:\d+)?([/?#]|$)/i;
+// 지도 바깥 서버(OpenFreeMap 지도 그림 · Photon 장소 찾기 · 카카오맵 dapi.kakao.com 과 *.kakao.com · *.kakaocdn.net · *.daumcdn.net)도 테스트에서는 진짜로 나가지 않는다:
+//   지도 테스트(tests/smoke.map.mjs)가 가로채서 작은 가짜 응답(가짜 카카오 SDK 포함)을 주거나 일부러 끊고(mapServed 에 표시), 그 밖의 요청은 위반으로 셈
+const MAP_DOMAINS = ['openfreemap.org', 'komoot.io', 'kakao.com', 'kakaocdn.net', 'daumcdn.net'];
+export const MAP_BACKEND = /^https?:\/\/([^/?#@]*\.)?(openfreemap\.org|komoot\.io|kakao\.com|kakaocdn\.net|daumcdn\.net)(:\d+)?([/?#]|$)/i;
+/** 카카오 서버 (가짜 SDK 를 준 요청도 여기에 셈) */
+export const KAKAO_BACKEND = /^https?:\/\/([^/?#@]*\.)?(kakao\.com|kakaocdn\.net|daumcdn\.net)(:\d+)?([/?#]|$)/i;
 /** 테스트가 가짜 응답으로 끝냈거나 일부러 끊은 지도 요청 (진짜 서버에 닿지 않은 것) */
 export const mapServed = new WeakSet();
 /** 지도 서버로 간 요청 수 (가짜 응답 포함) */
@@ -41,4 +43,4 @@ export function guardPage(page, name = 'page') {
 export function guardBrowser(browser) {
   browser.on('targetcreated', async t => { try { const p = await t.page(); if (p) guardPage(p, 'tab'); } catch (e) { /* 페이지가 아님 */ } });
 }
-export const guardSummary = () => `진짜 Firebase · Google · 지도(구글 지도 · OpenFreeMap · Photon) 서버로 간 요청 ${realHits.length}건`;
+export const guardSummary = () => `진짜 Firebase · Google · 지도(구글 지도 · 카카오맵 · OpenFreeMap · Photon) 서버로 간 요청 ${realHits.length}건`;

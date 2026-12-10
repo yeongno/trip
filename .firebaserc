@@ -1,5 +1,19 @@
 {
   "projects": {
     "default": "uri-trip-yeongno"
+  },
+  "targets": {
+    "uri-trip-yeongno": {
+      "hosting": {
+        "app": ["uri-trip-yeongno"],
+        "map": ["uri-trip-map"]
+      }
+    },
+    "demo-uritrip": {
+      "hosting": {
+        "app": ["demo-uritrip"],
+        "map": ["demo-uritrip-map"]
+      }
+    }
   }
 }
