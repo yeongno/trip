@@ -3,8 +3,9 @@
 //   node tests/ai.smoke.mjs
 //
 // 환경 변수(모두 선택):
-//   AI_SITE_DIR         index.html · ai.js 가 있는 폴더 (기본: 저장소 루트 = 실제 앱). 페이지는 늘 ?demo(둘러보기)로 연다
+//   AI_SITE_DIR         index.html · ai.js 가 있는 폴더 (기본: 저장소 루트 = 실제 앱). 페이지는 늘 127.0.0.1 의 ?demo(개발용 데모)로 연다
 //                       (index.html 에 실제 Firebase 설정이 있어도 서버에 붙지 않음). ?noconfig 로 열면 설정을 비운 index.html 을 줌.
+//                       예시 데이터(세부 여행 + 간단 모임)는 앱에 없어서 tests/fixtures/seed.mjs 를 페이지마다 넣어 줌.
 //   AI_SHOTS_DIR        스크린샷 저장 폴더 (기본: tests/shots, 파일 이름은 ai- 로 시작)
 //   CHROME_PATH         Chrome 실행 파일
 //   PUPPETEER_CORE_DIR  tests/node_modules 에 puppeteer-core 가 없을 때, node_modules 를 가진 폴더
@@ -18,6 +19,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startMock, TEXT, MODELS } from './ai-mock.mjs';
+import { seedPage } from './fixtures/seed.mjs';
 import { BLOCK_REAL_HOSTS, guardBrowser, guardPage, guardSummary, realHits } from './guard.mjs';
 import { ai4b } from './ai.4b.mjs';
 
@@ -126,6 +128,7 @@ async function newPage(ctx, view = VIEW) {
   const page = await ctx.newPage();
   await page.setViewport(view);
   await page.evaluateOnNewDocument(SEEN);
+  await seedPage(page); // 테스트 예시 데이터 (앱은 localhost · 127.0.0.1 에서만 읽음)
   watch(page);
   return page;
 }
@@ -216,7 +219,7 @@ try {
   const ctx = browser.defaultBrowserContext();
   const page = await newPage(ctx);
   const u = ui(page);
-  // ?demo: 로그인 없이 둘러보기(데모 데이터). index.html 에 실제 Firebase 설정이 있어도 서버에 붙지 않음
+  // ?demo: 127.0.0.1 의 개발용 데모(테스트 예시 데이터). index.html 에 실제 Firebase 설정이 있어도 서버에 붙지 않음
   const URL0 = `http://127.0.0.1:${site.port}/?demo&aimock=${mock.port}&today=2027-01-05`;
 
   /* ═════════ 1. 열기 · 키 없는 상태 ═════════ */
@@ -224,10 +227,10 @@ try {
   await page.goto(URL0, { waitUntil: 'load' });
   await page.waitForFunction(() => window.AI && typeof AI.open === 'function', { timeout: T });
   check('window.AI 가 open · openSettings · settingsRowHTML · isReady · draft · receipt 를 내놓음 (바꿀 수 없음)', await page.evaluate(() => ['open', 'openSettings', 'settingsRowHTML', 'isReady', 'draft', 'receipt'].every(k => typeof AI[k] === 'function') && Object.keys(AI).length === 6 && Object.isFrozen(AI)));
-  // 둘러보기는 모임이 둘(세부 여행 + 간단 모임 예시)이라 ‘내 모임’에서 시작: AI 버튼은 모임 안에서만
+  // 테스트 예시는 모임이 둘(세부 여행 + 간단 모임)이라 ‘내 모임’에서 시작: AI 버튼은 모임 안에서만
   check('내 모임 화면에서는 AI 버튼이 숨겨짐', await page.evaluate(() => S.hub && document.querySelector('[data-action="ai-open"]').hidden));
   await openCebu(page);
-  check('둘러보기(?demo) → 데모 모드로 열림 (Firebase 에 붙지 않음)', await page.evaluate(() => MODE === 'demo' && EXPLORE && !FB.auth));
+  check('?demo(127.0.0.1 개발용) → 데모 모드로 열림 (Firebase 에 붙지 않음)', await page.evaluate(() => MODE === 'demo' && DEV_DEMO && !FB.auth));
   check('키가 없으면 isReady() 는 false', await page.evaluate(() => AI.isReady() === false));
   // 보내면 안 되는 것들을 심어 둔다: 피드 글 · 댓글 · 다른 여행. 보내야 하는 것도 몇 줄.
   const seeded = await page.evaluate(() => {
@@ -1178,14 +1181,15 @@ try {
   const nc = await newPage(ctx2b);
   await nc.goto(`http://127.0.0.1:${site.port}/?noconfig&aimock=${mock.port}&today=2027-01-05`, { waitUntil: 'load' });
   await nc.waitForFunction(() => window.AI, { timeout: T });
-  check('설정이 비면 ?demo 없이도 데모 모드 (둘러보기 아님) · AI 도우미가 뜸', await nc.evaluate(() => !FIREBASE_CONFIG.projectId && MODE === 'demo' && !EXPLORE && !FB.auth && typeof AI.open === 'function'));
+  check('설정이 비면 ?demo 없이도 데모 모드 · AI 도우미가 뜸', await nc.evaluate(() => !FIREBASE_CONFIG.projectId && MODE === 'demo' && !DEV_DEMO && !FB.auth && typeof AI.open === 'function'));
   await nc.close();
   await ctx2b.close();
 
   /* ═════════ 13. 가짜 서버로 돌리는 문은 localhost 에서만 ═════════ */
   section('?aimock 은 localhost/127.0.0.1 + 숫자 포트일 때만');
   const gateCases = [
-    [`http://trip.example:${site.port}/?demo&aimock=${mock.port}`, '다른 호스트 이름(trip.example)에서 ?aimock=<포트>'],
+    // 다른 호스트에서는 ?demo 도 무시되므로 설정을 비운 페이지(?noconfig)로: 서버에 붙지 않는 데모에서 ?aimock 만 확인
+    [`http://trip.example:${site.port}/?noconfig&aimock=${mock.port}`, '다른 호스트 이름(trip.example)에서 ?aimock=<포트>'],
     [`http://127.0.0.1:${site.port}/?demo&aimock=${mock.port}x`, '127.0.0.1 에서 숫자가 아닌 값'],
     [`http://127.0.0.1:${site.port}/?demo&aimock=127.0.0.1:${mock.port}`, '127.0.0.1 에서 호스트를 넣은 값'],
     [`http://127.0.0.1:${site.port}/?demo&aimock=99999`, '127.0.0.1 에서 범위를 벗어난 포트'],

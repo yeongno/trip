@@ -448,18 +448,18 @@ export async function groupModules(h) {
   for (const p of [U, V]) await p.close();
   for (const c of [ctxU, ctxV]) await c.close();
 
-  /* ══════════ 둘러보기: 3월 정기 모임 예시 ══════════ */
+  /* ══════════ 데모(?demo, 테스트 예시): 3월 정기 모임 ══════════ */
   const ctxX = await browser.createBrowserContext();
-  const X = await open(ctxX, `${BASE}?demo`, 'explore2');
+  const X = await open(ctxX, `${BASE}?demo`, 'demo2');
   await onHub(X);
   await openCard(X, '3월 정기 모임');
   const xHome = await text(X, '#view');
-  check(['3월 모임 안내', '저녁 모임', '참석2', '4월 모임 언제 할까요?', '11,000원'].every(s => xHome.includes(s)), '둘러보기 예시: 고정 공지 · 다음 일정 참석 · 날짜 투표 · 더치페이(11,000원 그대로)', xHome.slice(0, 300));
-  await fullShots(X, 'explore-meetup-home');
+  check(['3월 모임 안내', '저녁 모임', '참석2', '4월 모임 언제 할까요?', '11,000원'].every(s => xHome.includes(s)), '데모 예시: 고정 공지 · 다음 일정 참석 · 날짜 투표 · 더치페이(11,000원 그대로)', xHome.slice(0, 300));
+  await fullShots(X, 'demo-meetup-home');
   await goTab(X, 'share');
   const xs = await text(X, '#view');
-  check(xs.includes('식당 예약 페이지 (예시)') && xs.includes('역 앞 식당') && xs.includes('카카오맵'), '둘러보기 공유함: 링크 · 장소 예시');
+  check(xs.includes('식당 예약 페이지 (예시)') && xs.includes('역 앞 식당') && xs.includes('카카오맵'), '데모 공유함: 링크 · 장소 예시');
   await goTab(X, 'poll');
-  check((await text(X, '#view')).includes('가장 많이 되는 날'), '둘러보기 투표: 가장 많이 되는 날');
+  check((await text(X, '#view')).includes('가장 많이 되는 날'), '데모 투표: 가장 많이 되는 날');
   await X.close(); await ctxX.close();
 }

@@ -1,5 +1,5 @@
 // 스모크 테스트 3단계: 친구 — 친구 코드·QR·링크, 같은 모임에서 친구 추가, 요청·수락·거절·취소·끊기, 받은 초대,
-// 친구 공개 모임(비밀번호 · 승인), 둘러보기 안내, 회원 탈퇴 정리. tests/smoke.mjs 가 부름 (같은 브라우저 · 같은 도우미)
+// 친구 공개 모임(비밀번호 · 승인), 데모 안내, 회원 탈퇴 정리. tests/smoke.mjs 가 부름 (같은 브라우저 · 같은 도우미)
 // 세 계정: 카이(Kai, 모임 주인) · 리아(Lia, 카이의 친구 · 관리자) · 노아(Noa, 처음엔 카이의 친구 아님 → 같은 모임에서 친구 → 마지막에 탈퇴)
 // 개발 중: SMOKE_ONLY=friends 로 이 부분만
 import { createHash } from 'node:crypto';
@@ -26,16 +26,16 @@ export async function friendsFlow(h) {
   const fresh = (p, id) => p.waitForFunction(g => !FB.fresh.has(g) && S.pending === 0 && !!groupById(g), {}, id);
   const sheetText = p => topText(p);
 
-  /* ══════════ 둘러보기: 친구 기능 대신 안내 ══════════ */
+  /* ══════════ 데모(?demo, 개발용): 친구 기능 대신 안내 ══════════ */
   const ctxX = await browser.createBrowserContext();
   const X = await open(ctxX, `${BASE}?demo`, 'X');
-  await X.waitForFunction(() => MODE === 'demo' && EXPLORE && !document.querySelector('#app').hidden && S.hub);
+  await X.waitForFunction(() => MODE === 'demo' && DEV_DEMO && !document.querySelector('#app').hidden && S.hub);
   await tap(X, '#fr-btn');
   await sheetReady(X, '.ov.open .fr-empty');
   const xt = await sheetText(X);
-  check(xt.includes('로그인하면 친구를 추가할 수 있어요') && !!(await X.$('.ov.open [data-go-login]')) && await X.$eval('#fr-badge', b => b.hidden),
-    '둘러보기: 친구 버튼 → ‘로그인하면 친구를 추가할 수 있어요’ + 로그인하기 (깨지지 않음)', xt.slice(0, 120));
-  await noSideScroll(X, '둘러보기 친구 안내');
+  check(xt.includes('로그인하면 친구를 추가할 수 있어요') && xt.includes('데모 모드에서는 친구 기능을 쓸 수 없어요') && !xt.includes('둘러보기') && !(await X.$('.ov.open [data-go-login]')) && await X.$eval('#fr-badge', b => b.hidden),
+    '데모: 친구 버튼 → ‘로그인하면 친구를 추가할 수 있어요’ + 확인 (깨지지 않음, 둘러보기 문구 · 로그인하기 버튼 없음)', xt.slice(0, 120));
+  await noSideScroll(X, '데모 친구 안내');
   await X.close(); await ctxX.close();
 
   /* ══════════ 카이: 친구 창 처음 (빈 상태 · 내 코드 · 공개 프로필) ══════════ */
@@ -90,17 +90,17 @@ export async function friendsFlow(h) {
   await shotsAt(K, 'friend-qr', 360, 640);
   await closeSheets(K);
 
-  /* ══════════ 친구 링크: 둘러보기 중에 열어도 · 로그인 화면을 거쳐도 남음 ══════════ */
+  /* ══════════ 친구 링크: 데모 탭에서 열어도 · 로그인 화면을 거쳐도 남음 ══════════ */
   const link = await K.evaluate(() => friendURL(FR.code, getMe()));
   check(link === `${BASE}?friend=${kCode}&by=Kai`, '보내는 친구 링크 = ?friend=코드&by=이름 (이름은 꾸밈용)', link);
   const ctxG = await browser.createBrowserContext();
   const G = await open(ctxG, `${BASE}?demo`, 'G');
-  await G.waitForFunction(() => EXPLORE);
+  await G.waitForFunction(() => MODE === 'demo' && DEV_DEMO);
   await G.goto(`${link}&emu`, { waitUntil: 'domcontentloaded' });
   await G.waitForSelector('#gate:not([hidden]) [data-action="login"]');
   const gt = await text(G, '#gate');
-  check(gt.includes('Kai님이 친구 링크를 보냈어요') && gt.includes('로그인하면 바로 친구 요청을 보낼 수 있어요') && await G.evaluate(c => !EXPLORE && pendingFriend() === c && location.search === '?emu', kCode),
-    '둘러보기 중에 친구 링크를 열면 둘러보기를 끝내고 로그인 화면에 ‘Kai님이 친구 링크를 보냈어요’ (코드는 기억, 주소에서는 지움)', gt.slice(0, 160));
+  check(gt.includes('Kai님이 친구 링크를 보냈어요') && gt.includes('로그인하면 바로 친구 요청을 보낼 수 있어요') && await G.evaluate(c => MODE === 'live' && pendingFriend() === c && location.search === '?emu', kCode),
+    '데모 탭에서 친구 링크를 열면 로그인 화면에 ‘Kai님이 친구 링크를 보냈어요’ (코드는 기억, 주소에서는 지움)', gt.slice(0, 160));
   await G.close(); await ctxG.close();
 
   /* ══════════ 리아: 링크로 로그인 → 확인 창 → 요청 → 카이 거절 ══════════ */

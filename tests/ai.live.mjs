@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { startMock } from './ai-mock.mjs';
 import { png } from './ai.4b.mjs';
 import { BLOCK_REAL_HOSTS, guardBrowser, guardPage, guardSummary, realHits } from './guard.mjs';
+import { seedPage } from './fixtures/seed.mjs';
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/';
 const FS = process.env.FIRESTORE_EMULATOR_HOST ? `http://${process.env.FIRESTORE_EMULATOR_HOST}` : 'http://127.0.0.1:8080';
@@ -48,6 +49,7 @@ async function open(ctx, address, name) {
   page.setDefaultTimeout(25000);
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   guardPage(page, name);
+  await seedPage(page); // 테스트 예시 데이터 (앱에는 없음, localhost 에서만 읽음)
   page.on('pageerror', e => problems.push(`[${name}] ${e.message}`));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR_/.test(m.text()) && !(allowDenied && /permission|PERMISSION_DENIED|insufficient/i.test(m.text()))) problems.push(`[${name}] ${m.text()}`); if (m.text().includes(KEY)) problems.push(`[${name}] 콘솔에 키`); });
   await page.goto(address, { waitUntil: 'domcontentloaded' });
@@ -79,8 +81,8 @@ try {
   console.log('\n# alice: 로그인 · 예시 여행 · AI 연결');
   const ctxA = await browser.createBrowserContext();
   let alice = await open(ctxA, url('alice'), 'alice');
-  // 처음 로그인은 ‘내 모임’(빈 화면)에서 시작 → 세부 예시로 둘러보기를 누르면 그 여행이 열림
-  if (!(await alice.evaluate(() => !!curTrip()))) await alice.$eval('#view [data-action="seed-trip"]', b => b.click());
+  // 처음 로그인은 ‘내 모임’(빈 화면)에서 시작 → 테스트 전용 seedTrip 이 테스트 예시의 세부 여행을 만들고 엶 (화면에는 이 길이 없음)
+  if (!(await alice.evaluate(() => !!curTrip()))) await alice.evaluate(() => seedTrip());
   await alice.waitForFunction(() => curTrip() && rowsOf('준비').length > 0);
   await settled(alice);
   const aliceUid = await alice.evaluate(() => myUid());

@@ -1665,7 +1665,7 @@ const quickFor = g => (gKind(g) === 'event' ? QUICK_EVENT : gKind(g) !== 'trip' 
 const DRAFT_EX = {
   trip: ['3박4일 다낭 가족여행, 아이 둘', '1박2일 강릉 친구 여행'],
   meetup: ['매달 둘째 주 독서 모임', '격주 토요일 아침 풋살 모임'],
-  event: ['지호 생일 파티, 10명 정도', '2박3일 동아리 MT'],
+  event: ['친구 생일 파티, 10명 정도', '2박3일 동아리 MT'],
 };
 const draftEx = g => DRAFT_EX[gKind(g)] || DRAFT_EX.trip;
 /** 초안 요청: 화면에는 한 줄 설명만, 모델에게는 이 지시를 함께 */

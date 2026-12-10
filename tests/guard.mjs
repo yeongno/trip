@@ -1,6 +1,6 @@
 // 실제 Firebase · Google 서버로 가는 요청 막기 (화면 테스트 공용)
 // index.html 에 실제 프로젝트 설정이 들어 있어서, 주소를 잘못 열면(?emu · ?demo 없이) 진짜 프로젝트에 붙을 수 있다.
-// 테스트는 에뮬레이터(?emu)나 둘러보기(?demo)만 쓴다. 혹시 진짜 서버로 가는 요청이 생기면
+// 테스트는 에뮬레이터(?emu)나 개발용 데모(?demo, localhost · 127.0.0.1 에서만)만 쓴다. 혹시 진짜 서버로 가는 요청이 생기면
 //   1) 브라우저가 그 주소를 찾지 못하게 막고(BLOCK_REAL_HOSTS → --host-resolver-rules)
 //   2) 요청을 기록해 두었다가 테스트를 실패로 끝낸다(guardPage · realHits).
 // gstatic 의 SDK CDN(www.gstatic.com)과 에뮬레이터 포트(127.0.0.1)는 괜찮다.

@@ -2,7 +2,7 @@
 // 에뮬레이터 세 계정: 티아(Tia, 주인) · 울라(Ula) · 발(Val)
 //   팀 만들기(창) → 다른 화면에 바로 · 새 소식 점 → 비용 넷(기본 · 사람끼리 · 팀끼리 · 직접 고르기[폼]) → 세 화면이 같은 송금(발 → Tia·Ula)
 //   → 돈을 내지 않은 팀원(울라)이 ‘받았어요’ → 팀 안에서도 나누기 → 팀 이름 바꾸기 → 되돌리기 → 최근 변경 → 팀원 내보내기(팀은 그대로)
-// 둘러보기(?demo): 예전 정산 단위(세부) → ‘팀으로 바꾸기’(700,517원 그대로) → 2팀 + 1명 · 비용 폼의 직접 고르기 — 화면 캡처
+// 데모(?demo, 테스트 예시): 예전 정산 단위(세부) → ‘팀으로 바꾸기’(700,517원 그대로) → 2팀 + 1명 · 비용 폼의 직접 고르기 — 화면 캡처
 export async function teamsFlow(h) {
   const { browser, BASE, open, check, ok, tap, sheetReady, helpText, text, signedIn, hasToast, goTab, closeSheets, onHub, openCard,
     shots, shotsAt, noSideScroll, restGet, fields, ymdOff, mkGroup, sleep, denied } = h;
@@ -199,7 +199,7 @@ export async function teamsFlow(h) {
   for (const p of [T, U, V]) await p.close();
   for (const c of [ctxT, ctxU, ctxV]) await c.close();
 
-  /* ══════════ 둘러보기: 예전 정산 단위 → 팀으로 바꾸기 · 2팀 + 1명 · 비용 폼 (화면 캡처) ══════════ */
+  /* ══════════ 데모(테스트 예시): 예전 정산 단위 → 팀으로 바꾸기 · 2팀 + 1명 · 비용 폼 (화면 캡처) ══════════ */
   const D = await open(ctxD, `${BASE}?demo&today=2027-01-10`, 'D');
   await D.waitForFunction(() => S.landed && MODE === 'demo');
   await D.evaluate(() => { saveLS('me', '민아'); });
@@ -258,7 +258,7 @@ export async function teamsFlow(h) {
   await D.evaluate(() => { const el = document.querySelector('#view .tin-bar'); window.scrollBy(0, el.getBoundingClientRect().top - document.querySelector('#top').offsetHeight - 12); });
   await sleep(200);
   await shots(D, 'teams-inside');
-  await noSideScroll(D, '정산(팀 · 둘러보기)');
+  await noSideScroll(D, '정산(팀 · 데모)');
   // 비용 폼: 직접 고르기 (팀 하나 + 사람 하나)
   await tap(D, '#fab');
   await sheetReady(D, '.ov.open [data-choice="나누기"]');
@@ -269,7 +269,7 @@ export async function teamsFlow(h) {
   await D.evaluate(() => document.querySelector('.ov.open [data-choice="나누기"]').closest('.field').scrollIntoView({ block: 'start' }));
   await sleep(250);
   const formTxt = await D.evaluate(() => document.querySelector('.ov.open [data-pk-sum]').textContent);
-  check(formTxt.includes('2몫으로 나눠요: 민아·호균, 지호'), '비용 폼(둘러보기 여행): 팀 칩 + 사람 칩, 고른 몫 요약', formTxt);
+  check(formTxt.includes('2몫으로 나눠요: 민아·호균, 지호'), '비용 폼(데모 여행): 팀 칩 + 사람 칩, 고른 몫 요약', formTxt);
   await noSideScroll(D, '비용 폼(직접 고르기 · 여행)');
   await shots(D, 'teams-form');
   await phoneShotForm(D);

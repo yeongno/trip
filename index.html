@@ -102,14 +102,14 @@ a{color:inherit}
   .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
   .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
-  .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,.xbar button,.pv-dot,.pv-play,.check,
+  .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,.check,
   button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note){
   min-width:44px;transition:background-color .12s,color .12s,border-color .12s,box-shadow .12s;-webkit-user-select:none;user-select:none}
 :where(.btn,.sbtn,.fab,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
   .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
   .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
-  .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,.xbar button,.pv-play,
+  .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,
   button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note):active:not(:disabled){
   box-shadow:inset 0 0 0 999px var(--press)}
 @media (hover:hover) and (pointer:fine){
@@ -117,7 +117,7 @@ a{color:inherit}
     .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
     .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
     .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
-    .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,.xbar button,.pv-play,
+    .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,
     button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note):hover:not(:disabled):not(:active){
     box-shadow:inset 0 0 0 999px var(--hover)}
 }
@@ -263,12 +263,6 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .top .hbtn[hidden]{display:none}
 .hb-badge{position:absolute;top:4px;right:2px;box-shadow:0 0 0 2px var(--bg);pointer-events:none}
 .hb-badge[hidden]{display:none}
-/* 둘러보기: 띠 하나 (연결 상태 자리의 ‘둘러보기’ 글은 띠가 대신함) */
-.xbar{display:flex;align-items:center;gap:var(--s1);min-height:44px;margin:0 calc(-1 * var(--s1)) 0;padding:0 var(--s1) 0 var(--s4);background:var(--accent-soft);color:var(--ink);font-size:var(--fs-13);font-weight:500}
-.xbar span{flex:1;min-width:0;line-height:1.5}
-.xbar button{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 var(--s3);border-radius:var(--r-ctl);color:var(--accent);font-weight:600;font-size:var(--fs-14)}
-.xbar button b{font-weight:600}
-.top:has(.xbar:not([hidden])) .sync[data-state="demo"]{display:none}
 /* 업데이트 알림: 머리 안의 띠 (내용을 가리지 않음) */
 .swbar{display:flex;align-items:center;gap:var(--s1);min-height:52px;margin:0 calc(-1 * var(--s1));padding:0 var(--s1) 0 var(--s4);background:var(--ink);color:var(--bg);font-size:var(--fs-14);font-weight:500}
 .swbar .t{flex:1;display:inline-flex;align-items:center;gap:var(--s2);min-width:0}
@@ -822,8 +816,8 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 
 
 /* ───────── 시작 화면 (불러오는 중 · 로그인 · 처음 가입 · 앱 안 브라우저) ─────────
- * 한 화면(100dvh)에 맞춤: 위 브랜드 · 가운데 앱 미리보기(남는 높이만큼 줄어듦) · 아래 패널(로그인 버튼은 늘 화면 안) */
-.app[hidden],.gate[hidden],.xbar[hidden]{display:none}
+ * 한 화면(100dvh)에 맞춤: 위 브랜드 티켓(남는 높이만큼) · 아래 패널(로그인 버튼은 늘 화면 안) */
+.app[hidden],.gate[hidden]{display:none}
 .gate{position:relative;max-width:480px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column;color:var(--ink);background:var(--bg);overflow-x:hidden;overflow-y:auto}
 .gate-hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:calc(48px + env(safe-area-inset-top)) var(--s5) 40px}
 .gate-hero svg{width:84px;height:84px}
@@ -834,7 +828,7 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 .gate-brand svg{width:44px;height:44px;flex:none}
 .gate-brand h1{margin:0;font-size:var(--fs-24);font-weight:700}
 .gate-top p{margin:var(--s1) 0 0;font-size:var(--fs-14);line-height:1.5;color:var(--muted)}
-/* 브랜드 티켓 (로그인, 앱 안 브라우저, 시작 오류): 위 앱 이름, 가운데 미리보기, 절취선 아래 꼬리(넘기기 점) */
+/* 브랜드 티켓 (로그인, 앱 안 브라우저, 시작 오류): 위 로고와 앱 이름, 절취선 아래 꼬리(할 수 있는 일 세 줄). 예시 데이터는 그리지 않음 */
 .gate-tk{position:relative;flex:1 1 0;min-height:0;display:flex;flex-direction:column;margin:calc(var(--s3) + env(safe-area-inset-top)) var(--s4) 0;background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r-card)}
 .gate-tk .gate-top{align-items:flex-start;text-align:left;padding:var(--s4) var(--s4) 0}
 .gate-tk .gate-brand{gap:var(--s2)}
@@ -843,88 +837,36 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 .gate-tk .gate-top p{margin-top:2px;font-size:var(--fs-13)}
 /* 초대받았으면 티켓은 초대 한 장만: 브랜드 쪽 테두리, 홈, 절취선을 걷음 */
 .gate:has(.gate-inv) .gate-tk{background:none;border-color:transparent}
-.gate:has(.gate-inv) .gate-tk .pv-nav{border-top-color:transparent}
-.gate:has(.gate-inv) .gate-tk .pv-nav::before,.gate:has(.gate-inv) .gate-tk .pv-nav::after{display:none}
+.gate:has(.gate-inv) .gate-tk .gate-feats{border-top-color:transparent}
+.gate:has(.gate-inv) .gate-tk .gate-feats::before,.gate:has(.gate-inv) .gate-tk .gate-feats::after{display:none}
 @media (max-height:720px){.gate-top{padding-top:calc(12px + env(safe-area-inset-top))}.gate-top p{display:none}.gate-brand svg{width:36px;height:36px}.gate-brand h1{font-size:var(--fs-20)}
   .gate-tk .gate-top{padding-top:var(--s3)}.gate-tk .gate-brand svg{width:28px;height:28px}.gate-tk .gate-brand h1{font-size:var(--fs-17)}}
-/* 로그인 첫 화면은 굵기 둘(400, 600)만: 글꼴 조각을 덜 받게 (미리보기 그림 안도 같게) */
-#gate .gate-brand h1,#gate .gate-hero h1,#gate .pv-cap b,#gate .inv-t b,#gate .acct-go .t,#gate .gate-err b,#gate .gate-msg b{font-weight:600}
+/* 로그인 첫 화면은 굵기 둘(400, 600)만: 글꼴 조각을 덜 받게 */
+#gate .gate-brand h1,#gate .gate-hero h1,#gate .gf b,#gate .inv-t b,#gate .acct-go .t,#gate .gate-err b,#gate .gate-msg b{font-weight:600}
 #gate .gate-wait,#gate .inv-t,#gate .gate-err{font-weight:400}
-#gate .pv-art *{font-weight:400}
-#gate .pv-art :is(b,h3,.t,.dday,.card-h,.dn,.who,.k,.po-t,.poll-q,.pv-ch-h,.stamp,.kb,.tag,.rs-b,.pv-ch-b span,.n,.time,.stub-v){font-weight:600}
 
-.gate:has(.gate-inv) .pv-dot[aria-current="true"] i{box-shadow:0 0 0 3px var(--bg),0 0 0 4.5px var(--ink)}
-/* 앱 미리보기 (예시로 그린 실제 화면 조각을 줄여서 보여 줌, 누를 수 없음)
- * 아직 볼 차례가 아닌 장은 그리지 않음(.seen 이 없으면 content-visibility:hidden, 지금 장 + 다음 장만 그림) → 첫 화면에서 그 장의 글자 조각을 받지 않음 */
-.pv{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding-top:var(--s3)}
-.pv-track{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
-.pv-track::-webkit-scrollbar{display:none}
-.pv-slide{flex:0 0 100%;min-width:0;display:flex;flex-direction:column;scroll-snap-align:center;scroll-snap-stop:always;padding:0 var(--s5)}
-.pv-slide:not(.seen){content-visibility:hidden}
-.gate-tk .pv{padding-top:var(--s2)}
-.gate-tk .pv-slide{padding:0 var(--s4)}
-.pv-stage{flex:1;min-height:0;position:relative}
-.pv.tiny .pv-stage{display:none}
-.pv.tiny .pv-slide{justify-content:center}
-.pv.tiny .pv-cap{margin:0}
-.pv.tiny .pv-cap span{display:block}
-.pv-art{position:absolute;left:50%;top:50%;width:300px;height:340px;transform:translate(-50%,-50%) scale(var(--s,1));pointer-events:none;-webkit-user-select:none;user-select:none}
-.pv-cap{flex:none;margin:var(--s3) 0 0;text-align:center;text-wrap:pretty}
-.pv-cap b{display:block;font-size:var(--fs-20);font-weight:700;line-height:1.25}
-.pv-cap span{display:block;margin-top:var(--s1);font-size:var(--fs-14);line-height:1.5;color:var(--muted)}
-@media (max-height:780px){.pv-cap span{display:none}.pv-cap b{font-size:var(--fs-17)}}
-.pv-nav{flex:none;display:flex;justify-content:center;align-items:center;margin:0 0 2px}
-/* 티켓의 꼬리: 절취선(점선) 아래 넘기기 점, 절취선 양끝에 바탕색 반원 홈 */
-.gate-tk .pv-nav{position:relative;margin:var(--s2) var(--s4) 0;padding:2px 0;border-top:2px dashed var(--line)}
-.gate-tk .pv-nav::before,.gate-tk .pv-nav::after{content:"";position:absolute;top:calc(-1px - var(--tk-notch) / 2);width:var(--tk-notch);height:var(--tk-notch);border-radius:50%;background:var(--bg);border:1.5px solid transparent;transform:rotate(45deg);pointer-events:none}
-.gate-tk .pv-nav::before{left:calc(-1 * var(--s4) - 1.5px - var(--tk-notch) / 2);border-top-color:var(--line);border-right-color:var(--line)}
-.gate-tk .pv-nav::after{right:calc(-1 * var(--s4) - 1.5px - var(--tk-notch) / 2);border-bottom-color:var(--line);border-left-color:var(--line)}
-.pv-dot{width:44px;height:44px;display:grid;place-items:center;border-radius:var(--r-ctl)}
-.pv-dot i{display:block;width:8px;height:8px;border-radius:50%;background:var(--line-strong)}
-.pv-dot[aria-current="true"] i{background:var(--ink);box-shadow:0 0 0 3px var(--surface),0 0 0 4.5px var(--ink)}
-.pv-play{width:44px;height:44px;display:grid;place-items:center;border-radius:var(--r-ctl);color:var(--muted)}
-.pv-play .i{width:16px;height:16px}
-.pv-phone{position:absolute;inset:0;overflow:hidden;border-radius:var(--r-sheet);background:var(--bg);color:var(--ink);text-align:left;border:1.5px solid var(--line-strong)}
-.pv-pad{padding:var(--s4) var(--s3)}
-.pv-top{display:flex;align-items:center;gap:var(--s1);padding:var(--s3) var(--s3) 0;font-size:var(--fs-17)}
-.pv-top .i{transform:scaleX(-1);width:20px;height:20px}
-.pv-phone .hero{margin:var(--s2) var(--s3) 0}
-.pv-phone .hero .tk-main{padding:var(--s3) var(--s4)}
-.pv-phone .hero-people{margin-top:var(--s2)}
-.pv-phone .daycard{position:relative;margin:var(--s3) var(--s3) 0;padding:var(--s1) var(--s3) 0}
-.pv-day-h{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) 0 var(--s1);font-size:var(--fs-14)}
-.pv-day-h .dn{font-size:var(--fs-12);color:var(--muted)}
-.pv-phone .tl{min-height:44px;padding:var(--s2) 0}
-.pv-phone .settle{margin-top:0}
-.pv-phone .card{margin-top:var(--s3);padding:var(--s3) var(--s4)}
-.pv-phone .post{margin-top:0}
-.pv-phone .post-h{min-height:54px;padding:var(--s2) 6px var(--s2) var(--s3)}
-/* 간단 모임 미리보기: 카드 두 장이 한 폰 화면에 들어가게 조금 촘촘히 */
-.pv-meet{display:flex;flex-direction:column;gap:var(--s3)}
-.pv-meet .card{margin:0;padding:var(--s3) var(--s4)}
-.pv-meet .card-h{margin-bottom:6px}
-.pv-meet .rs-b{min-height:40px}
-.pv-meet .rs-who{min-height:32px}
-.pv-meet .poll-h{min-height:28px;margin:0}
-.pv-meet .po{min-height:44px;padding:var(--s2) var(--s3)}
-.pv-meet .po-best{margin-top:var(--s2)}
-.pv-meet .poll-opts{margin-top:var(--s3)}
-.pv-chat{display:flex;flex-direction:column;gap:var(--s3)}
-.pv-q{align-self:flex-end;max-width:84%;margin:var(--s1) 0 0;padding:var(--s3) var(--s4);border-radius:var(--r-card) var(--r-card) var(--r-chip) var(--r-card);background:var(--accent);color:var(--on-accent);font-size:var(--fs-14);font-weight:500;line-height:1.5}
-.pv-a{display:flex;gap:var(--s2);align-items:flex-start;max-width:94%;font-size:var(--fs-14);line-height:1.5}
-.pv-a .spark{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--chip);color:var(--ink)}
-.pv-a .spark .i{width:17px;height:17px}
-.pv-a p{margin:0;padding:var(--s3) var(--s3);border-radius:var(--r-chip) var(--r-card) var(--r-card) var(--r-card);background:var(--surface);border:1.5px solid var(--line)}
-.pv-ch{background:var(--surface);border-radius:var(--r-card);padding:var(--s3) var(--s3);border:1.5px solid var(--line)}
-.pv-ch-h{display:flex;align-items:center;gap:6px;padding-bottom:var(--s1);font-size:var(--fs-13);font-weight:600;color:var(--ink)}
-.pv-ch-h .i{width:16px;height:16px}
-.pv-ch-r{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) 0;border-top:1.5px solid var(--line);font-size:var(--fs-14);font-weight:500}
-.pv-ch-r small{margin-left:auto;font-size:var(--fs-12);color:var(--muted)}
-.pv-ch-b{display:flex;gap:6px;margin-top:var(--s1)}
-.pv-ch-b span{flex:1;display:grid;place-items:center;height:36px;border-radius:var(--r-ctl);font-size:var(--fs-14);font-weight:600;background:var(--surface);border:1.5px solid var(--ink);color:var(--ink)}
-.pv-ch-b span.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+/* 브랜드 티켓 가운데: 로고 + 앱 이름 + 한 줄 소개 (남는 높이의 가운데) */
+.gate-tk .gate-top.big{flex:1 1 auto;min-height:0;justify-content:center;align-items:center;text-align:center;padding:var(--s5) var(--s4) var(--s4)}
+.gate-tk .gate-top.big .gate-brand{flex-direction:column;gap:var(--s3)}
+.gate-tk .gate-top.big .gate-brand svg{width:72px;height:72px}
+.gate-tk .gate-top.big .gate-brand h1{font-size:var(--fs-30)}
+.gate-tk .gate-top.big p{margin-top:var(--s2);font-size:var(--fs-16)}
+/* 티켓의 꼬리: 절취선(점선) 아래 할 수 있는 일 세 줄 (아이콘 + 이름 + 한 줄), 절취선 양끝에 바탕색 반원 홈 */
+.gate-feats{position:relative;flex:none;list-style:none;margin:0 var(--s4);padding:var(--s2) 0 var(--s3);border-top:2px dashed var(--line)}
+.gate-feats::before,.gate-feats::after{content:"";position:absolute;top:calc(-1px - var(--tk-notch) / 2);width:var(--tk-notch);height:var(--tk-notch);border-radius:50%;background:var(--bg);border:1.5px solid transparent;transform:rotate(45deg);pointer-events:none}
+.gate-feats::before{left:calc(-1 * var(--s4) - 1.5px - var(--tk-notch) / 2);border-top-color:var(--line);border-right-color:var(--line)}
+.gate-feats::after{right:calc(-1 * var(--s4) - 1.5px - var(--tk-notch) / 2);border-bottom-color:var(--line);border-left-color:var(--line)}
+.gf{display:flex;align-items:center;gap:var(--s3);min-height:52px;padding:var(--s1) 0}
+.gf .i{flex:none;width:22px;height:22px;color:var(--muted)}
+.gf .body{flex:1;min-width:0}
+.gf b{display:block;font-size:var(--fs-16);line-height:1.25;color:var(--ink)}
+.gf .body span{display:block;margin-top:2px;font-size:var(--fs-14);line-height:1.5;color:var(--muted);text-wrap:pretty}
+@media (max-height:720px){.gate-tk .gate-top.big{padding:var(--s3) var(--s4)}.gate-tk .gate-top.big .gate-brand svg{width:56px;height:56px}.gate-tk .gate-top.big .gate-brand h1{font-size:var(--fs-24)}.gate-tk .gate-top.big p{display:block;font-size:var(--fs-14)}
+  .gf{min-height:44px}}
+/* 초대 · 오류 · 기억한 계정으로 아래 패널이 길어지면 꼬리는 이름만 */
+@media (max-height:760px){.gate:has(.gate-inv,.gate-err,.acct-wrap) .gf .body span{display:none}.gate:has(.gate-inv,.gate-err,.acct-wrap) .gf{min-height:40px;padding:2px 0}}
 
-/* 아래: 로그인 버튼, 안내, 둘러보기 (화면 바탕 위, 티켓 아래) */
+/* 아래: 로그인 버튼, 안내 (화면 바탕 위, 티켓 아래) */
 .gate-panel{flex:none;display:flex;flex-direction:column;gap:var(--s3);color:var(--ink);padding:var(--s4) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom))}
 .gate-wait{display:flex;align-items:center;justify-content:center;gap:var(--s3);min-height:48px;color:var(--muted);font-weight:500}
 .gate-msg{display:flex;flex-direction:column;gap:var(--s1);padding:0 2px 2px}
@@ -946,7 +888,6 @@ button.gate-note{width:100%;min-height:44px;align-items:center;margin:-6px 0 -4p
 button.gate-note > .i{margin-top:0;flex:none}
 button.gate-note em{flex:none;display:inline-flex;align-items:center;font-style:normal;font-weight:600;color:var(--accent);white-space:nowrap}
 button.gate-note em .i{width:14px;height:14px;margin:0}
-.gate-alt{margin-top:-4px}
 .gate-link{align-self:center;gap:var(--s2);padding:0 var(--s3);margin:-4px 0 -6px}
 .gate-steps{display:flex;align-items:flex-start;gap:var(--s2);margin:0;padding:0;color:var(--ink);font-size:var(--fs-14);line-height:1.5;text-wrap:pretty}
 .gate-steps .i{margin-top:2px;color:var(--muted)}
@@ -1706,7 +1647,6 @@ html,body{overflow-anchor:none}
 <div class="gate" id="gate" hidden></div>
 <div class="app" id="app">
   <header class="top" id="top">
-    <div class="xbar" id="xbar" hidden><span>둘러보는 중이에요. 저장은 이 기기에만 돼요</span><button data-action="explore-exit"><b>로그인하기</b></button></div>
     <div class="top-row">
       <button class="back" id="back" data-action="hub" aria-label="내 모임 목록으로" hidden><svg class="i"><use href="#i-chev"/></svg></button>
       <div class="brand" id="brand">
@@ -1735,10 +1675,11 @@ html,body{overflow-anchor:none}
 /* ═══════════════════════════ 설정 ═══════════════════════════
  * FIREBASE_CONFIG : Firebase 콘솔 → 프로젝트 설정 → 내 앱(웹)에 나오는 구성값(운영: uri-trip-yeongno).
  *                   웹 앱 구성값은 공개돼도 되는 값이에요(비밀 아님). 데이터는 firestore.rules 가 지켜요.
- *                   projectId 를 비워두면 '데모 모드' — 예시 데이터로 동작하고, 바꾼 내용은 이 기기에만 저장돼요.
- *                   값이 있으면 어느 주소에서 열든 이 프로젝트에 붙어요. 예외는 ?emu(아래)와 ‘로그인 없이 둘러보기’(?demo)뿐.
+ *                   projectId 를 비워두면 '데모 모드'(개발용) — 빈 ‘내 모임’에서 시작하고, 바꾼 내용은 이 기기에만 저장돼요.
+ *                   값이 있으면 어느 주소에서 열든 이 프로젝트에 붙어요. 예외는 localhost · 127.0.0.1 의 ?emu(아래)와 ?demo(개발용 데모)뿐.
  * EMU             : 개발용. localhost 에서 주소에 ?emu 를 붙이면 위 설정 대신 로컬 에뮬레이터(demo-uritrip)에 붙어요.
  *                   테스트는 늘 ?emu 나 ?demo 로 열어요 (tests/guard.mjs 가 진짜 서버로 가는 요청을 막고 실패로 처리).
+ *                   테스트의 예시 데이터는 앱에 없어요: tests/fixtures/seed.mjs 가 페이지를 열기 전에 넣어 줌(testSeed, localhost · 127.0.0.1 에서만).
  */
 const FIREBASE_CONFIG = { apiKey: 'AIzaSyDY-3nfPKuJfP8p7Jfjyfdhcx4GFnpSC-s', authDomain: 'uri-trip-yeongno.firebaseapp.com', projectId: 'uri-trip-yeongno', appId: '1:308786866731:web:8750cba3c1a235f2a6586e' };
 /* GOOGLE_MAPS_KEY : 일정 지도(장소 고르기 · 하루 경로)를 구글 지도로. Firebase 와 따로 만든 Google Cloud 프로젝트의 ‘브라우저 키’
@@ -1755,7 +1696,8 @@ const GOOGLE_MAP_ID = '';
 const KAKAO_JS_KEY = '';
 const KAKAO_MAP_ORIGIN = 'https://uri-trip-map.web.app';
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/13.4.0';
-const EMU = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('emu');
+const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname); // 개발 · 테스트용 주소 (?emu · ?demo · 테스트 예시 데이터는 여기서만)
+const EMU = LOCAL && new URLSearchParams(location.search).has('emu');
 const EMU_CONFIG = { apiKey: 'demo', projectId: 'demo-uritrip', authDomain: 'demo-uritrip.firebaseapp.com' };
 
 /* ═══════════════════════════ 정의 ═══════════════════════════ */
@@ -2004,110 +1946,12 @@ function fieldsFor(sheet, g = curTrip()) {
   return list && list.some(f => f.mod || f.need) ? list.filter(f => (!f.mod || (g && hasMod(g, f.mod))) && (!f.need || (g && f.need(g)))) : list;
 }
 
-/* 예시 일정의 지도 위치: Photon(photon.komoot.io, OpenStreetMap)에서 이 이름(Oslob · Moalboal)으로 찾은 첫 결과(마을 중심, 2026-12-10)를 그대로 옮김. 지어낸 좌표 없음 */
-const SEED_GEO = {
-  'plan-03': { lat: 9.5204466, lng: 123.4335205, 이름: 'Oslob', 주소: 'Cebu, Philippines' },
-  'plan-04': { lat: 9.9372185, lng: 123.3921896, 이름: 'Moalboal', 주소: 'Cebu, Philippines' },
-};
-/* 세부 예시 데이터 (데모 모드의 첫 화면 · 로그인 모드의 ‘세부 예시로 시작’) */
-const SEED = {
-  여행: [
-    { id: 'trip-cebu', 여행: '세부', kind: 'trip', 이름: '세부', 시작일: '2027-01-13', 종료일: '2027-01-17', 인원: 4, 멤버: '민아, 세윤', 정산단위: '민아:2, 세윤:2', 환율: '', 메모: '1/13(수) 밤 출국 → 1/14(목) 새벽 세부 도착 · 1/17(일) 귀국', 토픽: '' },
-  ],
-  일정: [
-    { id: 'plan-01', 여행: '세부', 날짜: '2027-01-13', 시간: '', 분류: '이동', 제목: '출국 (밤 비행)', 장소: '', 메모: '항공편·시간 미정', 순서: 1 },
-    { id: 'plan-02', 여행: '세부', 날짜: '2027-01-14', 시간: '', 분류: '이동', 제목: '세부 도착 · 새벽 출발', 장소: '', 메모: '', 순서: 2 },
-    { id: 'plan-03', 여행: '세부', 날짜: '2027-01-14', 시간: '', 분류: '투어', 제목: '오슬롭', 장소: '오슬롭', 메모: '오슬롭+모알보알 투어', 순서: 3, 위치: SEED_GEO['plan-03'] },
-    { id: 'plan-04', 여행: '세부', 날짜: '2027-01-14', 시간: '', 분류: '투어', 제목: '모알보알', 장소: '모알보알', 메모: '', 순서: 4, 위치: SEED_GEO['plan-04'] },
-    { id: 'plan-05', 여행: '세부', 날짜: '2027-01-14', 시간: '', 분류: '숙소', 제목: '숙소 (호텔)', 장소: '', 메모: '잠만 자는 저렴한 호텔', 순서: 5 },
-    { id: 'plan-06', 여행: '세부', 날짜: '2027-01-15', 시간: '', 분류: '투어', 제목: '골드호핑', 장소: '', 메모: '', 순서: 6 },
-    { id: 'plan-07', 여행: '세부', 날짜: '2027-01-15', 시간: '', 분류: '숙소', 제목: '리조트 체크인', 장소: '', 메모: '', 순서: 7 },
-    { id: 'plan-08', 여행: '세부', 날짜: '2027-01-17', 시간: '13:00', 분류: '이동', 제목: '공항 도착', 장소: '', 메모: '13:00까지 공항 도착', 순서: 8 },
-  ],
-  숙소: [
-    { id: 'stay-01', 여행: '세부', 숙소명: '', 유형: '호텔', 체크인: '2027-01-13', 체크아웃: '2027-01-15', 주소: '', 예약담당: '세윤', 상태: '완료', 메모: '잠만 자는 저렴한 호텔 · 14일 새벽 도착' },
-    { id: 'stay-02', 여행: '세부', 숙소명: '', 유형: '리조트', 체크인: '2027-01-15', 체크아웃: '2027-01-17', 주소: '', 예약담당: '세윤', 상태: '완료', 메모: '' },
-  ],
-  항공: [
-    { id: 'air-01', 여행: '세부', 구간: '가는 편', 날짜: '2027-01-13', 편명: '', 출발지: '', 도착지: '세부', 출발시각: '', 도착시각: '', 예약담당: '민아', 상태: '진행중', 메모: '밤 출국 → 14일 새벽 도착' },
-    { id: 'air-02', 여행: '세부', 구간: '오는 편', 날짜: '2027-01-17', 편명: '', 출발지: '세부', 도착지: '', 출발시각: '', 도착시각: '', 예약담당: '민아', 상태: '진행중', 메모: '13:00까지 공항 도착' },
-  ],
-  투어: [
-    { id: 'tour-01', 여행: '세부', 투어명: '오슬롭 + 모알보알', 날짜: '2027-01-14', 업체: '', 인원: 4, '인당 선결제(원)': 36000, '인당 현장(페소)': 6000, 예약담당: '민아', 상태: '완료', 메모: '' },
-    { id: 'tour-02', 여행: '세부', 투어명: '골드호핑', 날짜: '2027-01-15', 업체: '', 인원: 4, '인당 선결제(원)': 35000, '인당 현장(페소)': 3000, 예약담당: '민아', 상태: '완료', 메모: '' },
-  ],
-  비용: [
-    { id: 'cost-01', 여행: '세부', 항목: '항공권', 분류: '항공', 금액: 3053297, 통화: '원', 결제자: '민아', 지불: '완료', 날짜: '', 메모: '추정, 확인 필요 (민아 결제 총액 3,337,297원 − 투어 선결제)' },
-    { id: 'cost-02', 여행: '세부', 항목: '숙소 (호텔 + 리조트)', 분류: '숙소', 금액: 1936263, 통화: '원', 결제자: '세윤', 지불: '완료', 날짜: '', 메모: '세윤 결제 총액 기준 · 항목별 내역 확인 필요' },
-    { id: 'cost-03', 여행: '세부', 항목: '오슬롭 + 모알보알 선결제', 분류: '투어', 금액: 144000, 통화: '원', 결제자: '민아', 지불: '완료', 날짜: '', 메모: '인당 36,000원 × 4명' },
-    { id: 'cost-04', 여행: '세부', 항목: '골드호핑 선결제', 분류: '투어', 금액: 140000, 통화: '원', 결제자: '민아', 지불: '완료', 날짜: '', 메모: '인당 35,000원 × 4명' },
-    { id: 'cost-05', 여행: '세부', 항목: '오슬롭 + 모알보알 현장 지불', 분류: '투어', 금액: 24000, 통화: '페소', 결제자: '', 지불: '예정', 날짜: '2027-01-14', 메모: '인당 6,000페소 × 4명' },
-    { id: 'cost-06', 여행: '세부', 항목: '골드호핑 현장 지불', 분류: '투어', 금액: 12000, 통화: '페소', 결제자: '', 지불: '예정', 날짜: '2027-01-15', 메모: '인당 3,000페소 × 4명' },
-  ],
-  준비: [
-    { id: 'todo-01', 여행: '세부', 할일: '항공권', 담당: '민아', 상태: '진행중', 기한: '', 메모: '일부만 완료 (메모의 +/- 해석)', 그룹: '' },
-    { id: 'todo-02', 여행: '세부', 할일: '수화물 구매', 담당: '', 상태: '미완', 기한: '', 메모: '', 그룹: '출국 전 구매' },
-    { id: 'todo-03', 여행: '세부', 할일: '이심 (eSIM)', 담당: '', 상태: '미완', 기한: '', 메모: '', 그룹: '출국 전 구매' },
-  ],
-};
-/* 간단 모임 예시 (데모·둘러보기의 ‘내 모임’에만 들어감. 실제 사실이 아닌 일반적인 예시 내용) */
-const SEED_MEET = {
-  여행: [
-    { id: 'meet-march', 여행: '3월 정기 모임', kind: 'meetup', 이름: '3월 정기 모임', 시작일: '2027-03-13', 종료일: '2027-03-13', 인원: '', 멤버: '민아, 세윤, 지호', 정산단위: '', 환율: '', 메모: '한 달에 한 번 같이 저녁 먹는 날', 토픽: '',
-      modules: ['notice', 'poll', 'rsvp', 'plan', 'feed', 'money', 'prep', 'share'] },
-  ],
-  공지: [
-    { id: 'mnote-01', 여행: '3월 정기 모임', 제목: '3월 모임 안내', 본문: '이번 달도 역 앞 식당에서 만나요.\n늦을 것 같으면 참석에 한마디 남겨 주세요.', 고정: '예', 작성자: '민아', 작성시각: '2027-03-01T19:00:00+09:00', 수정시각: '', 읽음: { 민아: 1, 세윤: 1 } },
-  ],
-  투표: [
-    { id: 'mpoll-01', 여행: '3월 정기 모임', 질문: '4월 모임 언제 할까요?', 종류: '날짜', 선택지: ['2027-04-10 18:30', '2027-04-17 18:30', '2027-04-24'], 복수: '', 익명: '', 마감: '', 진행: '열림', 결정: '', 메모: '되는 날을 모두 골라 주세요.', 작성자: '세윤', 작성시각: '2027-03-02T21:00:00+09:00',
-      표: { 민아: ['2027-04-10 18:30', '2027-04-17 18:30'], 세윤: ['2027-04-17 18:30'], 지호: ['2027-04-17 18:30', '2027-04-24'] } },
-  ],
-  참석: [
-    { id: 'rsvp-mplan-01-민아', 여행: '3월 정기 모임', 일정id: 'mplan-01', 이름: '민아', 답: '참석', 메모: '' },
-    { id: 'rsvp-mplan-01-세윤', 여행: '3월 정기 모임', 일정id: 'mplan-01', 이름: '세윤', 답: '참석', 메모: '' },
-    { id: 'rsvp-mplan-01-지호', 여행: '3월 정기 모임', 일정id: 'mplan-01', 이름: '지호', 답: '미정', 메모: '조금 늦을 수도 있어요' },
-  ],
-  공유: [
-    { id: 'mshare-01', 여행: '3월 정기 모임', 종류: '링크', 제목: '식당 예약 페이지 (예시)', 링크: 'https://example.com/reservation', 주소: '', 은행: '', 계좌번호: '', 예금주: '', 메모: '예약 확인용', 작성자: '민아', 작성시각: '2027-03-01T19:05:00+09:00' },
-    { id: 'mshare-02', 여행: '3월 정기 모임', 종류: '장소', 제목: '역 앞 식당', 링크: '', 주소: '', 은행: '', 계좌번호: '', 예금주: '', 메모: '1번 출구로 나와서 바로', 작성자: '세윤', 작성시각: '2027-03-01T19:10:00+09:00' },
-  ],
-  일정: [
-    { id: 'mplan-01', 여행: '3월 정기 모임', 날짜: '2027-03-13', 시간: '18:30', 분류: '', 제목: '저녁 모임', 장소: '역 앞 식당', 메모: '', 순서: 1 },
-  ],
-  비용: [
-    { id: 'mcost-01', 여행: '3월 정기 모임', 항목: '식당 예약금', 분류: '식비', 금액: 30000, 통화: '원', 결제자: '민아', 지불: '완료', 날짜: '', 메모: '' },
-    { id: 'mcost-02', 여행: '3월 정기 모임', 항목: '케이크', 분류: '선물', 금액: 27000, 통화: '원', 결제자: '세윤', 지불: '완료', 날짜: '', 메모: '' },
-  ],
-  준비: [
-    { id: 'mtodo-01', 여행: '3월 정기 모임', 할일: '식당 예약', 담당: '민아', 상태: '완료', 기한: '', 메모: '', 그룹: '' },
-    { id: 'mtodo-02', 여행: '3월 정기 모임', 할일: '케이크 주문', 담당: '세윤', 상태: '미완', 기한: '2027-03-12', 메모: '', 그룹: '' },
-    { id: 'mtodo-03', 여행: '3월 정기 모임', 할일: '참석 인원 확인', 담당: '', 상태: '미완', 기한: '', 메모: '', 그룹: '' },
-  ],
-  피드: [
-    { id: 'mpost-01', 여행: '3월 정기 모임', 작성자: '지호', 본문: '이번 달도 다들 시간 괜찮죠? 늦을 것 같으면 여기 남겨 주세요.', 좋아요: '민아', 작성시각: '2027-03-01T20:10:00+09:00', 수정시각: '', 토픽: '', 사진정보: '' },
-  ],
-};
-/** 데모·둘러보기의 처음 데이터: 세부 여행 + 간단 모임 예시 */
-function demoSeed() {
-  const out = clone(SEED);
-  for (const [t, rows] of Object.entries(SEED_MEET)) out[t] = (out[t] || []).concat(clone(rows));
-  // 예시 글·공지는 ‘조금 전’에 쓴 것으로 (날짜가 미래면 ‘방금’으로 보여서)
-  out.피드.filter(r => r.id === 'mpost-01').forEach(r => { r.작성시각 = isoLocal(new Date(Date.now() - 3 * 3600e3)); });
-  out.공지.forEach(r => { r.작성시각 = isoLocal(new Date(Date.now() - 26 * 3600e3)); r.읽음 = { 민아: Date.now() - 26 * 3600e3, 세윤: Date.now() - 20 * 3600e3 }; });
-  out.공유.forEach((r, i) => { r.작성시각 = isoLocal(new Date(Date.now() - (30 - i) * 3600e3)); });
-  out.투표.forEach(r => { r.작성시각 = isoLocal(new Date(Date.now() - 22 * 3600e3)); r.마감 = new Date(2027, 3, 1, 23, 59).getTime(); });
-  return out;
-}
-/** 예전에 저장해 둔 데모 데이터에 2단계 예시(공지·투표·참석·공유)를 채움 (예시 모임이 남아 있을 때만) */
-function upgradeDemo(data) {
-  const seed = demoSeed(), meet = (data.여행 || []).find(t => t.id === 'meet-march');
-  // 지도 위치가 생기기 전에 저장된 세부 예시: 고친 적 없는 예시 일정(장소 그대로)에만 위치를 채움
-  (data.일정 || []).forEach(r => { const g = SEED_GEO[r.id]; if (g && r.여행 === '세부' && !('위치' in r) && r.장소 === (SEED.일정.find(x => x.id === r.id) || {}).장소) r.위치 = { ...g }; });
-  if (!meet) return data;
-  if (!Array.isArray(meet.modules)) meet.modules = seed.여행.find(t => t.id === 'meet-march').modules.slice();
-  for (const t of ['공지', '투표', '참석', '공유']) if (!Array.isArray(data[t])) data[t] = seed[t];
-  return data;
+/* 테스트 전용 예시 데이터: 앱에는 예시 모임이 없음. localhost · 127.0.0.1 에서 테스트가 페이지를 열기 전에 넣어 준 것만 씀
+ * (tests/fixtures/seed.mjs 의 seedPage → window.__uritripSeed). 실제 주소에서는 늘 null */
+function testSeed() {
+  if (!LOCAL) return null;
+  const s = window.__uritripSeed;
+  return s && typeof s === 'object' && Array.isArray(s.여행) ? JSON.parse(JSON.stringify(s)) : null;
 }
 
 /* ═══════════════════════════ 도우미 ═══════════════════════════ */
@@ -2242,21 +2086,11 @@ function loadLS(k, def) { try { const v = localStorage.getItem(`${STORE}:${k}`);
 function saveLS(k, v) { try { localStorage.setItem(`${STORE}:${k}`, JSON.stringify(v)); } catch (e) { /* 저장 공간 없음 */ } }
 function delLS(k) { try { localStorage.removeItem(`${STORE}:${k}`); } catch (e) { } }
 
-/* 로그인 없이 둘러보기: 서버가 연결된 앱도 이 탭에서만 데모로 엶 (?demo · sessionStorage). 초대 링크와 테스트 계정(?as)이 먼저 */
-const EXPLORE_KEY = `${STORE}:explore`;
-const EXPLORE = (() => {
-  if (!(FIREBASE_CONFIG.projectId || EMU)) return false;
-  const q = new URLSearchParams(location.search);
-  const first = q.has('join') || q.has('friend') || (EMU && !!q.get('as'));
-  try {
-    if (first) { sessionStorage.removeItem(EXPLORE_KEY); return false; }
-    if (q.has('demo')) sessionStorage.setItem(EXPLORE_KEY, '1');
-    return sessionStorage.getItem(EXPLORE_KEY) === '1';
-  } catch (e) { return q.has('demo') && !first; }
-})();
-const MODE = (FIREBASE_CONFIG.projectId || EMU) && !EXPLORE ? 'live' : 'demo';
+/* 개발용 데모: 설정이 비었거나, localhost · 127.0.0.1 에서 ?demo (서버에 붙지 않고 이 기기에만 저장). 실제 주소의 ?demo 는 무시 */
+const DEV_DEMO = LOCAL && !EMU && new URLSearchParams(location.search).has('demo');
+const MODE = (FIREBASE_CONFIG.projectId || EMU) && !DEV_DEMO ? 'live' : 'demo';
 const prefs = loadLS('prefs', {});
-const TRIP_PREF = MODE === 'live' ? 'trip' : 'demoTrip'; // 데모·둘러보기와 로그인 모드가 서로 ‘마지막으로 연 모임’을 덮어쓰지 않게
+const TRIP_PREF = MODE === 'live' ? 'trip' : 'demoTrip'; // 데모와 로그인 모드가 서로 ‘마지막으로 연 모임’을 덮어쓰지 않게
 const S = {
   data: normalizeAll({}),
   trip: prefs[TRIP_PREF] || '', // 지금(또는 마지막으로) 연 모임의 키 (로그인 모드는 문서 id, 데모는 이름)
@@ -2530,145 +2364,15 @@ function rememberAccount() {
   if (u && u.email) saveLS('last', { name: FB.nick || cleanNick(u.displayName), email: u.email, photo: /^https:\/\//.test(u.photoURL || '') ? u.photoURL : '' });
 }
 
-/* ── 로그인 화면의 앱 미리보기: 둘러보기 예시(세부 여행 · 3월 정기 모임)로 그린 실제 화면 조각 (누를 수 없음, 설명은 캡션 글자로) ── */
-const PV_SLIDES = [
-  ['여행 일정과 예약을 같이 봐요', '일행 모두 보고 고칠 수 있어요'],
-  ['공지와 참석을 홈에서 봐요', '누가 오는지 바로 알 수 있어요'],
-  ['날짜는 투표로 정해요', '되는 날을 고르면 가장 많이 되는 날이 보여요'],
-  ['송금할 금액을 계산해요', '낸 돈을 적으면 누가 누구에게 보낼지 나와요'],
-  ['AI 도우미가 정리를 도와요', '내 AI 키로 초안과 영수증을 정리해요. 적용은 직접 골라요'],
+/* ── 로그인 화면 브랜드 티켓의 꼬리: 할 수 있는 일 세 줄 (예시 데이터 없이 글과 선 아이콘만) ── */
+const GATE_FEATS = [
+  ['map', '일정과 지도', '날마다 일정을 적고 지도로 동선을 봐요'],
+  ['wallet', '정산', '낸 돈을 적으면 누가 얼마 보낼지 나와요'],
+  ['users', '함께 쓰기', '초대 링크로 들어온 일행이 같이 고쳐요'],
 ];
-const PV = { i: 0, timer: 0, hold: 0, paused: false, tiny: false, parts: null, seen: new Set([0, 1]) };
-/** 미리보기 장은 볼 차례가 된 것(지금 장 + 다음 장)만 그림: 안 본 장의 글자 조각을 첫 화면에서 받지 않게 */
-function pvSee(i) {
-  for (const k of [i, i + 1]) {
-    if (k >= PV_SLIDES.length || PV.seen.has(k)) continue;
-    PV.seen.add(k);
-    const el = document.querySelectorAll('#pv-track .pv-slide')[k];
-    if (el) el.classList.add('seen');
-  }
-}
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
-const pvWired = new WeakSet();
-function previewArt() {
-  const trip = normRow('여행', SEED.여행[0]);
-  const h = heroTop(trip);
-  const ms = members(trip), n = Math.max(num(trip.인원), ms.length);
-  const byDay = {};
-  SEED.일정.map(r => normRow('일정', r)).sort(planSort).forEach(p => { (byDay[p.날짜] = byDay[p.날짜] || []).push(p); });
-  const day = Object.keys(byDay).sort((a, b) => byDay[b].length - byDay[a].length || a.localeCompare(b))[0];
-  const plan = `<div class="pv-phone"><div class="pv-top">${icon('chev')}<b>${esc(trip.이름)}</b></div>
-    <section class="hero tk"><div class="tk-main"><p class="hero-kicker">${h.kicker}</p><p class="dday num">${h.big}</p><p class="hero-when">${esc(h.meta)}</p>
-      <div class="hero-people"><span class="avs">${ms.map(m => avatar(m)).join('')}</span>${n > ms.length ? `<span class="mchip ghost">+${n - ms.length}명</span>` : ''}</div></div>
-      <div class="tk-stub"><span class="stamp"><b class="num">${n}</b>명</span></div></section>
-    <div class="daycard"><div class="pv-day-h"><b>${esc(md(day))}</b><span class="dn">${tripDays(trip).indexOf(day) + 1}일차</span></div><div class="tl-list${byDay[day].some(r => r.시간) ? '' : ' untimed'}">${byDay[day].slice(0, 3).map(r => tlItem(r, true)).join('')}</div></div></div>`;
-  const g = settlement(trip, SEED.비용.map(r => normRow('비용', r)))[0];
-  const t = g.transfers[0];
-  const max = Math.max(...g.per.map(p => Math.max(p.paid, p.share)), 1);
-  const money2 = `<div class="pv-phone pv-pad"><section class="settle xt"><p class="k">원화 정산</p>
-      ${t ? `<div class="tk"><div class="tk-main"><span class="flow"><span class="who">${esc(unitLabel(t.from))}</span>${icon('arrow', 'sm')}<span class="who">${esc(unitLabel(t.to))}</span></span>
-        <div class="big-row"><span class="big"><b class="num">${fmt(t.amount)}<small>원</small></b></span></div></div><div class="tk-stub"><span class="stamp wait"><small>보내기 전</small></span></div></div>` : ''}
-      <p class="sub">총 ${money(g.total, g.cur)}을 인원 비율로 나눴어요</p></section>
-    <section class="card">${g.per.map(p => `<div class="unit"><div class="unit-h"><b>${esc(unitLabel(p))}</b><span class="n">${p.n}명</span>
-        <span class="bal num ${p.bal > 0.5 ? 'plus' : p.bal < -0.5 ? 'minus' : ''}">${p.bal > 0 ? '+' : '−'}${money(Math.abs(p.bal), g.cur)}</span></div>
-        <div class="unit-bar"><i style="width:${(p.paid / max) * 100}%"></i><em style="left:${(p.share / max) * 100}%"></em></div></div>`).join('')}</section></div>`;
-  const [notice, poll] = previewMeetArt();
-  const ai = `<div class="pv-phone pv-pad pv-chat"><p class="pv-q">둘째 날 일정이랑 준비물 정리해 줘</p>
-      <div class="pv-a"><span class="spark">${icon('spark')}</span><p>${esc(md(day, false))} 일정 ${byDay[day].length}개를 보고 이렇게 바꿔 보면 어때요?</p></div>
-      <div class="pv-ch"><div class="pv-ch-h">${icon('spark')}바꿀 내용 2건</div>
-        <div class="pv-ch-r"><span class="tag s-완료">추가</span><span>방수팩 챙기기</span><small>준비</small></div>
-        <div class="pv-ch-r"><span class="tag s-진행중">수정</span><span>오슬롭 시간 정하기</span><small>일정</small></div>
-        <div class="pv-ch-b"><span>취소</span><span class="on">적용</span></div></div></div>`;
-  return [plan, notice, poll, money2, ai];
-}
-/** 미리보기의 간단 모임 두 장: 고정 공지 + 다음 일정 참석, 날짜 투표 (예시 모임 데이터로, 계정·지금 모임과 상관없이 그림) */
-function previewMeetArt() {
-  const g = normRow('여행', SEED_MEET.여행[0]), n = SEED_MEET.공지[0], p = normRow('투표', SEED_MEET.투표[0]), ev = SEED_MEET.일정[0];
-  const ms = members(g), first = String(n.본문).split('\n')[0];
-  const rs = a => SEED_MEET.참석.filter(r => r.답 === a).length;
-  const d = pd(ev.날짜);
-  const notice = `<div class="pv-phone pv-pad pv-meet"><section class="card notice-card"><div class="card-h">${icon('megaphone', 'sm')}공지</div>
-      <div class="ntc"><span class="ntc-ic">${icon('pin-on', 'sm')}</span><span class="body"><span class="t">${esc(n.제목)}</span><span class="x">${esc(first)}</span><span class="m"><span>${esc(n.작성자)}</span><span>어제</span><span>읽음 ${Object.keys(n.읽음).length}/${ms.length}</span></span></span></div></section>
-    <section class="card"><div class="card-h">다음 일정</div>
-      <div class="next"><span class="cal"><small>${d.getMonth() + 1}월</small><b class="num">${d.getDate()}</b><small>${WD[d.getDay()]}</small></span><span class="body"><span class="t">${esc(ev.제목)}</span>
-        <span class="d"><span>${icon('clock', 'sm')}${esc(ev.시간)}</span><span>${icon('pin', 'sm')}${esc(ev.장소)}</span></span></span></div>
-      <div class="rsvp"><div class="rs-btns">${RSVP_ANS.map(a => `<span class="rs-b rs-${a}" aria-pressed="${a === '참석'}">${icon(RSVP_ICON[a], 'sm')}<span>${a}</span><small class="num">${rs(a)}</small></span>`).join('')}</div>
-        <div class="rs-who"><span class="avs sm">${SEED_MEET.참석.filter(r => r.답 === '참석').map(r => avatar(r.이름, 'sm')).join('')}</span><span>누가 오는지 보기</span></div></div></section></div>`;
-  const opts = pollOpts(p), votes = Object.values(p.표 || {});
-  const cnt = opts.map(o => votes.filter(v => v.includes(o)).length), max = Math.max(...cnt);
-  const best = opts.filter((o, i) => cnt[i] === max);
-  const poll = `<div class="pv-phone pv-pad pv-meet"><article class="card poll"><div class="poll-h"><span class="poll-tags"><span class="kb">날짜 투표</span></span><span class="poll-st">${icon('clock', 'sm')}${esc(deadlineText(new Date(2027, 3, 1, 23, 59).getTime()))} 마감</span></div>
-      <h3 class="poll-q">${esc(p.질문)}</h3>
-      <p class="po-best">${icon('calendar', 'sm')}<span>가장 많이 되는 날: <b>${best.map(o => esc(optLabel(p, o))).join(', ')}</b></span></p>
-      <div class="poll-opts">${opts.map((o, i) => `<span class="po${o === best[0] ? ' on best' : ''}"><span class="po-c">${icon('check', 'sm')}</span><span class="po-b"><span class="po-t">${esc(optLabel(p, o))}${best.includes(o) ? '<em>가장 많이 돼요</em>' : ''}</span>
-        <span class="po-bar"><i style="width:${Math.round((cnt[i] / votes.length) * 100)}%"></i></span></span><span class="po-n num">${cnt[i]}</span></span>`).join('')}</div></article></div>`;
-  return [notice, poll];
-}
-function previewHTML() {
-  const n = PV_SLIDES.length;
-  if (!PV.parts) {
-    const art = previewArt();
-    PV.parts = PV_SLIDES.map(([t, d], i) => `role="group" aria-roledescription="슬라이드" aria-label="${i + 1}/${n}, ${t}">
-      <div class="pv-stage"><div class="pv-art" aria-hidden="true" inert>${art[i]}</div></div>
-      <p class="pv-cap"><b>${t}</b><span>${d}</span></p></div>`);
-  }
-  const still = PV.paused || RM.matches;
-  return `<section class="pv${PV.tiny ? ' tiny' : ''}" aria-roledescription="캐러셀" aria-label="앱 미리보기">
-    <div class="pv-track" id="pv-track">${PV.parts.map((h, i) => `<div class="pv-slide${PV.seen.has(i) ? ' seen' : ''}" ${h}`).join('')}</div>
-    <div class="pv-nav">${PV_SLIDES.map((s, i) => `<button class="pv-dot" data-pv="${i}" aria-label="${i + 1}번째 미리보기: ${s[0]}"${i === PV.i ? ' aria-current="true"' : ''}><i></i></button>`).join('')}
-      ${RM.matches ? '' : `<button class="pv-play" data-pv="toggle" aria-label="${still ? '미리보기 자동으로 넘기기' : '미리보기 멈추기'}">${icon(still ? 'play' : 'pause')}</button>`}</div></section>`;
-}
-/** 남은 높이에 맞춰 미리보기 크기를 정함 (너무 작아지면 그림은 숨기고 캡션만) */
-function pvFit(track) {
-  const pv = track.parentElement, slide = track.firstElementChild;
-  if (!slide) return;
-  const cap = slide.querySelector('.pv-cap');
-  const s = Math.min((slide.clientWidth - 60) / 300, (track.clientHeight - cap.offsetHeight - 12) / 340, 1.15);
-  PV.tiny = !(s >= 0.42);
-  pv.classList.toggle('tiny', PV.tiny);
-  pv.style.setProperty('--s', Math.max(s, 0.42).toFixed(3));
-}
-function pvMark(track) {
-  const w = track.clientWidth; if (!w) return;
-  const i = Math.max(0, Math.min(PV_SLIDES.length - 1, Math.round(track.scrollLeft / w)));
-  if (i === PV.i) return;
-  PV.i = i;
-  pvSee(i);
-  $$('.pv-dot', track.parentElement).forEach((d, k) => { if (k === i) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); });
-}
-function pvGo(i) { pvSee(i); const t = $('#pv-track'); if (t) t.scrollTo({ left: i * t.clientWidth, behavior: RM.matches ? 'auto' : 'smooth' }); }
-function pvStop() { clearInterval(PV.timer); PV.timer = 0; }
-/** 4초마다 다음 장으로 (동작 줄이기 설정·멈춤·만지는 중·화면이 안 보일 때는 쉼) */
-function pvPlay() {
-  pvStop();
-  if (RM.matches || PV.paused) return;
-  PV.timer = setInterval(() => {
-    if (document.hidden || Date.now() < PV.hold || !$('#pv-track')) return;
-    pvGo((PV.i + 1) % PV_SLIDES.length);
-  }, 4000);
-}
-function pvAfter(gate) {
-  const track = gate.querySelector('#pv-track');
-  if (!track) { pvStop(); return; }
-  if (!pvWired.has(track)) {
-    pvWired.add(track);
-    const pv = track.parentElement;
-    track.addEventListener('scroll', () => pvMark(track), { passive: true });
-    // 화면 크기나 아래 패널 높이(안내 문구 등)가 바뀌면 미리보기 크기를 다시 맞추고 보던 장에 머묾
-    if (window.ResizeObserver) new ResizeObserver(() => { pvFit(track); track.scrollLeft = PV.i * track.clientWidth; }).observe(track);
-    const hold = ms => () => { PV.hold = Date.now() + ms; };
-    pv.addEventListener('pointerdown', hold(9000), { passive: true });
-    pv.addEventListener('wheel', hold(9000), { passive: true });
-    pv.addEventListener('focusin', hold(1e9));
-    pv.addEventListener('focusout', hold(6000));
-    pv.addEventListener('click', e => {
-      const b = e.target.closest('[data-pv]'); if (!b) return;
-      if (b.dataset.pv === 'toggle') { PV.paused = !PV.paused; renderGate(); $('#gate .pv-play').focus(); return; }
-      pvGo(+b.dataset.pv);
-    });
-  }
-  pvFit(track);
-  if (PV.paused || RM.matches) pvStop(); else if (!PV.timer) pvPlay();
+function gateFeatsHTML() {
+  return `<ul class="gate-feats" aria-label="할 수 있는 일">${GATE_FEATS.map(([ic, t, d]) => `<li class="gf">${icon(ic)}<span class="body"><b>${t}</b><span>${d}</span></span></li>`).join('')}</ul>`;
 }
 
 /* ── 시작 화면 그리기 ── */
@@ -2704,8 +2408,7 @@ function loginPanel() {
   const byeHTML = bye && !e ? `<p class="gate-err info" role="status">${icon('check', 'sm')}<span class="body"><b>회원 탈퇴가 끝났어요</b><span>계정과 내 데이터를 지웠어요. 다시 쓰려면 Google로 새로 가입하면 돼요.</span></span></p>` : '';
   return `${byeHTML}${inviteCard()}${main}${err}
     ${last ? '' : '<p class="gate-sub">처음이면 자동으로 가입돼요. 비밀번호는 필요 없어요.</p>'}
-    <button class="gate-note" data-action="privacy">${icon('lock', 'sm')}<span>Google 계정의 이름, 이메일, 프로필 사진만 받아요. 모임은 초대받은 사람끼리만 봐요.</span><em>안내${icon('chev', 'sm')}</em></button>
-    <button class="btn text block gate-alt" data-action="explore"${dis}>${icon('eye', 'sm')}로그인 없이 둘러보기</button>`;
+    <button class="gate-note" data-action="privacy">${icon('lock', 'sm')}<span>Google 계정의 이름, 이메일, 프로필 사진만 받아요. 모임은 초대받은 사람끼리만 봐요.</span><em>안내${icon('chev', 'sm')}</em></button>`;
 }
 function inAppPanel() {
   const ext = externalURL(), ua = navigator.userAgent, android = /Android/i.test(ua);
@@ -2713,8 +2416,7 @@ function inAppPanel() {
       <span>${android ? 'Chrome' : 'Safari나 Chrome'}에서 열면 바로 로그인할 수 있어요.</span></div>
     ${ext ? `<a class="btn primary block gate-big" href="${esc(ext)}">${icon('out')}${/KAKAOTALK/i.test(ua) ? '기본 브라우저로 열기' : 'Chrome으로 열기'}</a>`
       : `<p class="gate-steps">${icon('share', 'sm')}<span>화면의 <b>⋯</b> 메뉴에서 <b>다른 브라우저로 열기</b>를 눌러 주세요.</span></p>`}
-    <button class="btn ${ext ? '' : 'primary '}block gate-big" data-action="copy-entry">${icon('copy')}주소 복사</button>
-    <button class="btn text block gate-alt" data-action="explore">${icon('eye', 'sm')}로그인 없이 둘러보기</button>`;
+    <button class="btn ${ext ? '' : 'primary '}block gate-big" data-action="copy-entry">${icon('copy')}주소 복사</button>`;
 }
 function welcomeHTML() {
   const u = FB.user, w = FB.welcome;
@@ -2737,22 +2439,21 @@ function gateHTML(st) {
       <div class="gate-panel"><div class="gate-wait" role="status"><span class="spin"></span>${FB.user ? '계정을 확인하는 중…' : '불러오는 중…'}</div></div>`;
   }
   if (st === 'welcome') return welcomeHTML();
-  // 브랜드 티켓: 위 앱 이름, 가운데 미리보기, 절취선 아래 꼬리(넘기기 점). 초대받았으면 티켓은 초대 한 장만 (테두리를 걷음)
-  const top = `<header class="gate-top"><div class="gate-brand">${BRAND_SVG}<h1>${APP_NAME}</h1></div><p>${APP_TAG}</p></header>`;
+  // 브랜드 티켓: 위 로고와 앱 이름, 절취선 아래 꼬리(할 수 있는 일 세 줄). 초대받았으면 티켓은 초대 한 장만 (테두리를 걷음)
+  const top = `<header class="gate-top big"><div class="gate-brand">${BRAND_SVG}<h1>${APP_NAME}</h1></div><p>${APP_TAG}</p></header>`;
   const panel = st === 'error'
     ? `<p class="gate-err" role="alert">${icon('alert', 'sm')}<span class="body"><span>${esc(FB.failed)}</span></span></p>
       <button class="btn primary block" data-action="gate-retry">${icon('refresh')}다시 시도</button>`
     : st === 'inapp' ? inAppPanel() : loginPanel();
-  return `<div class="gate-tk">${top}${previewHTML()}</div><div class="gate-panel">${panel}</div>`;
+  return `<div class="gate-tk">${top}${gateFeatsHTML()}</div><div class="gate-panel">${panel}</div>`;
 }
 function renderGate() {
   const st = gateState(), gate = $('#gate'), app = $('#app');
   if (app.hidden !== !!st) { app.hidden = !!st; if (!st) measureTop(); }
   if (gate.hidden !== !st) gate.hidden = !st;
-  if (!st) { gate.innerHTML = ''; delete gate.dataset.st; pvStop(); return; }
+  if (!st) { gate.innerHTML = ''; delete gate.dataset.st; return; }
   if (gate.dataset.st !== st) { gate.dataset.st = st; gate.innerHTML = gateHTML(st); gate.scrollTop = 0; }
-  else morphInner(gate, gateHTML(st)); // 같은 화면: 미리보기 위치·입력 중인 값 유지
-  pvAfter(gate);
+  else morphInner(gate, gateHTML(st)); // 같은 화면: 입력 중인 값 유지
 }
 
 /* ── 시작 · 로그인 ── */
@@ -2829,17 +2530,6 @@ function finishWelcome(name) {
   renderGate(); render(); fixMe();
   toast(`${FB.nick} 이름으로 시작해요.`);
   maybeFriend();
-}
-/** 로그인 없이 둘러보기 시작 · 끝 (이 탭에서만. 둘 다 화면을 새로 엶) */
-function startExplore() {
-  try { sessionStorage.setItem(EXPLORE_KEY, '1'); } catch (e) { }
-  const q = new URLSearchParams(location.search); q.set('demo', '1');
-  location.replace(`${location.pathname}${qs(q)}`);
-}
-function exitExplore() {
-  try { sessionStorage.removeItem(EXPLORE_KEY); } catch (e) { }
-  const q = new URLSearchParams(location.search); q.delete('demo');
-  location.replace(`${location.pathname}${qs(q)}`);
 }
 /** 주소 뒤에 붙일 ?… (값 없는 키는 ?emu 처럼 = 없이) */
 function qs(q) { const s = q.toString().replace(/=(?=&|$)/g, ''); return s ? `?${s}` : ''; }
@@ -3206,10 +2896,12 @@ function ownerFields() {
   const u = FB.user;
   return { owner: u.uid, admins: [], memberUids: [u.uid], people: { [u.uid]: { name: FB.nick, photo: u.photoURL || '' } }, inviteCode: newInviteCode(), 만든시각: isoLocal() };
 }
-/** 세부 예시로 둘러보기: 예시 여행을 내 여행으로 새로 만듦 (글·댓글 제외). 데모에서는 이 기기에만 */
+/** 테스트 전용: 넣어 준 예시 데이터(testSeed)의 첫 모임을 내 모임으로 새로 만듦 (글·댓글 제외). 예시 데이터가 없으면(실제 주소) 아무것도 안 함.
+ *  화면에는 이 길이 없음 (테스트가 page.evaluate 로 부름) */
 function seedTrip() {
-  if (MODE === 'live' && !FB.user) return;
-  const src = SEED.여행[0];
+  const seed = testSeed();
+  if (!seed || (MODE === 'live' && !FB.user)) return;
+  const src = seed.여행[0];
   let id = uid('여행'), key = id;
   if (MODE !== 'live') { key = src.여행; let i = 2; while (S.data.여행.some(t => t.여행 === key)) key = `${src.여행} ${i++}`; }
   const trip = normRow('여행', { ...src, kind: 'trip', modules: KINDS.trip.modules.slice(), ...(MODE === 'live' ? ownerFields() : {}), id, 여행: key });
@@ -3217,14 +2909,13 @@ function seedTrip() {
   const rows = [];
   for (const tab of TABS) {
     if (tab === '여행' || tab === '피드' || tab === '댓글') continue;
-    for (const r of SEED[tab] || []) if (r.여행 === src.여행) rows.push({ tab, rec: normRow(tab, { ...r, id: uid(tab), 여행: key }) });
+    for (const r of seed[tab] || []) if (r.여행 === src.여행) rows.push({ tab, rec: normRow(tab, { ...r, id: uid(tab), 여행: key }) });
   }
   commitBatch({
     ops: [{ action: 'create', sheet: '여행', id, record: trip }].concat(rows.map(x => ({ action: 'create', sheet: x.tab, id: x.rec.id, record: x.rec }))),
-    label: '예시 여행 만들기',
+    label: '모임 만들기',
     apply: () => { S.data.여행 = S.data.여행.concat(trip); for (const x of rows) S.data[x.tab] = S.data[x.tab].concat(x.rec); },
     rollback: () => { S.data.여행 = S.data.여행.filter(t => t.id !== id); for (const t of TABS) if (t !== '여행') S.data[t] = S.data[t].filter(r => r.여행 !== key); },
-    done: () => toast('세부 예시 여행을 만들었어요. 내 여행에 맞게 고쳐 쓰세요.', { ms: 4000 }),
   });
   openGroup(key);
 }
@@ -3354,7 +3045,7 @@ function syncState() {
     const n = sum(ups.map(u => u.photos.length)), d = sum(ups.map(u => u.done));
     return ['saving', d < n ? `사진 올리는 중 ${d + 1}/${n}` : '저장 중…'];
   }
-  if (MODE === 'demo') return S.pending ? ['saving', '저장 중…'] : ['demo', EXPLORE ? '둘러보기' : '데모 모드'];
+  if (MODE === 'demo') return S.pending ? ['saving', '저장 중…'] : ['demo', '데모 모드'];
   const m = FB.meta;
   const waiting = S.pending > 0 || !!(m.trips && m.trips.hasPendingWrites) || !!(m.rows && m.rows.hasPendingWrites);
   if (!navigator.onLine) return ['offline', waiting ? '오프라인, 저장 대기' : '오프라인'];
@@ -4098,7 +3789,7 @@ function dndKbDrop() {
 /**
  * 정산: 낸 돈(지불=완료)을 나눔. 두 가지 길:
  *  - 예전 길(settleLegacy): 정산 팀이 없고 비용마다 나누는 방식을 고른 것도 없을 때 — 정산 단위 비율(소수 그대로, 송금마다 반올림).
- *    간단 모임·행사에서 참석 기능이 켜져 있으면 비용마다 ‘관련 일정’의 참석자끼리(splitOf). 세부 예시는 그대로 세윤 측 → 민아 측 700,517원.
+ *    간단 모임·행사에서 참석 기능이 켜져 있으면 비용마다 ‘관련 일정’의 참석자끼리(splitOf). 테스트 예시(tests/fixtures/seed.mjs)는 그대로 세윤 측 → 민아 측 700,517원.
  *  - 팀 길(settleTeams): 정산 팀이 있거나 어떤 비용이 나누는 방식(팀끼리 · 사람끼리 · 직접 고르기)을 골랐을 때 — 원 단위 정수.
  * 예전 정산 단위 글자(이름:인원)만 있는 모임은 늘 예전 길 (나누는 방식은 고를 수 없음 · splitReady).
  */
@@ -4781,8 +4472,7 @@ function viewHub() {
     // 내 모임이 없을 때: 받은 초대, 친구의 모임(바로 들어갈 수 있는 것)을 빈 안내보다 먼저. 빈 안내는 한 줄 + 할 일 하나
     return `<div class="hub-top"><h1>내 모임</h1></div>${top}${friends}
       <div class="hub-empty${top || friends ? ' after' : ''}">${HUB_ART}<p>아직 모임이 없어요</p>
-        <button class="btn primary" data-action="new-group">${icon('plus')}새 모임 만들기</button>
-        <button class="btn text" data-action="seed-trip">세부 예시로 둘러보기</button></div>`;
+        <button class="btn primary" data-action="new-group">${icon('plus')}새 모임 만들기</button></div>`;
   }
   const { list, archive } = hubModel();
   const recent = all.length > 1 ? S.trip : '';
@@ -7675,13 +7365,10 @@ function openSettings() {
   }
   const dataGroup = live
     ? `<div class="set-row"><span class="ico">${icon('cloud')}</span><span class="body"><span class="t">실시간으로 함께 써요</span></span></div>`
-    : `${EXPLORE ? `<div class="set-row"><span class="ico">${icon('eye')}</span><span class="body"><span class="t">로그인 없이 둘러보는 중</span></span></div>
-      ${row('explore-exit', 'user', '로그인하기', '', false)}`
-      : `<div class="set-row"><span class="ico">${icon('cloud')}</span><span class="body"><span class="t">데모 모드</span></span></div>`}
-      ${row('reset', 'refresh', '데모 데이터 처음으로', '', false)}`;
+    : `<div class="set-row"><span class="ico">${icon('cloud')}</span><span class="body"><span class="t">데모 모드</span></span></div>
+      ${row('reset', 'refresh', '이 기기 데이터 지우기', '', false)}`;
   const dataHelp = [live ? ['cloud', '고친 내용은 일행에게 바로 보여요.'] : ['cloud', '바꾼 내용은 이 기기에만 남아요.'],
-    EXPLORE && ['user', '<b>로그인하기</b>Google 계정으로 로그인하면 내 모임을 만들고 일행과 함께 써요.'],
-    !live && ['refresh', '<b>데모 데이터 처음으로</b>이 기기에서 바꾼 내용을 지우고 예시 데이터로 되돌려요.'],
+    !live && ['refresh', '<b>이 기기 데이터 지우기</b>데모 모드에서 이 기기에 저장한 모임을 모두 지워요.'],
     ['shield', '<b>개인정보와 데이터 안내</b>무엇을 어디에 저장하고 누가 보는지 알려 줘요.'],
     ['home', '<b>앱처럼 쓰기</b>브라우저 메뉴의 홈 화면에 추가를 누르면 앱처럼 열려요.']];
   const body = `${first}
@@ -7723,11 +7410,10 @@ function openSettings() {
     if (act === 'export') exportMyData();
     if (act === 'delete-account') go(openDeleteAccount);
     if (act === 'logout') logout();
-    if (act === 'explore-exit') exitExplore();
     if (act === 'reset') {
-      const ok = await confirmDialog({ title: '데모 데이터를 되돌릴까요?', message: '이 기기에서 바꾼 내용이 지워지고 처음 예시 데이터로 돌아가요.', ok: '되돌리기', danger: true });
+      const ok = await confirmDialog({ title: '이 기기 데이터를 지울까요?', message: '데모 모드에서 이 기기에 저장한 모임이 모두 지워져요.', ok: '지우기', danger: true });
       if (!ok) return;
-      setTimeout(() => { closeOverlay(); S.data = normalizeAll(demoSeed()); delLS('demoArchived'); UP.clear(); PhotoDB.clear(); persist(); render(); toast('예시 데이터로 되돌렸어요.'); }, 30);
+      setTimeout(() => { closeOverlay(); S.data = normalizeAll(testSeed() || {}); delLS('demoArchived'); UP.clear(); PhotoDB.clear(); persist(); render(); toast('이 기기 데이터를 지웠어요.'); }, 30);
     }
   });
 }
@@ -8382,7 +8068,7 @@ function setPendingFriend(v, info = null) {
     if (v && info) sessionStorage.setItem(FRIEND_INFO_KEY, JSON.stringify(info)); else sessionStorage.removeItem(FRIEND_INFO_KEY);
   } catch (e) { /* 이번 실행 동안은 기억 */ }
 }
-/** 주소의 ?friend=코드(&by=보낸 사람)를 기억해 두고 주소에서는 지움 (초대 링크처럼 로그인·둘러보기를 거쳐도 남음) */
+/** 주소의 ?friend=코드(&by=보낸 사람)를 기억해 두고 주소에서는 지움 (초대 링크처럼 로그인을 거쳐도 남음) */
 function grabFriend() {
   const q = new URLSearchParams(location.search);
   const c = q.get('friend');
@@ -8643,11 +8329,9 @@ const FRIEND_HELP = [
   ['users', '<b>같은 모임 사람</b>함께하는 사람 목록에서 친구 추가를 눌러요.'],
   ['eye', '친구가 되면 서로의 이름과 사진이 보여요. 이메일은 보이지 않아요.']];
 function openFriendsDemo() {
-  const ov = openOverlay(sheetShell('친구', `<div class="fr-empty"><span class="big">${icon('user-plus')}</span><b>로그인하면 친구를 추가할 수 있어요</b>
-      <span>둘러보기에서는 친구 기능을 쓸 수 없어요.</span></div>`,
-    EXPLORE ? `<button class="btn ghost" data-close>닫기</button><button class="btn primary" data-go-login>로그인하기</button>` : '<button class="btn primary" data-close>확인</button>'), { label: '친구' });
-  const b = ov.querySelector('[data-go-login]');
-  if (b) b.addEventListener('click', exitExplore);
+  openOverlay(sheetShell('친구', `<div class="fr-empty"><span class="big">${icon('user-plus')}</span><b>로그인하면 친구를 추가할 수 있어요</b>
+      <span>데모 모드에서는 친구 기능을 쓸 수 없어요.</span></div>`,
+    '<button class="btn primary" data-close>확인</button>'), { label: '친구' });
 }
 /** 내 QR 코드: 친구 링크(꾸밈 없이 코드만)를 QR 로 */
 async function openMyQR() {
@@ -9054,8 +8738,7 @@ function privacyHTML() {
       `<b>모임 내용</b>모임 정보와 각 기능에 적은 내용, 글, 댓글, 사진을 Google Cloud Firestore(서울 리전)에 저장해요. 사진은 긴 변 1080px로 줄여서 올려요.`,
       `<b>내 계정 문서</b>닉네임, 프로필 사진 주소, 보관함에 넣은 모임 목록, 친구 코드, 보낸 요청 목록, 새 소식을 마지막으로 본 시각. <b>내 템플릿</b>(기능과 할 일, 일정 틀만 있고 날짜와 사람, 돈은 없음)은 나만 읽어요.`,
       `<b>친구</b>내 친구 목록(이름과 사진), 받은 친구 요청과 초대, 공개 프로필(닉네임과 사진 주소), 친구에게 보이게 한 모임의 카드.`,
-      `<b>이 기기</b>빨리 열기 위한 사본, 본 사진의 캐시, 화면 설정을 브라우저 저장소에 둬요. 인터넷 없이도 열리도록 앱 파일(화면, 프로그램, 글꼴, 아이콘)을 서비스 워커 캐시에 둬요. 모임 내용은 여기에 넣지 않아요. 로그아웃하면 사본과 사진 캐시를 지워요.`,
-      `로그인 없이 둘러볼 때는 바꾼 내용이 이 기기에만 저장되고 서버로 보내지 않아요.`])}
+      `<b>이 기기</b>빨리 열기 위한 사본, 본 사진의 캐시, 화면 설정을 브라우저 저장소에 둬요. 인터넷 없이도 열리도록 앱 파일(화면, 프로그램, 글꼴, 아이콘)을 서비스 워커 캐시에 둬요. 모임 내용은 여기에 넣지 않아요. 로그아웃하면 사본과 사진 캐시를 지워요.`])}
     ${sec('pv-1', 'users', '누가 볼 수 있나요', '모임 내용은 그 모임의 멤버만 읽고 쓸 수 있어요.', [
       `모임 내용은 그 모임의 멤버만 읽고 쓸 수 있어요. 서버의 보안 규칙이 막아요. 항목마다 마지막으로 고친 사람과 시각이 남아서 멤버가 최근 변경에서 볼 수 있어요.`,
       `공유함에 적은 계좌번호 같은 정보도 그 모임 멤버 모두가 볼 수 있어요. 익명 투표는 화면에서 이름을 숨길 뿐, 기록에는 누가 골랐는지 계정이 남아요.`,
@@ -9315,8 +8998,7 @@ async function resumeWipe(w) {
 function openSyncInfo() {
   const [st, text] = syncState();
   const msg = {
-    demo: EXPLORE ? '로그인 없이 둘러보는 중이에요. 바꾼 내용은 이 기기에만 남고 일행에게 보이지 않아요. 내 모임을 만들려면 로그인해 주세요.'
-      : '로그인 없이 써 보는 데모 모드예요. 바꾼 내용은 이 기기에만 남고 일행에게 보이지 않아요.',
+    demo: '서버에 연결하지 않는 데모 모드예요. 바꾼 내용은 이 기기에만 남고 일행에게 보이지 않아요.',
     offline: '인터넷에 연결되어 있지 않아요. 지금 고친 내용은 연결되면 올라가요. 사진 올리기는 연결이 필요해요.',
     error: `서버와 연결하는 데 문제가 있어요 (${S.error}). 자동으로 다시 시도하고 있어요.`,
     loading: '서버와 연결하는 중이에요. 이 기기에 있던 내용을 먼저 보여 드려요.',
@@ -9399,7 +9081,7 @@ function openHistory() {
 
 /* ── 내 템플릿 (users/{uid}/templates/{id}, 나만) ──
  * 구조(종류 · 켠 기능 · 탭바 순서) + 고르면 시작 내용(할 일 글자 · 일정은 첫날부터 며칠째인지). 날짜·사람·돈·글·사진은 넣지 않음.
- * 목록은 템플릿 고르기·관리 창을 열 때 한 번 읽고 5분 기억. 데모·둘러보기는 이 기기(localStorage)에만. */
+ * 목록은 템플릿 고르기·관리 창을 열 때 한 번 읽고 5분 기억. 데모는 이 기기(localStorage)에만. */
 const TPL = { list: null, at: 0, job: null };
 const TPL_MAX = 20;
 function tplFrom(raw, id) {
@@ -10744,12 +10426,9 @@ document.addEventListener('click', e => {
       toast('이 기기에서 계정 정보를 지웠어요.');
       break;
     }
-    case 'explore': startExplore(); break;
-    case 'explore-exit': exitExplore(); break;
     case 'welcome-skip': finishWelcome(''); break;
     case 'gate-retry': location.reload(); break;
     case 'copy-entry': copyPlain(entryURL(), '주소를 복사했어요. 다른 브라우저 주소창에 붙여 넣어 주세요.'); break;
-    case 'seed-trip': seedTrip(); break;
     case 'sync-info': openSyncInfo(); break;
     case 'edit': openForm(d.sheet, d.id); break;
     case 'add': openForm(d.sheet, null, d.date ? { 날짜: d.date } : {}); break;
@@ -10862,7 +10541,6 @@ window.addEventListener('scroll', () => {
 }, { passive: true });
 window.addEventListener('resize', measureTop);
 
-RM.addEventListener('change', () => { if ($('#pv-track')) renderGate(); });
 // Google 로그인 화면에서 ‘뒤로’로 돌아온 경우(페이지 캐시): 버튼을 다시 누를 수 있게
 window.addEventListener('pageshow', e => { if (e.persisted && MODE === 'live' && FB.loginBusy && !FB.user) { FB.loginBusy = ''; FB.viaGate = false; renderGate(); } });
 window.addEventListener('online', () => { renderSync(); if (MODE === 'live') { maybeJoin(); maybeFriend(); } });
@@ -10889,22 +10567,15 @@ document.addEventListener('scroll', e => {
 /* ═══════════════════════════ 시작 ═══════════════════════════ */
 (function init() {
   applyTheme();
-  if (EXPLORE) {
-    $('#xbar').hidden = false;
-    // 둘러보기는 sessionStorage 로 이어지니 주소의 ?demo 는 지움 (저장을 못 하는 브라우저면 남겨 둠)
-    try {
-      const q = new URLSearchParams(location.search);
-      if (q.has('demo') && sessionStorage.getItem(EXPLORE_KEY) === '1') {
-        q.delete('demo');
-        history.replaceState(history.state, '', `${location.pathname}${qs(q)}${location.hash}`);
-      }
-    } catch (e) { }
-  }
   if (MODE === 'demo') {
     const saved = loadLS('demo', null);
-    S.data = normalizeAll(saved && saved.data ? upgradeDemo(saved.data) : demoSeed());
+    S.data = normalizeAll(saved && saved.data ? saved.data : testSeed() || {});
     S.lastSync = Date.now();
-  } else { grabJoin(); grabFriend(); }
+  } else {
+    grabJoin(); grabFriend();
+    // 예전 ‘로그인 없이 둘러보기’가 이 기기에 남긴 예시 데이터는 이제 쓰지 않음 (개발용 주소에서는 남겨 둠)
+    if (!LOCAL) { delLS('demo'); delLS('demoArchived'); try { sessionStorage.removeItem(`${STORE}:explore`); } catch (e) { } }
+  }
   if (S.tab !== 'home' && !MODULES[S.tab]) S.tab = 'home';
   if (!['숙소', '항공', '투어'].includes(S.seg)) S.seg = '숙소';
   if (history.state && history.state.ov) { try { history.replaceState(null, ''); } catch (e) { } }

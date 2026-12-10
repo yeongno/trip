@@ -1,7 +1,8 @@
 // 스모크 테스트 — 에뮬레이터(auth · firestore · hosting)에 헤드리스 Chrome 으로 붙어서 두 계정의 흐름을 본다.
 // 실행: firebase emulators:exec --only auth,firestore,hosting --project demo-uritrip "node tests/smoke.mjs"
 // 필요: Node 22+, Chrome(다른 위치면 CHROME_PATH), 인터넷(Firebase SDK 를 CDN 에서 받음), Java 21+(에뮬레이터)
-// index.html 에는 실제 프로젝트 설정이 들어 있음 → 페이지는 늘 ?emu(에뮬레이터)나 ?demo(둘러보기)로 열고,
+// index.html 에는 실제 프로젝트 설정이 들어 있음 → 페이지는 늘 ?emu(에뮬레이터)나 ?demo(개발용 데모, localhost 에서만)로 열고,
+// 예시 데이터는 앱에 없어서 tests/fixtures/seed.mjs 를 페이지마다 넣어 줌(open(..., { seed: false }) 면 넣지 않음),
 // ‘설정 없음 → 데모 모드’는 설정을 비운 index.html 을 넣어 주는 페이지(open(..., { noConfig: true }))로 확인한다.
 // 진짜 Firebase · Google 서버로 가는 요청은 막고, 하나라도 있으면 실패 (tests/guard.mjs)
 import puppeteer from 'puppeteer-core';
@@ -11,6 +12,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { BLOCK_REAL_HOSTS, guardBrowser, guardPage, guardSummary, realHits } from './guard.mjs';
+import { seedPage } from './fixtures/seed.mjs';
 import { groupModules } from './smoke.groups.mjs';
 import { friendsFlow } from './smoke.friends.mjs';
 import { polishFlow } from './smoke.polish.mjs';
@@ -68,7 +70,10 @@ async function serveNoConfig(page, name) {
     } catch (e) { problems.push(`[${name}] 설정 비운 페이지 만들기 실패: ${e.message}`); r.abort(); }
   });
 }
-async function open(ctx, url, name, ua = '', { noConfig = false } = {}) {
+/** 로그인 화면 · 새 계정의 내 모임에 보이면 안 되는 예시 데이터 글자 (테스트 예시 tests/fixtures/seed.mjs 의 이름 · 장소 · 금액) */
+const SAMPLE_WORDS = ['세부', '민아', '세윤', '호균', '영노', '지호', '오슬롭', '모알보알', '골드호핑', '리조트 체크인', '3월 정기 모임', '4월 모임', '역 앞 식당', '700,517', 'example.com', '예시', '둘러보기'];
+const samplesIn = t => SAMPLE_WORDS.filter(w => t.includes(w));
+async function open(ctx, url, name, ua = '', { noConfig = false, seed = true, blockSdk = false } = {}) {
   const page = await ctx.newPage();
   page.setDefaultTimeout(25000);
   if (ua) {
@@ -80,6 +85,13 @@ async function open(ctx, url, name, ua = '', { noConfig = false } = {}) {
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   watch(page, name);
   if (noConfig) await serveNoConfig(page, name);
+  if (seed) await seedPage(page); // 테스트 예시 데이터 (앱은 localhost · 127.0.0.1 에서만 읽음)
+  if (blockSdk) {
+    // Firebase SDK 를 받지 못하게 (실제 설정으로 열리는 다른 호스트 확인용: 진짜 서버에 붙기 전에 멈춤). 받지 못한 요청의 콘솔 오류는 예상한 것
+    page.offline = true;
+    await page.setRequestInterception(true);
+    page.on('request', r => (/\/firebasejs\//.test(r.url()) ? r.abort() : r.continue()));
+  }
   pages.push([name, page]);
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   return page;
@@ -89,16 +101,14 @@ const onEmulator = page => page.waitForFunction(() => FB.auth && FB.db).then(() 
 /** 시작 화면을 확인하는 폰 크기 (작은 안드로이드 · 보통 아이폰 · 큰 아이폰) */
 const SIZES = [[360, 640], [390, 844], [430, 932]];
 const phone = (page, w = 390, h = 844) => page.setViewport({ width: w, height: h, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-/** 시작 화면 캡처: 세 크기 × 라이트/다크. 미리보기는 slide 번째 장에 멈춰 둠 */
-async function shots3(page, name, slide = 0) {
+/** 시작 화면 캡처: 세 크기 × 라이트/다크 */
+async function shots3(page, name) {
   await page.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove()));
   for (const [w, h] of SIZES) {
     await phone(page, w, h);
     for (const scheme of ['light', 'dark']) {
       await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: scheme }]);
       await sleep(300);
-      await page.evaluate(k => { const t = document.querySelector('#pv-track'); if (t) { t.scrollLeft = k * t.clientWidth; pvMark(t); } }, slide);
-      await sleep(150);
       await page.screenshot({ path: join(SHOTS, `${name}-${w}x${h}-${scheme}.png`) });
     }
   }
@@ -310,7 +320,7 @@ async function noSideScroll(page, where, targets = true) {
   });
   check(!small.length, `${where}: 누르는 곳 44px 이상 · 입력칸 글자 16px 이상${small.length ? ` (${small.join(', ')})` : ''}`);
 }
-/** 세부 예시의 정산: 홈 카드와 정산 탭 */
+/** 테스트 예시(세부)의 정산: 홈 카드와 정산 탭 */
 async function checkSettlement(page, who) {
   await goTab(page, 'home');
   await page.waitForSelector('#view .stat.lagoon');
@@ -358,66 +368,27 @@ try {
   check(await L.evaluate(() => !!FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.projectId !== 'demo-uritrip') && await onEmulator(L),
     '?emu 가 index.html 의 실제 설정보다 먼저: 앱은 에뮬레이터 프로젝트(demo-uritrip)에 붙음');
 
-  // 앱 미리보기: 4초마다 넘어가고, 멈춤 버튼 · 동작 줄이기 설정에서는 멈춤, 손가락으로 넘김
-  const i0 = await L.evaluate(() => PV.i);
-  await L.waitForFunction(i => PV.i === (i + 1) % PV_SLIDES.length, { timeout: 8000 }, i0);
-  ok('미리보기: 가만히 두면 4초쯤마다 다음 장으로 넘어감');
-  await tap(L, '#gate .pv-play');
-  check(await L.evaluate(() => PV.paused && !PV.timer && document.querySelector('#gate .pv-play').getAttribute('aria-label') === '미리보기 자동으로 넘기기'), '미리보기: 멈춤 버튼을 누르면 자동 넘김이 멈춤');
-  await tap(L, '#gate .pv-play');
-  check(await L.evaluate(() => !PV.paused && !!PV.timer), '미리보기: 다시 누르면 자동 넘김이 이어짐');
-  await L.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
-  await L.waitForFunction(() => !PV.timer && !document.querySelector('#gate .pv-play'));
-  const i1 = await L.evaluate(() => PV.i);
-  await sleep(4600);
-  check(await L.evaluate(i => PV.i === i && !PV.timer, i1), '미리보기: ‘동작 줄이기’ 설정이면 저절로 넘어가지 않음');
-  await L.evaluate(() => { const t = document.querySelector('#pv-track'); t.scrollLeft = 0; pvMark(t); });
-  await sleep(200);
-  const box = await L.$eval('#pv-track', el => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; });
-  await L.touchscreen.touchStart(box.x + 100, box.y);
-  for (let k = 1; k <= 8; k++) { await L.touchscreen.touchMove(box.x + 100 - k * 30, box.y); await sleep(16); }
-  await L.touchscreen.touchEnd();
-  await L.waitForFunction(() => PV.i === 1 && document.querySelectorAll('#gate .pv-dot')[1].getAttribute('aria-current') === 'true');
-  ok('미리보기: 손가락으로 밀면 다음 장으로 넘어가고 점 표시가 따라감');
-  await L.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
-  const pv = await L.evaluate(() => ({
-    caps: [...document.querySelectorAll('#gate .pv-cap b')].map(b => b.textContent),
-    art: [...document.querySelectorAll('#gate .pv-art')].every(a => a.getAttribute('aria-hidden') === 'true' && a.inert),
-    noTab: [...document.querySelectorAll('#gate .pv-art')].every(a => !a.querySelector('button, a, input, [tabindex]')),
-    dots: [...document.querySelectorAll('#gate .pv-dot')].map(d => d.getAttribute('aria-label')),
-    arts: [...document.querySelectorAll('#gate .pv-art')].map(a => a.textContent.replace(/\s+/g, ' ')),
+  // 브랜드 티켓: 로고 · 앱 이름 · 한 줄 소개 + 절취선 아래 할 수 있는 일 세 줄 (예시 데이터 없음)
+  const gb = await L.evaluate(() => ({
+    feats: [...document.querySelectorAll('#gate .gate-tk .gate-feats .gf')].map(li => ({ t: li.querySelector('b').textContent, d: li.querySelector('.body span').textContent, ic: !!li.querySelector('svg.i use') })),
     brand: document.querySelector('#gate .gate-brand h1').textContent, logo: document.querySelectorAll('#gate .gate-brand svg circle').length, tag: document.querySelector('#gate .gate-top p').textContent,
+    gone: ['#pv-track', '.pv', '.pv-dot', '.pv-play', '[data-action="explore"]', '#xbar'].filter(q => document.querySelector(q)),
+    leftovers: ['PV', 'PV_SLIDES', 'SEED', 'SEED_MEET', 'EXPLORE', 'demoSeed', 'upgradeDemo', 'previewArt'].filter(k => (0, eval)(`typeof ${k}`) !== 'undefined'),
+    seedHere: !!window.__uritripSeed, seedApp: !!testSeed(),
+    gateText: document.querySelector('#gate').textContent,
   }));
-  check(pv.caps.join('|') === '여행 일정과 예약을 같이 봐요|공지와 참석을 홈에서 봐요|날짜는 투표로 정해요|송금할 금액을 계산해요|AI 도우미가 정리를 도와요' && pv.art && pv.noTab && pv.dots.length === 5 && pv.dots[3].includes('송금할 금액을 계산해요'),
-    '미리보기 5장(여행 2 · 간단 모임 2 · AI 1): 그림은 읽기 전용(aria-hidden · inert · 누를 것 없음), 장마다 글자 캡션, 점 버튼에 이름');
-  check(pv.brand === '우리 모임' && pv.logo === 3 && pv.tag === '여행도, 정기 모임도 일행과 같이 정리해요', '로그인 화면: 앱 이름 ‘우리 모임’ · 새 로고(세 사람) · 한 줄 소개', { brand: pv.brand, logo: pv.logo, tag: pv.tag });
-  check(pv.arts[0].includes('D-') && pv.arts[0].includes('세부'), '미리보기 1장 = 세부 여행 D-day 와 일정');
-  check(pv.arts[1].includes('3월 모임 안내') && pv.arts[1].includes('읽음 2/3') && pv.arts[1].includes('저녁 모임') && pv.arts[1].includes('참석2') && pv.arts[1].includes('미정1'), '미리보기 2장 = 간단 모임 예시의 고정 공지 + 다음 일정 참석', pv.arts[1]);
-  check(pv.arts[2].includes('4월 모임 언제 할까요?') && pv.arts[2].includes('가장 많이 되는 날') && pv.arts[2].includes('4/17'), '미리보기 3장 = 간단 모임 예시의 날짜 투표 (가장 많이 되는 날 4/17)', pv.arts[2]);
-  check(pv.arts[3].includes('세윤 측') && pv.arts[3].includes('민아 측') && pv.arts[3].includes('700,517'), '미리보기의 정산 장 = 세부 예시 그대로 세윤 측 → 민아 측 700,517원');
+  check(gb.feats.map(f => f.t).join('|') === '일정과 지도|정산|함께 쓰기' && gb.feats.every(f => f.d && f.ic),
+    '로그인 화면: 브랜드 티켓 꼬리에 할 수 있는 일 세 줄(일정과 지도 · 정산 · 함께 쓰기), 줄마다 선 아이콘과 한 줄 설명', gb.feats);
+  check(gb.brand === '우리 모임' && gb.logo === 3 && gb.tag === '여행도, 정기 모임도 일행과 같이 정리해요', '로그인 화면: 앱 이름 ‘우리 모임’ · 새 로고(세 사람) · 한 줄 소개', { brand: gb.brand, logo: gb.logo, tag: gb.tag });
+  check(!gb.gone.length && !gb.leftovers.length, '로그인 화면: 예시 미리보기(넘기기 점 · 멈춤) · 둘러보기 버튼 · 둘러보기 띠가 없고, 앱에 예시 데이터 상수도 없음', gb);
+  check(gb.seedHere && gb.seedApp && !samplesIn(gb.gateText).length,
+    '로그인 화면: 테스트 예시 데이터를 넣어 둔 페이지여도 예시 이름 · 장소 · 금액(세부, 민아, 700,517 …)이 보이지 않음', samplesIn(gb.gateText));
   const lt = await text(L, '#gate .gate-panel');
-  check(lt.includes('처음이면 자동으로 가입돼요. 비밀번호는 필요 없어요.') && lt.includes('Google 계정의 이름, 이메일, 프로필 사진만 받아요') && lt.includes('로그인 없이 둘러보기'),
-    '로그인 화면: 가입 안내 · 받는 정보 안내 · 로그인 없이 둘러보기');
+  check(lt.includes('처음이면 자동으로 가입돼요. 비밀번호는 필요 없어요.') && lt.includes('Google 계정의 이름, 이메일, 프로필 사진만 받아요') && !lt.includes('둘러보기'),
+    '로그인 화면: 가입 안내 · 받는 정보 안내 (로그인 없이 둘러보기는 없음)');
   await noSideScroll(L, '로그인 화면');
   await fits(L, '로그인 화면');
-  await shots3(L, 'gate-login', 0);
-  // 미리보기 장마다 (390×844 · 360×640, 라이트/다크) — 눈으로 확인용
-  for (let k = 0; k < 5; k++) {
-    for (const [w, h] of [[390, 844], [360, 640]]) {
-      await phone(L, w, h);
-      for (const scheme of ['light', 'dark']) {
-        await L.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: scheme }]);
-        await sleep(250);
-        await L.evaluate(k => { const t = document.querySelector('#pv-track'); t.scrollLeft = k * t.clientWidth; pvMark(t); }, k);
-        await sleep(200);
-        await L.screenshot({ path: join(SHOTS, `gate-slide${k + 1}-${w}x${h}-${scheme}.png`) });
-      }
-    }
-  }
-  await L.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }, { name: 'prefers-color-scheme', value: 'light' }]);
-  await phone(L);
-  await L.evaluate(() => { const t = document.querySelector('#pv-track'); t.scrollLeft = 0; pvMark(t); });
-  await sleep(150);
+  await shots3(L, 'gate-login');
 
   // 개인정보·데이터 안내: 로그인 화면의 안내 줄에서 열리고, ‘뒤로’로 닫힘
   check(await L.$eval('#gate button.gate-note[data-action="privacy"]', el => el.getBoundingClientRect().height >= 44 && el.textContent.includes('안내')), '로그인 화면: 받는 정보 줄을 누르면 개인정보·데이터 안내 (44px 이상)');
@@ -439,7 +410,7 @@ try {
   // 로그인 버튼: 누르는 동안 · 창을 닫음 · 주소가 허용 안 됨 · 팝업 막힘 → 화면 넘기기도 실패 · 오프라인
   await stubLogin(L, { fail: 'auth/popup-closed-by-user', delay: 900 });
   await tap(L, '#gate [data-action="login"]');
-  check(await L.evaluate(() => { const b = document.querySelector('#gate [data-action="login"]'); return b.disabled && b.getAttribute('aria-busy') === 'true' && !!b.querySelector('.spin') && b.textContent.includes('Google 창을 여는 중…') && document.querySelector('#gate [data-action="explore"]').disabled; }),
+  check(await L.evaluate(() => { const b = document.querySelector('#gate [data-action="login"]'); return b.disabled && b.getAttribute('aria-busy') === 'true' && !!b.querySelector('.spin') && b.textContent.includes('Google 창을 여는 중…'); }),
     '로그인 버튼: 누르면 빙글이와 ‘Google 창을 여는 중…’, 끝날 때까지 다시 못 누름');
   await L.waitForSelector('#gate .gate-err.info');
   check(await L.evaluate(() => { const e = document.querySelector('#gate .gate-err'); const b = document.querySelector('#gate [data-action="login"]'); return e.getAttribute('role') === 'alert' && e.textContent.includes('로그인 창이 닫혔어요') && !!e.querySelector('[data-action="login-retry"]') && !b.disabled && b.textContent.includes('Google로 계속하기'); }),
@@ -467,62 +438,25 @@ try {
   await L.waitForSelector('#gate .gate-err:not(.info)');
   await noSideScroll(L, '로그인 화면(오류 안내)');
   await fits(L, '로그인 화면(오류 안내)');
-  await shots3(L, 'gate-error', 1);
+  await shots3(L, 'gate-error');
 
-  // 로그인 없이 둘러보기 → 데모 (이 탭에서만, 새로고침해도 이어짐, Firebase 에 연결하지 않음) → ‘로그인하기’로 돌아옴
-  await tap(L, '#gate [data-action="explore"]');
-  await L.waitForSelector('#xbar:not([hidden])');
-  await onHub(L);
-  const dh = await hubOrder(L);
-  const dk = await L.$$eval('#view .gcard .kb', els => els.map(e => e.textContent));
-  check(dh.list.join('|') === '세부|3월 정기 모임' && dk.join('|') === '여행|간단 모임' && await L.evaluate(() => document.querySelector('#back').hidden && document.querySelector('#ai-btn').hidden && document.querySelector('#tabbar').hidden),
-    '둘러보기: 모임이 둘(세부 여행 + 간단 모임 예시)이라 ‘내 모임’에서 시작 — 다가오는 순 카드, 종류 표시 (AI·탭바는 모임 안에서만)');
-  await openCard(L, '세부');
-  await L.waitForSelector('#view .stat.lagoon');
-  check(await L.evaluate(() => !document.querySelector('#back').hidden && document.querySelector('#brand-t').textContent === '세부'), '모임 안: 맨 위에 ‘내 모임’ 버튼과 모임 이름');
-  check(await L.evaluate(() => MODE === 'demo' && EXPLORE && !location.search.includes('demo') && document.querySelector('#gate').hidden
-    && document.querySelector('#xbar').textContent.includes('둘러보는 중이에요. 저장은 이 기기에만 돼요') && document.querySelector('#sync-text').textContent === '둘러보기'),
-    '둘러보기: 로그인 없이 예시 데이터로 열리고, 맨 위에 ‘둘러보는 중이에요. 저장은 이 기기에만 돼요’ 띠');
-  await checkSettlement(L, '둘러보기');
-  await goTab(L, 'prep');
-  await L.waitForSelector('#quick-input');
-  await L.type('#quick-input', '둘러보며 넣은 할 일');
-  await L.keyboard.press('Enter');
-  await viewHas(L, '둘러보며 넣은 할 일');
-  await sleep(400);
-  await goTab(L, 'home');
-  L.requests.length = 0;
-  await L.reload({ waitUntil: 'domcontentloaded' });
-  await L.waitForSelector('#view .stat.lagoon');
-  await sleep(500);
-  check(await L.evaluate(() => MODE === 'demo' && EXPLORE && !document.querySelector('#xbar').hidden && S.data.준비.some(r => r.할일 === '둘러보며 넣은 할 일')
-    && (localStorage.getItem('uritrip:v1:demo') || '').includes('둘러보며 넣은 할 일') && !localStorage.getItem('uritrip:v1:cache'))
-    && !fbRequests(L).length, '둘러보기: 새로고침해도 이어지고, 고친 내용은 이 기기의 데모 칸에만(로그인 사본과 따로), Firebase 를 받지도 연결하지도 않음');
-  check(await L.$eval('#xbar button', el => { const r = el.getBoundingClientRect(); return r.height >= 44 && r.width >= 44; }), '둘러보기 띠의 ‘로그인하기’ 버튼은 44px 이상');
-  await noSideScroll(L, '둘러보기 홈', false);
-  await shots3(L, 'demo-banner');
-  await L.goBack();
-  await onHub(L);
-  ok('모임 안에서 새로고침한 뒤에도 ‘뒤로’는 ‘내 모임’으로 (안드로이드 뒤로 가기)');
-  await tap(L, '#xbar [data-action="explore-exit"]');
-  await L.waitForSelector('#gate:not([hidden]) [data-action="login"]');
-  check(await L.evaluate(() => MODE === 'live' && !EXPLORE && !sessionStorage.getItem('uritrip:v1:explore') && document.querySelector('#xbar').hidden),
-    '띠의 ‘로그인하기’를 누르면 둘러보기를 끝내고 로그인 화면으로');
 
-  /* ── A: 로그인 → 빈 화면 → 세부 예시 ── */
+  /* ── A: 로그인 → 빈 화면 → 테스트 예시(세부) ── */
   const A = await open(ctxA, `${BASE}?emu&as=alice`, 'A');
   await signedIn(A);
-  await A.waitForSelector('#view [data-action="seed-trip"]');
+  await A.waitForSelector('#view .hub-empty [data-action="new-group"]');
   check(await A.evaluate(() => getMe() === 'Alice' && Account.uid() === FB.user.uid) && await onEmulator(A), 'A: 에뮬레이터 계정으로 로그인(demo-uritrip), 닉네임은 Google 이름');
   const emptyT = await text(A, '#view');
-  check(await A.evaluate(() => S.hub) && emptyT.includes('아직 모임이 없어요') && emptyT.includes('새 모임 만들기') && emptyT.includes('세부 예시로 둘러보기'),
-    'A: 모임이 없으면 ‘내 모임’ 빈 화면 — 새 모임 만들기 · 세부 예시로 둘러보기');
+  check(await A.evaluate(() => S.hub && !document.querySelector('[data-action="seed-trip"]') && document.querySelectorAll('#view .hub-empty .btn').length === 1) && emptyT.includes('아직 모임이 없어요') && emptyT.includes('새 모임 만들기') && !samplesIn(emptyT).length,
+    'A: 모임이 없으면 ‘내 모임’ 빈 화면에 새 모임 만들기 하나 (예시로 시작하는 버튼 · 예시 이름 없음)', samplesIn(emptyT));
   await noSideScroll(A, '빈 화면');
   await shots(A, 'empty');
-  await tap(A, '#view [data-action="seed-trip"]');
+  await shotsAt(A, 'empty', 360, 640);
+  // 예시 모임은 테스트 전용 길로만 만듦 (화면에는 없음): 넣어 둔 테스트 예시의 세부 여행
+  await A.evaluate(() => seedTrip());
   await A.waitForSelector('#view .stat.lagoon');
   await synced(A);
-  check(await A.evaluate(() => S.data.여행.length === 1 && isOwner(curTrip()) && kindOf(curTrip()) === 'trip' && modulesOf(curTrip()).join() === 'plan,book,feed,money,prep' && S.data.일정.length > 0 && S.data.비용.length > 0), 'A: 세부 예시 여행이 만들어지고(종류 여행 · 기능 5개) 서버에 올라감');
+  check(await A.evaluate(() => S.data.여행.length === 1 && isOwner(curTrip()) && kindOf(curTrip()) === 'trip' && modulesOf(curTrip()).join() === 'plan,book,feed,money,prep' && S.data.일정.length > 0 && S.data.비용.length > 0), 'A: 테스트 예시의 세부 여행이 만들어지고(종류 여행 · 기능 5개) 서버에 올라감');
   const seedDoc = fields((await restGet(`groups/${await A.evaluate(() => S.trip)}`)).doc);
   check(seedDoc.kind === 'trip' && seedDoc.modules.join() === 'plan,book,feed,money,prep' && Array.isArray(seedDoc.admins) && !seedDoc.admins.length && seedDoc.owner === await A.evaluate(() => myUid()),
     'Firestore: groups/{id} 에 kind · modules · admins(빈 목록) · owner 가 저장됨 (예전 trips 컬렉션은 안 씀)');
@@ -588,19 +522,16 @@ try {
   await shots(A, 'invite');
   await closeSheets(A);
 
-  /* ── 초대 링크로 연 로그인 화면 (로그인 안 한 채 둘러보던 탭에서 열어도 둘러보기보다 초대가 먼저) ── */
-  await L.goto(`${BASE}?emu&demo`, { waitUntil: 'domcontentloaded' });
-  await L.waitForSelector('#xbar:not([hidden])');
-  check(await L.evaluate(() => MODE === 'demo' && EXPLORE && sessionStorage.getItem('uritrip:v1:explore') === '1'), '로그인 안 한 탭: ?demo 로 둘러보기 시작');
+  /* ── 초대 링크로 연 로그인 화면 ── */
   await L.goto(`${invite}&emu`, { waitUntil: 'domcontentloaded' });
   await L.waitForSelector('#gate:not([hidden]) [data-action="login"]');
-  check(await L.evaluate(() => MODE === 'live' && !EXPLORE && !sessionStorage.getItem('uritrip:v1:explore') && document.querySelector('#xbar').hidden && !FB.user) && await onEmulator(L),
-    '둘러보던 탭에서 초대 링크(?join=)를 열면 둘러보기를 끝내고 로그인 화면으로 (데모로 열리지 않음)');
+  check(await L.evaluate(() => MODE === 'live' && !FB.user) && await onEmulator(L),
+    '로그인 안 한 탭에서 초대 링크(?join=)를 열면 로그인 화면으로');
   check((await text(L, '#gate .inv-t')) === 'Alice님이 세부 여행에 초대했어요' && (await L.$eval('#gate .inv-t b', el => el.textContent)) === '세부'
     && !(await L.evaluate(() => /join=|[?&]t=|by=/.test(location.search))), '초대 링크로 열면 ‘Alice님이 세부 여행에 초대했어요’(여행 이름은 굵게, 따옴표 없이), 주소에서 초대 정보는 지워짐');
   await noSideScroll(L, '로그인 화면(초대)');
   await fits(L, '로그인 화면(초대)');
-  await shots3(L, 'gate-invite', 2);
+  await shots3(L, 'gate-invite');
   // 초대 링크의 t · by 는 꾸밈일 뿐: 태그·스크립트는 글자로만, 길이는 잘림, 둘 다 없으면 기본 문구
   const rlo = String.fromCharCode(0x202e);
   await L.goto(`${BASE}?emu&join=${seedId}.${'x'.repeat(22)}&t=${encodeURIComponent(`<img src=x onerror="window.hacked=1">${'가'.repeat(80)}`)}&by=${encodeURIComponent(`<b>말로리</b>${rlo}`)}`, { waitUntil: 'domcontentloaded' });
@@ -876,19 +807,10 @@ try {
   await sleep(600);
   check(await C.evaluate(() => !FB.welcome && !FB.checking && document.querySelector('#gate').hidden && getMe() === '캐롤'), 'C: 이미 있는 계정으로 다시 로그인하면 이름 정하기 없이 바로 앱');
 
-  // 로그인한 채로 둘러보기: 예시 데이터는 따로, 내 사본은 그대로. 초대 링크가 둘러보기보다 먼저
-  const cache0 = await C.evaluate(() => localStorage.getItem('uritrip:v1:cache'));
-  await C.goto(`${BASE}?emu&demo`, { waitUntil: 'domcontentloaded' });
-  await onHub(C);
-  C.requests.length = 0;
-  await C.reload({ waitUntil: 'domcontentloaded' });
-  await onHub(C);
-  await sleep(500);
-  check(await C.evaluate(c0 => MODE === 'demo' && EXPLORE && S.data.여행.map(t => t.id).join() === 'trip-cebu,meet-march' && localStorage.getItem('uritrip:v1:cache') === c0, cache0) && !fbRequests(C).length,
-    'C: 로그인한 채로 둘러보기를 열어도 예시 데이터는 데모 칸에서만, 내 계정 사본은 그대로, Firebase 연결 없음');
+  // 이미 함께하는 모임의 초대 링크를 다시 열어도 로그인 모드로 그 여행에
   await C.goto(`${inviteC}&emu`, { waitUntil: 'domcontentloaded' });
   await signedIn(C);
-  check(await C.evaluate(id => MODE === 'live' && !EXPLORE && !sessionStorage.getItem('uritrip:v1:explore') && S.trip === id, seedId), 'C: 둘러보는 중이어도 초대 링크로 열면 로그인 모드로 그 여행에');
+  check(await C.evaluate(id => MODE === 'live' && S.trip === id, seedId), 'C: 이미 함께하는 여행의 초대 링크를 다시 열면 로그인 모드로 그 여행에');
 
   /* ── 처음 가입 (초대 없이): 건너뛰기 → Google 이름 그대로 ── */
   const E = await open(ctxE, `${BASE}?emu`, 'E');
@@ -899,40 +821,66 @@ try {
   check(!(await gateText(E)).includes('함께하게 돼요') && (await E.$eval('#gate input[name="nick"]', el => el.value)) === 'Dave', 'E(새 계정 · 초대 없이): 이름 정하기 단계 (들어갈 여행 줄은 없음)');
   await tap(E, '#gate [data-action="welcome-skip"]');
   await signedIn(E);
-  await E.waitForSelector('#view [data-action="seed-trip"]');
+  await E.waitForSelector('#view .hub-empty [data-action="new-group"]');
   const daveName = await E.evaluate(async () => (await FB.F.getDocFromServer(FB.F.doc(FB.db, 'users', FB.user.uid))).data().name);
   check(daveName === 'Dave' && await E.evaluate(() => getMe() === 'Dave'), 'E: 건너뛰기 → Google 이름(Dave)이 그대로 저장되고 빈 화면으로');
+  const eHub = await text(E, '#view');
+  check(!samplesIn(eHub).length && await E.evaluate(() => !S.data.여행.length && !document.querySelector('[data-action="seed-trip"]')), 'E: 새 계정의 ‘내 모임’에 예시 모임 · 예시 이름이 없음', samplesIn(eHub));
 
   /* ── 앱 안 브라우저 (카카오톡): Google 로그인 대신 다른 브라우저로 여는 안내 ── */
   const K = await open(ctxK, `${inviteC}&emu`, 'kakao', 'Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36 KAKAOTALK 10.8.0');
   await K.waitForSelector('#gate:not([hidden]) [data-action="copy-entry"]');
   const kk = await K.evaluate(() => ({ t: document.querySelector('#gate').textContent, ext: (document.querySelector('#gate a.btn') || {}).href || '', login: !!document.querySelector('#gate [data-action="login"]'), explore: !!document.querySelector('#gate [data-action="explore"]') }));
-  check(kk.t.includes('카카오톡 안에서는 Google 로그인이 막혀 있어요') && kk.t.includes('Alice님이') && kk.ext.startsWith('kakaotalk://web/openExternal?url=') && decodeURIComponent(decodeURIComponent(kk.ext)).includes('&t=세부&by=Alice') && !kk.login && kk.explore,
-    '카카오톡 안: 로그인 버튼 대신 이유 · 기본 브라우저로 열기(초대 정보 포함) · 주소 복사 · 둘러보기');
+  check(kk.t.includes('카카오톡 안에서는 Google 로그인이 막혀 있어요') && kk.t.includes('Alice님이') && kk.ext.startsWith('kakaotalk://web/openExternal?url=') && decodeURIComponent(decodeURIComponent(kk.ext)).includes('&t=세부&by=Alice') && !kk.login && !kk.explore && !kk.t.includes('둘러보기'),
+    '카카오톡 안: 로그인 버튼 대신 이유 · 기본 브라우저로 열기(초대 정보 포함) · 주소 복사 (둘러보기 없음)');
   await noSideScroll(K, '앱 안 브라우저 화면');
   await fits(K, '앱 안 브라우저 화면');
-  await shots3(K, 'gate-inapp', 3);
+  await shots3(K, 'gate-inapp');
 
-  /* ── 둘러보기 (?demo: 실제 설정이 있어도 서버에 붙지 않음) ── */
-  const D = await open(ctxD, `${BASE}?demo`, 'explore');
+  /* ── 개발용 데모 (localhost 의 ?demo: 실제 설정이 있어도 서버에 붙지 않음) + 테스트 예시 데이터 ── */
+  const D = await open(ctxD, `${BASE}?demo`, 'devdemo');
   await onHub(D);
-  check(await D.evaluate(() => MODE === 'demo' && EXPLORE && !EMU && !!FIREBASE_CONFIG.projectId && document.querySelector('#gate').hidden && !document.querySelector('#app').hidden && !document.querySelector('#xbar').hidden) && (await text(D, '#sync-text')) === '둘러보기',
-    '둘러보기(?demo): 실제 설정이 있어도 로그인 없이 예시 데이터(내 모임)가 바로 보임');
+  const dh = await hubOrder(D);
+  const dk = await D.$$eval('#view .gcard .kb', els => els.map(e => e.textContent));
+  check(dh.list.join('|') === '세부|3월 정기 모임' && dk.join('|') === '여행|간단 모임' && await D.evaluate(() => document.querySelector('#back').hidden && document.querySelector('#ai-btn').hidden && document.querySelector('#tabbar').hidden),
+    '데모(테스트 예시): 모임이 둘(세부 여행 + 간단 모임)이라 ‘내 모임’에서 시작, 다가오는 순 카드, 종류 표시 (AI · 탭바는 모임 안에서만)');
+  check(await D.evaluate(() => MODE === 'demo' && DEV_DEMO && !EMU && !!FIREBASE_CONFIG.projectId && document.querySelector('#gate').hidden && !document.querySelector('#app').hidden && !document.querySelector('#xbar')) && (await text(D, '#sync-text')) === '데모 모드',
+    '?demo(localhost 개발용): 실제 설정이 있어도 로그인 없이 넣어 둔 테스트 예시가 바로 보임 (둘러보기 띠 없음, 연결 상태는 ‘데모 모드’)');
   await openCard(D, '세부');
-  await checkSettlement(D, '둘러보기(?demo)');
-  check(!D.requests.some(u => /firebasejs|:9099|:8080/.test(u)), '둘러보기(?demo): Firebase SDK 를 받지도, 서버에 연결하지도 않음');
+  check(await D.evaluate(() => !document.querySelector('#back').hidden && document.querySelector('#brand-t').textContent === '세부'), '모임 안: 맨 위에 ‘내 모임’ 버튼과 모임 이름');
+  await checkSettlement(D, '데모(?demo)');
+  check(!D.requests.some(u => /firebasejs|:9099|:8080/.test(u)), '데모(?demo): Firebase SDK 를 받지도, 서버에 연결하지도 않음');
+  await goTab(D, 'prep');
+  await D.waitForSelector('#quick-input');
+  await D.type('#quick-input', '데모에서 넣은 할 일');
+  await D.keyboard.press('Enter');
+  await viewHas(D, '데모에서 넣은 할 일');
+  await sleep(400);
+  await goTab(D, 'home');
+  D.requests.length = 0;
+  await D.reload({ waitUntil: 'domcontentloaded' });
+  await D.waitForSelector('#view .stat.lagoon');
+  await sleep(500);
+  check(await D.evaluate(() => MODE === 'demo' && S.data.준비.some(r => r.할일 === '데모에서 넣은 할 일') && location.search.includes('demo')
+    && (localStorage.getItem('uritrip:v1:demo') || '').includes('데모에서 넣은 할 일') && !localStorage.getItem('uritrip:v1:cache'))
+    && !fbRequests(D).length, '데모: 새로고침해도 이어지고, 고친 내용은 이 기기의 데모 칸에만(로그인 사본과 따로), Firebase 를 받지도 연결하지도 않음');
+  await noSideScroll(D, '데모 홈', false);
+  await D.goBack();
+  await onHub(D);
+  ok('모임 안에서 새로고침한 뒤에도 ‘뒤로’는 ‘내 모임’으로 (안드로이드 뒤로 가기)');
+  await openCard(D, '세부');
   await tap(D, '[data-action="settings"]');
   await sheetReady(D, '.ov.open [data-act="reset"]');
-  const exploreSet = await text(D, '.ov.open .sheet');
-  check(exploreSet.includes('로그인 없이 둘러보는 중') && exploreSet.includes('로그인하기') && !exploreSet.includes('로그아웃') && !exploreSet.includes('친구 초대'), '둘러보기: 설정에 계정·초대 없이 둘러보기 안내 · 로그인하기 · 되돌리기');
+  const devSet = await text(D, '.ov.open .sheet');
+  check(devSet.includes('데모 모드') && devSet.includes('이 기기 데이터 지우기') && !devSet.includes('로그인하기') && !devSet.includes('둘러보') && !devSet.includes('로그아웃') && !devSet.includes('친구 초대'), '데모: 설정에 계정 · 초대 · 로그인하기 없이 데모 안내와 이 기기 데이터 지우기');
   await closeSheets(D);
   await openCard(D, '3월 정기 모임');
   const dTabs = await D.$$eval('#tabbar .tab', els => els.map(e => e.textContent.trim()).join('|'));
   const dHome = await text(D, '#view');
   check(dTabs === '홈|일정|투표|피드|더치페이|더보기2' && ['모임까지', '3월 모임 안내', '다음 일정', '저녁 모임', '18:30', '역 앞 식당', '참석2', '미정1', '4월 모임 언제 할까요?', '할 일', '케이크 주문', '최근 글', '더치페이', '지호', '11,000원'].every(s => dHome.includes(s)) && !dHome.includes('환율'),
-    '둘러보기의 간단 모임 예시: 탭(홈·일정·투표·피드·더치페이·더보기) · 홈에 고정 공지 · 다음 일정(날짜·시간·장소)과 참석 · 진행 중인 투표 · 할 일 · 최근 글 · 더치페이 요약', { dTabs, dHome: dHome.slice(0, 400) });
+    '데모의 간단 모임 예시: 탭(홈·일정·투표·피드·더치페이·더보기) · 홈에 고정 공지 · 다음 일정(날짜·시간·장소)과 참석 · 진행 중인 투표 · 할 일 · 최근 글 · 더치페이 요약', { dTabs, dHome: dHome.slice(0, 400) });
 
-  /* ── 도움말(?): 설명 글은 섹션마다 ? 하나에. 둘러보기의 두 모임에서 화면 · 창마다 모든 ? 를 마우스와 키보드로 열고 닫아 봄 ── */
+  /* ── 도움말(?): 설명 글은 섹션마다 ? 하나에. 데모의 두 모임에서 화면 · 창마다 모든 ? 를 마우스와 키보드로 열고 닫아 봄 ── */
   {
     let n = 0;
     const inSheet = async (label, fn) => { await D.evaluate(fn); await sheetReady(D, '.ov.open .sheet-h'); await sleep(200); n += await helpSweep(D, label, '.ov.open'); await closeSheets(D); };
@@ -956,15 +904,24 @@ try {
     await inSheet('일정 추가 폼', () => openForm('일정'));
     await inSheet('새 그룹', () => openGroupForm());
     await D.evaluate(() => setTab('home'));
-    check(n >= 20, `도움말(?): 둘러보기의 화면과 창의 ? ${n}개 — 모두 44px 버튼(aria-haspopup=dialog · aria-expanded · aria-controls=help-sheet), 누르면 내용 있는 도움말 창, ‘뒤로’로 닫힘, 키보드 Enter 로 열고 Esc 로 닫으면 초점이 ? 로`);
+    check(n >= 20, `도움말(?): 데모의 화면과 창의 ? ${n}개 — 모두 44px 버튼(aria-haspopup=dialog · aria-expanded · aria-controls=help-sheet), 누르면 내용 있는 도움말 창, ‘뒤로’로 닫힘, 키보드 Enter 로 열고 Esc 로 닫으면 초점이 ? 로`);
   }
 
   /* ── 데모 모드 (FIREBASE_CONFIG 가 빈 index.html) ── */
+  // 예시 데이터를 넣지 않은 새 기기: 빈 ‘내 모임’ (앱에는 예시 모임이 없음)
+  const ctxF = await browser.createBrowserContext();
+  const N0 = await open(ctxF, BASE, 'demo-empty', '', { noConfig: true, seed: false });
+  await onHub(N0);
+  const n0 = await text(N0, '#view');
+  check(await N0.evaluate(() => !FIREBASE_CONFIG.projectId && MODE === 'demo' && !S.data.여행.length && !testSeed() && document.querySelectorAll('#view .hub-empty .btn').length === 1) && n0.includes('아직 모임이 없어요') && !samplesIn(n0).length,
+    '데모(설정 없음, 예시 데이터 없음): 빈 ‘내 모임’에 새 모임 만들기 하나, 예시 이름 없음', samplesIn(n0));
+  await shots(N0, 'demo-empty');
+  await N0.close(); await ctxF.close();
   const N = await open(ctxD, BASE, 'demo', '', { noConfig: true });
   await onHub(N);
   await openCard(N, '세부');
-  check(await N.evaluate(() => !FIREBASE_CONFIG.projectId && MODE === 'demo' && !EXPLORE && !EMU && document.querySelector('#gate').hidden && !document.querySelector('#app').hidden && document.querySelector('#xbar').hidden) && (await text(N, '#sync-text')) === '데모 모드',
-    '데모(설정 없음): 로그인 없이 예시 데이터가 바로 보임');
+  check(await N.evaluate(() => !FIREBASE_CONFIG.projectId && MODE === 'demo' && !DEV_DEMO && !EMU && document.querySelector('#gate').hidden && !document.querySelector('#app').hidden) && (await text(N, '#sync-text')) === '데모 모드',
+    '데모(설정 없음 + 테스트 예시): 로그인 없이 넣어 둔 예시 데이터가 바로 보임');
   await checkSettlement(N, '데모(설정 없음)');
   const demoAcct = await N.evaluate(async () => [Account.uid(), await Account.getPrivate('ai'), await Account.setPrivate('ai', { k: 1 }).then(() => 'saved', e => (e instanceof Error ? 'rejected' : 'odd'))]);
   check(demoAcct[0] === '' && demoAcct[1] === null && demoAcct[2] === 'rejected', "데모: Account.uid() = '', getPrivate = null, setPrivate 는 Error 로 거절");
@@ -972,20 +929,21 @@ try {
   await tap(N, '[data-action="settings"]');
   await sheetReady(N, '.ov.open [data-act="reset"]');
   const demoSet = await text(N, '.ov.open .sheet');
-  check(demoSet.includes('데모 모드') && !demoSet.includes('로그아웃') && !demoSet.includes('친구 초대'), '데모: 설정에 계정·초대 없이 데모 안내와 되돌리기만 있음');
+  check(demoSet.includes('데모 모드') && demoSet.includes('이 기기 데이터 지우기') && !demoSet.includes('로그아웃') && !demoSet.includes('친구 초대'), '데모: 설정에 계정·초대 없이 데모 안내와 이 기기 데이터 지우기만 있음');
   await shots(N, 'demo-settings');
   await closeSheets(N);
 
   /* ── 테스트용 로그인(?emu&as=)은 localhost + emu 밖에서는 동작하지 않음 ──
-     실제 설정이면 emu 가 꺼진 페이지는 진짜 서버에 붙으므로: 127.0.0.1 은 설정을 비운 페이지로, 다른 호스트는 ?demo 를 붙여 확인
+     실제 설정이면 emu 가 꺼진 페이지는 진짜 서버에 붙으므로: 127.0.0.1 은 설정을 비운 페이지로, 다른 호스트는 Firebase SDK 를 받지 못하게 막고 확인
      (다른 호스트에서는 가로채서 넣어 준 문서가 loopback 의 ai.js 를 못 받아서(Private Network Access) 설정 비우기를 못 씀) */
   const X = await open(ctxD, `${BASE}?as=alice`, 'no-emu', '', { noConfig: true });
   await X.waitForSelector('#view .hub-top, #view .stat.lagoon');
   check(await X.evaluate(() => MODE === 'demo' && !EMU && EMU_AS === '' && !FB.user), '?as= 만으로는(emu 없음) 로그인되지 않고 데모로 열림');
-  const Y = await open(ctxD, `http://uritrip.test:${new URL(BASE).port}/?emu&as=alice&demo`, 'other-host');
-  await Y.waitForSelector('#view .hub-top, #view .stat.lagoon');
-  check(await Y.evaluate(() => location.hostname === 'uritrip.test' && MODE === 'demo' && !EMU && EMU_AS === '' && !FB.user)
-    && !Y.requests.some(u => /firebasejs|:9099|:8080/.test(u)), 'localhost 가 아닌 주소에서는 ?emu&as= 를 붙여도 무시됨');
+  const Y = await open(ctxD, `http://uritrip.test:${new URL(BASE).port}/?emu&as=alice&demo`, 'other-host', '', { blockSdk: true });
+  await Y.waitForSelector('#gate:not([hidden]) [data-action="gate-retry"]');
+  check(await Y.evaluate(() => location.hostname === 'uritrip.test' && MODE === 'live' && !EMU && !DEV_DEMO && !LOCAL && EMU_AS === '' && !FB.user && !testSeed() && !!window.__uritripSeed)
+    && !Y.requests.some(u => /:9099|:8080/.test(u)), 'localhost 가 아닌 주소에서는 ?emu&as= · ?demo · 테스트 예시 데이터가 모두 무시됨 (실제 설정으로 로그인 화면을 엶)');
+  await Y.close();
 
   /* ══════════════════ 내 모임: 첫 화면 규칙 · 순서 · 보관함 ══════════════════ */
   // C 는 모임이 하나(세부) → 새 탭으로 열면 그 모임이 바로 열림

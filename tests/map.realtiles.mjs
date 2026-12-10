@@ -1,6 +1,6 @@
 // 손으로 한 번 돌리는 화면 캡처: 진짜 OpenFreeMap 지도 그림으로 하루 경로를 봄 (테스트 묶음에 들어가지 않음).
 // 실행: node tests/map.realtiles.mjs  — 이 스크립트만 OpenFreeMap(tiles.openfreemap.org)에 나감. Photon · Firebase · Google 은 막음.
-// 작은 정적 서버(127.0.0.1:5078)로 이 폴더를 열고, 둘러보기(?demo)의 세부 예시 1월 14일(오슬롭 · 모알보알) 경로를 라이트/다크로 캡처 → tests/shots/map-real-*.png
+// 작은 정적 서버(127.0.0.1:5078)로 이 폴더를 열고, 개발용 데모(?demo)에 넣은 테스트 예시(tests/fixtures/seed.mjs) 세부 1월 14일(오슬롭 · 모알보알) 경로를 라이트/다크로 캡처 → tests/shots/map-real-*.png
 import puppeteer from 'puppeteer-core';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { join, dirname, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BLOCK_REAL_HOSTS, guardPage, realHits } from './guard.mjs';
+import { seedPage } from './fixtures/seed.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = join(ROOT, 'tests', 'shots');
@@ -27,6 +28,7 @@ try {
   const page = await browser.newPage();
   page.on('request', r => { if (/openfreemap\.org/.test(r.url())) ofm.push(r.url()); });
   guardPage(page, 'real');
+  await seedPage(page); // 테스트 예시 데이터 (앱에는 없음)
   for (const scheme of (process.env.SCHEMES || 'light,dark').split(',')) {
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }]);
     for (const [w, h] of [[390, 844], [360, 640]]) {

@@ -3,6 +3,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as FIX from './fixtures/seed.mjs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const a = html.indexOf('/* SETTLE-CORE:BEGIN */'), b = html.indexOf('/* SETTLE-CORE:END */');
@@ -153,17 +154,12 @@ describe('팀 모양 (normTeams)', () => {
 });
 
 describe('예전 정산 단위 (그대로)', () => {
-  test('세부 예시: 민아:2, 세윤:2 → 세윤 측 → 민아 측 700,517원', () => {
-    const SEED = [
-      { 금액: 3053297, 통화: '원', 결제자: '민아', 지불: '완료' },
-      { 금액: 1936263, 통화: '원', 결제자: '세윤', 지불: '완료' },
-      { 금액: 144000, 통화: '원', 결제자: '민아', 지불: '완료' },
-      { 금액: 140000, 통화: '원', 결제자: '민아', 지불: '완료' },
-      { 금액: 24000, 통화: '페소', 결제자: '', 지불: '예정' },
-      { 금액: 12000, 통화: '페소', 결제자: '', 지불: '예정' },
-    ];
-    // index.html 의 SEED.비용 과 같은지 (숫자를 바꾸면 이 테스트도 같이 바꿔야 함)
-    for (const c of SEED) assert.ok(html.includes(`금액: ${c.금액}, 통화: '${c.통화}', 결제자: '${c.결제자}', 지불: '${c.지불}'`), `SEED 비용 ${c.금액}`);
+  test('테스트 예시(세부): 민아:2, 세윤:2 → 세윤 측 → 민아 측 700,517원', () => {
+    // 테스트 예시(tests/fixtures/seed.mjs)의 세부 여행 비용 그대로 (앱에는 예시 데이터가 없음)
+    const SEED = FIX.SEED.비용.map(({ 금액, 통화, 결제자, 지불 }) => ({ 금액, 통화, 결제자, 지불 }));
+    assert.equal(SEED.length, 6);
+    assert.equal(FIX.SEED.여행[0].정산단위, '민아:2, 세윤:2');
+    assert.ok(!/\bconst SEED(_MEET|_GEO)?\s*=/.test(html), 'index.html 에는 예시 데이터가 없어야 해요');
     const [won, peso] = settleLegacy({ units: parseUnits('민아:2, 세윤:2'), costs: SEED, rate: 0, splitFor: () => null });
     assert.equal(won.transfers.length, 1);
     assert.equal(won.transfers[0].from.name, '세윤');

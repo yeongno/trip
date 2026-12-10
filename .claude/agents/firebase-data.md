@@ -40,11 +40,11 @@ description: 우리 모임 앱의 Firebase 영역 전담 — Firestore 데이터
 - [ ] 규칙 테스트 통과(`firebase emulators:exec --only firestore --project demo-uritrip "npm --prefix tests test"`, 정산 계산 단위 테스트 `settle.test.mjs` 포함) — 에뮬레이터는 Java 21 이상, 처음 한 번 `npm --prefix tests install`
 - [ ] 화면 스모크 테스트 통과(`firebase emulators:exec --only auth,firestore,hosting --project demo-uritrip "node tests/smoke.mjs"`, 친구는 `tests/smoke.friends.mjs` · 다듬기(새 소식·되돌리기·템플릿·.ics·서비스 워커·송금·앨범)는 `tests/smoke.polish.mjs` · 개발 중엔 `SMOKE_ONLY=friends|polish`) — 설치된 Chrome과 인터넷(SDK CDN) 필요, 화면 캡처는 `tests/shots/`에 남으니 눈으로도 확인(라이트/다크, 내 모임·템플릿·친구 창·비밀번호 입력은 360×640도). 시간에 걸린 확인은 한 번 `evaluate` 말고 `waitForFunction`/REST 다시 보기로
 - [ ] 새 규칙 경로마다 허용·거부 테스트, 규칙 조회 수(쓰기 하나 2개 이하)를 규칙 주석에 적어 둠
-- [ ] 친구: 링크·코드·QR(jsQR 로 다시 읽기)·같은 모임 멤버 · 요청/수락/거절/취소/끊기 · 받은 초대 → 참여 · 비밀번호(틀림 → 30초 → 맞음) · 승인(관리자 수락) · 친구 아닌 사람에게 아무것도 안 보임 · 탈퇴 정리 · 둘러보기 안내
+- [ ] 친구: 링크·코드·QR(jsQR 로 다시 읽기)·같은 모임 멤버 · 요청/수락/거절/취소/끊기 · 받은 초대 → 참여 · 비밀번호(틀림 → 30초 → 맞음) · 승인(관리자 수락) · 친구 아닌 사람에게 아무것도 안 보임 · 탈퇴 정리 · 데모 안내
 - [ ] 에뮬레이터에서 두 계정으로(`?emu&as=alice`, `?emu&as=bob`): 모임 만들기 → 초대 링크로 합류 → 서로의 변경이 새로고침 없이 보임 · 역할(관리자 지정·넘기기)이 바로 반영
 - [ ] 멤버가 아닌 계정은 모임·행·사진을 읽지도 쓰지도 못함. 관리자의 허용·거부(지우기·넘기기·관리자 바꾸기) 테스트가 있음
-- [ ] 데모 모드(`FIREBASE_CONFIG` 빔)·둘러보기가 그대로 동작(내 모임: 세부 여행 + 간단 모임 예시)하고 시드 정산 결과가 세윤 측 → 민아 측 700,517원
-- [ ] 화면 테스트는 `?emu`(에뮬레이터) 또는 `?demo`(둘러보기)로만 연다. 새 브라우저 테스트도 `tests/guard.mjs`(차단 + 진짜 서버 요청 0건 확인)를 붙임
+- [ ] 앱에는 예시 데이터 · 둘러보기 · 예시로 시작하기가 없음(새 계정 · 로그인 화면에 예시 이름이 안 보임). 데모 모드(`FIREBASE_CONFIG` 빔 · localhost 의 `?demo`)는 개발용으로 빈 ‘내 모임’, 테스트가 `tests/fixtures/seed.mjs`(`seedPage`)를 넣으면 세부 여행 + 간단 모임이고 시드 정산 결과가 세윤 측 → 민아 측 700,517원. 테스트 예시는 localhost · 127.0.0.1 에서만 읽힘(`testSeed`)
+- [ ] 화면 테스트는 `?emu`(에뮬레이터) 또는 `?demo`(localhost 개발용 데모)로만 연다. 새 브라우저 테스트도 `tests/guard.mjs`(차단 + 진짜 서버 요청 0건 확인)를 붙임
 - [ ] 스냅샷이 와도 입력 중인 값·`<img>` 노드·스크롤 위치가 유지됨
 - [ ] 360~430px에서 가로 스크롤 없음, 누르는 곳 44px+, 입력 16px+, 라이트/다크. 시작 화면은 360×640~430×932에서 세로 스크롤 없이 한 화면
 - [ ] 초대 링크의 `t`·`by`·`k`처럼 주소에서 온 글자는 꾸밈에만: `clip`으로 자르고 `esc`로 보여 줌, 권한·저장에 쓰지 않음
