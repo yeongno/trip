@@ -3,8 +3,9 @@
 // 테스트는 에뮬레이터(?emu)나 둘러보기(?demo)만 쓴다. 혹시 진짜 서버로 가는 요청이 생기면
 //   1) 브라우저가 그 주소를 찾지 못하게 막고(BLOCK_REAL_HOSTS → --host-resolver-rules)
 //   2) 요청을 기록해 두었다가 테스트를 실패로 끝낸다(guardPage · realHits).
-// gstatic 의 SDK CDN 과 에뮬레이터 포트(127.0.0.1)는 괜찮다.
-const HOSTS = ['firestore.googleapis.com', 'identitytoolkit.googleapis.com', 'securetoken.googleapis.com', 'apis.google.com', 'accounts.google.com'];
+// gstatic 의 SDK CDN(www.gstatic.com)과 에뮬레이터 포트(127.0.0.1)는 괜찮다.
+// 구글 지도(maps.googleapis.com 스크립트 · 장소 · 역검색, maps.gstatic.com 그림 · 글꼴)도: 테스트는 페이지 안의 가짜 google.maps 만 씀(tests/smoke.map.mjs)
+const HOSTS = ['firestore.googleapis.com', 'identitytoolkit.googleapis.com', 'securetoken.googleapis.com', 'apis.google.com', 'accounts.google.com', 'maps.googleapis.com', 'maps.gstatic.com'];
 const DOMAINS = ['firebaseapp.com', 'web.app']; // 이 아래 모든 주소(*.firebaseapp.com · *.web.app)
 
 export const REAL_BACKEND = new RegExp(
@@ -40,4 +41,4 @@ export function guardPage(page, name = 'page') {
 export function guardBrowser(browser) {
   browser.on('targetcreated', async t => { try { const p = await t.page(); if (p) guardPage(p, 'tab'); } catch (e) { /* 페이지가 아님 */ } });
 }
-export const guardSummary = () => `진짜 Firebase · Google · 지도(OpenFreeMap · Photon) 서버로 간 요청 ${realHits.length}건`;
+export const guardSummary = () => `진짜 Firebase · Google · 지도(구글 지도 · OpenFreeMap · Photon) 서버로 간 요청 ${realHits.length}건`;

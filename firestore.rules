@@ -467,15 +467,18 @@ service cloud.firestore {
             && (d.get('대상', '') == '' || (d.get('대상', '') is list && d.get('대상', []).size() <= 40));
         }
 
-        // 일정의 지도 위치: 없음('') 또는 {lat, lng, 이름, 주소} — 위도 -90~90 · 경도 -180~180 · 이름 100자 · 주소 200자, 일정에만 (조회 없음)
+        // 일정의 지도 위치: 없음('') 또는 {lat, lng, 이름?, 주소?, placeId?, at?} — 위도 -90~90 · 경도 -180~180 · 이름 100자 · 주소 200자 · 구글 장소 ID 300자 · at = 좌표를 받은 시각(ms 숫자), 일정에만 (조회 없음)
+        // 구글에서 고른 곳은 {lat, lng, placeId, at} 만 (이름 · 주소는 구글 약관상 저장하지 않음, 화면이 지킴), OpenStreetMap(Photon)에서 고른 곳은 {lat, lng, 이름, 주소}
         function placeOk(d) {
           let p = d.get('위치', '');
           return p == '' || (d.get('tab', '') == '일정' && p is map
-            && p.keys().hasOnly(['lat', 'lng', '이름', '주소']) && p.keys().hasAll(['lat', 'lng'])
+            && p.keys().hasOnly(['lat', 'lng', '이름', '주소', 'placeId', 'at']) && p.keys().hasAll(['lat', 'lng'])
             && p.lat is number && p.lat >= -90 && p.lat <= 90
             && p.lng is number && p.lng >= -180 && p.lng <= 180
             && p.get('이름', '') is string && p.get('이름', '').size() <= 100
-            && p.get('주소', '') is string && p.get('주소', '').size() <= 200);
+            && p.get('주소', '') is string && p.get('주소', '').size() <= 200
+            && p.get('placeId', '') is string && p.get('placeId', '').size() <= 300
+            && p.get('at', 0) is number && p.get('at', 0) >= 0);
         }
 
         allow read: if isMember(groupId);

@@ -1367,6 +1367,8 @@ describe('일정의 지도 위치 (위치 = {lat, lng, 이름, 주소})', () => 
     await assertSucceeds(updateDoc(row(db('bob'), 'p1'), st('bob', { 위치: '' })));
     await assertSucceeds(setDoc(row(db('bob'), 'p2'), plan({})));
     await assertSucceeds(updateDoc(row(db('bob'), 'p2'), st('bob', { 위치: { lat: 90, lng: -180, 이름: 'x'.repeat(100), 주소: 'y'.repeat(200) } })));
+    // 구글에서 고른 곳은 좌표 + 장소 ID + 받은 시각만 (이름 · 주소 없이)
+    await assertSucceeds(updateDoc(row(db('bob'), 'p2'), st('bob', { 위치: { lat: 9.4, lng: 123.3, placeId: 'ChIJ' + 'a'.repeat(296), at: 1796000000000 } })));
   });
   test('범위 밖 좌표 · 글자 좌표 · 모르는 칸 · 긴 이름 · 일정이 아닌 표 · 비멤버는 거부', async () => {
     await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: { ...here, lat: 91 } })));
@@ -1377,6 +1379,10 @@ describe('일정의 지도 위치 (위치 = {lat, lng, 이름, 주소})', () => 
     await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: { ...here, 이름: 'x'.repeat(101) } })));
     await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: { ...here, 주소: 'y'.repeat(201) } })));
     await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: '9.46,123.37' })));
+    await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: { ...here, placeId: 'x'.repeat(301) } })));
+    await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: { ...here, placeId: 12345 } })));
+    await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: { lat: 9.4, lng: 123.3, placeId: 'ChIJx', at: '2026-12-10' } })));
+    await assertFails(setDoc(row(db('bob'), 'p3'), plan({ 위치: { lat: 9.4, lng: 123.3, placeId: 'ChIJx', at: -1 } })));
     await assertFails(setDoc(row(db('bob'), 'p3'), st('bob', { tab: '준비', 할일: '짐', 위치: here })));
     await assertSucceeds(setDoc(row(db('bob'), 'p4'), plan({})));
     await assertFails(updateDoc(row(db('bob'), 'p4'), st('bob', { 위치: { ...here, lat: -91 } })));

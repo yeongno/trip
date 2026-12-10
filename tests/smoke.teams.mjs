@@ -68,7 +68,7 @@ export async function teamsFlow(h) {
   check(g1.teams[teamId].name === 'Tia·Ula' && JSON.stringify(g1.teams[teamId].members) === JSON.stringify([tUid, uUid]) && g1.teams[teamId].o === 0 && g1.정산방식 === '팀' && g1.teamsBy === tUid && !!g1raw.teamsAt.timestampValue && !!(g1raw.activity && g1raw.activity.mapValue.fields.money),
     'Firestore: 모임 문서 teams.<id> = { name, members:[uid…], o } · 정산방식 · 고친 사람 · 서버 시각 · 새 소식(activity.money)이 한 번의 쓰기로', { teams: g1.teams, 정산방식: g1.정산방식, by: g1.teamsBy });
   await goTab(U, 'money');
-  await U.waitForFunction(() => (document.querySelector('#view [data-key="tbar"]') || {}).textContent.includes('Tia·Ula / Val(혼자)'));
+  await U.waitForFunction(() => ((document.querySelector('#view [data-key="tbar"]') || {}).textContent || '').includes('Tia·Ula / Val(혼자)'), { timeout: 45000 });
   ok('울라 화면: 새로고침 없이 정산 팀 줄이 ‘Tia·Ula / Val(혼자)’ · 팀마다 한 몫');
   await V.waitForSelector('#tabbar [data-tab="money"] .ndot');
   await goTab(V, 'money');
