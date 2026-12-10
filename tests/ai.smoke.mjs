@@ -947,6 +947,34 @@ try {
     gerr.err && (gerr.text.match(/지도 위치\(좌표\)는 AI가 정할 수 없어요/g) || []).length === 2 && !(await D(() => S.data.일정.some(r => r.제목 === 'GEOMARK'))), gerr.text.slice(0, 300));
   mock.clearScript();
 
+  /* ═════════ 8g. 보류 · 숙소 줄: 요약에 보류는 따로 한 줄 · 숙소에서 나온 줄은 일정에 넣지 않음 · 보류 제안(날짜 없이) ═════════ */
+  section('보류 (요약 · 날짜 없는 제안) · 숙소 줄은 요약에 넣지 않음');
+  await D(() => createRow('일정', { id: 'plan-heldai', 날짜: '', 시간: '', 제목: 'HELDMARK 야시장', 분류: '기타', 장소: '', 메모: '', 보류: '예', 순서: orderFor('', '', null, true) }));
+  await sleep(300);
+  await u.newChat();
+  nCap = mock.requests.length;
+  mock.script([
+    { calls: [{ name: 'propose_changes', args: { summary: '담기', changes: [{ op: 'create', tab: '일정', fields: { 제목: 'HELDBAD 쇼핑' } }] } }] },
+    { calls: [{ name: 'propose_changes', args: { summary: '보류에 담기', changes: [{ op: 'create', tab: '일정', fields: { 제목: 'HELDNEW 마사지', 분류: '자유', 보류: '예' } }] } }] },
+    { text: '카드에서 적용해 주세요.' },
+  ]);
+  bot = await u.ask('마사지는 날짜를 모르니까 일단 담아 둬');
+  const hq = chatPosts(nCap);
+  const hsys = hq[0].body.system, hplan = hsys.slice(hsys.indexOf('## 일정'), hsys.indexOf('\n## ', hsys.indexOf('## 일정') + 3));
+  check('요약: 일정에 ‘보류 1건 …’ 한 줄(날마다 목록에는 없음) · 숙소 줄은 일정에 넣지 않고 한 줄 안내 · 숙소 표는 그대로',
+    /보류 1건 [^\n]*HELDMARK 야시장/.test(hplan) && (hplan.match(/HELDMARK/g) || []).length === 1 && (hplan.match(/숙소는 일정 화면에도/g) || []).length === 1
+      && !hplan.includes('(이름 미정)') && hsys.includes('## 숙소'), hplan.slice(-600));
+  const herr = lastResults('anthropic', hq[1])[0] || { text: '' };
+  check('보류가 아닌 새 일정에 날짜가 없으면 도구 오류', herr.err && herr.text.includes('날짜'), herr.text.slice(0, 200));
+  const hcard = await cardInfo();
+  check('보류: "예" 인 새 일정은 날짜 없이 카드로', hcard.n > 0 && hcard.text.includes('HELDNEW 마사지'), hcard.text);
+  await cardClick('apply');
+  const hrow = await D(() => { const r = S.data.일정.find(x => x.제목 === 'HELDNEW 마사지'); return r && { 보류: r.보류, 날짜: r.날짜, held: heldRows().map(x => x.제목) }; });
+  check('적용: 보류 묶음의 끝에 (날짜 없음, 앱의 저장 경로)', !!hrow && hrow.보류 === '예' && hrow.날짜 === '' && hrow.held.join() === 'HELDMARK 야시장,HELDNEW 마사지', hrow);
+  mock.clearScript();
+  await D(() => { S.data.일정 = S.data.일정.filter(r => !/^HELD/.test(r.제목)); persist(); render(); });
+  await sleep(200);
+
   /* ═════════ 9. 키 지우기 · 설정 행 ═════════ */
   section('키 지우기 · 설정 행 · 다시 열기');
   await u.openSetFromChat();

@@ -3,7 +3,7 @@
  *   이 출처에는 AI 키 · Firebase · 로그인이 없고, 앱과는 postMessage 만 주고받음(양쪽 모두 출처 확인).
  *   받는 것은 지도에 필요한 것뿐: 좌표 · 번호 · 짧은 이름표 · 색 토큰 · 찾을 글자. 보내는 것: 지도 누름 · 핀 누름 · 찾기 결과 · 주소 · 오류.
  * 메시지 { ns: 'uritrip-map', v: 1, t: 종류, … }
- *   앱 → 지도: init(key, theme, view) · setMarkers(list) · setLine(coords) · fitBounds(pts) · highlight(id) · pan(p) · view(p, zoom) · search(q, seq) · resolve(list[{id, q}], seq) · reverse(lat, lng, seq) · theme(theme)
+ *   앱 → 지도: init(key, theme, view) · setMarkers(list[{id, lat, lng, n, label, pick, stay?, click}]) · setLine(coords) · fitBounds(pts) · highlight(id) · pan(p) · view(p, zoom) · search(q, seq) · resolve(list[{id, q}], seq) · reverse(lat, lng, seq) · theme(theme)
  *   지도 → 앱: loaded · error(what, seq) · tap(lat, lng) · pin(id) · results(seq, list) · resolved(seq, list) · address(seq, 이름, 주소)
  *   찾기 결과 · 주소 · 다시 받은 좌표는 앱이 화면에만 씀(카카오 운영정책: 로컬 API 결과는 저장하지 않음, 장소 ID 와 사람이 적은 글만 저장).
  * 카카오 지도 Web API(https://apis.map.kakao.com/web/documentation/): sdk.js(autoload=false, libraries=services) → kakao.maps.load
@@ -17,6 +17,7 @@
   const okOrigin = o => APP.includes(o) || (DEV && /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(o));
   const SDK = 'https://dapi.kakao.com/v2/maps/sdk.js';
   const WAIT = 12000;
+  const BED = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18.5V6M3 14.5h18v4M21 14.5v-2.5a3 3 0 0 0-3-3h-7.5v5.5"/><circle cx="7" cy="11.2" r="1.8"/></svg>'; // 숙소 핀 (번호 대신)
   const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 
   let parentOrigin = '', sdk = null, map = null, K = null, line = null, touched = false, fitPts = [], focus = '';
@@ -101,7 +102,7 @@
     (Array.isArray(list) ? list : []).slice(0, 200).forEach(d => {
       const p = pt(d); if (!p) return;
       const id = txt(d.id, 80); if (!id || want.has(id)) return;
-      want.set(id, { ...p, id, n: d.n ? String(num(d.n, 1, 999) || '') : '', label: txt(d.label, 120), cls: d.pick ? 'pick' : '', click: !!d.click });
+      want.set(id, { ...p, id, n: d.n ? String(num(d.n, 1, 999) || '') : '', label: txt(d.label, 120), cls: d.pick ? 'pick' : d.stay ? 'stay' : '', click: !!d.click });
     });
     pins.forEach((x, id) => { if (!want.has(id)) { x.ov.setMap(null); pins.delete(id); } });
     want.forEach((d, id) => {
@@ -119,7 +120,7 @@
       x.el.className = `mk ${d.cls}`.trim();
       x.el.dataset.pin = id;
       if (d.label) x.el.setAttribute(d.click ? 'aria-label' : 'title', d.label);
-      x.el.innerHTML = d.n ? `<span class="num">${d.n}</span>` : PIN;
+      x.el.innerHTML = d.n ? `<span class="num">${d.n}</span>` : d.cls === 'stay' ? BED : PIN;
     });
     highlight(focus);
   }

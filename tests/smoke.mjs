@@ -17,6 +17,7 @@ import { polishFlow } from './smoke.polish.mjs';
 import { teamsFlow } from './smoke.teams.mjs';
 import { mapFlow } from './smoke.map.mjs';
 import { orderFlow } from './smoke.order.mjs';
+import { plan2Flow } from './smoke.plan2.mjs';
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/';
 const SHOTS = join(dirname(fileURLToPath(import.meta.url)), 'shots');
@@ -302,7 +303,7 @@ guardBrowser(browser);
 let failed = null;
 try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
-  // SMOKE_ONLY=groups | friends | polish | teams | map | order: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
+  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = process.env.SMOKE_ONLY || '';
   if (!ONLY) {
 
@@ -1315,6 +1316,8 @@ try {
   if (!ONLY || ONLY === 'map') await mapFlow(helpers);
   /* ══════════════════ 일정 순서 바꾸기: 끌기 · 메뉴 · 키보드 · 두 계정 (tests/smoke.order.mjs) ══════════════════ */
   if (!ONLY || ONLY === 'order') await orderFlow(helpers);
+  /* ══════════════════ 숙소 지도 위치 · 숙소가 일정에 · 보류 (tests/smoke.plan2.mjs) ══════════════════ */
+  if (!ONLY || ONLY === 'plan2') await plan2Flow(helpers);
 
   check(problems.length === 0, `콘솔 오류 없음${problems.length ? `\n  ${problems.join('\n  ')}` : ''}`);
   check(!realHits.length, `${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);

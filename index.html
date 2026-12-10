@@ -165,6 +165,11 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .f-label{display:flex;align-items:center;gap:var(--s2);font-size:var(--fs-14);font-weight:600;color:var(--ink);margin-bottom:var(--s2)}
 .f-label .req{font-style:normal;font-size:var(--fs-12);font-weight:500;color:var(--muted)}
 .f-hint{display:block;margin-top:var(--s2);font-size:var(--fs-13);color:var(--muted);line-height:1.5;text-wrap:pretty}
+.sw-row{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}
+.sw-l{min-width:0}
+.sw-l .f-label{margin-bottom:0}
+.sw-l .f-hint{margin-top:2px}
+.sw-f .sw{margin-right:calc(-1 * var(--s1))}
 .f-err{display:block;margin-top:var(--s2);font-size:var(--fs-13);color:var(--danger);font-weight:500}
 .field input[type=date],.field input[type=time]{line-height:1.5}
 .field textarea{min-height:80px}
@@ -479,6 +484,25 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 .day-add{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0 2px;border-top:1.5px solid var(--line);color:var(--accent);font-weight:600;font-size:var(--fs-14);border-radius:0}
 .day-add:focus-visible{outline-offset:-2px}
 .day-empty{margin:0;padding:var(--s3) 0;color:var(--muted);font-size:var(--fs-14)}
+/* 숙소에서 나온 줄 (저장된 일정이 아님): 조용한 모양, 침대 아이콘 + 체크인 · 숙소 · 체크아웃 표시, 손잡이 없음 */
+.tl-s{border-top:1.5px solid var(--line)}
+.tl-list > .tl-s:first-child,.tl-s > .tl{border-top:0}
+.tl-w.lift + .tl-s{border-top-color:transparent}
+.tl.stay{min-height:44px;padding:var(--s2) 0}
+.tl.stay .t{align-items:center;font-weight:500;color:var(--muted)}
+.stay-k{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:var(--r-chip);background:var(--chip);color:var(--muted);font-size:var(--fs-12);font-weight:600}
+.stay-n{min-width:0;color:var(--ink)}
+/* 보류: 일정 화면 맨 아래 묶음 (날짜 칸 자리는 비움) */
+.held{margin-top:var(--s5)}
+.held-hd{margin:0 0 var(--s2) 56px;font-size:inherit}
+.held-h{display:inline-flex;align-items:center;gap:var(--s2);min-height:44px;padding:0 var(--s2);margin-left:calc(-1 * var(--s2));border-radius:var(--r-ctl);font-size:var(--fs-17);font-weight:600;color:var(--ink)}
+.held-h .cnt{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:var(--r-chip);background:var(--chip);font-size:var(--fs-13);font-weight:600;color:var(--muted)}
+.held-c{color:var(--muted);transform:rotate(90deg)}
+.held-c.up{transform:rotate(-90deg)}
+.held .daycard{margin-left:56px}
+.tl-w > .held-in{grid-column:1;justify-self:start;margin:calc(-1 * var(--s2)) 0 var(--s1) calc(-1 * var(--s2));gap:var(--s1)}
+.unhold-t{display:flex;align-items:center;gap:var(--s2);margin:0;font-size:var(--fs-16)}
+.unhold-t .i{color:var(--muted)}
 
 /* ───────── 예약: 숙소, 투어는 줄, 항공은 탑승권 ───────── */
 .bk-list{padding:0 var(--s3)}
@@ -486,6 +510,10 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 .bk.row:focus-visible{outline-offset:-2px}
 .bk.row .ico{margin-top:2px}
 .bk.row > .tag{margin-top:2px}
+.bk-w{border-top:1.5px solid var(--line)}
+.bk-w:first-child{border-top:0}
+.bk-w > .bk.row{border-top:0}
+.bk-map{margin:calc(-1 * var(--s2)) 0 var(--s1) 44px}
 .bk .d.memo{color:var(--ink)}
 .bk.air{width:100%;margin-top:var(--s3)}
 .bk.air .tk-main{display:flex;flex-direction:column}
@@ -1533,6 +1561,8 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .mk::before{content:"";position:absolute;inset:-7px;border-radius:50%}
 .mk .i{width:18px;height:18px}
 .mk.on{width:36px;height:36px;background:var(--ink);color:var(--bg);font-size:var(--fs-16)}
+.mk.stay{background:var(--surface);color:var(--ink);border-color:var(--ink)}
+.mk.stay.on{background:var(--ink);color:var(--bg);border-color:var(--surface)}
 .maplibregl-marker.mk.on{z-index:2}
 .map-box.gm .mk{position:relative} /* 구글 핀(AdvancedMarkerElement 안의 글자): 넓힌 누르는 곳(::before)이 핀 기준으로 */
 .mk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -1544,6 +1574,10 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .rt-n{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:var(--fs-14);font-weight:700}
 .rt-row.on .rt-n{background:var(--ink);color:var(--bg)}
 .rt-row.none .rt-n{background:none;border:1.5px dashed var(--line-strong)}
+.rt-n.st,.rt-row.none .rt-n.st{background:var(--surface);color:var(--ink);border:1.5px solid var(--ink)}
+.rt-row.on .rt-n.st{background:var(--ink);color:var(--bg)}
+.rt-n.st .i{width:16px;height:16px}
+.rt-row.stay .rt-b .t{display:flex;align-items:center;gap:var(--s2);font-weight:500}
 .rt-b{min-width:0;display:flex;flex-direction:column;gap:2px}
 .rt-b .t{font-weight:600;font-size:var(--fs-16);line-height:1.25}
 .rt-b .d{display:flex;flex-wrap:wrap;gap:0 var(--s2);font-size:var(--fs-13);color:var(--muted);line-height:1.5}
@@ -1756,7 +1790,8 @@ const FIELDS = {
     { k: '메모', label: '메모', type: 'textarea' },
   ],
   일정: [
-    { k: '날짜', label: '날짜', type: 'tripdate', req: true },
+    { k: '보류', label: '보류', type: 'choice', ui: 'switch', options: [{ v: '', label: '날짜에 넣음' }, { v: '예', label: '보류' }], def: '', hint: '날짜를 정하지 않고 담아 둬요.' }, // 켜면 날짜는 비워도 됨 (optIf)
+    { k: '날짜', label: '날짜', type: 'tripdate', req: true, optIf: { 보류: ['예'] } },
     { k: '시간', label: '시간', type: 'time', hint: '정해지지 않았으면 비워 둬요.' },
     { k: '제목', label: '제목', type: 'text', req: true, ph: '예: 오슬롭 고래상어' },
     { k: '분류', label: '분류', type: 'choice', options: PLAN_CATS, def: '기타' },
@@ -1770,6 +1805,7 @@ const FIELDS = {
     { k: '체크인', label: '체크인', type: 'date' },
     { k: '체크아웃', label: '체크아웃', type: 'date' },
     { k: '주소', label: '주소', type: 'text' },
+    { k: '위치', label: '지도 위치', type: 'geo' }, // 일정과 같은 고르기 · 같은 저장 모양 (규칙 placeOk)
     { k: '예약담당', label: '예약 담당', type: 'member' },
     { k: '상태', label: '상태', type: 'status', def: '미완' },
     { k: '메모', label: '메모', type: 'textarea' },
@@ -3523,7 +3559,7 @@ function flushSeen() {
  * 내 모임 화면은 모임 문서만 읽으니, 간단 모임·행사는 일정이 바뀔 때 다음 일정 { date, time, title } 을 모임 문서에 적어 둠.
  * 값이 실제로 바뀔 때만, 가능하면 일정 쓰기와 같은 batch 로. (날짜가 지나 낡은 요약은 모임을 연 사람이 조용히 고침) */
 function computeNext(key) {
-  const r = S.data.일정.filter(x => x.여행 === key && pd(x.날짜) && x.날짜 >= TODAY).sort(planSort)[0];
+  const r = S.data.일정.filter(x => x.여행 === key && !isHeld(x) && pd(x.날짜) && x.날짜 >= TODAY).sort(planSort)[0];
   return r ? { date: r.날짜, time: /^\d{2}:\d{2}$/.test(r.시간 || '') ? r.시간 : '', title: clip(r.제목, 80) } : null;
 }
 const nextSig = n => (n && n.date ? `${n.date}|${n.time || ''}|${n.title || ''}` : '');
@@ -3760,17 +3796,25 @@ function nightsDays(trip) {
   const n = diffDays(trip.시작일, trip.종료일);
   return n >= 0 ? (n === 0 ? '당일' : `${n}박 ${n + 1}일`) : '';
 }
+/* ── 보류: 날짜 없이 담아 둔 일정 (보류 = '예'). 날마다의 목록 · 경로 · 다음 일정 · D-day · .ics · 참석 · 더치페이 연결에서 빠지고, 일정 화면 아래 ‘보류’ 묶음에만 ── */
+const isHeld = r => !!r && r.보류 === '예';
+/** 날짜 위에 놓인 일정 (보류 빼고) */
+const planRows = () => rowsOf('일정').filter(r => !isHeld(r));
+const heldRows = () => rowsOf('일정').filter(isHeld).sort(planSort);
 function planSort(a, b) {
+  const ha = isHeld(a), hb = isHeld(b);
+  if (ha || hb) return ha !== hb ? (ha ? 1 : -1) : num(a.순서) - num(b.순서) || String(a.id).localeCompare(String(b.id)); // 보류끼리는 손으로 정한 순서만
   const d = String(a.날짜).localeCompare(String(b.날짜)); if (d) return d;
   if (a.시간 && b.시간 && a.시간 !== b.시간) return a.시간.localeCompare(b.시간);
   // 시간이 같거나 한쪽이 시간 미정이면 저장된 순서(손으로 바꾼 순서 포함), 같으면 id (늘 같은 결과)
   return num(a.순서) - num(b.순서) || String(a.id).localeCompare(String(b.id));
 }
-/** 새 일정의 순서: 시간이 있으면 같은 날 시간순 자리, 없으면 맨 끝 */
-function orderFor(date, time, cur) {
-  const same = rowsOf('일정').filter(r => r.날짜 === date && (!cur || r.id !== cur.id)).sort(planSort);
+/** 새 일정의 순서: 시간이 있으면 같은 날 시간순 자리, 없으면 맨 끝. held: 보류로 두는 일정(보류 묶음의 맨 끝, 이미 보류였으면 그 자리) */
+function orderFor(date, time, cur, held = false) {
   const end = Math.floor(Math.max(0, ...rowsOf('일정').map(r => num(r.순서)))) + 1;
-  const keep = cur && cur.날짜 === date && hasNum(cur.순서) ? num(cur.순서) : end;
+  if (held) return isHeld(cur) && hasNum(cur.순서) ? num(cur.순서) : end;
+  const same = planRows().filter(r => r.날짜 === date && (!cur || r.id !== cur.id)).sort(planSort);
+  const keep = cur && !isHeld(cur) && cur.날짜 === date && hasNum(cur.순서) ? num(cur.순서) : end;
   const mid = (a, b) => Math.round(((a + b) / 2) * 1000) / 1000;
   if (!time) return keep;
   const later = same.findIndex(r => r.시간 && r.시간 > time);
@@ -3795,9 +3839,12 @@ const PLAN_MOVE_BAD = '시간 순서와 맞지 않아요. 시간을 바꾸려면
 /** 끄는 중인 상태. on 인 동안 일정 화면의 다시 그리기는 미뤄 둠(stale) */
 let DND = { on: false, stale: false };
 let dndEatUntil = 0; // 끌고 놓은 바로 뒤의 click(손잡이 메뉴)은 먹음
-const planDayRows = date => rowsOf('일정').filter(r => r.날짜 === date).sort(planSort);
-/** order[i](옮긴 일정)가 시간 순서와 맞는지: 시간이 있으면 앞쪽 가장 가까운 시간 있는 일정보다 이르지 않고, 뒤쪽 것보다 늦지 않음 */
+const planDayRows = date => planRows().filter(r => r.날짜 === date).sort(planSort);
+/** 이 일정과 같은 목록의 일정들: 그날 일정, 보류면 보류 묶음 (숙소에서 나온 줄은 일정 행이 아니라 여기 없음) */
+const planPeers = r => (isHeld(r) ? heldRows() : planDayRows(r.날짜));
+/** order[i](옮긴 일정)가 시간 순서와 맞는지: 시간이 있으면 앞쪽 가장 가까운 시간 있는 일정보다 이르지 않고, 뒤쪽 것보다 늦지 않음. 보류 묶음은 시간과 상관없이 */
 function planFits(order, i) {
+  if (isHeld(order[i])) return true;
   const t = order[i] && order[i].시간; if (!t) return true;
   for (let k = i - 1; k >= 0; k--) if (order[k].시간) { if (order[k].시간 > t) return false; break; }
   for (let k = i + 1; k < order.length; k++) if (order[k].시간) { if (order[k].시간 < t) return false; break; }
@@ -3806,7 +3853,7 @@ function planFits(order, i) {
 /** 일정 id 를 그날 목록(자기를 뺀)의 to 번째로. 결과: 'one'(한 행) · 'all'(그날 다시 매김) · 'same' · 'bad'(시간 순서) · 'gone' */
 function movePlan(id, to) {
   const cur = rowsOf('일정').find(r => r.id === id); if (!cur) return 'gone';
-  const list = planDayRows(cur.날짜), from = list.findIndex(r => r.id === id);
+  const list = planPeers(cur), from = list.findIndex(r => r.id === id);
   const order = list.filter(r => r.id !== id);
   to = Math.max(0, Math.min(order.length, to));
   if (to === from) return 'same';
@@ -3828,7 +3875,7 @@ function movePlan(id, to) {
 /** 화면에서 놓은 자리(앞 · 뒤 일정 id) → 지금 데이터의 자리 (끄는 사이 목록이 바뀌었어도 이웃 기준으로) */
 function movePlanNear(id, prevId, nextId, gap) {
   const cur = rowsOf('일정').find(r => r.id === id); if (!cur) return 'gone';
-  const order = planDayRows(cur.날짜).filter(r => r.id !== id);
+  const order = planPeers(cur).filter(r => r.id !== id);
   const p = prevId ? order.findIndex(r => r.id === prevId) : -1, n = nextId ? order.findIndex(r => r.id === nextId) : -1;
   return movePlan(id, p >= 0 ? p + 1 : n >= 0 ? n : prevId ? order.length : nextId ? 0 : gap);
 }
@@ -3836,7 +3883,7 @@ function movePlanNear(id, prevId, nextId, gap) {
 function openPlanMove(id) {
   if (Date.now() < dndEatUntil) return;
   const r = rowsOf('일정').find(x => x.id === id); if (!r) return;
-  const list = planDayRows(r.날짜), i = list.findIndex(x => x.id === id);
+  const list = planPeers(r), i = list.findIndex(x => x.id === id);
   const can = dir => { const j = i + dir; if (j < 0 || j >= list.length) return null; const o = list.filter(x => x.id !== id); o.splice(j, 0, r); return planFits(o, j); };
   const up = can(-1), dn = can(1);
   const row = (dir, ic, t, okv) => `<button class="set-row" data-mv="${dir}"${okv ? '' : ' disabled'}><span class="ico">${icon(ic)}</span><span class="body"><span class="t">${t}</span></span></button>`;
@@ -4249,7 +4296,7 @@ function insideTeam(u) {
 /* ── 참석 → 더치페이: 비용의 관련 일정과 그 참석자 ── */
 /** 비용의 관련 일정 키: 직접 고른 일정(일정id) → 같은 날짜의 일정 → 모임 날(g). 없으면 '' */
 function costEvent(trip, c) {
-  const plans = rowsOf('일정');
+  const plans = planRows();
   if (c.일정id) return c.일정id === 'g' ? (pd(trip.시작일) ? 'g' : '') : plans.some(r => r.id === c.일정id) ? c.일정id : '';
   if (!pd(c.날짜)) return '';
   const same = plans.filter(r => r.날짜 === c.날짜).sort(planSort)[0];
@@ -4354,7 +4401,7 @@ function attendees(trip, ev) { return rsvpStat(trip, ev).참석.map(k => keyName
 const myRsvp = ev => rowsOf('참석').find(r => r.id === rsvpId(ev)) || null;
 /** 다음에 응답할 일정: 다가오는 첫 일정, 없으면 아직 오지 않은 모임 날(g) */
 function rsvpTarget(trip, usePlans = hasMod(trip, 'plan')) {
-  const next = usePlans ? rowsOf('일정').filter(r => pd(r.날짜) && r.날짜 >= TODAY).sort(planSort)[0] : null;
+  const next = usePlans ? planRows().filter(r => pd(r.날짜) && r.날짜 >= TODAY).sort(planSort)[0] : null;
   if (next) return { key: next.id, date: next.날짜, time: next.시간, title: next.제목, place: next.장소, row: next };
   if (pd(trip.시작일) && groupEnd(trip) >= TODAY) return { key: 'g', date: trip.시작일, time: '', title: trip.이름 || gWord(trip), place: '', row: null };
   return null;
@@ -4665,7 +4712,7 @@ function hubModel() {
 }
 /** 이 기기가 이미 받아 둔 내용으로 찾은 다음 일정 (없으면 null · 서버에서 따로 읽지 않음) */
 function nextPlanOf(g) {
-  return S.data.일정.filter(r => r.여행 === g.여행 && r.날짜 && r.날짜 >= TODAY).sort(planSort)[0] || null;
+  return S.data.일정.filter(r => r.여행 === g.여행 && !isHeld(r) && r.날짜 && r.날짜 >= TODAY).sort(planSort)[0] || null;
 }
 /** 카드에 보일 다음 일정 { date, time, title }: 지금 듣는 모임 · 데모는 받은 내용으로, 나머지는 모임 문서의 요약(next)으로 */
 function nextFor(g) {
@@ -4828,7 +4875,7 @@ const HOME_PARTS = {
 /** 간단 모임·행사의 언제·어디: 아직 오지 않은 모임 날 → 다가오는 일정 → 지난 모임 날. 없으면 null
  *  (모임 날짜를 비워 둔 모임은 다음 일정의 날짜·시간·장소로 D-day 를 보여 줌) */
 function meetWhen(trip) {
-  const plans = hasMod(trip, 'plan') ? rowsOf('일정').filter(r => pd(r.날짜)).sort(planSort) : [];
+  const plans = hasMod(trip, 'plan') ? planRows().filter(r => pd(r.날짜)).sort(planSort) : [];
   if (pd(trip.시작일) && groupEnd(trip) >= TODAY) {
     const same = plans.find(r => r.날짜 === trip.시작일);
     return { date: trip.시작일, end: groupEnd(trip), time: same ? same.시간 : '', place: same ? same.장소 : '', src: 'group' };
@@ -4947,15 +4994,17 @@ function homeTodo(trip) {
 /* 여행 홈: 오늘·다가오는 날의 일정 */
 function homePlan(trip) {
   const ph = tripPhase(trip);
-  const plans = rowsOf('일정').slice().sort(planSort);
+  const plans = planRows().sort(planSort);
   const focusDay = ph.phase === 'during' ? TODAY : (plans.find(p => p.날짜 >= TODAY) || {}).날짜;
   const dayPlans = focusDay ? plans.filter(p => p.날짜 === focusDay) : [];
+  // 숙소는 오늘 밤 묵는 곳 한 줄만 맨 끝에 (체크아웃 줄까지 넣으면 홈 칸이 붐벼서 일정 화면에만)
+  const night = dayPlans.length ? stayLines(focusDay, trip).last.slice(-1) : [];
   const days = tripDays(trip);
   const dayIdx = days.indexOf(focusDay);
   return `<section class="card" data-key="h-plan"><h2 class="card-h">${focusDay === TODAY ? '오늘 일정' : '다가오는 일정'}
       <button class="more" data-action="goto" data-tab="plan">전체 ${icon('chev', 'sm')}</button></h2>
       ${dayPlans.length ? `<p class="card-sub"><b>${esc(md(focusDay))}</b>${dayIdx >= 0 ? `<span>${dayIdx + 1}일차</span>` : ''}${dayPlans.some(geoOf) ? `<button class="mapb sub-map" data-action="route" data-date="${focusDay}"><span>${icon('map', 'sm')}지도로 보기</span></button>` : ''}</p>
-        <div class="tl-list${dayPlans.some(r => r.시간) ? '' : ' untimed'}">${dayPlans.slice(0, 5).map(r => tlItem(r)).join('')}</div>` : '<div class="empty sm"><b>예정된 일정이 없어요</b></div>'}</section>`;
+        <div class="tl-list${dayPlans.some(r => r.시간) ? '' : ' untimed'}">${dayPlans.slice(0, 5).map(r => tlItem(r)).join('')}${night.map(x => stayItem(x)).join('')}</div>` : '<div class="empty sm"><b>예정된 일정이 없어요</b></div>'}</section>`;
 }
 /* 간단 모임 홈: 다음 일정 (날짜·시간·장소) 또는 추가하라는 안내 */
 /** 일정 한 장 (달력 칸, 제목, 시간, 장소). t = rsvpTarget 모양. same: 맨 위 티켓과 같은 일정이면 날짜, 시간, 장소는 거기에만 (제목만) */
@@ -5084,6 +5133,40 @@ function bookTitle(t, r) {
   return r.투어명 || '투어';
 }
 
+/* ── 숙소 → 일정 화면 (저장하지 않음: 숙소 행이 하나뿐인 진실, 일정 행으로 만들지 않음) ──
+ * 체크인 · 체크아웃 날짜가 둘 다 있는 숙소마다: 체크아웃 날 맨 앞 ‘체크아웃’, 사이의 밤마다 맨 끝 ‘숙소’, 체크인 날 맨 끝 ‘체크인’.
+ * 숙소에는 시간 칸이 없어서 늘 맨 앞 · 맨 끝. 끌기 · 순서 계산(movePlan)에는 들어가지 않음(.tl-w 가 아님). 누르면 숙소 폼.
+ * 여행 + 일정 · 예약 기능이 둘 다 켜졌을 때만 (간단 모임 · 행사에는 숙소가 없음). */
+const staysShown = (g = curTrip()) => !!g && kindOf(g) === 'trip' && hasMod(g, 'plan') && hasMod(g, 'book');
+const stayDated = () => rowsOf('숙소').filter(s => pd(s.체크인) && pd(s.체크아웃) && s.체크아웃 > s.체크인).sort((a, b) => String(a.체크인).localeCompare(String(b.체크인)) || String(a.id).localeCompare(String(b.id)));
+/** 그날 숙소 줄: first(맨 앞: 체크아웃) · last(맨 끝: 머무는 밤 · 체크인) */
+function stayLines(date, g = curTrip()) {
+  if (!staysShown(g) || !pd(date)) return { first: [], last: [] };
+  const all = stayDated();
+  return {
+    first: all.filter(s => s.체크아웃 === date).map(s => ({ s, k: '체크아웃' })),
+    last: all.filter(s => s.체크인 < date && date < s.체크아웃).map(s => ({ s, k: '숙소' })).concat(all.filter(s => s.체크인 === date).map(s => ({ s, k: '체크인' }))),
+  };
+}
+/** 숙소 줄이 있는 날들 */
+const stayDays = (g = curTrip()) => (staysShown(g) ? stayDated().flatMap(s => { const out = []; for (let d = s.체크인; d <= s.체크아웃 && out.length < 60; d = addDays(d, 1)) out.push(d); return out; }) : []);
+/** 하루 경로의 처음 · 끝: 지난밤 숙소(체크아웃 날이면 그 숙소) → … → 오늘 밤 숙소(체크인 날이면 새 숙소) */
+function stayEnds(date, g = curTrip()) {
+  if (!staysShown(g)) return { start: null, end: null };
+  const all = stayDated();
+  const start = all.filter(s => s.체크인 < date && date <= s.체크아웃).pop() || null;
+  const end = all.filter(s => s.체크인 <= date && date < s.체크아웃).pop() || null;
+  return { start: start && { s: start, k: start.체크아웃 === date ? '체크아웃' : '숙소' }, end: end && { s: end, k: end.체크인 === date ? '체크인' : '숙소' } };
+}
+/** 숙소 줄 하나 (조용한 모양: 침대 아이콘 + 체크인 · 숙소 · 체크아웃 표시, 손잡이 없음). 누르면 숙소 폼 */
+function stayItem(x, mock = false) {
+  const name = bookTitle('숙소', x.s), tag = mock ? 'div' : 'button';
+  return `<div class="tl-s" data-key="ts-${esc(x.s.id)}-${x.k}" data-stay="${esc(x.s.id)}" data-stay-k="${x.k}"><${tag} class="tl stay"${mock ? '' : ` data-action="edit" data-sheet="숙소" data-id="${esc(x.s.id)}" aria-label="${x.k} ${esc(name)}, 숙소 예약 열기"`}>
+      <span class="time none"></span>
+      <span class="ct"><span class="t"><span class="bub" aria-hidden="true">${icon('bed', 'sm')}</span><span class="stay-k">${x.k}</span><span class="stay-n">${esc(name)}</span></span></span>
+    </${tag}></div>`;
+}
+
 /* ── 일정 ── */
 /** 일정 한 줄: 시간 칸, 제목(분류 아이콘), 장소, 메모. mock: 로그인 화면 미리보기용(누를 수 없는 div) */
 function tlItem(r, mock = false) {
@@ -5095,11 +5178,11 @@ function tlItem(r, mock = false) {
     </${tag}>`;
 }
 function viewPlan(trip) {
-  const plans = rowsOf('일정').slice().sort(planSort);
+  const plans = planRows().sort(planSort), held = heldRows();
   const range = tripDays(trip);
-  const days = Array.from(new Set(range.concat(plans.map(p => p.날짜).filter(Boolean)))).sort();
+  const days = Array.from(new Set(range.concat(plans.map(p => p.날짜).filter(Boolean), stayDays(trip)))).sort();
   const undated = plans.filter(p => !p.날짜);
-  if (!days.length && !undated.length) return `<div class="card">${emptyBox('일정이 없어요', isMeet(trip) ? '언제 어디서 만날지 아래 버튼으로 추가해 보세요.' : '여행 날짜를 정하고 일정을 추가해 보세요.')}</div>`;
+  if (!days.length && !undated.length && !held.length) return `<div class="card">${emptyBox('일정이 없어요', isMeet(trip) ? '언제 어디서 만날지 아래 버튼으로 추가해 보세요.' : '여행 날짜를 정하고 일정을 추가해 보세요.')}</div>`;
   const strip = `<div class="days" role="list">${days.map(d => {
     const dt = pd(d); const has = plans.some(p => p.날짜 === d);
     return `<button class="daybtn ${wdClass(d)} ${d === TODAY ? 'today' : ''}" data-action="jump-day" data-date="${d}" aria-label="${esc(md(d))}${d === TODAY ? ' 오늘' : ''}">
@@ -5108,19 +5191,28 @@ function viewPlan(trip) {
   const meet = isMeet(trip);
   // 날짜마다: 왼쪽 날짜 칸(월, 일, 요일, n일차) + 오른쪽 일정 줄
   const sections = days.map(d => {
-    const items = plans.filter(p => p.날짜 === d);
+    const items = plans.filter(p => p.날짜 === d), st = stayLines(d, trip);
+    const rows = st.first.map(x => stayItem(x)).join('') + items.map(r => planItem(r, items.length > 1)).join('') + st.last.map(x => stayItem(x)).join('');
     const idx = meet ? -1 : range.indexOf(d); // 간단 모임은 ‘n일차’ 없이 날짜만
     const dt = pd(d);
     return `<section class="day${d === TODAY ? ' today' : ''}" id="day-${d}">
       <h2 class="sr">${esc(md(d))}${idx >= 0 ? `, ${idx + 1}일차` : ''}${d === TODAY ? ', 오늘' : ''}</h2>
       <div class="day-h" aria-hidden="true"><span class="dm">${dt.getMonth() + 1}월</span><b class="dd num">${dt.getDate()}</b><span class="dw ${wdClass(d)}">${WD[dt.getDay()]}</span>${idx >= 0 ? `<span class="dn">${idx + 1}일차</span>` : ''}${d === TODAY ? '<span class="dt-now">오늘</span>' : ''}</div>
-      <div class="daycard">${items.length ? `<div class="tl-list${items.some(r => r.시간) ? '' : ' untimed'}" data-day="${d}">${items.map(r => planItem(r, items.length > 1)).join('')}</div>` : '<p class="day-empty">아직 정해진 일정이 없어요</p>'}
+      <div class="daycard">${rows ? `<div class="tl-list${items.some(r => r.시간) ? '' : ' untimed'}" data-day="${d}">${rows}</div>` : '<p class="day-empty">아직 정해진 일정이 없어요</p>'}
         <div class="day-acts"><button class="day-add" data-action="add" data-sheet="일정" data-date="${d}">${icon('plus', 'sm')}이 날에 추가</button>${items.some(geoOf) ? `<button class="day-add rt" data-action="route" data-date="${d}">${icon('map', 'sm')}지도로 보기</button>` : ''}</div></div>
     </section>`;
   }).join('');
   const undatedHTML = undated.length ? `<section class="day"><h2 class="sr">날짜 미정</h2><div class="day-h" aria-hidden="true"><span class="dm">날짜</span><b class="dd">미정</b></div><div class="daycard"><div class="tl-list${undated.some(r => r.시간) ? '' : ' untimed'}" data-day="">${undated.map(r => planItem(r, undated.length > 1)).join('')}</div></div></section>` : '';
   const ics = plans.some(p => pd(p.날짜)) || pd(trip.시작일) ? `<div class="plan-foot" data-key="pl-ics"><button class="btn text" data-action="ics-all">${icon('calendar', 'sm')}캘린더로 내보내기</button><span>휴대폰 캘린더에 ${esc(gWord(trip))} 일정을 한 번에 넣어요</span></div>` : '';
-  return (days.length > 1 ? strip : '<div class="days-gap"></div>') + sections + undatedHTML + ics; // 날짜가 하나면 날짜 줄은 생략
+  return (days.length > 1 ? strip : '<div class="days-gap"></div>') + sections + undatedHTML + heldHTML(held) + ics; // 날짜가 하나면 날짜 줄은 생략
+}
+/** 일정 화면 아래 ‘보류’ 묶음: 접고 펼 수 있음(이 기기에 모임마다 기억) · 손잡이로 순서 · 줄마다 ‘일정에 넣기’ */
+const heldOpen = () => !(loadLS('heldClosed', {})[S.trip]);
+function heldHTML(held) {
+  if (!held.length) return '';
+  const open = heldOpen();
+  return `<section class="held" id="day-held" data-key="pl-held"><h2 class="held-hd"><button class="held-h" data-action="held-toggle" aria-expanded="${open}" aria-controls="held-list"><span>보류</span><span class="cnt num">${held.length}</span>${icon('chev', `sm held-c${open ? ' up' : ''}`)}</button></h2>
+    ${open ? `<div class="daycard" id="held-list"><div class="tl-list untimed" data-day="held">${held.map(r => planItem(r, held.length > 1)).join('')}</div></div>` : ''}</section>`;
 }
 
 /* ── 예약 ── 숙소, 투어는 줄, 항공은 표 그대로 티켓 */
@@ -5140,16 +5232,27 @@ function viewBook(trip) {
 }
 const bkMemo = r => (r.메모 ? `<span class="d memo">${esc(r.메모)}</span>` : '');
 const bkWho = r => (r.예약담당 ? `예약 ${r.예약담당}` : '담당 미정');
+/** 고른 위치를 지도 앱에서 열기 (공식 주소 모양만): 카카오에서 고른 곳 /link/map/장소ID · 카카오맵을 누른 점 /link/map/이름,위도,경도 · 구글에서 고른 곳 maps/search(좌표 + query_place_id) · 그 밖 좌표로 구글 지도 */
+function geoViewURL(g, name = '') {
+  if (!g) return '';
+  if (g.kakaoId) return `https://map.kakao.com/link/map/${encodeURIComponent(g.kakaoId)}`;
+  if (!hasLL(g)) return '';
+  if (geoSrc(g) === 'kakao') return `https://map.kakao.com/link/map/${kName(name)},${llText(g)}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(llText(g))}${g.placeId ? `&query_place_id=${encodeURIComponent(g.placeId)}` : ''}`;
+}
 function stayCard(r) {
   const nights = pd(r.체크인) && pd(r.체크아웃) ? diffDays(r.체크인, r.체크아웃) : null;
   const when = pd(r.체크인) ? `${mdShort(r.체크인)}~${pd(r.체크아웃) ? mdShort(r.체크아웃) : '미정'}${nights > 0 ? `, ${nights}박` : ''}` : '날짜 미정';
-  return `<button class="bk row" data-action="edit" data-sheet="숙소" data-id="${esc(r.id)}">
+  const g = geoOf(r), name = bookTitle('숙소', r);
+  const at = r.주소 || (g && g.이름) || (g ? geoNote(g) || '지도에서 고른 곳' : '');
+  const url = geoViewURL(g, r.숙소명 || r.주소);
+  return `<div class="bk-w" data-key="bk-${esc(r.id)}"><button class="bk row" data-action="edit" data-sheet="숙소" data-id="${esc(r.id)}">
     <span class="ico">${icon('bed')}</span>
     <span class="body"><span class="t${r.숙소명 ? '' : ' tbd'}">${esc(r.숙소명 || `${r.유형 || '숙소'} (이름 미정)`)}</span>
       <span class="d num">${esc(when)}</span>
       <span class="d">${esc([r.숙소명 ? r.유형 : '', bkWho(r)].filter(Boolean).join(', '))}</span>
-      ${r.주소 ? `<span class="d">${icon('pin', 'sm')}${esc(r.주소)}</span>` : ''}${bkMemo(r)}</span>
-    ${statusTag(r.상태)}</button>`;
+      ${at ? `<span class="d">${icon('pin', 'sm')}${esc(at)}</span>` : ''}${bkMemo(r)}</span>
+    ${statusTag(r.상태)}</button>${url ? `<a class="mapb bk-map" data-stay-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(name)} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>` : ''}</div>`;
 }
 /** 항공: 탑승권 모양 (본문: 구간, 출발 → 도착, 편명, 꼬리: 날짜, 상태) */
 function airCard(r) {
@@ -5908,10 +6011,10 @@ function openPollForm({ id = '', kind = '날짜' } = {}) {
 /* ── 참석 ── */
 function viewRsvp(trip) {
   const plan = hasMod(trip, 'plan');
-  const ups = plan ? rowsOf('일정').filter(r => pd(r.날짜) && r.날짜 >= TODAY).sort(planSort).map(r => ({ key: r.id, date: r.날짜, time: r.시간, title: r.제목, place: r.장소, row: r })) : [];
+  const ups = plan ? planRows().filter(r => pd(r.날짜) && r.날짜 >= TODAY).sort(planSort).map(r => ({ key: r.id, date: r.날짜, time: r.시간, title: r.제목, place: r.장소, row: r })) : [];
   if (pd(trip.시작일) && groupEnd(trip) >= TODAY && !ups.some(t => t.date === trip.시작일)) ups.unshift({ key: 'g', date: trip.시작일, time: '', title: trip.이름 || gWord(trip), place: '', row: null });
   ups.sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || '')));
-  const past = plan ? rowsOf('일정').filter(r => pd(r.날짜) && r.날짜 < TODAY && rsvpsOf(r.id).length).sort(planSort).reverse() : [];
+  const past = plan ? planRows().filter(r => pd(r.날짜) && r.날짜 < TODAY && rsvpsOf(r.id).length).sort(planSort).reverse() : [];
   if (!ups.length && !past.length) {
     return `<div class="card" data-key="rs-empty">${emptyBox('다가오는 일정이 없어요', plan ? '일정을 추가하면 참석 여부를 받아요.' : `${gWord(trip)} 정보에서 날짜를 정하면 참석을 받아요.`,
       `<button class="btn primary empty-go" data-action="${plan ? 'add' : 'edit-trip'}" data-sheet="일정">${icon('plus', 'sm')}${plan ? '일정 추가' : '날짜 정하기'}</button>`)}</div>`;
@@ -6174,7 +6277,7 @@ function fieldHTML(f, v, rec) {
 }
 function fieldInner(f, v, rec) {
   const trip = curTrip();
-  const lab = `<span class="f-label">${esc(f.label)}${f.req ? '<i class="req">필수</i>' : ''}</span>`;
+  const lab = `<span class="f-label">${esc(f.label)}${f.req ? `<i class="req"${f.optIf ? ` data-opt-if="${esc(JSON.stringify(f.optIf))}"${optOff(f, rec) ? ' hidden' : ''}` : ''}>필수</i>` : ''}</span>`;
   const hint = f.hint ? `<span class="f-hint">${esc(f.hint)}</span>` : '';
   const name = esc(f.k);
   switch (f.type) {
@@ -6195,8 +6298,15 @@ function fieldInner(f, v, rec) {
       return `<div class="field">${lab}<div class="stepper" data-stepper="${name}" data-min="${f.min ?? 0}"><button type="button" data-step="-1" aria-label="줄이기">−</button><output>${n === '' ? '–' : n}</output><button type="button" data-step="1" aria-label="늘리기">+</button></div>
         <input type="hidden" name="${name}" value="${n}">${hint}</div>`;
     }
-    case 'choice':
+    case 'choice': {
+      if (f.ui === 'switch') { // 켜고 끄기 하나 (두 번째 선택지가 켜짐)
+        const onV = optList(f)[1].v, on = v === onV;
+        return `<div class="field sw-f"><div class="sw-row"><span class="sw-l"><span class="f-label" id="swl-${name}">${esc(f.label)}</span>${hint}</span>
+          <button type="button" class="sw" role="switch" aria-checked="${on}" data-sw="${name}" data-on="${esc(onV)}" aria-labelledby="swl-${name}"><span></span></button></div>
+          <input type="hidden" name="${name}" value="${on ? esc(onV) : ''}"></div>`;
+      }
       return chipsHTML(f, v, optList(f), f.status ? 's' : '');
+    }
     case 'status':
       return chipsHTML(f, v || '미완', STATUS.map(s => ({ v: s, label: s })), 's');
     case 'member': {
@@ -6229,7 +6339,7 @@ function fieldInner(f, v, rec) {
     case 'url':
       return `<label class="field">${lab}<input type="url" inputmode="url" name="${name}" value="${esc(v)}" placeholder="${esc(f.ph || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">${hint}</label>`;
     case 'event': { // 비용을 나눌 일정: 자동(같은 날짜) · 모임 날 · 일정들 (가까운 것부터)
-      const plans = rowsOf('일정').filter(r => pd(r.날짜)).sort((a, b) => Math.abs(diffDays(TODAY, a.날짜)) - Math.abs(diffDays(TODAY, b.날짜)) || planSort(a, b)).slice(0, 8).sort(planSort);
+      const plans = planRows().filter(r => pd(r.날짜)).sort((a, b) => Math.abs(diffDays(TODAY, a.날짜)) - Math.abs(diffDays(TODAY, b.날짜)) || planSort(a, b)).slice(0, 8).sort(planSort);
       const opts = [{ v: '', label: '자동' }]
         .concat(trip && pd(trip.시작일) ? [{ v: 'g', label: `모임 날 ${mdShort(trip.시작일)} 참석자` }] : [])
         .concat(plans.map(r => ({ v: r.id, label: `${mdShort(r.날짜)} ${clip(r.제목, 16)} 참석자` })));
@@ -6347,7 +6457,7 @@ function openForm(sheet, id, preset) {
   const note = tpl ? `<p class="form-note">${icon('grid', 'sm')}<span><b>${esc(tpl.name)}</b> 템플릿으로 만들어요. 기능 ${tpl.modules.length}개${tplCount(tpl) ? `, ${esc(tplCount(tpl))}` : ''}</span></p>`
     : sheet === '공유' ? `<p class="form-note">${icon('users', 'sm')}<span>이 모임 사람 모두가 볼 수 있어요.</span></p>`
     : sheet === '비용' && isNew && window.AI && typeof AI.receipt === 'function' && AI.isReady() ? `<div class="form-acts"><button type="button" class="mapb" data-receipt><span>${icon('camera', 'sm')}영수증 사진으로 채우기</span></button></div>`
-    : sheet === '일정' && !isNew ? `<div class="form-acts">${pd(cur.날짜) ? `<button type="button" class="mapb" data-ics-one><span>${icon('calendar', 'sm')}캘린더에 넣기</span></button>` : ''}${String(cur.장소 || '').trim() ? mapsHTML(String(cur.장소).trim(), 'in-form') : ''}</div>` : '';
+    : sheet === '일정' && !isNew ? `<div class="form-acts">${pd(cur.날짜) && !isHeld(cur) ? `<button type="button" class="mapb" data-ics-one><span>${icon('calendar', 'sm')}캘린더에 넣기</span></button>` : ''}${String(cur.장소 || '').trim() ? mapsHTML(String(cur.장소).trim(), 'in-form') : ''}</div>` : '';
   const body = `<form data-form="edit" novalidate autocomplete="off">${note}${fields.map(f => fieldHTML(f, cur[f.k] ?? '', cur)).join('')}<button type="submit" hidden></button></form>`;
   const wholeTrip = MODE === 'live' && sheet === '여행'; // 로그인 모드에서 모임을 지우면 안의 내용까지 모두 지움 (주인만)
   const canDel = !isNew && (!wholeTrip || isOwner(cur));
@@ -6385,16 +6495,16 @@ function openForm(sheet, id, preset) {
           aiDraft ? { ms: 9000, action: { label: 'AI로 초안 채우기', fn: () => AI.draft() } } : { ms: 3500 });
         return;
       }
-      if (sheet === '일정') rec.순서 = orderFor(rec.날짜, rec.시간);
+      if (sheet === '일정') rec.순서 = orderFor(rec.날짜, rec.시간, null, isHeld(rec));
       closeOverlay();
       createRow(sheet, { ...rec, ...stamp() });
-      toast(sheet === '공지' ? '공지를 올렸어요.' : sheet === '공유' ? '공유함에 추가했어요.' : `${LABEL[sheet]}${josa(LABEL[sheet], '을', '를')} 추가했어요.`);
+      toast(sheet === '공지' ? '공지를 올렸어요.' : sheet === '공유' ? '공유함에 추가했어요.' : sheet === '일정' && isHeld(rec) ? '보류에 담았어요.' : `${LABEL[sheet]}${josa(LABEL[sheet], '을', '를')} 추가했어요.`);
     } else {
       const changes = {};
       for (const f of fields) if (f.type === 'geo' ? valSig(rec[f.k] || '') !== valSig(geoOf(cur) || '') : String(rec[f.k] ?? '') !== String(cur[f.k] ?? '')) changes[f.k] = rec[f.k];
       if (sheet === '여행' && kind !== 'trip' && String(cur.종료일 ?? '') !== rec.종료일) changes.종료일 = rec.종료일;
       if ((sheet === '공지' || sheet === '공유') && Object.keys(changes).length) changes.수정됨 = '예'; // 고친 시각은 수정시각(서버 시각)에 저절로
-      if (sheet === '일정' && ('날짜' in changes || '시간' in changes)) { const o = orderFor(rec.날짜, rec.시간, cur); if (o !== num(cur.순서)) changes.순서 = o; }
+      if (sheet === '일정' && ('날짜' in changes || '시간' in changes || '보류' in changes)) { const o = orderFor(rec.날짜, rec.시간, cur, isHeld(rec)); if (o !== num(cur.순서)) changes.순서 = o; }
       closeOverlay();
       if (!Object.keys(changes).length) return;
       updateRow(sheet, cur.id, changes, { undo: { msg: '저장했어요.' } });
@@ -6416,6 +6526,26 @@ function openForm(sheet, id, preset) {
       else deleteRow(sheet, cur.id, { undo: { msg: '삭제했어요.' } });
     }, 30);
   });
+}
+/** 보류인 일정을 날짜에 넣기: 날짜(필수) · 시간(선택)만 묻고, 보류를 풀고 그날 시간순 자리(orderFor)에. 되돌리기 */
+function openUnhold(id) {
+  const r = rowsOf('일정').find(x => x.id === id); if (!r || !isHeld(r)) return;
+  const trip = curTrip() || {};
+  const day0 = pd(r.날짜) ? r.날짜 : tripDays(trip).find(d => d >= TODAY) || (pd(trip.시작일) ? trip.시작일 : TODAY);
+  const fields = [{ k: '날짜', label: '날짜', type: 'tripdate', req: true }, { k: '시간', label: '시간', type: 'time' }];
+  const body = `<p class="unhold-t">${icon('calendar', 'sm')}<b>${esc(r.제목 || '(제목 없음)')}</b></p><form data-form="unhold" novalidate autocomplete="off">${fields.map(f => fieldHTML(f, f.k === '날짜' ? day0 : r.시간 || '', {})).join('')}<button type="submit" hidden></button></form>`;
+  const ov = openOverlay(sheetShell('일정에 넣기', body, '<button class="btn ghost" data-close>취소</button><button class="btn primary" data-ok>넣기</button>'), { label: '일정에 넣기' });
+  const form = ov.querySelector('form');
+  bindFormUI(form);
+  const save = () => {
+    const rec = readForm(form, fields); if (!rec) return;
+    const cur = rowsOf('일정').find(x => x.id === id);
+    closeOverlay();
+    if (!cur || !isHeld(cur)) { toast('그사이 다른 사람이 일정에 넣었어요.'); return; }
+    updateRow('일정', id, { 보류: '', 날짜: rec.날짜, 시간: rec.시간, 순서: orderFor(rec.날짜, rec.시간, cur) }, { undo: { msg: `${md(rec.날짜, false)}에 넣었어요.` } });
+  };
+  ov.querySelector('[data-ok]').addEventListener('click', save);
+  form.addEventListener('submit', e => { e.preventDefault(); save(); });
 }
 /** 일정 지우기: 그 일정의 참석 응답도 같은 batch 에서 (일정이 먼저 지워져야 남의 응답도 지울 수 있음 — 규칙) */
 function deletePlan(id) {
@@ -6454,9 +6584,27 @@ function bindDatePairs(form, follow) {
     A.addEventListener('input', onA); A.addEventListener('change', onA);
   }
 }
+/** optIf: 다른 칸이 이 값이면 꼭 채우지 않아도 되는 칸 (보류인 일정의 날짜) */
+const optOff = (f, rec) => !!f.optIf && !!rec && Object.entries(f.optIf).every(([k, vs]) => vs.includes(String(rec[k] ?? '')));
+function syncOptIf(form) {
+  $$('[data-opt-if]', form).forEach(m => {
+    let want = {}; try { want = JSON.parse(m.dataset.optIf); } catch (e) { /* 없음 */ }
+    const off = Object.entries(want).every(([k, vs]) => { const el = form.querySelector(`[name="${CSS.escape(k)}"]`); return vs.includes(el ? el.value : ''); });
+    m.hidden = off;
+    if (off) clearInvalid(m.closest('.field'));
+  });
+}
 function bindFormUI(form, { follow = false } = {}) {
   bindDatePairs(form, follow);
   form.addEventListener('click', e => {
+    const sw = e.target.closest('[data-sw]');
+    if (sw) {
+      const on = sw.getAttribute('aria-checked') !== 'true';
+      sw.setAttribute('aria-checked', String(on));
+      form.querySelector(`input[name="${CSS.escape(sw.dataset.sw)}"]`).value = on ? sw.dataset.on : '';
+      syncOptIf(form);
+      return;
+    }
     const pk = e.target.closest('.pick[data-ref]');
     if (pk) { togglePick(form, pk.dataset.ref); return; }
     if (e.target.closest('[data-geo-pick]')) { pickFormGeo(form); return; }
@@ -6542,7 +6690,7 @@ function readForm(form, fields) {
   for (const f of fields) {
     const el = form.querySelector(`[name="${CSS.escape(f.k)}"]`);
     if (el && el.closest('.when[hidden]')) continue;
-    if (f.req && (rec[f.k] === '' || rec[f.k] === null)) { markInvalid(form, f.k, `${f.label}${josa(f.label, '을', '를')} ${f.type === 'member' ? '골라' : '입력해'} 주세요.`); return null; }
+    if (f.req && !optOff(f, rec) && (rec[f.k] === '' || rec[f.k] === null)) { markInvalid(form, f.k, `${f.label}${josa(f.label, '을', '를')} ${f.type === 'member' ? '골라' : '입력해'} 주세요.`); return null; }
     if (f.type === 'decimal' && rec[f.k] !== '' && typeof rec[f.k] !== 'number') { markInvalid(form, f.k, '숫자로 입력해 주세요.'); return null; }
     if (f.type === 'targets' && rec.나누기 === '직접' && !(Array.isArray(rec[f.k]) && rec[f.k].length)) { markInvalid(form, f.k, '나눌 팀이나 사람을 하나 이상 골라 주세요.'); return null; }
     if (f.type === 'url' && rec[f.k] !== '') {
@@ -9188,7 +9336,7 @@ function buildTemplate(g, name, withContent) {
   if (!withContent) return out;
   out.prep = (hasMod(g, 'prep') ? rowsOf('준비') : []).filter(r => !isGroupHead(r) && String(r.할일 || '').trim())
     .map(r => ({ t: clip(r.할일, 80), g: clip(groupName(r), 30) })).slice(0, 100);
-  const plans = hasMod(g, 'plan') ? rowsOf('일정').filter(r => pd(r.날짜)).sort(planSort) : [];
+  const plans = hasMod(g, 'plan') ? planRows().filter(r => pd(r.날짜)).sort(planSort) : [];
   const base = pd(g.시작일) ? g.시작일 : (plans[0] || {}).날짜;
   out.plans = base ? plans.map(r => ({ d: diffDays(base, r.날짜), t: /^\d{2}:\d{2}$/.test(r.시간 || '') ? r.시간 : '', title: clip(r.제목, 60), place: clip(r.장소, 80), c: PLAN_CATS.includes(r.분류) ? r.분류 : '' }))
     .filter(p => p.d >= 0 && p.d <= 60 && p.title).slice(0, 60) : [];
@@ -9327,7 +9475,7 @@ const planToEvent = (g, r) => ({
 function groupEvents(g) {
   const out = [];
   if (pd(g.시작일)) out.push({ uid: `group.${icsId(g.id)}@uritrip`, date: g.시작일, end: pd(g.종료일) && g.종료일 >= g.시작일 ? g.종료일 : g.시작일, time: '', title: g.이름 || gWord(g), place: '', desc: [g.메모, APP_NAME].filter(Boolean).join('\n') });
-  rowsOf('일정').filter(r => pd(r.날짜)).sort(planSort).forEach(r => out.push(planToEvent(g, r)));
+  planRows().filter(r => pd(r.날짜)).sort(planSort).forEach(r => out.push(planToEvent(g, r)));
   return out;
 }
 const fileSafe = s => clip(s, 40).replace(/[\\/:*?"<>|]/g, '_') || '일정';
@@ -9336,7 +9484,7 @@ function exportIcs(kind, id) {
   let events, name, fname;
   if (kind === 'one') {
     const r = S.data.일정.find(x => x.id === id);
-    if (!r || !pd(r.날짜)) { toast('날짜가 있는 일정만 캘린더에 넣을 수 있어요.'); return; }
+    if (!r || !pd(r.날짜) || isHeld(r)) { toast('날짜가 있는 일정만 캘린더에 넣을 수 있어요.'); return; }
     events = [planToEvent(g, r)]; name = g.이름 || gWord(g); fname = `${fileSafe(r.제목)}.ics`;
   } else {
     events = groupEvents(g); name = g.이름 || gWord(g); fname = `${fileSafe(name)}-일정.ics`;
@@ -9368,7 +9516,8 @@ const mapsHTML = (q, cls = '') => `<div class="maps ${cls}"><a class="mapb" href
 const planItem = (r, grip = false) => {
   const place = String(r.장소 || '').trim();
   const h = grip ? `<button type="button" class="tl-grip" data-action="plan-grip" data-id="${esc(r.id)}" aria-label="${esc(r.제목 || '(제목 없음)')} 순서 바꾸기" aria-describedby="dnd-help">${icon('grip')}</button>` : '';
-  return `<div class="tl-w${grip ? ' dnd' : ''}" data-key="tw-${esc(r.id)}" data-pid="${esc(r.id)}">${tlItem(r)}${h}${place ? mapsHTML(place, 'tl-maps') : ''}</div>`;
+  const inBtn = isHeld(r) ? `<button type="button" class="btn text sm held-in" data-action="unhold" data-id="${esc(r.id)}" aria-label="${esc(r.제목 || '(제목 없음)')} 일정에 넣기">${icon('calendar', 'sm')}일정에 넣기</button>` : '';
+  return `<div class="tl-w${grip ? ' dnd' : ''}${isHeld(r) ? ' held-w' : ''}" data-key="tw-${esc(r.id)}" data-pid="${esc(r.id)}">${tlItem(r)}${h}${place ? mapsHTML(place, 'tl-maps') : ''}${inBtn}</div>`;
 };
 
 /* ═══════════════════════════ 지도: 일정 장소 고르기 · 하루 경로 ═══════════════════════════
@@ -9602,7 +9751,7 @@ function kkMake(box, view, mv) {
 function kkFlush(mv) {
   const h = mv.kk; if (!h || h.flushing) return;
   h.flushing = true;
-  queueMicrotask(() => { h.flushing = false; h.send('setMarkers', { list: [...h.set].map(mk => ({ id: mk.id, ...mk.p, n: mk.n, label: mk.label, pick: mk.pick, click: !!mk.click })) }); });
+  queueMicrotask(() => { h.flushing = false; h.send('setMarkers', { list: [...h.set].map(mk => ({ id: mk.id, ...mk.p, n: mk.n, label: mk.label, pick: mk.pick, ...(mk.stay ? { stay: true } : {}), click: !!mk.click })) }); });
 }
 /** 카카오 장소 ID 만 있는 위치들 → 지금 좌표 · 이름 (화면에만, 저장하지 않음). 사람이 적은 찾을 말로 다시 찾아 같은 ID 를 고름 */
 async function kkResolve(mv, geos) {
@@ -9728,8 +9877,8 @@ function mountMap(ov, view, ready, want = worldEngine()) {
 /** 핀 하나. click 이 있으면 누를 수 있음 */
 function mvMarker(mv, p, el, { click = null, label = '' } = {}) {
   if (mv.kind === 'kakao') { // 핀은 지도 페이지가 그림: 번호 · 고른 것 · 이름표만 보냄
-    const pick = el.classList.contains('pick');
-    const mk = { id: el.dataset.rtPin || `pick-${++mv.kk.n}`, p: llOf(p), n: pick ? '' : el.textContent.trim(), pick, label, click, content: el };
+    const pick = el.classList.contains('pick'), stay = el.classList.contains('stay');
+    const mk = { id: el.dataset.rtPin || `pick-${++mv.kk.n}`, p: llOf(p), n: pick || stay ? '' : el.textContent.trim(), pick, stay, label, click, content: el };
     mv.kk.set.add(mk); kkFlush(mv);
     return mk;
   }
@@ -9844,7 +9993,7 @@ function photonURL(path, params) {
   return u.href;
 }
 /** 이 모임에서 이미 고른 위치들 (찾기 결과를 이 근처 먼저) */
-const groupGeos = () => rowsOf('일정').map(geoOf).filter(hasLL);
+const groupGeos = () => rowsOf('일정').concat(rowsOf('숙소')).map(geoOf).filter(hasLL);
 /** 찾기를 치우칠 곳: 지금 지도 가운데(움직였으면 그곳) → 없으면 이 모임의 위치들 가운데 */
 function nearOf(mv, noGoogle = false) {
   const map = mv && mv.map;
@@ -9867,7 +10016,7 @@ const pinEl = (cls, n = '', label = '', plain = false) => {
   b.className = `mk ${cls}`.trim();
   if (plain) b.setAttribute('aria-hidden', 'true');
   else { b.type = 'button'; if (label) b.setAttribute('aria-label', label); }
-  if (n) b.innerHTML = `<span class="num">${n}</span>`; else b.innerHTML = icon('pin');
+  if (n) b.innerHTML = `<span class="num">${n}</span>`; else b.innerHTML = icon(b.classList.contains('stay') ? 'bed' : 'pin'); // 숙소 핀은 번호 대신 침대
   return b;
 };
 
@@ -9887,7 +10036,7 @@ function pickSide(cur) {
   if (cur) return geoSrc(cur) === 'kakao' ? '국내' : geoSrc(cur) === 'google' ? '해외' : inKorea(cur) ? '국내' : '해외';
   const last = loadLS(`mapside:${S.trip}`, '');
   if (last === '국내' || last === '해외') return last;
-  const gs = rowsOf('일정').map(geoOf).filter(Boolean);
+  const gs = rowsOf('일정').concat(rowsOf('숙소')).map(geoOf).filter(Boolean);
   if (gs.length) return gs.filter(inKorea).length * 2 >= gs.length ? '국내' : '해외';
   return /^ko\b/i.test(navigator.language || '') ? '국내' : '해외';
 }
@@ -10087,7 +10236,7 @@ function openPlacePicker({ cur = null, query = '', onPick, onFresh = null }) {
 
 /* ── 하루 경로: 지도(번호 핀 + 순서대로 잇는 선) + 그날 일정 줄 ── */
 /** 위치가 있는 일정이 하나라도 있는 날 */
-const routeDays = () => [...new Set(rowsOf('일정').filter(r => r.날짜 && geoOf(r)).map(r => r.날짜))].sort();
+const routeDays = () => [...new Set(planRows().filter(r => r.날짜 && geoOf(r)).map(r => r.날짜))].sort();
 function openRoute(date) {
   let day = date, focus = '', shown = -1, want = '';
   // 카카오 장소 ID 만 있는 위치의 지금 좌표 · 이름: 이 창이 열려 있는 동안 화면에만 (저장 · 다른 창과 나누지 않음 · 카카오 운영정책)
@@ -10100,13 +10249,23 @@ function openRoute(date) {
     <div class="sheet-f" data-rt-foot></div>`;
   const ov = openOverlay(inner, { label: '지도로 보기', cls: 'mapov', onClose: () => { liveViews.delete(update); dropMap(ov); } });
   ov._mv = mv;
-  const items = () => rowsOf('일정').filter(r => r.날짜 === day).sort(planSort);
-  const dayGeos = () => items().map(geoOf).filter(Boolean);
+  const items = () => planRows().filter(r => r.날짜 === day).sort(planSort);
+  // 숙소: 지난밤 숙소(체크아웃 날이면 그 숙소)가 처음, 오늘 밤 숙소(체크인 날이면 새 숙소)가 끝. 번호 대신 침대 핀, 선은 그 핀을 지남. id = s:<숙소 id>
+  const ends = () => stayEnds(day);
+  const sid = x => `s:${x.s.id}`;
+  const stayGeos = () => { const e = ends(); return [e.start, e.end].filter(Boolean).map(x => geoOf(x.s)).filter(Boolean); };
+  const dayGeos = () => items().map(geoOf).filter(Boolean).concat(stayGeos());
+  /** 핀 · 줄 id → 그 행 (일정 또는 숙소) */
+  const rowOf = id => (String(id).startsWith('s:') ? rowsOf('숙소').find(x => x.id === id.slice(2)) : items().find(x => x.id === id)) || null;
   /** 지도에 둘 좌표: 저장된 좌표, 카카오 장소 ID 면 지금 받은 좌표 */
   const posOf = g => (hasLL(g) ? g : g && g.kakaoId ? live.get(g.kakaoId) || null : null);
   /** 이 날의 지도(want 엔진)에 그릴 수 있는 위치: 출처가 맞고 좌표가 있음 (구글 것은 구글 지도에만, 카카오 것은 카카오맵에만) */
   const drawable = g => !!g && geoShown(g, want) && !!posOf(g);
   const located = () => items().filter(r => drawable(geoOf(r)));
+  /** 그릴 수 있는 처음 · 끝 숙소 */
+  const stayPts = () => { const e = ends(), ok = x => (x && drawable(geoOf(x.s)) ? x : null); return { start: ok(e.start), end: ok(e.end) }; };
+  /** 지도에 놓는 순서대로의 좌표 (처음 숙소 · 일정들 · 끝 숙소) */
+  const allPts = () => { const e = stayPts(); return [e.start && posOf(geoOf(e.start.s)), ...located().map(r => posOf(geoOf(r))), e.end && posOf(geoOf(e.end.s))].filter(Boolean); };
   const pinOn = () => {
     if (mv.kind === 'google') mv.markers.forEach(mk => { mk.zIndex = mk.content && mk.content.dataset.rtPin === focus ? 2 : null; });
     mvFocus(mv, focus);
@@ -10114,15 +10273,21 @@ function openRoute(date) {
   const paintMap = () => {
     if (!mv.map) return;
     mv.markers.forEach(mk => mvDrop(mv, mk));
-    const pts = located();
-    mv.markers = pts.map((r, i) => {
+    const pts = located(), e = stayPts();
+    const stayPin = x => {
+      const id = sid(x), label = `${x.k} ${bookTitle('숙소', x.s)}`;
+      const el = pinEl(`stay${id === focus ? ' on' : ''}`, '', label, mv.kind === 'google');
+      el.dataset.rtPin = id;
+      return mvMarker(mv, posOf(geoOf(x.s)), el, { click: () => select(id, false), label });
+    };
+    mv.markers = (e.start ? [stayPin(e.start)] : []).concat(pts.map((r, i) => {
       const label = `${i + 1}번 ${r.제목 || '(제목 없음)'}`;
       const el = pinEl(r.id === focus ? 'on' : '', i + 1, label, mv.kind === 'google');
       el.dataset.rtPin = r.id;
       return mvMarker(mv, posOf(geoOf(r)), el, { click: () => select(r.id, false), label });
-    });
+    }), e.end && !(e.start && sid(e.start) === sid(e.end)) ? [stayPin(e.end)] : []); // 같은 숙소에서 나가 돌아오면 핀 하나
     pinOn();
-    mv.coords = pts.map(r => { const g = posOf(geoOf(r)); return [g.lng, g.lat]; });
+    mv.coords = allPts().map(g => [g.lng, g.lat]);
     mvLine(mv, mv.coords);
   };
   /** 카카오맵이면 이 날의 카카오 장소 ID 들을 지금 좌표로 (한 창에서 한 곳에 한 번) */
@@ -10136,7 +10301,8 @@ function openRoute(date) {
   };
   /** 길찾기 버튼: 국내 날은 카카오맵, 해외 날은 구글 지도. 다른 회사 지도에서 고른 곳은 넣지 않음 */
   const directions = (all, domestic) => {
-    const rows = all.map(r => ({ r, g: geoOf(r) })).filter(x => x.g);
+    const e = ends(), st = x => x && { r: { 장소: x.s.숙소명 || x.s.주소 || '', 제목: bookTitle('숙소', x.s) }, g: geoOf(x.s) }; // 숙소가 출발 · 도착
+    const rows = [st(e.start), ...all.map(r => ({ r, g: geoOf(r) })), st(e.end)].filter(x => x && x.g);
     if (domestic) {
       const use = rows.filter(x => geoSrc(x.g) !== 'google' && (posOf(x.g) || x.g.kakaoId));
       const pts = use.map(({ r, g }) => ({ ...(posOf(g) || {}), kakaoId: g.kakaoId || '', name: (g.kakaoId && posOf(g) && posOf(g).이름) || String(r.장소 || '').trim() || r.제목 || '' }));
@@ -10152,14 +10318,24 @@ function openRoute(date) {
     // 날마다 엔진: 그날 위치가 모두 국내 + 카카오 키 → 카카오맵, 아니면 구글/MapLibre. 바뀌면 지도를 그 엔진으로 다시 만듦
     const w = dayEngine(geos);
     if (w !== want) { const first = !want; want = w; live = new Map(); asked = new Set(); if (!first && mv.remount) { shown = -1; mv.remount(w); } }
-    const pts = all.filter(r => drawable(geoOf(r)));
+    const pts = allPts();
     const di = tripDays(curTrip()).indexOf(day);
     ov.querySelector('[data-rt-title]').innerHTML = `${esc(md(day))}${di >= 0 && !isMeet(curTrip()) ? `<small>${di + 1}일차</small>` : ''}`;
     const i = days.indexOf(day);
     ov.querySelector('[data-rt-step="-1"]').disabled = !(i > 0 || (i < 0 && days.some(d => d < day)));
     ov.querySelector('[data-rt-step="1"]').disabled = !(i >= 0 ? i < days.length - 1 : days.some(d => d > day));
     let n = 0;
-    ov.querySelector('[data-rt-list]').innerHTML = all.map(r => {
+    const e = ends();
+    const stayRow = x => {
+      const g0 = geoOf(x.s), g = drawable(g0) ? g0 : null, id = sid(x);
+      return `<li class="rt-row stay${id === focus ? ' on' : ''}${g ? '' : ' none'}" data-rt="${esc(id)}">
+        ${g ? `<button type="button" class="rt-main" data-rt-go="${esc(id)}" aria-pressed="${id === focus}">` : '<div class="rt-main">'}
+          <span class="rt-n st" aria-hidden="true">${icon('bed', 'sm')}</span>
+          <span class="rt-b"><span class="t"><span class="stay-k">${x.k}</span>${esc(bookTitle('숙소', x.s))}</span>${g ? '' : `<span class="d"><span>${g0 ? geoNote(g0) || '지도에서 고른 곳' : '위치 없음'}</span></span>`}</span>
+        ${g ? '</button>' : '</div>'}
+        ${g0 ? '' : `<button type="button" class="mapb" data-rt-stay="${esc(x.s.id)}"><span>${icon('pin', 'sm')}지도에서 고르기</span></button>`}</li>`;
+    };
+    ov.querySelector('[data-rt-list]').innerHTML = (e.start ? stayRow(e.start) : '') + all.map(r => {
       const g0 = geoOf(r), g = drawable(g0) ? g0 : null, k = g ? ++n : 0;
       const place = String(r.장소 || '').trim() || (g0 && g0.이름) || (g0 && posOf(g0) && posOf(g0).이름) || '';
       return `<li class="rt-row${r.id === focus ? ' on' : ''}${g ? '' : ' none'}" data-rt="${esc(r.id)}">
@@ -10169,7 +10345,7 @@ function openRoute(date) {
             <span class="d">${r.시간 ? `<span class="num">${esc(r.시간)}</span>` : ''}${g ? (place ? `<span>${esc(place)}</span>` : '') : `<span>${place ? `${esc(place)}, ` : ''}${g0 ? geoNote(g0) || '지도에서 고른 곳' : '위치 없음'}</span>`}</span></span>
         ${g ? '</button>' : '</div>'}
         ${g || g0 ? '' : `<button type="button" class="mapb" data-rt-pick="${esc(r.id)}"><span>${icon('pin', 'sm')}지도에서 고르기</span></button>`}</li>`;
-    }).join('') || '<li class="rt-empty">이 날에는 일정이 없어요</li>';
+    }).join('') + (e.end ? stayRow(e.end) : '') || '<li class="rt-empty">이 날에는 일정이 없어요</li>';
     const dir = directions(all, geos.length > 0 && geos.every(inKorea));
     const note = ov.querySelector('[data-rt-note]');
     note.textContent = dir.note;
@@ -10178,7 +10354,7 @@ function openRoute(date) {
       ? `<a class="btn primary" ${dir.attr} href="${esc(dir.url)}" target="_blank" rel="noopener noreferrer">${icon('arrow', 'sm')}${dir.text}</a>`
       : '<button class="btn ghost" data-close>닫기</button>';
     paintMap();
-    if ((fit || pts.length !== shown) && mv.map && shown >= 0) mvFit(mv, pts.map(r => posOf(geoOf(r)))); // 날을 바꾸거나 위치가 늘고 줄면 다시 맞춤 (지도는 그대로 다시 씀)
+    if ((fit || pts.length !== shown) && mv.map && shown >= 0) mvFit(mv, pts); // 날을 바꾸거나 위치가 늘고 줄면 다시 맞춤 (지도는 그대로 다시 씀)
     if (mv.map) shown = pts.length;
     resolveLive();
   };
@@ -10187,7 +10363,7 @@ function openRoute(date) {
     $$('.rt-row', ov).forEach(li => { const on = li.dataset.rt === focus; li.classList.toggle('on', on); const b = li.querySelector('[data-rt-go]'); if (b) b.setAttribute('aria-pressed', String(on)); });
     $$('[data-rt-pin]', ov).forEach(el => el.classList.toggle('on', el.dataset.rtPin === focus));
     pinOn();
-    const r = focus && items().find(x => x.id === focus), g = posOf(geoOf(r));
+    const r = focus && rowOf(focus), g = posOf(geoOf(r));
     if (g && mv.map && fromList) mvEase(mv, g);
     if (!fromList && focus) { const li = ov.querySelector(`.rt-row[data-rt="${CSS.escape(focus)}"]`); if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   };
@@ -10205,18 +10381,31 @@ function openRoute(date) {
     if (pk) {
       const r = rowsOf('일정').find(x => x.id === pk.dataset.rtPick); if (!r) return;
       openPlacePicker({ query: String(r.장소 || '').trim() || String(r.제목 || '').trim(), onPick: (g, label) => setPlanGeo(r.id, g, label) });
+      return;
+    }
+    const sp = e.target.closest('[data-rt-stay]');
+    if (sp) {
+      const s = rowsOf('숙소').find(x => x.id === sp.dataset.rtStay); if (!s) return;
+      openPlacePicker({ query: String(s.숙소명 || '').trim() || String(s.주소 || '').trim(), onPick: (g, label) => updateRow('숙소', s.id, { 위치: g, ...(String(s.숙소명 || '').trim() || !label ? {} : { 숙소명: label }) }, { undo: { msg: '위치를 넣었어요.' } }) });
     }
   });
-  // 30일이 지난 구글 좌표: placeId 로 다시 받아 그 일정에 조용히 저장 (보통 저장 길 · 되돌리기 알림 없음)
-  const refreshStale = () => located().forEach(r => {
-    const g = geoOf(r);
-    if (gmStale(g)) gmRefresh(g.placeId).then(n => { if (n) updateRow('일정', r.id, { 위치: n }); });
-  });
+  // 30일이 지난 구글 좌표: placeId 로 다시 받아 그 일정(숙소)에 조용히 저장 (보통 저장 길 · 되돌리기 알림 없음)
+  const refreshStale = () => {
+    located().forEach(r => {
+      const g = geoOf(r);
+      if (gmStale(g)) gmRefresh(g.placeId).then(n => { if (n) updateRow('일정', r.id, { 위치: n }); });
+    });
+    const e = stayPts();
+    [...new Set([e.start, e.end].filter(Boolean).map(x => x.s))].forEach(s => {
+      const g = geoOf(s);
+      if (gmStale(g)) gmRefresh(g.placeId).then(n => { if (n) updateRow('숙소', s.id, { 위치: n }); });
+    });
+  };
   const update = () => { if (ov.isConnected) paint(false); };
   liveViews.add(update);
   paint(false);
-  mountMap(ov, () => ({ pts: located().map(r => posOf(geoOf(r))) }), () => {
-    shown = located().length;
+  mountMap(ov, () => ({ pts: allPts() }), () => {
+    shown = allPts().length;
     mvOnTap(mv, () => { if (focus) select(focus, true); }); // 빈 곳을 누르면 고른 것 풀기
     if (mv.kind === 'google') refreshStale();
     if (mv.kind === 'maplibre') {
@@ -10255,7 +10444,8 @@ function setFormGeo(form, g, label = '') {
 function pickFormGeo(form) {
   const input = form.querySelector('[data-geo] input');
   let cur = null; try { cur = input.value ? geoOf({ 위치: JSON.parse(input.value) }) : null; } catch (e) { cur = null; }
-  const place = form.querySelector('[name="장소"]'), title = form.querySelector('[name="제목"]');
+  // 일정: 장소 → 제목으로 찾고 비어 있던 장소 칸을 채움. 숙소: 숙소 이름 → 주소로 찾고 비어 있던 숙소 이름을 채움
+  const place = form.querySelector('[name="장소"]') || form.querySelector('[name="숙소명"]'), title = form.querySelector('[name="제목"]') || form.querySelector('[name="주소"]');
   openPlacePicker({ cur, query: (place && place.value.trim()) || (title && title.value.trim()) || '', onFresh: g => setFormGeo(form, g), onPick: (g, label) => {
     setFormGeo(form, g, label);
     if (place && !place.value.trim() && label) place.value = label;
@@ -10495,6 +10685,8 @@ document.addEventListener('click', e => {
     case 'ics-all': exportIcs('all'); break;
     case 'route': openRoute(d.date); break;
     case 'plan-grip': openPlanMove(d.id); break;
+    case 'unhold': openUnhold(d.id); break;
+    case 'held-toggle': { const all = loadLS('heldClosed', {}); if (heldOpen()) all[S.trip] = 1; else delete all[S.trip]; saveLS('heldClosed', all); render(); break; }
     case 'feed-mode': if (FEED_MODE !== d.m) { FEED_MODE = d.m === 'album' ? 'album' : 'posts'; NEW_COUNT = 0; showNewPill(); render(); } break;
     default: moduleAction(a);
   }

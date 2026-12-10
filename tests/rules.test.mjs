@@ -1410,6 +1410,37 @@ describe('일정의 지도 위치 (위치 = {lat, lng, 이름, 주소})', () => 
     await assertFails(setDoc(row(db('bob'), 'k2'), plan({ 위치: { lat: 91, lng: 126.99, src: 'kakao' } })));
     await assertFails(setDoc(row(db('carol'), 'k3'), st('carol', { tab: '일정', 제목: 'x', 위치: { src: 'kakao', kakaoId: '27' } })));
   });
+  test('숙소도 같은 모양의 위치 (구글 · 카카오 · Photon) · 모양이 틀리면 · 항공 · 비멤버는 거부', async () => {
+    const stay = extra => st('bob', { tab: '숙소', 숙소명: '리조트', 유형: '리조트', 체크인: '2027-01-15', 체크아웃: '2027-01-17', 주소: '', 예약담당: '', 상태: '미완', 메모: '', ...extra });
+    await assertSucceeds(setDoc(row(db('bob'), 's1'), stay({ 위치: here })));
+    await assertSucceeds(updateDoc(row(db('alice'), 's1'), st('alice', { 위치: { lat: 9.4, lng: 123.3, placeId: 'ChIJx', at: 1796000000000 } })));
+    await assertSucceeds(updateDoc(row(db('bob'), 's1'), st('bob', { 위치: { src: 'kakao', kakaoId: '8130498', q: '리조트' } })));
+    await assertSucceeds(updateDoc(row(db('bob'), 's1'), st('bob', { 위치: { lat: 37.57, lng: 126.99, src: 'kakao' } })));
+    await assertSucceeds(updateDoc(row(db('bob'), 's1'), st('bob', { 위치: '' })));
+    await assertFails(updateDoc(row(db('bob'), 's1'), st('bob', { 위치: { src: 'kakao', kakaoId: '8130498', 이름: '리조트' } })));
+    await assertFails(updateDoc(row(db('bob'), 's1'), st('bob', { 위치: { ...here, lat: 91 } })));
+    await assertFails(setDoc(row(db('bob'), 's2'), st('bob', { tab: '항공', 구간: '가는 편', 위치: here })));
+    await assertFails(updateDoc(row(db('carol'), 's1'), st('carol', { 위치: here })));
+  });
+});
+
+describe('일정의 보류 (보류 = 예 면 날짜 없이)', () => {
+  const plan = extra => st('bob', { tab: '일정', 날짜: '', 시간: '', 제목: '가고 싶은 곳', 장소: '', 메모: '', 순서: 9, ...extra });
+  test('멤버는 보류로 만들고(날짜 없이) 일정에 넣고(보류 풀기) 다시 보류로', async () => {
+    await assertSucceeds(setDoc(row(db('bob'), 'h1'), plan({ 보류: '예' })));
+    await assertSucceeds(updateDoc(row(db('alice'), 'h1'), st('alice', { 보류: '', 날짜: '2027-01-15', 순서: 3 })));
+    await assertSucceeds(updateDoc(row(db('bob'), 'h1'), st('bob', { 보류: '예' })));
+    await assertSucceeds(setDoc(row(db('bob'), 'h2'), plan({ 날짜: '2027-01-14', 보류: '' })));
+  });
+  test('모르는 값 · 참거짓 · 일정이 아닌 표 · 비멤버는 거부', async () => {
+    await assertFails(setDoc(row(db('bob'), 'h3'), plan({ 보류: '아니오' })));
+    await assertFails(setDoc(row(db('bob'), 'h3'), plan({ 보류: true })));
+    await assertFails(setDoc(row(db('bob'), 'h3'), st('bob', { tab: '준비', 할일: '짐', 보류: '예' })));
+    await assertSucceeds(setDoc(row(db('bob'), 'h4'), plan({ 보류: '예' })));
+    await assertFails(updateDoc(row(db('bob'), 'h4'), st('bob', { 보류: 1 })));
+    await assertFails(updateDoc(row(db('carol'), 'h4'), st('carol', { 보류: '' })));
+    await assertFails(setDoc(row(db('carol'), 'h5'), st('carol', { tab: '일정', 제목: 'x', 보류: '예' })));
+  });
 });
 
 describe('알림함: 친구 요청 수락 알림 (inbox/fa-<보낸 사람>, type friendAccepted)', () => {

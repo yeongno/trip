@@ -6,6 +6,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--chip);-webkit-ta
 .mk{position:relative;display:grid;place-items:center;box-sizing:border-box;width:30px;height:30px;padding:0;margin:0;border-radius:50%;background:var(--accent);color:var(--on-accent);border:2px solid var(--surface);font:700 14px/1 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;-webkit-appearance:none;appearance:none}
 .mk::before{content:"";position:absolute;inset:-7px;border-radius:50%}
 .mk.on{width:36px;height:36px;background:var(--ink);color:var(--bg);font-size:16px}
+.mk.stay{background:var(--surface);color:var(--ink);border-color:var(--ink)} /* 숙소: 번호 핀과 구분 (침대) */
+.mk.stay.on{background:var(--ink);color:var(--bg);border-color:var(--surface)}
 .mk svg{width:18px;height:18px}
 .mk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}

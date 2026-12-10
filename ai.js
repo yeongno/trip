@@ -407,7 +407,7 @@ const WRITE_TABS = ['일정', '숙소', '항공', '투어', '비용', '준비', 
 const ALL_TABS = WRITE_TABS.concat('여행');
 // AI가 바꾸지 않는 칸: 멤버(이름 목록) · 계좌(지어낸 계좌번호를 막으려고) · 비용을 나눌 일정(자동으로 날짜를 따름)
 // 일정의 지도 위치(좌표)는 사람이 지도에서 직접 고른 것만 — 모델이 좌표를 지어내지 않게 (이름으로도 막음 GEO_KEYS)
-const AI_BLOCKED = { 여행: ['멤버'], 공유: ['은행', '계좌번호', '예금주'], 비용: ['일정id'], 일정: ['위치'] };
+const AI_BLOCKED = { 여행: ['멤버'], 공유: ['은행', '계좌번호', '예금주'], 비용: ['일정id'], 일정: ['위치'], 숙소: ['위치'] };
 const GEO_KEYS = ['위치', '위도', '경도', '좌표', '지도', '지도위치', '지도 위치', 'lat', 'lng', 'lon', 'latitude', 'longitude', 'location', 'coordinates', 'coords', 'geo', 'position'];
 // 정산 팀(팀 구성 · 나누는 기준)은 사람이 앱의 ‘정산 팀’ 창에서만 — 모임 정보 고치기(여행 update)로도 못 바꿈 (이름으로 막음)
 const TEAM_KEYS = ['teams', 'team', '팀', '정산팀', '정산 팀', '정산방식', 'teamsBy', 'teamsAt'];
@@ -460,6 +460,7 @@ function fieldSpec(f) {
 }
 const specLine = tab => aiFields(tab).map(f => `${f.k}${f.req && !f.when ? '*' : ''}(${tab === '공유' && f.k === '종류' ? '링크|장소|메모' : fieldSpec(f)})`).join(' · ');
 const SPEC_NOTE = {
+  일정: '날짜를 모르면 보류: "예" 로 날짜 없이 담아 둠. 보류를 풀 때는 보류: "" 와 날짜를 같이',
   공지: '주인·관리자만 올리고 고치고 지울 수 있어요(아니면 적용할 때 서버가 거절해요). 고정은 "예" 또는 빈 글자',
   투표: 'create 또는 close(마감, ref 만)만. 종류가 날짜면 선택지는 후보 날짜(1~20개), 선택이면 글자 2~20개. 복수·익명은 선택 투표에서만',
   공유: '링크면 링크(https 주소)가 꼭 필요, 장소면 주소는 선택(모르면 비움). 고칠 때 종류는 그대로. 쓴 사람·주인·관리자만 고치고 지울 수 있어요. 계좌는 사람이 직접 적어요',
@@ -734,8 +735,10 @@ function buildDigest(chat) {
   if (nearlyEmpty(trip)) info.push(`아직 적힌 내용이 거의 없음 (행 ${contentCount(trip)}개)`);
   add(meet ? '모임' : '여행', info, { keep: true });
 
-  // 일정 — 날짜별로
-  const plans = on('일정') ? rowsIn('일정').slice().sort((a, b) => safe(() => planSort(a, b), 0)) : [];
+  // 일정 — 날짜별로 (보류는 따로 짧게. 숙소에서 나온 체크인 · 체크아웃 줄은 화면에만 있어서 여기 넣지 않음)
+  const isHeldRow = r => str(r && r.보류) === '예';
+  const allPlans = on('일정') ? rowsIn('일정').slice().sort((a, b) => safe(() => planSort(a, b), 0)) : [];
+  const plans = allPlans.filter(r => !isHeldRow(r)), held = allPlans.filter(isHeldRow);
   const days = meet ? [] : safe(() => tripDays(trip), []) || []; // 간단 모임은 ‘n일차’ 없이 날짜순
   const pline = r => `- ${tag('일정', r)}${joinDot([str(r.시간) || '시간 미정', str(r.분류) && `[${clip(r.분류, 20)}]`]).replace(' · [', ' [')} ${clip(r.제목, 120) || '(제목 없음)'}${str(r.장소) ? ` @ ${clip(r.장소, 100)}` : ''}${memo(r)}`;
   if (on('일정')) {
@@ -749,6 +752,8 @@ function buildDigest(chat) {
     const stray = plans.filter(r => !dset.has(r.날짜));
     if (stray.length) { if (!meet) plan.push('여행 기간 밖이거나 날짜가 없는 일정'); stray.forEach(r => plan.push(`${pline(r)}${str(r.날짜) ? ` (${dlabel(r.날짜)})` : meet ? ' (날짜 미정)' : ''}`)); }
     const geoN = plans.filter(r => safe(() => !!geoOf(r), false)).length; // 지도 위치는 수만 (좌표는 보내지 않음)
+    if (held.length) plan.push(`보류 ${held.length}건 (날짜 없이 담아 둔 것, 날마다의 일정 · 다음 일정에서 빠짐): ${held.map(r => `${tag('일정', r)}${clip(r.제목, 60) || '(제목 없음)'}`).join(', ')}`);
+    if (on('숙소') && rowsIn('숙소').some(r => isYMD(r.체크인) && isYMD(r.체크아웃))) plan.push('숙소는 일정 화면에도 체크인 · 숙소 · 체크아웃 줄로 저절로 보임 (아래 숙소 표에서 나온 것, 일정 행이 아님)');
     add(`일정 (${plans.length}건${geoN ? `, 지도 위치를 고른 일정 ${geoN}건` : ''})`, plan);
   }
 
@@ -841,7 +846,7 @@ function buildDigest(chat) {
     }));
   }
   if (on('참석')) {
-    const targets = rowsIn('일정').filter(r => isYMD(r.날짜) && r.날짜 >= t0).sort((a, b) => safe(() => planSort(a, b), 0)).slice(0, 5).map(r => ({ key: r.id, label: `${dlabel(r.날짜)} ${clip(r.제목, 60)}` }));
+    const targets = rowsIn('일정').filter(r => str(r.보류) !== '예' && isYMD(r.날짜) && r.날짜 >= t0).sort((a, b) => safe(() => planSort(a, b), 0)).slice(0, 5).map(r => ({ key: r.id, label: `${dlabel(r.날짜)} ${clip(r.제목, 60)}` }));
     if (isYMD(trip.시작일) && trip.시작일 >= t0) targets.unshift({ key: 'g', label: `${dlabel(trip.시작일)} ${meet ? '모임 날' : '여행'}` });
     add('참석 응답 (수만)', targets.map(x => { const st = safe(() => rsvpStat(trip, x.key), null); return st ? `- ${x.label}: 참석 ${st.참석.length} · 미정 ${st.미정.length} · 불참 ${st.불참.length} · 아직 ${st.아직.length}` : ''; }).filter(Boolean));
   }
@@ -1067,7 +1072,7 @@ function validateProposal(chat, args) {
     if (tab === '회비') { errors.push(`${at}: 회비 장부는 주인·관리자가 앱에서 직접 적어요. AI는 회비 기록을 제안할 수 없어요.`); return; }
     if (tab === '공유' && isObj(c.fields) && (str(c.fields.종류) === '계좌' || ['은행', '계좌번호', '예금주'].some(k => k in c.fields))) { errors.push(`${at}: 계좌는 AI가 제안할 수 없어요 (계좌번호를 지어내지 않게). 사용자가 공유함에 직접 적도록 안내하세요.`); return; }
     if (isObj(c.fields) && TEAM_KEYS.some(k => k in c.fields)) { errors.push(`${at}: 정산 팀(팀 구성·나누는 기준)은 AI가 바꿀 수 없어요. 사용자가 정산 화면의 ‘정산 팀’에서 직접 정하도록 안내하세요. 비용마다 나누는 방식(나누기·대상)은 제안할 수 있어요.`); return; }
-    if (isObj(c.fields) && Object.keys(c.fields).some(k => GEO_KEYS.includes(k.trim().toLowerCase()))) { errors.push(`${at}: 지도 위치(좌표)는 AI가 정할 수 없어요. 좌표를 지어내지 않도록, 사용자가 일정 폼의 ‘지도에서 고르기’로 직접 고르게 안내하세요. 장소 이름(장소 칸)은 제안할 수 있어요.`); return; }
+    if (isObj(c.fields) && Object.keys(c.fields).some(k => GEO_KEYS.includes(k.trim().toLowerCase()))) { errors.push(`${at}: 지도 위치(좌표)는 AI가 정할 수 없어요. 좌표를 지어내지 않도록, 사용자가 일정 · 숙소 폼의 ‘지도에서 고르기’로 직접 고르게 안내하세요. 장소 이름(장소 칸)은 제안할 수 있어요.`); return; }
     if (isObj(c.fields) && ['표', '읽음'].some(k => k in c.fields)) { errors.push(`${at}: 투표하기·공지 읽음은 사람마다 직접 해야 해서 AI가 대신할 수 없어요.`); return; }
     if (tab === '투표' && !opsFor('투표').includes(op)) { errors.push(`${at}: 투표는 새로 만들기(create)와 마감(close)만 제안할 수 있어요. 질문·선택지 고치기·지우기는 사용자가 앱에서 하고, 투표하기는 사람마다 직접 해요.`); return; }
     if (op === 'close' && tab !== '투표') { errors.push(`${at}: close(마감)는 투표에만 쓸 수 있어요.`); return; }
@@ -1077,7 +1082,11 @@ function validateProposal(chat, args) {
     if (!tabEnabled(trip, tab)) { errors.push(`${at}: 이 ${w}에서는 ‘${tabLabel(trip, tab)}’이(가) 들어 있는 기능이 꺼져 있어서 바꿀 수 없어요. 필요하면 사용자에게 설정 → 기능 켜고 끄기에서 켜 달라고 하세요.`); return; }
     if (!ALL_OPS.includes(op)) { errors.push(`${at}: op 는 ${opsFor(tab).join('|')} 중 하나여야 해요.`); return; }
     if (tab === '여행' && op !== 'update') { errors.push(`${at}: ${w}을 만들거나 지울 수는 없어요. ${w} 정보는 update 만 돼요.`); return; }
-    const defs = aiFields(tab), byKey = new Map(defs.map(f => [f.k, f]));
+    // optIf: 다른 칸이 그 값이면 비워도 되는 칸 (보류인 일정의 날짜) — 제안 값, 없으면 지금 행의 값으로 봄
+    const relaxed = (f, fin, base) => !!f.optIf && Object.entries(f.optIf).every(([k, vs]) => vs.includes(str(isObj(fin) && k in fin ? fin[k] : base ? base[k] : '')));
+    const hit0 = op === 'update' ? chat.refs.byRef.get(str(c.ref).replace(/^\[|\]$/g, '')) : null;
+    const base0 = hit0 && hit0.tab === tab ? rowsIn(tab).find(r => r.id === hit0.id) : null;
+    const defs = aiFields(tab).map(f => (relaxed(f, c.fields, base0) ? { ...f, req: false } : f)), byKey = new Map(defs.map(f => [f.k, f]));
     let row = null, ref = '';
     if (tab === '여행') row = trip;
     else if (op !== 'create') {
@@ -1131,6 +1140,7 @@ function validateProposal(chat, args) {
       const merged = { ...(row || {}), ...fields };
       if (tab === '여행' && isYMD(merged.시작일) && isYMD(merged.종료일) && merged.종료일 < merged.시작일) { errors.push(`${at}: 종료일이 시작일보다 빨라요.`); return; }
       if (tab === '숙소' && isYMD(merged.체크인) && isYMD(merged.체크아웃) && merged.체크아웃 < merged.체크인) { errors.push(`${at}: 체크아웃이 체크인보다 빨라요.`); return; }
+      if (tab === '일정' && (op === 'create' || '보류' in fields || '날짜' in fields) && str(merged.보류) !== '예' && !isYMD(merged.날짜)) { errors.push(`${at}: 보류가 아닌 일정에는 날짜(YYYY-MM-DD)가 꼭 필요해요. 날짜를 모르면 보류: "예" 로 담아 두세요.`); return; }
       if (op === 'update') {
         Object.keys(fields).forEach(k => { if (String(row[k] == null ? '' : row[k]) === String(fields[k])) delete fields[k]; });
         if (!Object.keys(fields).length) { errors.push(`${at}: 지금 값과 같아서 바뀌는 게 없어요.`); return; }
@@ -1156,11 +1166,11 @@ function validateProposal(chat, args) {
 
 /* ═══════════════════════════ 적용 (페이지의 저장 경로로만) ═══════════════════════════ */
 // commitBatch 로 10개씩 보낸다 → 일정 순서(orderFor)·낙관적 반영·Firestore 동기화·거절 토스트가 앱과 똑같이.
-function orderWith(extra, date, time) {
-  if (!extra.length) return orderFor(date, time);
+function orderWith(extra, date, time, held = false) {
+  if (!extra.length) return orderFor(date, time, null, held);
   const keep = S.data.일정;
   S.data.일정 = keep.concat(extra);
-  try { return orderFor(date, time); } finally { S.data.일정 = keep; }
+  try { return orderFor(date, time, null, held); } finally { S.data.일정 = keep; }
 }
 function buildOps(chunk) {
   const ops = [], applies = [], rollbacks = [], extra = [];
@@ -1170,7 +1180,7 @@ function buildOps(chunk) {
       const base = {};
       (pageFields(tab) || []).forEach(f => { base[f.k] = f.def == null ? '' : f.def; });
       const rec0 = { ...base, ...c.fields, id: uid(tab), 여행: S.trip };
-      if (tab === '일정') { rec0.순서 = orderWith(extra, rec0.날짜, rec0.시간); extra.push({ ...rec0 }); }
+      if (tab === '일정') { rec0.순서 = orderWith(extra, rec0.날짜, rec0.시간, str(rec0.보류) === '예'); extra.push({ ...rec0 }); }
       // 모임 기능: 쓴 사람(적용을 누른 사용자) · 시각, 투표는 열린 채로. 표 · 읽음은 비워 둠(각자 자기 것만)
       if (['공지', '투표', '공유'].includes(tab)) Object.assign(rec0, { 작성자: safe(() => getMe(), ''), 작성시각: safe(() => isoLocal(), ''), ...(isLive() ? { uid: curUid() } : {}) });
       if (tab === '투표') Object.assign(rec0, { 진행: '열림', 결정: '', 마감: rec0.마감 || '' });
@@ -1183,8 +1193,8 @@ function buildOps(chunk) {
       const cur = S.data[tab].find(r => r.id === c.id);
       const changes = { ...c.fields };
       if ((tab === '공지' || tab === '공유') && c.op === 'update' && cur.수정됨 !== '예') changes.수정됨 = '예'; // 앱의 폼과 같게: 고친 글 표시
-      if (tab === '일정' && ('날짜' in changes || '시간' in changes)) {
-        const o = orderFor('날짜' in changes ? changes.날짜 : cur.날짜, '시간' in changes ? changes.시간 : cur.시간, cur);
+      if (tab === '일정' && ('날짜' in changes || '시간' in changes || '보류' in changes)) {
+        const o = orderFor('날짜' in changes ? changes.날짜 : cur.날짜, '시간' in changes ? changes.시간 : cur.시간, cur, str('보류' in changes ? changes.보류 : cur.보류) === '예');
         if (o !== toNum(cur.순서)) changes.순서 = o;
       }
       const prev = {};

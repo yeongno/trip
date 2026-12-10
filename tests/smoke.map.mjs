@@ -251,7 +251,7 @@ export async function mapFlow(h) {
  * 진짜 maps.googleapis.com · maps.gstatic.com 에는 나가지 않는다(guard.mjs 가 막고 셈). 앱은 google.maps.importLibrary 가 이미 있으면 로더를 넣지 않음.
  * 가짜가 흉내 내는 것: importLibrary · Map(addListener · setCenter · setZoom · fitBounds · panTo · getBounds) · AdvancedMarkerElement(gmp-click · zIndex)
  *   · Polyline · Geocoder · AutocompleteSessionToken · AutocompleteSuggestion · Place.fetchFields. 좌표 리터럴에 모르는 칸이 있으면 진짜처럼 오류. */
-function installFakeGoogle() {
+export function installFakeGoogle() {
   window.__GMAPS_TEST_KEY__ = 'test-key';
   const log = window.__gm = { libs: [], maps: [], tokens: 0, ac: [], fetch: [], geocode: [], stopped: 0 };
   class LatLng { constructor(a, b) { this.a = a; this.b = b; } lat() { return this.a; } lng() { return this.b; } toJSON() { return { lat: this.a, lng: this.b }; } }
@@ -566,7 +566,7 @@ const MAP_SITE_HEADERS = (() => {
   return Object.fromEntries(((site && site.headers) || []).flatMap(x => x.headers).map(x => [x.key, x.value]));
 })();
 /** 에뮬레이터가 지도 사이트를 띄운 포트 찾기 (앱 다음의 빈 포트, 보통 5005) */
-async function findMapSite(BASE) {
+export async function findMapSite(BASE) {
   if (process.env.SMOKE_MAP_URL) return process.env.SMOKE_MAP_URL.replace(/\/$/, '');
   const b = new URL(BASE);
   for (let p = +b.port + 1; p <= +b.port + 20; p++) {
