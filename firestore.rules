@@ -73,6 +73,21 @@ service cloud.firestore {
       return !d.diff(before).affectedKeys().hasAny(['teams', '정산방식', 'teamsBy', 'teamsAt'])
         || (validTeams(d) && d.get('teamsBy', '') == me() && d.get('teamsAt', null) == request.time);
     }
+    // 통화 · 환율(여행): 외화 = '' | ISO 코드(대문자 3글자, KRW 아님) · 환율 = '' | 0~100만 숫자(1 외화의 원) · 환율자동 = bool · 환율시각 = '' | 0 이상 숫자(제공처 갱신 시각 ms).
+    //   멤버 누구나(모임 정보처럼). 이 칸들이 바뀔 때만 한 번 봄(fxWriteOk, 식 개수 한도) · 조회 0
+    function curCode(c) { return c is string && c.matches('[A-Z]{3}') && c != 'KRW'; }
+    function validFx(d) {
+      let c = d.get('외화', '');
+      let r = d.get('환율', '');
+      let t = d.get('환율시각', '');
+      return (c == '' || curCode(c)) && (r == '' || (r is number && r >= 0 && r <= 1000000))
+        && d.get('환율자동', false) is bool && (t == '' || (t is number && t >= 0));
+    }
+    function fxWriteOk(d, before) {
+      return !d.diff(before).affectedKeys().hasAny(['외화', '환율', '환율자동', '환율시각']) || validFx(d);
+    }
+    // 비용 · 예약 가격 · 송금 표시의 통화: 원 · 예전 값 페소 · 외화 코드 (예약 가격은 비움도)
+    function curOk(c) { return c in ['원', '페소'] || curCode(c); }
     // 친구에게 들어오는 방법: joinMode = { friends: off | password | approval }, 비밀번호는 해시(passHash, 16진수 64자)만
     function validJoinMode(d) {
       let j = d.get('joinMode', null);
@@ -320,9 +335,10 @@ service cloud.firestore {
         && validActivity(request.resource.data, {})
         && validJoinMode(request.resource.data)
         && validTeams(request.resource.data)
+        && validFx(request.resource.data)
         && validCode(request.resource.data.inviteCode);
       // 정산 팀 칸은 역할마다 따로 보지 않고 여기서 한 번 (주인·관리자·멤버 누구나 · 나가기·들어오기·넘기기는 그 칸을 못 바꿈)
-      allow update: if signedIn() && teamsWriteOk(request.resource.data, resource.data) && (ownerUpdate() || transferUpdate() || adminUpdate() || memberUpdate() || leaveUpdate()
+      allow update: if signedIn() && teamsWriteOk(request.resource.data, resource.data) && fxWriteOk(request.resource.data, resource.data) && (ownerUpdate() || transferUpdate() || adminUpdate() || memberUpdate() || leaveUpdate()
         || joinUpdate() || passJoinUpdate() || approveUpdate());
       allow delete: if signedIn() && resource.data.owner == me();
 
@@ -452,7 +468,7 @@ service cloud.firestore {
             && d.get('받는쪽', '') is string && d['받는쪽'].size() >= 1 && d['받는쪽'].size() <= 40
             && d['보낸쪽'] != d['받는쪽']
             && d.get('금액', 0) is number && d['금액'] > 0
-            && d.get('통화', '') in ['원', '페소']
+            && curOk(d.get('통화', ''))
             && d.get('표시', '') in ['보냄', '받음'];
         }
         function xferParty(d) {
@@ -460,10 +476,11 @@ service cloud.firestore {
           return canManage(groupId) || g.get('people', {}).get(me(), {}).get('name', '-') in [d['보낸쪽'], d['받는쪽']]
             || onTeam(g, d.get('보낸팀', ''), d['보낸쪽']) || onTeam(g, d.get('받는팀', ''), d['받는쪽']);
         }
-        // 비용의 나누는 방식: 나누기 = '' | 팀 | 사람 | 직접, 대상 = 직접 고른 팀(t:<id>)·사람(멤버 키) 40개까지
+        // 비용의 통화(원 · 페소 · 외화 코드) · 나누는 방식: 나누기 = '' | 팀 | 사람 | 직접, 대상 = 직접 고른 팀(t:<id>)·사람(멤버 키) 40개까지
         function costShape() {
           let d = request.resource.data;
-          return d.get('나누기', '') in ['', '팀', '사람', '직접']
+          return (d.get('통화', '') == '' || curOk(d.get('통화', '')))
+            && d.get('나누기', '') in ['', '팀', '사람', '직접']
             && (d.get('대상', '') == '' || (d.get('대상', '') is list && d.get('대상', []).size() <= 40));
         }
 
@@ -472,7 +489,7 @@ service cloud.firestore {
         function bookPriceOk(d) {
           return !(d.get('tab', '') in ['숙소', '항공', '투어']) || (
             (d.get('금액', '') == '' || (d.get('금액', '') is number && d['금액'] >= 0 && d['금액'] <= 1000000000000))
-            && d.get('통화', '') in ['', '원', '페소']
+            && (d.get('통화', '') == '' || curOk(d.get('통화', '')))
             && d.get('지불', '') in ['', '완료', '예정']
             && d.get('결제자', '') is string && d.get('결제자', '').size() <= 40);
         }

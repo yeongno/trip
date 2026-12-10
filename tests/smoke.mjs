@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
-import { BLOCK_REAL_HOSTS, guardBrowser, guardPage, guardSummary, realHits } from './guard.mjs';
+import { BLOCK_REAL_HOSTS, guardBrowser, guardPage, guardSummary, realHits, mapServed } from './guard.mjs';
 import { seedPage } from './fixtures/seed.mjs';
 import { groupModules } from './smoke.groups.mjs';
 import { friendsFlow } from './smoke.friends.mjs';
@@ -21,6 +21,7 @@ import { mapFlow } from './smoke.map.mjs';
 import { orderFlow } from './smoke.order.mjs';
 import { plan2Flow } from './smoke.plan2.mjs';
 import { bookCostFlow } from './smoke.bookcost.mjs';
+import { currencyFlow } from './smoke.currency.mjs';
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/';
 const SHOTS = join(dirname(fileURLToPath(import.meta.url)), 'shots');
@@ -358,7 +359,7 @@ guardBrowser(browser);
 let failed = null;
 try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
-  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
+  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = process.env.SMOKE_ONLY || '';
   if (!ONLY) {
 
@@ -1337,7 +1338,7 @@ try {
   // 화면에서 일부러 거절당하는 흐름(틀린 비밀번호 등): 그동안 SDK 가 찍는 권한 오류는 세지 않음
   const quietDenied = async fn => { expectDenied++; try { return await fn(); } finally { await sleep(400); expectDenied--; } };
   const helpers = { browser, BASE, open, check, ok, tap, sheetReady, text, topText, helpText, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard,
-    shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied: deniedAs, quietDenied, authUser, SHOTS, join, png };
+    shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied: deniedAs, quietDenied, authUser, SHOTS, join, png, mapServed };
   if (!ONLY || ONLY === 'groups') await groupModules(helpers);
   /* ══════════════════ 3단계: 친구 (tests/smoke.friends.mjs) ══════════════════ */
   if (!ONLY || ONLY === 'friends') await friendsFlow(helpers);
@@ -1353,6 +1354,8 @@ try {
   if (!ONLY || ONLY === 'plan2') await plan2Flow(helpers);
   /* ══════════════════ 예약 가격 → 정산 · 항공 · 투어가 일정에 (tests/smoke.bookcost.mjs) ══════════════════ */
   if (!ONLY || ONLY === 'bookcost') await bookCostFlow(helpers);
+  /* ══════════════════ 현지 통화 · 환율 자동으로 받기 (tests/smoke.currency.mjs) ══════════════════ */
+  if (!ONLY || ONLY === 'currency') await currencyFlow(helpers);
 
   check(problems.length === 0, `콘솔 오류 없음${problems.length ? `\n  ${problems.join('\n  ')}` : ''}`);
   check(!realHits.length, `${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);

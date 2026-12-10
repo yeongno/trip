@@ -1475,6 +1475,50 @@ describe('예약 가격 → 정산 (숙소 · 항공 · 투어의 금액 · 통�
   });
 });
 
+describe('통화 · 환율 (모임 문서 외화 · 환율 · 환율자동 · 환율시각, 행의 통화 코드)', () => {
+  test('멤버는 현지 통화 · 자동 환율을 고친다 · 주인 · 관리자도 · 새 여행에 같이 만든다', async () => {
+    await assertSucceeds(updateDoc(group(db('bob')), { 외화: 'USD', 환율: '', 환율시각: '' }));
+    await assertSucceeds(updateDoc(group(db('bob')), { 환율: 1319.26, 환율시각: 1796860952000, 환율자동: true })); // 받은 환율
+    await assertSucceeds(updateDoc(group(db('dave')), { 환율: 1350, 환율시각: '', 환율자동: false })); // 직접 넣은 값
+    await assertSucceeds(updateDoc(group(db('alice')), { 외화: 'JPY', 환율: 9.05 }));
+    await assertSucceeds(updateDoc(group(db('bob')), { 메모: '통화와 상관없는 쓰기' }));
+    const base = { 이름: '새 여행', kind: 'trip', modules: MODS, owner: 'carol', admins: [], memberUids: ['carol'], inviteCode: CODE2, people: {} };
+    await assertSucceeds(setDoc(group(db('carol'), 'g-usd'), { ...base, 외화: 'USD', 환율: '', 환율자동: true, 환율시각: '' }));
+    await assertSucceeds(setDoc(group(db('carol'), 'g-old'), base)); // 칸이 없는 예전 모양
+  });
+  test('모르는 모양의 통화 · 글자 환율 · 음수 · 너무 큰 환율 · bool 이 아닌 자동 · 글자 시각 · 비멤버는 거부', async () => {
+    for (const bad of [{ 외화: 'usd' }, { 외화: '달러' }, { 외화: 'KRW' }, { 외화: 'USDX' }, { 외화: 7 }, { 환율: '1300' }, { 환율: -1 }, { 환율: 2000000 },
+      { 환율자동: 'true' }, { 환율자동: 1 }, { 환율시각: '어제' }, { 환율시각: -5 }]) {
+      await assertFails(updateDoc(group(db('bob')), bad));
+    }
+    await assertFails(updateDoc(group(db('carol')), { 환율: 1300 }));
+    const base = { 이름: '새 여행', kind: 'trip', modules: MODS, owner: 'carol', admins: [], memberUids: ['carol'], inviteCode: CODE2, people: {} };
+    await assertFails(setDoc(group(db('carol'), 'g-bad'), { ...base, 외화: 'dollar' }));
+    await assertFails(setDoc(group(db('carol'), 'g-bad2'), { ...base, 환율자동: 'yes' }));
+  });
+  test('비용 · 예약 가격 · 송금 표시의 통화: 원 · 페소(예전) · 외화 코드는 되고, 모르는 글자는 거부', async () => {
+    const cost = (cur, extra = {}) => st('bob', { tab: '비용', 항목: '저녁', 금액: 12.5, 통화: cur, 결제자: 'Bob', 지불: '완료', ...extra });
+    await assertSucceeds(setDoc(row(db('bob'), 'c-usd'), cost('USD')));
+    await assertSucceeds(setDoc(row(db('bob'), 'c-peso'), cost('페소')));
+    await assertSucceeds(setDoc(row(db('bob'), 'c-won'), cost('원')));
+    await assertSucceeds(updateDoc(row(db('alice'), 'c-peso'), st('alice', { 통화: 'PHP' })));
+    await assertSucceeds(setDoc(row(db('bob'), 's-usd'), st('bob', { tab: '숙소', 숙소명: '호텔', 금액: 220, 통화: 'USD', 결제자: 'Bob', 지불: '완료' })));
+    await assertSucceeds(setDoc(row(db('bob'), 'xfer-usd-a-b'), st('bob', { tab: '송금', 보낸쪽: 'Bob', 받는쪽: 'Alice', 금액: 12.5, 통화: 'USD', 표시: '보냄' })));
+    for (const bad of ['달러', 'usd', 'KRW', 'US', 5]) {
+      await assertFails(setDoc(row(db('bob'), 'c-bad'), cost(bad)));
+      await assertFails(setDoc(row(db('bob'), 's-bad'), st('bob', { tab: '숙소', 숙소명: '호텔', 금액: 220, 통화: bad, 결제자: 'Bob', 지불: '완료' })));
+      await assertFails(setDoc(row(db('bob'), 'xfer-bad'), st('bob', { tab: '송금', 보낸쪽: 'Bob', 받는쪽: 'Alice', 금액: 10, 통화: bad, 표시: '보냄' })));
+    }
+    await assertFails(updateDoc(row(db('bob'), 'c-usd'), st('bob', { 통화: '엔' })));
+  });
+  test('꽉 찬 모임 문서 + 관리자 길에서 팀과 환율을 같이 바꿔도 식 개수 한도 안', async () => {
+    const many = n => Object.fromEntries(Array.from({ length: n }, (_, i) => [`t${i}`, { name: `팀${i}`, members: Array.from({ length: 5 }, (_, j) => `사람${i}-${j}`), o: i }]));
+    await asAdmin(d => updateDoc(group(d), { bar: ['money'], joinMode: { friends: 'password' }, passHash: 'a'.repeat(64), next: { date: '2027-01-01', time: '10:00', title: 'x' }, 외화: 'USD', 환율: 1300, 환율자동: true, 환율시각: 1796860952000,
+      activity: Object.fromEntries(['notice', 'poll', 'rsvp', 'plan', 'book', 'feed', 'money', 'prep', 'share', 'dues'].map(k => [k, Timestamp.fromMillis(Date.now() - 864e5)])) }));
+    await assertSucceeds(updateDoc(group(db('dave')), { teams: many(6), 정산방식: '사람', teamsBy: 'dave', teamsAt: serverTimestamp(), 외화: 'EUR', 환율: 1500.5, 환율자동: false, 환율시각: '', 'activity.money': serverTimestamp() }));
+  });
+});
+
 describe('일정의 보류 (보류 = 예 면 날짜 없이)', () => {
   const plan = extra => st('bob', { tab: '일정', 날짜: '', 시간: '', 제목: '가고 싶은 곳', 장소: '', 메모: '', 순서: 9, ...extra });
   test('멤버는 보류로 만들고(날짜 없이) 일정에 넣고(보류 풀기) 다시 보류로', async () => {

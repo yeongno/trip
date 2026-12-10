@@ -108,6 +108,36 @@ describe('팀 정산', () => {
     assert.equal(conv.total, 10000 + Math.round(3001 * 24.5));
     assert.equal(sumBal(conv), 0);
   });
+  test('통화 코드: 모임 외화(USD)만 환율로 원에 합치고, 다른 외화(예전 PHP)는 섞지 않고 따로', () => {
+    const minor = c => ({ USD: 100 }[c] || 1);
+    const cs = [cost('c1', '민아', 10000), cost('c2', '세윤', 12.5, { cur: 'USD' }), cost('c3', '호균', 3001, { cur: 'PHP' })];
+    const m = model(FOUR, TWO_TEAMS);
+    const gs = settleTeams({ units: m.units, persons: m.persons, mode: '팀', costs: cs, rate: 1322.24, fx: 'USD', minor });
+    assert.deepEqual(gs.map(g => [g.cur, !!g.conv]), [['원', true], ['PHP', false]]);
+    assert.equal(gs[0].total, 10000 + Math.round(12.5 * 1322.24)); // 16528
+    assert.equal(gs[0].fx, 'USD');
+    assert.equal(sumBal(gs[0]), 0);
+    assert.equal(gs[1].total, 3001);
+    assert.deepEqual(flows(gs[1]), ['세윤·영노→민아·호균:1500']);
+  });
+  test('통화 코드 · 환율 없음: 원과 외화를 따로, 센트가 있는 외화는 센트로 나눠서 합이 그대로', () => {
+    const minor = c => ({ USD: 100 }[c] || 1);
+    const cs = [cost('c1', '민아', 10000), cost('c2', '세윤', 10.01, { cur: 'USD' }), cost('c3', '영노', 0.02, { cur: 'USD' })];
+    const m = model(FOUR, {});
+    const [won, usd] = settleTeams({ units: m.units, persons: m.persons, mode: '사람', costs: cs, rate: 0, fx: 'USD', minor });
+    assert.equal(won.cur, '원'); assert.equal(usd.cur, 'USD');
+    assert.equal(usd.total, 10.03);
+    assert.ok(Math.abs(usd.per.reduce((s, p) => s + p.share, 0) - 10.03) < 1e-9);
+    assert.ok(usd.per.every(p => Number.isInteger(Math.round(p.share * 100)) && Math.abs(p.share * 100 - Math.round(p.share * 100)) < 1e-9));
+    assert.ok(usd.transfers.length > 0 && usd.transfers.every(t => Math.abs(t.amount * 100 - Math.round(t.amount * 100)) < 1e-9)); // 송금도 센트 단위
+    assert.ok(Math.abs(sumBal(usd)) < 1e-9);
+    // 예전 정산 단위 길도 같은 통화 묶음
+    const [w2, u2] = settleLegacy({ units: parseUnits('가, 나'), costs: [{ id: 'a', 금액: 20.5, 통화: 'USD', 결제자: '가', 지불: '완료' }, { id: 'b', 금액: 1000, 통화: '원', 결제자: '나', 지불: '완료' }], rate: 0, splitFor: () => null, fx: 'USD', minor });
+    assert.equal(w2.total, 1000); assert.equal(u2.cur, 'USD'); assert.equal(u2.total, 20.5);
+    assert.deepEqual(u2.transfers.map(t => [t.from.name, t.to.name, t.amount]), [['나', '가', 10.25]]);
+    const [conv] = settleLegacy({ units: parseUnits('가, 나'), costs: [{ id: 'a', 금액: 20.5, 통화: 'USD', 결제자: '가', 지불: '완료' }, { id: 'c', 금액: 500, 통화: 'PHP', 결제자: '나', 지불: '완료' }], rate: 1300, splitFor: () => null, fx: 'USD', minor });
+    assert.equal(conv.conv, true); assert.equal(conv.total, 20.5 * 1300); // PHP 500 은 원 묶음에 섞이지 않음
+  });
   test('나머지 원: 결과는 늘 정수, 잔액의 합은 0', () => {
     const names = ['가', '나', '다', '라', '마', '바', '사'];
     const teams = { x: { name: 'X', members: ['가', '나', '다'], o: 0 }, y: { name: 'Y', members: ['라', '마'], o: 1 } };

@@ -15,6 +15,10 @@ export const REAL_BACKEND = new RegExp(
 //   지도 테스트(tests/smoke.map.mjs)가 가로채서 작은 가짜 응답(가짜 카카오 SDK 포함)을 주거나 일부러 끊고(mapServed 에 표시), 그 밖의 요청은 위반으로 셈
 const MAP_DOMAINS = ['openfreemap.org', 'komoot.io', 'kakao.com', 'kakaocdn.net', 'daumcdn.net'];
 export const MAP_BACKEND = /^https?:\/\/([^/?#@]*\.)?(openfreemap\.org|komoot\.io|kakao\.com|kakaocdn\.net|daumcdn\.net)(:\d+)?([/?#]|$)/i;
+// 환율 서버(open.er-api.com · exchangerate-api.com)도 테스트에서는 진짜로 나가지 않는다: 환율 테스트(tests/smoke.currency.mjs)가 가로채서
+//   가짜 응답을 주거나 일부러 끊고(mapServed 에 표시), 그 밖의 요청은 위반. 앱은 자동화 브라우저에서 ?fx 가 있을 때만 환율을 받음
+const FX_DOMAINS = ['er-api.com', 'exchangerate-api.com'];
+export const FX_BACKEND = /^https?:\/\/([^/?#@]*\.)?(er-api\.com|exchangerate-api\.com)(:\d+)?([/?#]|$)/i;
 /** 카카오 서버 (가짜 SDK 를 준 요청도 여기에 셈) */
 export const KAKAO_BACKEND = /^https?:\/\/([^/?#@]*\.)?(kakao\.com|kakaocdn\.net|daumcdn\.net)(:\d+)?([/?#]|$)/i;
 /** 테스트가 가짜 응답으로 끝냈거나 일부러 끊은 지도 요청 (진짜 서버에 닿지 않은 것) */
@@ -23,7 +27,7 @@ export const mapServed = new WeakSet();
 export const mapSeen = { n: 0 };
 
 /** --host-resolver-rules 에 덧붙일 규칙 (이 주소들은 아예 찾지 못함) */
-export const BLOCK_REAL_HOSTS = [...HOSTS, ...DOMAINS.flatMap(d => [d, `*.${d}`]), ...MAP_DOMAINS.flatMap(d => [d, `*.${d}`])].map(h => `MAP ${h} ~NOTFOUND`).join(', ');
+export const BLOCK_REAL_HOSTS = [...HOSTS, ...DOMAINS.flatMap(d => [d, `*.${d}`]), ...MAP_DOMAINS.flatMap(d => [d, `*.${d}`]), ...FX_DOMAINS.flatMap(d => [d, `*.${d}`])].map(h => `MAP ${h} ~NOTFOUND`).join(', ');
 
 /** 테스트 중 진짜 서버로 간 요청 ('[페이지] GET 주소') */
 export const realHits = [];
@@ -34,7 +38,10 @@ export function guardPage(page, name = 'page') {
   guarded.add(page);
   page.on('request', r => { if (REAL_BACKEND.test(r.url())) realHits.push(`[${name}] ${r.method()} ${r.url()} (페이지: ${page.url()})`); });
   // 지도 서버: 끝났을 때 테스트의 가짜 응답(또는 일부러 끊음)이 아니었으면 위반
-  const mapDone = r => { if (!MAP_BACKEND.test(r.url())) return; mapSeen.n++; if (!mapServed.has(r)) realHits.push(`[${name}] 지도 서버 ${r.method()} ${r.url()} (페이지: ${page.url()})`); };
+  const mapDone = r => {
+    if (FX_BACKEND.test(r.url())) { if (!mapServed.has(r)) realHits.push(`[${name}] 환율 서버 ${r.method()} ${r.url()} (페이지: ${page.url()})`); return; }
+    if (!MAP_BACKEND.test(r.url())) return; mapSeen.n++; if (!mapServed.has(r)) realHits.push(`[${name}] 지도 서버 ${r.method()} ${r.url()} (페이지: ${page.url()})`);
+  };
   page.on('requestfinished', mapDone);
   page.on('requestfailed', mapDone);
   return page;
@@ -43,4 +50,4 @@ export function guardPage(page, name = 'page') {
 export function guardBrowser(browser) {
   browser.on('targetcreated', async t => { try { const p = await t.page(); if (p) guardPage(p, 'tab'); } catch (e) { /* 페이지가 아님 */ } });
 }
-export const guardSummary = () => `진짜 Firebase · Google · 지도(구글 지도 · 카카오맵 · OpenFreeMap · Photon) 서버로 간 요청 ${realHits.length}건`;
+export const guardSummary = () => `진짜 Firebase · Google · 지도(구글 지도 · 카카오맵 · OpenFreeMap · Photon) · 환율 서버로 간 요청 ${realHits.length}건`;

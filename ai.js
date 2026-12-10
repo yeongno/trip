@@ -84,6 +84,8 @@ const safe = (fn, d) => { try { const v = fn(); return v == null ? d : v; } catc
 const str = v => String(v == null ? '' : v).trim();
 const toNum = v => { const n = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : 0; };
 const n0 = v => Math.round(toNum(v)).toLocaleString('ko-KR');
+const n2 = v => (Math.round(toNum(v) * 100) / 100).toLocaleString('ko-KR', { maximumFractionDigits: 2 }); // 외화 금액(센트)
+const nc = (v, c) => (c && c !== '원' ? n2(v) : n0(v));
 const coarse = () => safe(() => matchMedia('(pointer: coarse)').matches, false);
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -408,10 +410,10 @@ async function readSSE(res, onEvent) {
 // 내 모임 목록 도구의 이름은 list_groups (예전 이름 list_trips 로 불러도 같은 결과)
 const WRITE_TABS = ['일정', '숙소', '항공', '투어', '비용', '준비', '공지', '투표', '공유'];
 const ALL_TABS = WRITE_TABS.concat('여행');
-// AI가 바꾸지 않는 칸: 멤버(이름 목록) · 계좌(지어낸 계좌번호를 막으려고) · 비용을 나눌 일정(자동으로 날짜를 따름)
+// AI가 바꾸지 않는 칸: 멤버(이름 목록) · 여행의 현지 통화(이미 적은 외화 금액과 같이 바꿔야 해서 사람이 폼에서) · 계좌(지어낸 계좌번호를 막으려고) · 비용을 나눌 일정(자동으로 날짜를 따름)
 // 일정의 지도 위치(좌표)는 사람이 지도에서 직접 고른 것만 — 모델이 좌표를 지어내지 않게 (이름으로도 막음 GEO_KEYS)
 // 투어의 예전 칸(인당 선결제 · 인당 현장)은 정산에 안 들어가는 읽기용이라 제안하지 않음(가격은 금액 칸으로)
-const AI_BLOCKED = { 여행: ['멤버'], 공유: ['은행', '계좌번호', '예금주'], 비용: ['일정id'], 일정: ['위치'], 숙소: ['위치'], 투어: ['위치', '인당 선결제(원)', '인당 현장(페소)'] };
+const AI_BLOCKED = { 여행: ['멤버', '외화'], 공유: ['은행', '계좌번호', '예금주'], 비용: ['일정id'], 일정: ['위치'], 숙소: ['위치'], 투어: ['위치', '인당 선결제(원)', '인당 현장(페소)'] };
 // 예약(숙소 · 항공 · 투어)의 가격에서 나온 비용: 이 칸들은 예약을 따라가서 비용으로는 못 바꿈(예약의 금액 · 통화 · 결제자 · 지불 · 이름 · 날짜를 고치는 제안으로). 나누기 · 대상 · 분류 · 메모는 됨
 const BK_LOCK_AI = ['항목', '금액', '통화', '결제자', '지불', '날짜'];
 const BK_TABS_AI = ['숙소', '항공', '투어'];
@@ -453,6 +455,7 @@ function fieldSpec(f) {
     case 'count': return '정수';
     case 'money': return '숫자(쉼표 없이)';
     case 'decimal': return '숫자';
+    case 'fxrate': return '숫자(1 현지 통화가 몇 원인지, 사용자가 말한 값만 · 넣으면 자동 환율은 꺼짐)';
     case 'member': return '멤버 이름 또는 빈 글자';
     case 'payer': return safe(() => teamUnits(curG()), null) ? '멤버 이름(낸 사람) 또는 빈 글자 — 정산은 그 사람의 팀으로' : '정산 단위 이름 또는 빈 글자';
     case 'split': return '""(기본 = 모임 설정)|팀|사람|직접';
@@ -716,6 +719,8 @@ function buildDigest(chat) {
   const mem = safe(() => members(trip), []);
   const units = safe(() => tripUnits(trip), []);
   const rate = toNum(trip.환율);
+  const fxc = meet ? '' : safe(() => fxOf(trip), 'PHP') || 'PHP', fxn = safe(() => curName(fxc), '페소') || '페소';
+  const cn = c => (c === '원' || !c ? '원' : safe(() => curName(c), c)); // 통화 코드 → 화면 이름
   const t0 = today();
   const info = [`종류: ${kindName(trip)}`, `이름: ${clip(name, 80)}`];
   if (isYMD(trip.시작일)) {
@@ -735,7 +740,11 @@ function buildDigest(chat) {
   const tm = on('비용') ? safe(() => teamUnits(trip), null) : null;
   if (tm) info.push(`정산 팀: ${tm.units.map(u => (u.team ? `${clip(u.name, 30)}(${(u.names || []).map(x => clip(x, 20)).join('·')})` : `${clip(u.name, 30)}(혼자)`)).join(' / ')} · 기본 나누기: ${tm.mode === '사람' ? '사람마다 한 몫(송금만 팀끼리)' : '팀마다 한 몫'} (팀 구성은 사람이 앱에서 정함)`);
   else if (on('비용') && units.length) info.push(meet && units.every(u => toNum(u.n) === 1) ? `더치페이: 멤버 ${units.length}명이 똑같이 나눔` : `정산 단위: ${units.map(u => `${clip(u.name, 30)} ${n0(u.n)}명`).join(', ')}`);
-  if (!meet && on('비용')) info.push(rate > 0 ? `환율: 1페소 = ${rate}원 (멤버가 직접 넣은 값)` : '환율: 입력 안 됨 (페소 금액은 원화로 바꾸지 않음)');
+  if (!meet) info.push(`현지 통화: ${fxn}(${fxc}) — 비용 · 예약 가격의 통화는 원 또는 ${fxc}`);
+  if (!meet && on('비용')) {
+    const auto = safe(() => fxAuto(trip), false), at = toNum(trip.환율시각) ? safe(() => ymd(new Date(toNum(trip.환율시각))), '') : '';
+    info.push(rate > 0 ? `환율: 1${fxn} = ${rate}원 (${auto ? `공개 환율 자동${at ? `, ${at} 기준` : ''}` : '멤버가 직접 넣은 값'})` : `환율: 입력 안 됨 (${fxn} 금액은 원화로 바꾸지 않음)`);
+  }
   if (str(trip.메모)) info.push(`메모: ${clip(trip.메모, 600)}`);
   const off = safe(() => Object.keys(MODULES).filter(k => MODULES[k].kinds.includes(gKind(trip)) && !modulesOf(trip).includes(k)).map(k => modLabel(k, trip)), []) || [];
   if (off.length) info.push(`꺼진 기능: ${off.join(', ')} (그 내용은 보내지 않고, 그 칸으로는 제안할 수 없음)`);
@@ -770,7 +779,7 @@ function buildDigest(chat) {
   }
 
   // 예약: 숙소 · 항공 · 투어 (예약 기능이 켜진 여행만). 가격(금액)이 있으면 정산의 비용 1건과 이어져 있음
-  const price = r => (toNum(r.금액) > 0 ? `가격 ${n0(r.금액)}${r.통화 === '페소' ? '페소' : '원'}${str(r.결제자) ? ` (결제자 ${clip(r.결제자, 30)})` : ''}${r.지불 === '예정' ? ' 낼 예정' : ''}` : '');
+  const price = r => (toNum(r.금액) > 0 ? `가격 ${nc(r.금액, r.통화)}${cn(r.통화)}${str(r.결제자) ? ` (결제자 ${clip(r.결제자, 30)})` : ''}${r.지불 === '예정' ? ' 낼 예정' : ''}` : '');
   if (on('숙소')) {
     const stay = rowsIn('숙소');
     add(`숙소 (${stay.length}건)`, stay.map(r => `- ${tag('숙소', r)}${joinDot([clip(r.숙소명, 100) || '(이름 없음)', str(r.유형), (str(r.체크인) || str(r.체크아웃)) && `체크인 ${dlabel(r.체크인) || '?'} ~ 체크아웃 ${dlabel(r.체크아웃) || '?'}`, kv('주소', r.주소), kv('예약 담당', r.예약담당), kv('상태', r.상태), price(r)])}${memo(r)}`));
@@ -788,7 +797,7 @@ function buildDigest(chat) {
     // 비용 (간단 모임: 더치페이 내역, 원만)
     const cost = rowsIn('비용');
     const how = r => (!SPLIT_LABEL[r.나누기] || !r.나누기 ? '' : r.나누기 === '직접' ? `나누기 직접: ${refNames(r.대상).join(', ') || '고른 사람 없음'}` : `나누기 ${SPLIT_LABEL[r.나누기]}`);
-    add(`${meet ? '더치페이 내역' : '비용'} (${cost.length}건)`, cost.map(r => `- ${tag('비용', r)}${joinDot([`${clip(r.항목, 100) || '(항목 없음)'}${str(r.분류) ? ` [${clip(r.분류, 20)}]` : ''}`, `${n0(r.금액)}${r.통화 === '페소' ? '페소' : '원'}`, str(r.결제자) ? `결제자 ${clip(r.결제자, 30)}` : '결제자 미정', `지불 ${str(r.지불) || '미정'}`, isYMD(r.날짜) && dlabel(r.날짜), how(r), linkedBooking(r) && (on(r.예약탭) ? `${r.예약탭} 예약에서 나옴 [${refOf(chat, r.예약탭, r.예약id)}]` : `${r.예약탭} 예약에서 나옴`)])}${memo(r)}`));
+    add(`${meet ? '더치페이 내역' : '비용'} (${cost.length}건)`, cost.map(r => `- ${tag('비용', r)}${joinDot([`${clip(r.항목, 100) || '(항목 없음)'}${str(r.분류) ? ` [${clip(r.분류, 20)}]` : ''}`, `${nc(r.금액, r.통화)}${cn(r.통화)}`, str(r.결제자) ? `결제자 ${clip(r.결제자, 30)}` : '결제자 미정', `지불 ${str(r.지불) || '미정'}`, isYMD(r.날짜) && dlabel(r.날짜), how(r), linkedBooking(r) && (on(r.예약탭) ? `${r.예약탭} 예약에서 나옴 [${refOf(chat, r.예약탭, r.예약id)}]` : `${r.예약탭} 예약에서 나옴`)])}${memo(r)}`));
 
     // 정산 결과 — 앱의 계산(settlement)을 그대로 옮긴다. 여기서 다시 계산하지 않는다.
     const st = [];
@@ -799,28 +808,28 @@ function buildDigest(chat) {
     let nT = 0, nDone = 0;
     if (Array.isArray(groups)) {
       groups.forEach(g => {
-        if (!g || (!g.count && g.cur === '페소')) return;
-        const cur = g.cur === '페소' ? '페소' : '원';
-        st.push(`[${cur}${g.conv ? ` — 페소는 1페소 = ${g.rate}원으로 바꿔서 합침` : ''}] 지불 완료 ${n0(g.total)}${cur} (총 ${n0(g.N)}명 기준으로 나눔)`);
+        if (!g || (!g.count && g.cur !== '원')) return;
+        const cur = cn(g.cur), nf = v => nc(v, g.conv ? '원' : g.cur);
+        st.push(`[${cur}${g.conv ? ` — ${fxn}는 1${fxn} = ${g.rate}원으로 바꿔서 합침` : ''}] 지불 완료 ${nf(g.total)}${cur} (총 ${n0(g.N)}명 기준으로 나눔)`);
         if (g.teams) { const s = safe(() => splitSummary(g), ''); if (s) st.push(`- 나눈 방식: ${s}`); }
         (g.per || []).forEach(p => {
-          st.push(`- ${ul(p)}${p.team ? ' (팀 ' : ' ('}${n0(p.n)}명): 낸 돈 ${n0(p.paid)}${cur}, 몫 ${n0(p.share)}${cur}`);
+          st.push(`- ${ul(p)}${p.team ? ' (팀 ' : ' ('}${n0(p.n)}명): 낸 돈 ${nf(p.paid)}${cur}, 몫 ${nf(p.share)}${cur}`);
           // 팀 안 몫 (보기만 — 팀 안에서 주고받는 돈은 송금 완료 표시가 없음)
-          if (p.team && Array.isArray(p.people)) st.push(`  - 팀 안 몫(보기만): ${p.people.map(x => `${clip(x.name, 20)} 몫 ${n0(x.share)}${cur}·낸 돈 ${n0(x.paid)}${cur}`).join(', ')}`);
+          if (p.team && Array.isArray(p.people)) st.push(`  - 팀 안 몫(보기만): ${p.people.map(x => `${clip(x.name, 20)} 몫 ${nf(x.share)}${cur}·낸 돈 ${nf(x.paid)}${cur}`).join(', ')}`);
         });
         if ((g.transfers || []).length) {
           g.transfers.forEach(t => {
             const x = hasMarks ? safe(() => xferState(trip, g.cur, t), null) : null;
             nT++; if (x && x.done) nDone++;
             const mark = !x ? '' : x.done ? ` (완료 — ${x.row && x.row.표시 === '받음' ? '받았다고' : '보냈다고'} 표시됨)` : x.stale ? ' (금액이 바뀌어 다시 표시해야 함)' : ' (아직 완료 표시 없음)';
-            st.push(`- 보낼 돈: ${ul(t.from)} → ${ul(t.to)} ${n0(t.amount)}${cur}${mark}`);
+            st.push(`- 보낼 돈: ${ul(t.from)} → ${ul(t.to)} ${nf(t.amount)}${cur}${mark}`);
           });
         } else st.push('- 보낼 돈 없음 (이미 맞음)');
         if ((g.excluded || []).length) st.push(`- 결제자가 정해지지 않아 정산에서 뺀 결제 ${g.excluded.length}건`);
       });
       if (hasMarks && nT) st.push(nDone === nT ? `${meet ? '더치페이' : '정산'} 완료: 송금 ${nT}건 모두 완료 표시됨` : `남은 송금 ${nT - nDone}건 (완료 표시 ${nDone}/${nT})`);
       const pl = safe(() => planned(), null);
-      if (pl && pl.rows && pl.rows.length) st.push(`아직 지불 예정: ${joinDot([pl.원 ? `${n0(pl.원)}원` : '', pl.페소 ? `${n0(pl.페소)}페소` : ''])} (${pl.rows.length}건, 정산에 포함 안 됨)`);
+      if (pl && pl.rows && pl.rows.length) st.push(`아직 지불 예정: ${joinDot([pl.원 ? `${n0(pl.원)}원` : '', pl.fx ? `${n0(pl.fx)}${cn(pl.cur)}` : ''])} (${pl.rows.length}건, 정산에 포함 안 됨)`);
     }
     add(`${meet ? '더치페이 결과' : '정산 결과'} (앱이 계산한 값)`, st.length ? st : ['(계산할 지불 완료 내역이 없음)'], { keep: true });
   }
@@ -984,14 +993,18 @@ function checkValue(f, v, trip) { // → { v } | { err }
       if (!m || +m[1] > 23 || +m[2] > 59) return { err: `${f.k} 은(는) HH:MM(24시간)이어야 해요` };
       return { v: `${m[1].padStart(2, '0')}:${m[2]}` };
     }
-    case 'money': case 'decimal': case 'count': {
+    case 'money': case 'decimal': case 'fxrate': case 'count': {
       const n = typeof s === 'number' ? s : (typeof s === 'string' && /^-?\d{1,3}(,\d{3})+(\.\d+)?$|^-?\d+(\.\d+)?$/.test(s) ? Number(s.replace(/,/g, '')) : NaN);
       if (!isFinite(n)) return { err: `${f.k} 은(는) 숫자여야 해요` };
       if (f.type === 'count') return Number.isInteger(n) && n >= (f.min || 0) && n <= 99 ? { v: n } : { err: `${f.k} 은(는) ${f.min || 0}~99 사이 정수여야 해요` };
-      if (f.type === 'decimal') return n > 0 && n < 1e6 ? { v: n } : { err: `${f.k} 은(는) 0보다 큰 숫자여야 해요` };
+      if (f.type === 'decimal' || f.type === 'fxrate') return n > 0 && n < 1e6 ? { v: n } : { err: `${f.k} 은(는) 0보다 큰 숫자여야 해요` };
       return n >= 0 && n < 1e11 ? { v: n } : { err: `${f.k} 은(는) 0 이상의 숫자여야 해요` };
     }
-    case 'choice': { const ok = optVals(f); return ok.includes(s) ? { v: s } : { err: `${f.k} 은(는) ${ok.join('|')} 중 하나여야 해요` }; }
+    case 'choice': {
+      const ok = optVals(f);
+      const v = f.cur && typeof s === 'string' ? safe(() => (normCur(s) === '원' && !/^(원|krw|₩)$/i.test(s.trim()) ? s : normCur(s)), s) : s; // 통화: ‘달러’ · ‘usd’ 도 코드로 (모르는 글자를 원으로 바꾸지 않음)
+      return ok.includes(v) ? { v } : { err: `${f.k} 은(는) ${ok.join('|')} 중 하나여야 해요${f.cur ? ` (${ok.map(o => `${o}=${safe(() => curName(o), o)}`).join(', ')})` : ''}` };
+    }
     case 'status': return STAT().includes(s) ? { v: s } : { err: `${f.k} 은(는) ${STAT().join('|')} 중 하나여야 해요` };
     case 'member': { const ms = safe(() => members(trip), []); return ms.includes(s) ? { v: s } : { err: `${f.k} 은(는) 멤버 이름(${ms.join(', ') || '없음'}) 중 하나이거나 빈 글자여야 해요` }; }
     case 'payer': { // 정산 팀이 있으면 사람(멤버) 이름, 없으면 정산 단위 이름
@@ -1229,6 +1242,7 @@ function buildOps(chunk) {
       const cur = S.data[tab].find(r => r.id === c.id);
       const changes = { ...c.fields };
       if ((tab === '공지' || tab === '공유') && c.op === 'update' && cur.수정됨 !== '예') changes.수정됨 = '예'; // 앱의 폼과 같게: 고친 글 표시
+      if (tab === '여행' && '환율' in changes) Object.assign(changes, { 환율자동: false, 환율시각: '' }); // 앱의 폼과 같게: 환율을 직접 넣으면 자동은 꺼짐
       if (tab === '일정' && ('날짜' in changes || '시간' in changes || '보류' in changes)) {
         const o = orderFor('날짜' in changes ? changes.날짜 : cur.날짜, '시간' in changes ? changes.시간 : cur.시간, cur, str('보류' in changes ? changes.보류 : cur.보류) === '예');
         if (o !== toNum(cur.순서)) changes.순서 = o;
@@ -1761,7 +1775,7 @@ function showVal(tab, k, v, rec) {
   if (v === '' || v == null) return '<span class="ar">(비움)</span>';
   const f = (pageFields(tab) || []).find(x => x.k === k) || {};
   if ((f.type === 'date' || f.type === 'tripdate') && isYMD(v)) { const [, m, d] = v.split('-').map(Number); return h(`${m}/${d} (${WDAY[new Date(utc(v)).getUTCDay()]})`); }
-  if (f.type === 'money') return h(`${n0(v)}${f.suffix || (rec && rec.통화 === '페소' ? '페소' : '원')}`);
+  if (f.type === 'money') { const c = rec && rec.통화 ? safe(() => normCur(rec.통화), '원') : '원'; return h(`${nc(v, f.suffix ? '원' : c)}${f.suffix || safe(() => curName(c), '원')}`); }
   if (f.type === 'options' && Array.isArray(v)) return h(clip(v.map(o => (rec && rec.종류 === '날짜' ? safe(() => optLabel({ 종류: '날짜' }, o), o) : o)).join(', '), 200));
   if (f.type === 'deadline' && toNum(v) > 0) return h(safe(() => `${deadlineText(toNum(v))} 마감`, String(v)));
   if (f.type === 'split') return h(SPLIT_LABEL[v] || String(v));
@@ -2096,7 +2110,7 @@ function receiptConsent(img, caption0) {
       <p class="ai-rc-to">${pico('send')}<b>이 사진이 ${h(p.to)} 전송돼요</b></p>
       <ul class="ai-info">
         <li>${I.eye()}<span>카드 번호가 찍혔다면 가리고 다시 찍어 주세요.</span></li></ul>
-      <label class="field"><span class="f-label">덧붙일 말 (선택)</span><input type="text" name="caption" data-ai-cap maxlength="${CAP.caption}" placeholder="예: 민아가 냈어요" enterkeyhint="send" autocomplete="off" value="${h(clip(caption0, CAP.caption).replace(/…\(줄임\)$/, ''))}"></label></div>`;
+      <label class="field"><span class="f-label">덧붙일 말 (선택)</span><input type="text" name="caption" data-ai-cap maxlength="${CAP.caption}" placeholder="예: 지민이 냈어요" enterkeyhint="send" autocomplete="off" value="${h(clip(caption0, CAP.caption).replace(/…\(줄임\)$/, ''))}"></label></div>`;
     const foot = `<button type="button" class="btn ghost" data-close>취소</button><button type="button" class="btn primary" data-ai-ok>${I.cam('sm')}보내기</button>`;
     const ov = openOverlay(sheetShell('영수증 사진 보내기', body, foot, hb('ai-rc', '영수증 사진 보내기', [
       ['check-square', '읽은 항목과 금액으로 비용 1건을 제안해요. 낸 사람은 물어봐요.'],
