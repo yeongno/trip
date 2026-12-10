@@ -18,7 +18,7 @@
 - `sw.js` — 서비스 워커(오프라인 앱 껍데기): index.html·ai.js·화면 열기는 네트워크 먼저, 아이콘·manifest·글꼴(`fonts/`)·`vendor/`(`?v=버전`)·Firebase SDK(버전 주소)는 보관본 먼저, Firestore·로그인·AI·지도 타일·Photon·구글 지도 요청은 가로채지 않음, 카카오 지도 사이트는 다른 출처라 범위 밖. 새 버전은 ‘업데이트가 있어요 · 새로고침’. https·localhost 에서만, 자동화 브라우저는 `?sw` 일 때만.
 - `firestore.rules`(권한의 유일한 방어선) · `firebase.json` · `tests/`(규칙 · 정산 계산 · 화면 스모크 · AI 테스트, 에뮬레이터 `demo-uritrip`). 화면 테스트는 늘 `?emu`/`?demo`로 열고 `tests/guard.mjs`가 진짜 서버 요청(Firebase · Google · 카카오 · OpenFreeMap · Photon)을 막고 실패시킴. 지도 흐름은 `tests/smoke.map.mjs`(가짜 스타일 · 가짜 장소 결과), 진짜 지도 그림 캡처는 손으로 한 번 `node tests/map.realtiles.mjs`.
 - 디자인: `디자인.md`(컨셉 A ‘탑승권’ — 토큰·버튼·부품·쓰지 않는 문구). 색·모서리·간격·그림자·글꼴 크기는 `index.html` 맨 앞의 CSS 변수로만. 글꼴은 IBM Plex Sans KR 자체 호스팅(`fonts/` woff2 조각 + `plex.css`, OFL), 바깥 글꼴 CDN 없음.
-- 디자인: `디자인.md`(컨셉 A ‘탑승권’). 티켓(`.tk`)은 홈 D-day · 안 보낸 송금 · 초대 · 항공 · 로그인 브랜드에만, 나머지는 줄과 구분선. 화면 글은 ‘쓰지 않는 문구’(`·` 잇기 · 대시 · 이모지 · 설명 문단 등)를 따름.
+- 디자인: `디자인.md`(컨셉 A ‘탑승권’). 티켓(`.tk`)은 홈 D-day · 안 보낸 송금 · 초대 · 항공 · 로그인 브랜드에만, 나머지는 줄과 구분선. 화면 글은 ‘쓰지 않는 문구’(`·` 잇기 · 대시 · 이모지 · 설명 문단 등)를 따름. 설명 글(쓰는 법 · 규칙 · 개인정보 주의)은 섹션마다 ? 도움말 하나(`helpBtn`, 탭 화면은 맨 아래 `○○ 도움말`, 폼은 칸 설명을 모으는 ?)에, 화면에는 오류 · 상태 · 동의 · 안전 주의만.
 - 영역 전담 에이전트: `.claude/agents/firebase-data.md`(데이터·로그인·규칙), `.claude/agents/ai-assistant.md`(AI), `.claude/agents/group-modules.md`(모임 기능·템플릿), `.claude/agents/design-system.md`(디자인·공통 부품).
 
 ## 데이터 (Firestore)

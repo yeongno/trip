@@ -9,7 +9,7 @@ const jsQR = createRequire(import.meta.url)('jsqr');
 const sha = s => createHash('sha256').update(s).digest('hex');
 
 export async function friendsFlow(h) {
-  const { browser, BASE, open, check, ok, tap, sheetReady, text, topText, signedIn, hasToast, closeSheets, onHub, toHub, openCard,
+  const { browser, BASE, open, check, ok, tap, sheetReady, helpText, text, topText, signedIn, hasToast, closeSheets, onHub, toHub, openCard,
     shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied, quietDenied, authUser } = h;
   /** 조건이 될 때까지 Firestore(REST)를 다시 봄 */
   const until = async (fn, what, ms = 20000) => {
@@ -50,8 +50,10 @@ export async function friendsFlow(h) {
   await K.waitForSelector('.ov.open .fr-empty');
   const kCode = await K.evaluate(() => FR.code);
   const t0 = await sheetText(K);
-  check(/^[A-HJ-NP-Z2-9]{12}$/.test(kCode) && ['아직 친구가 없어요', '링크', 'QR 코드', '친구 코드', '같은 모임 사람', '친구 코드로 찾기', '내 친구 코드'].every(s => t0.includes(s)),
-    '친구 창 처음: 빈 상태(링크·QR·친구 코드·같은 모임 사람 설명) · 내 친구 코드 12자(헷갈리는 글자 없음) · 코드로 찾기', { kCode, t0: t0.slice(0, 200) });
+  const kHelp = await helpText(K); // 친구를 맺는 방법은 친구 창 ? 도움말
+  check(/^[A-HJ-NP-Z2-9]{12}$/.test(kCode) && ['아직 친구가 없어요', '링크', 'QR 코드', '친구 코드로 찾기', '내 친구 코드'].every(s => t0.includes(s))
+    && ['링크', 'QR 코드', '친구 코드', '같은 모임 사람', '함께하는 사람 목록에서 친구 추가'].every(s => kHelp.includes(s)),
+    '친구 창 처음: 빈 상태 · 링크·QR·친구 코드·같은 모임 사람 설명(? 도움말) · 내 친구 코드 12자(헷갈리는 글자 없음) · 코드로 찾기', { kCode, t0: t0.slice(0, 200), kHelp: kHelp.slice(0, 200) });
   const codeDoc = await doc(`friendCodes/${kCode}`), kUser = await doc(`users/${kUid}`);
   check(codeDoc && codeDoc.uid === kUid && Object.keys(codeDoc).join() === 'uid' && kUser.friendCode === kCode, 'Firestore: friendCodes/{코드} = { uid } · users/{uid}.friendCode', { codeDoc, fc: kUser.friendCode });
   const kProf = await until(() => doc(`profiles/${kUid}`), '공개 프로필');
@@ -107,7 +109,7 @@ export async function friendsFlow(h) {
   await L.waitForSelector('.ov.open .fr-ask [data-a], .ov.open [data-a="send"]');
   const lUid = await L.evaluate(() => myUid());
   const askT = await sheetText(L);
-  check(askT.includes('Kai') && askT.includes('친구 요청을 보낼까요') && askT.includes('이메일은 보이지 않아요') && !!(await L.$('.ov.open [data-a="send"]')),
+  check(askT.includes('Kai') && askT.includes('친구 요청을 보낼까요') && (await helpText(L)).includes('이메일은 보이지 않아요') && !!(await L.$('.ov.open [data-a="send"]')),
     '리아: 친구 링크로 로그인하면 Kai 의 이름·사진과 ‘친구 요청 보내기’ 확인 창', askT.slice(0, 160));
   await noSideScroll(L, '친구 요청 확인');
   await shots(L, 'friend-ask');
@@ -194,7 +196,7 @@ export async function friendsFlow(h) {
   check(await K.$$eval('.ov.open .jm-opt', els => els.map(e => e.dataset.jm + ':' + e.getAttribute('aria-checked')).join()) === 'off:true,password:false,approval:false', '친구에게 보이기: 끄기 · 비밀번호 · 승인 (지금은 끄기)');
   await tap(K, '.ov.open [data-jm="password"]');
   await K.waitForSelector('.ov.open [data-key="jm-pw"]:not([hidden]) input[name="pw"]');
-  check((await sheetText(K)).includes('이름, 날짜, 다음 일정, 인원만 보여요'), '비밀번호를 고르면: 비밀번호 칸 + ‘친구들에게 이름·날짜·인원이 보여요’ 안내');
+  check((await helpText(K)).includes('이름, 날짜, 다음 일정, 인원만 보여요'), '비밀번호를 고르면: 비밀번호 칸 + ‘친구들에게 이름·날짜·인원이 보여요’ 안내(? 도움말)');
   await K.type('.ov.open input[name="pw"]', 'moim');
   check(await K.$eval('.ov.open .pw-meter', m => m.dataset.lv) === '1', '비밀번호 세기: 6자 미만은 ‘짧음’');
   await tap(K, '.ov.open [data-jm-save]');
@@ -399,7 +401,7 @@ export async function friendsFlow(h) {
   await tap(L, '.ov.open [data-act="joinmode"]');
   await L.waitForSelector(`.ov.open [data-jr-ok="${nUid}"]`);
   const lt = await sheetText(L);
-  check(lt.includes('참여 요청') && lt.includes('Noa') && lt.includes('Kai님(주인)의') && lt.includes('Kai님의 친구'), '관리자: 친구에게 보이기 창에 참여 요청 목록(노아 · 카이의 친구 · 거절/수락)');
+  check(lt.includes('참여 요청') && lt.includes('Noa') && (await helpText(L)).includes('Kai님(주인)의') && lt.includes('Kai님의 친구'), '관리자: 친구에게 보이기 창에 참여 요청 목록(노아 · 카이의 친구 · 거절/수락), 누구의 친구가 보는지는 ? 도움말');
   await noSideScroll(L, '참여 요청 목록');
   await shots(L, 'approval-requests');
   await shotsAt(L, 'approval-requests', 360, 640);
@@ -454,7 +456,8 @@ export async function friendsFlow(h) {
   await tap(K, '[data-action="settings"]');
   await tap(K, '.ov.open [data-act="privacy"]');
   await sheetReady(K, '.ov.open .doc');
-  const pv = await sheetText(K);
+  let pv = await sheetText(K); // 섹션마다 ? 도움말의 글까지 (자세한 줄은 도움말에)
+  for (const k of await K.$$eval('.ov.open .doc .pv-sec [data-help]', els => els.map(e => e.dataset.help))) pv += ` ${await helpText(K, `.ov.open [data-help="${k}"]`)}`;
   check(['친구가 볼 수 있는 것', '프로필 이름과 사진', '친구에게 보이기', '계정 id나 친구 코드를 알 때만', '이메일로 찾을 수는 없어요', 'SHA-256'].every(s => pv.includes(s)), '개인정보 안내: 친구가 보는 것 · uid/코드를 알 때만 이름·사진 · 이메일 검색 없음 · 비밀번호 해시');
   await closeSheets(K);
 

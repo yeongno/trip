@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = pjoin(dirname(fileURLToPath(import.meta.url)), '..');
 
 export async function polishFlow(h) {
-  const { browser, BASE, open, check, ok, tap, sheetReady, text, topText, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard,
+  const { browser, BASE, open, check, ok, tap, sheetReady, helpText, text, topText, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard,
     shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied, SHOTS, join, png } = h;
   /** 조건이 될 때까지 Firestore(REST)를 다시 봄 */
   const until = async (fn, what, ms = 20000) => {
@@ -181,7 +181,7 @@ export async function polishFlow(h) {
   await sheetReady(P, '.ov.open .hist-row');
   const hist = await topText(P);
   const histN = await P.$$eval('.ov.open .hist-row', els => els.length);
-  check(hist.includes('Quin') && hist.includes('나') && hist.includes('케이크 주문') && hist.includes('퀸의 두 번째') && hist.includes('지운 것은 남지 않아요') && histN <= 30,
+  check(hist.includes('Quin') && hist.includes('나') && hist.includes('케이크 주문') && hist.includes('퀸의 두 번째') && (await helpText(P)).includes('지운 것은 남지 않아요') && histN <= 30,
     '최근 변경: 누가(나 · Quin) · 무엇을(일정 · 할 일 · 참석 · 비용) · 언제, 최근 30개까지 · 지운 것은 남지 않는다는 안내', hist.slice(0, 260));
   await noSideScroll(P, '최근 변경');
   await shots(P, 'history');
@@ -231,7 +231,7 @@ export async function polishFlow(h) {
   await tap(P, '.ov.open [data-act="save-tpl"]');
   await sheetReady(P, '.ov.open [name="tname"]');
   const saveTxt = await topText(P);
-  check(saveTxt.includes('할 일 2개') && saveTxt.includes('일정') && saveTxt.includes('날짜, 멤버, 담당, 비용, 회비, 글, 사진은 저장하지 않아요'), '템플릿으로 저장 창: 이름 · 시작 내용(할 일 · 일정) · 저장하지 않는 것 안내', saveTxt.slice(0, 200));
+  check(saveTxt.includes('할 일 2개') && saveTxt.includes('일정') && (await helpText(P)).includes('날짜, 멤버, 담당, 비용, 회비, 글, 사진은 저장하지 않아요'), '템플릿으로 저장 창: 이름 · 시작 내용(할 일 · 일정) · 저장하지 않는 것 안내', saveTxt.slice(0, 200));
   await noSideScroll(P, '템플릿으로 저장');
   await P.$eval('.ov.open [name="tname"]', el => { el.value = '스모크 정기 모임 틀'; });
   await tap(P, '.ov.open [data-ok]');

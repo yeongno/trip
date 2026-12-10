@@ -4,7 +4,7 @@
 //   → 돈을 내지 않은 팀원(울라)이 ‘받았어요’ → 팀 안에서도 나누기 → 팀 이름 바꾸기 → 되돌리기 → 최근 변경 → 팀원 내보내기(팀은 그대로)
 // 둘러보기(?demo): 예전 정산 단위(세부) → ‘팀으로 바꾸기’(700,517원 그대로) → 2팀 + 1명 · 비용 폼의 직접 고르기 — 화면 캡처
 export async function teamsFlow(h) {
-  const { browser, BASE, open, check, ok, tap, sheetReady, text, signedIn, hasToast, goTab, closeSheets, onHub, openCard,
+  const { browser, BASE, open, check, ok, tap, sheetReady, helpText, text, signedIn, hasToast, goTab, closeSheets, onHub, openCard,
     shots, shotsAt, noSideScroll, restGet, fields, ymdOff, mkGroup, sleep, denied } = h;
   const until = async (fn, what, ms = 20000) => {
     const t0 = Date.now();

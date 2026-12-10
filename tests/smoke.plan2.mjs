@@ -7,7 +7,7 @@
 import { fakeMapServers, installFakeGoogle, findMapSite } from './smoke.map.mjs';
 
 export async function plan2Flow(h) {
-  const { browser, BASE, open, check, ok, tap, sheetReady, signedIn, hasToast, goTab, closeSheets, onHub, openCard,
+  const { browser, BASE, open, check, ok, tap, sheetReady, helpText, signedIn, hasToast, goTab, closeSheets, onHub, openCard,
     shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, SHOTS, join } = h;
   const until = async (fn, what, ms = 20000) => {
     const t0 = Date.now();

@@ -186,7 +186,20 @@ function ui(page) {
     const l = document.querySelector('.ov.ai-chat [data-ai-list]');
     return { doc: document.documentElement.scrollWidth - window.innerWidth, list: l ? l.scrollWidth - l.clientWidth : 0, w: window.innerWidth };
   });
-  return { click, count, text, gone, idle, lastBot, type, ask, openChat, openSetFromChat, closeSet, newChat, connect, noHScroll };
+  // ? 도움말: scope 창의 ? 를 키보드(Enter)로 열어 글자를 읽고 Esc 로 닫음 (초점이 ? 로 돌아옴)
+  const help = async scope => {
+    await page.waitForSelector(`${scope} [data-help]`, { visible: true, timeout: T });
+    await page.focus(`${scope} [data-help]`);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(s => { const h = document.querySelector('.ov.open #help-sheet'), b = document.querySelector(`${s} [data-help]`); return h && b.getAttribute('aria-expanded') === 'true' && b.getAttribute('aria-controls') === 'help-sheet'; }, { timeout: T }, scope);
+    await sleep(380);
+    const t = await page.$eval('#help-sheet [data-help-body]', el => el.innerText);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(s => !document.querySelector('.ov.open #help-sheet') && document.activeElement === document.querySelector(`${s} [data-help]`), { timeout: T }, scope);
+    await sleep(120);
+    return t;
+  };
+  return { click, count, text, gone, idle, lastBot, type, ask, openChat, openSetFromChat, closeSet, newChat, connect, noHScroll, help };
 }
 const lastReq = (pid, re) => [...mock.requests].reverse().find(r => r.provider === pid && r.method === 'POST' && (!re || re.test(r.path)));
 /** ‘내 모임’에서 세부 여행 카드를 눌러 엶 (이미 열려 있으면 그대로) */
@@ -240,12 +253,13 @@ try {
   await u.openSetFromChat();
   const kin = await page.$eval(`${SET} [data-ai-key]`, el => ({ type: el.type, ac: el.getAttribute('autocomplete'), fs: parseFloat(getComputedStyle(el).fontSize), h: el.getBoundingClientRect().height, value: el.value }));
   check('키 입력칸: type=password · autocomplete=off · 글자 16px 이상 · 비어 있음', kin.type === 'password' && kin.ac === 'off' && kin.fs >= 16 && kin.value === '', kin);
-  const setText = await u.text(`${SET} .sheet-b`);
+  const setScreen = await u.text(`${SET} .sheet-b`);
+  const setText = await u.help(SET); // 설명은 화면이 아니라 AI 설정 창의 ? 도움말에
+  check('안내는 ? 도움말로 (설정 화면에는 설명 문단 없음)', !setScreen.includes('요금은 각자의') && !setScreen.includes('전송돼요'), setScreen);
   check('안내: 요금은 각자의 AI 계정에 청구', setText.includes('요금은 각자의 AI 계정에 청구돼요'));
-  check('안내: 무엇이 전송되는지 한 줄 (자세히는 접혀 있음)', setText.includes('질문과 지금 보는 모임의 켜 둔 기능 내용이 고른 AI 회사로 전송돼요.') && !setText.includes('피드 글과 댓글'));
-  await page.click(`${SET} .ai-info details summary`); // ‘자세히’를 펼치면 나머지 안내
-  const setMore = await u.text(`${SET} .ai-info`);
-  check('안내 펼치기: 피드·모임 목록은 AI가 요청할 때만 · 영수증 사진은 내가 보낼 때만 · 그 밖의 사진·이메일·계정은 안 보냄', setMore.includes('피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 글자로 보내요.') && setMore.includes('영수증 사진은 내가 고르고 보내기를 누를 때만 그 한 장을 보내요.') && setMore.includes('그 밖의 사진, 이메일, 계정 정보는 보내지 않아요.'), setMore);
+  check('안내: 무엇이 전송되는지', setText.includes('질문과 지금 보는 모임의 켜 둔 기능 내용이 고른 AI 회사로 전송돼요.'));
+  const setMore = setText;
+  check('안내: 피드·모임 목록은 AI가 요청할 때만 · 영수증 사진은 내가 보낼 때만 · 그 밖의 사진·이메일·계정은 안 보냄', setMore.includes('피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 글자로 보내요.') && setMore.includes('영수증 사진은 내가 고르고 보내기를 누를 때만 그 한 장을 보내요.') && setMore.includes('그 밖의 사진, 이메일, 계정 정보는 보내지 않아요.'), setMore);
   check('안내: AI는 제안만, 적용은 내가', setText.includes('AI는 제안만 하고, 데이터는 내가 적용을 눌러야 바뀌어요.'));
   check('안내: 키는 이 기기에만 저장', setText.includes('키는 이 기기(브라우저)에만 저장돼요'));
   check('Account 가 없으면 계정 저장 토글이 보이지 않음', !(await page.$(`${SET} .ai-sync`)));
@@ -1139,7 +1153,7 @@ try {
   await acc.waitForFunction(() => document.querySelector('.ov.ai-set .ai-switch').getAttribute('aria-checked') === 'true', { timeout: T });
   const remote = await acc.evaluate(() => JSON.parse(sessionStorage.getItem('fake-private:ai')));
   check('켜면 같은 설정을 Account.setPrivate("ai", …) 로 저장', remote && remote.key.anthropic === KEYS.anthropic && remote.provider === 'anthropic' && remote.model.anthropic === 'claude-opus-5-5' && remote.sync === true && !('syncUid' in remote), remote && Object.keys(remote));
-  check('켜진 상태의 안내: 이 기기와 내 계정에 저장', (await a.text(`${SET} [data-ai-where]`)).includes('이 기기와 내 계정'));
+  check('켜진 상태의 안내: 이 기기와 내 계정에 저장(? 도움말)', (await a.help(SET)).includes('이 기기와 내 계정'));
   await shot(acc, '12-settings-account-sync');
   // 다른 기기 흉내: 이 기기 설정을 지우고 새로 열면 계정에서 읽어 옴
   await acc.evaluate(() => { localStorage.removeItem('uritrip:v1:ai'); localStorage.removeItem('uritrip:v1:ai-models'); });

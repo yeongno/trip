@@ -88,6 +88,8 @@ const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
 // 페이지 헬퍼 (없어도 죽지 않게)
 const pico = (n, cls) => safe(() => icon(n, cls || ''), '');
+/** 페이지의 도움말(?) 버튼 (index.html 의 helpBtn) — 없으면 그리지 않음 */
+const hb = (...a) => safe(() => (typeof helpBtn === 'function' ? helpBtn(...a) : ''), '');
 const say = (msg, opt) => { try { toast(msg, opt); } catch (e) { /* 토스트 없음 */ } };
 const lsGet = (k, d) => { try { return loadLS(k, d); } catch (e) { try { const v = localStorage.getItem(`uritrip:v1:${k}`); return v ? JSON.parse(v) : d; } catch (e2) { return d; } } };
 const lsSet = (k, v) => { try { saveLS(k, v); } catch (e) { try { localStorage.setItem(`uritrip:v1:${k}`, JSON.stringify(v)); } catch (e2) { /* 저장 공간 없음 */ } } };
@@ -1505,7 +1507,6 @@ const CSS = `
 .ai-send{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:48px;height:48px;border-radius:var(--r-ctl);background:var(--accent);color:var(--on-accent);font-weight:600;font-size:var(--fs-14)}
 .ai-send.stop{padding:0 var(--s3) 0 var(--s2);background:var(--surface);border:1.5px solid var(--ink);color:var(--ink)}
 .ai-fine{margin:6px var(--s1) 0;font-size:var(--fs-12);line-height:1.5;color:var(--muted);text-align:center}
-.ai-set .ai-lead{margin:2px 0 0;font-size:var(--fs-14);line-height:1.5;color:var(--muted)}
 .ai-set .seg{margin-top:var(--s4)}
 .ai-card{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s4);padding:var(--s3) var(--s2) var(--s3) var(--s3);border-radius:var(--r-ctl);border:1.5px solid var(--line)}
 .ai-card .ico{width:40px;height:40px;border-radius:var(--r-ctl);display:grid;place-items:center;background:var(--chip);color:var(--ink);flex:none}
@@ -1524,9 +1525,6 @@ const CSS = `
 .ai-info{margin:var(--s4) 0 0;padding:0;list-style:none;display:grid;gap:var(--s2)}
 .ai-info li{display:flex;gap:var(--s2);align-items:flex-start;font-size:var(--fs-13);line-height:1.5;color:var(--muted)}
 .ai-info li .i{width:18px;height:18px;margin-top:1px;color:var(--muted);flex:none}
-.ai-li{min-width:0}
-.ai-info .more-info{margin-top:0}
-.ai-info .more-info p{margin-top:var(--s1)}
 .ai-mhint{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s2)}
 .ai-mhint .ai-txt{padding:0 var(--s1)}
 .ai-info li.warn{padding:var(--s2) var(--s3);border-radius:var(--r-ctl);background:var(--warn-soft);color:var(--warn)}
@@ -1799,8 +1797,7 @@ function emptyHTML() {
     return `<div class="ai-empty"><div class="big">${I.spark()}</div>
       <h4>${some ? '모델을 골라 주세요' : 'AI를 연결해 주세요'}</h4>
       <p>내 AI 키를 연결하면 지금 보는 ${h(gNoun(curG()))}의 내용을 보고 답해요.</p>
-      <button type="button" class="btn primary" data-ai="settings">${I.key('sm')}${some ? 'AI 설정 열기' : 'AI 연결하기'}</button>
-      <p class="fine">요금은 각자의 AI 계정에 청구돼요.</p></div>`;
+      <button type="button" class="btn primary" data-ai="settings">${I.key('sm')}${some ? 'AI 설정 열기' : 'AI 연결하기'}</button></div>`;
   }
   const g = curG(), name = str(g && g.이름), w = gNoun(g);
   const write = toolDefs().some(x => x.name === 'propose_changes');
@@ -1822,7 +1819,6 @@ function draftHTML(g) {
     <h4>AI로 초안 채우기</h4>
     <p>어떤 ${h(w)}인지 한 줄로 적어 주세요. ${h(draftLabels(g))}의 첫 내용을 제안해요.</p>
     <div class="ai-ex" role="group" aria-label="예시">${draftEx(g).map(x => `<button type="button" class="ai-chip ex" data-ai="ex" data-v="${h(x)}">${pico('edit')}<span>예: ${h(x)}</span></button>`).join('')}</div>
-    <p class="fine">가격이나 예약, 실제 장소 이름은 지어내지 않아요.</p>
     <button type="button" class="ai-txt" data-ai="draft-off">초안 그만두기</button></div>`;
 }
 const toBottom = () => { const l = chatOv && q('[data-ai-list]'); if (l) l.scrollTop = l.scrollHeight; };
@@ -2063,12 +2059,13 @@ function receiptConsent(img, caption0) {
     const body = `<div class="ai-rc">${url ? `<img class="ai-rc-img" src="${h(url)}" alt="보낼 영수증 사진">` : ''}
       <p class="ai-rc-to">${pico('send')}<b>이 사진이 ${h(p.to)} 전송돼요</b></p>
       <ul class="ai-info">
-        <li>${I.list()}<span>읽은 항목과 금액으로 비용 1건을 제안해요. 낸 사람은 물어봐요.</span></li>
-        <li>${I.lock()}<span>이번 한 번만 보내고 어디에도 저장하지 않아요.</span></li>
         <li>${I.eye()}<span>카드 번호가 찍혔다면 가리고 다시 찍어 주세요.</span></li></ul>
       <label class="field"><span class="f-label">덧붙일 말 (선택)</span><input type="text" name="caption" data-ai-cap maxlength="${CAP.caption}" placeholder="예: 민아가 냈어요" enterkeyhint="send" autocomplete="off" value="${h(clip(caption0, CAP.caption).replace(/…\(줄임\)$/, ''))}"></label></div>`;
     const foot = `<button type="button" class="btn ghost" data-close>취소</button><button type="button" class="btn primary" data-ai-ok>${I.cam('sm')}보내기</button>`;
-    const ov = openOverlay(sheetShell('영수증 사진 보내기', body, foot), { label: '영수증 사진 보내기', cls: 'ai-rcov', onClose: () => { if (url) URL.revokeObjectURL(url); resolve(result); } });
+    const ov = openOverlay(sheetShell('영수증 사진 보내기', body, foot, hb('ai-rc', '영수증 사진 보내기', [
+      ['check-square', '읽은 항목과 금액으로 비용 1건을 제안해요. 낸 사람은 물어봐요.'],
+      ['lock', '이번 한 번만 보내고 어디에도 저장하지 않아요. 보낸 뒤에는 대화에서도 지워요.'],
+      ['send', '보낼 때마다 이 창에서 물어봐요.']])), { label: '영수증 사진 보내기', cls: 'ai-rcov', onClose: () => { if (url) URL.revokeObjectURL(url); resolve(result); } });
     const cap = ov.querySelector('[data-ai-cap]');
     const go = () => { result = { caption: str(cap && cap.value).slice(0, CAP.caption) }; if (typeof closeOverlay === 'function') closeOverlay(); };
     ov.querySelector('[data-ai-ok]').addEventListener('click', go);
@@ -2081,7 +2078,11 @@ function open() {
   if (typeof openOverlay !== 'function') return;
   ensureCfg();
   const shell = `<div class="sheet-grab"><span></span></div>
-    <div class="sheet-h"><h3>${I.spark()}<span>AI 도우미</span></h3>
+    <div class="sheet-h"><h3>${I.spark()}<span>AI 도우미</span></h3>${hb('ai-chat', 'AI 도우미', [
+      ['wallet', '요금은 각자의 AI 계정에 청구돼요.'],
+      ['edit', '바꿀 것은 제안만 하고, 적용은 내가 눌러요.'],
+      ['camera', '<b>영수증</b>카메라 버튼으로 영수증 사진을 보내면 비용 1건을 제안해요. 보낼 때마다 물어봐요.'],
+      ['spark', '<b>AI로 초안 채우기</b>한 줄 설명으로 첫 내용을 제안해요. 가격이나 예약, 실제 장소 이름은 지어내지 않아요.']])}
       <button type="button" class="ai-new" data-ai="new" hidden>${pico('plus', 'sm')}새 대화</button>
       <button type="button" class="x" data-close aria-label="닫기">${pico('x')}</button></div>
     <div class="ai-bar" data-ai-bar hidden></div>
@@ -2181,7 +2182,21 @@ function openSettings() {
   const fromChat = !!chatOv;
   const ui = { pid: cfg.provider, edit: false, custom: false, busy: false, note: '' };
   let ctrl = null;
-  setOv = openOverlay(sheetShell('AI 설정', '<div data-ai-body></div>', '<button type="button" class="btn primary block" data-ai="done">완료</button>'), {
+  // ? 도움말: 누를 때의 상태(고른 회사 · 저장 위치 · 계정 저장)로 그림
+  const setHelp = () => {
+    const acct = account(), write = toolDefs().some(x => x.name === 'propose_changes');
+    const where = cfg.sync && acct && cfg.syncUid === acct.uid
+      ? '키는 이 기기와 내 계정(나만 읽는 칸)에 저장돼 있어요.'
+      : `키는 이 기기(브라우저)에만 저장돼요.${isLive() ? ' 이 기기에서도 내 계정으로 로그인했을 때만 쓰여요.' : ' 일행에게는 보이지 않아요.'}`;
+    return [['key', `<b>API 키</b>쓸 AI 회사를 고르고 그 회사에서 만든 내 키를 넣어요.`],
+      ['lock', `<span data-ai-where>${h(where)}</span>`],
+      ['send', '<span data-ai-sent>질문과 지금 보는 모임의 켜 둔 기능 내용이 고른 AI 회사로 전송돼요.</span>'],
+      ['image', '피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 글자로 보내요. 영수증 사진은 내가 고르고 보내기를 누를 때만 그 한 장을 보내요. 그 밖의 사진, 이메일, 계정 정보는 보내지 않아요.'],
+      write && ['edit', 'AI는 제안만 하고, 데이터는 내가 적용을 눌러야 바뀌어요.'],
+      ['wallet', '요금은 각자의 AI 계정에 청구돼요.'],
+      acct && ['cloud', '<b>내 계정에 저장</b>켜면 다른 기기에서도 써요. 끄면 계정에서 지워요.']];
+  };
+  setOv = openOverlay(sheetShell('AI 설정', '<div data-ai-body></div>', '<button type="button" class="btn primary block" data-ai="done">완료</button>', hb('ai-set', 'AI 설정', setHelp)), {
     label: 'AI 설정', cls: 'ai-set',
     onClose: () => { if (ctrl) { try { ctrl.abort(); } catch (e) { /* 끝남 */ } } setOv = null; refreshOutside(); },
   });
@@ -2213,19 +2228,13 @@ function openSettings() {
         ${ui.custom ? `<div class="ai-custom"><input type="text" name="model-id" data-ai-custom autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" enterkeyhint="done" placeholder="예: claude-opus-5-5" aria-label="모델 id 직접 입력"><button type="button" class="btn primary" data-ai="apply">적용</button></div>` : ''}
         <span class="f-hint ai-mhint">${list.length ? `${h(p.company)}에서 받은 모델 ${list.length}개` : '목록을 아직 받아오지 못했어요'}<button type="button" class="ai-txt" data-ai="reload">목록 새로고침</button></span>`;
     }
-    const where = cfg.sync && acct && cfg.syncUid === acct.uid
-      ? '키는 이 기기와 내 계정(나만 읽는 칸)에 저장돼 있어요.'
-      : `키는 이 기기(브라우저)에만 저장돼요.${isLive() ? ' 이 기기에서도 내 계정으로 로그인했을 때만 쓰여요.' : ' 일행에게는 보이지 않아요.'}`;
-    const write = toolDefs().some(x => x.name === 'propose_changes');
-    const info = `<ul class="ai-info">
-        <li>${I.lock()}<span data-ai-where>${where}</span></li>
-        <li>${pico('send')}<div class="ai-li"><span data-ai-sent>질문과 지금 보는 모임의 켜 둔 기능 내용이 고른 AI 회사로 전송돼요.</span><details class="more-info"><summary>자세히</summary><p>피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 글자로 보내요. 영수증 사진은 내가 고르고 보내기를 누를 때만 그 한 장을 보내요. 그 밖의 사진, 이메일, 계정 정보는 보내지 않아요.</p></details></div></li>
-        ${write ? `<li>${pico('edit')}<span>AI는 제안만 하고, 데이터는 내가 적용을 눌러야 바뀌어요.</span></li>` : ''}
-        <li>${pico('wallet')}<span>요금은 각자의 AI 계정에 청구돼요.</span></li>
-        ${pid === 'gemini' ? `<li class="warn">${pico('alert')}<span>Gemini 무료 등급에서는 보낸 내용이 Google 제품 개선에 쓰일 수 있어요.</span></li>` : ''}</ul>`;
-    const sync = acct ? `<div class="ai-sync"><span class="body"><span class="t" id="ai-sync-t">내 계정에 저장</span><span class="d">다른 기기에서도 써요. 끄면 계정에서 지워요</span></span>
+    // 설명은 ? 도움말로. 남기는 것은 고른 회사의 주의(Gemini 무료 등급)만
+    const info = pid === 'gemini' ? `<ul class="ai-info">
+        <li class="warn">${pico('alert')}<span>Gemini 무료 등급에서는 보낸 내용이 Google 제품 개선에 쓰일 수 있어요.</span></li></ul>` : '';
+    const sync = acct ? `<div class="ai-sync"><span class="body"><span class="t" id="ai-sync-t">내 계정에 저장</span></span>
         <button type="button" class="ai-switch" role="switch" aria-checked="${cfg.sync && cfg.syncUid === acct.uid}" aria-labelledby="ai-sync-t" data-ai="sync"></button></div>` : '';
-    body.innerHTML = `<p class="ai-lead">쓸 AI 회사를 고르고 내 키를 넣어 주세요.</p>${tabs}${main}${info}${sync}`;
+    body.innerHTML = `${tabs}${main}${info}${sync}`;
+
     doneBtn.textContent = !fromChat && isReady() ? 'AI 도우미 열기' : '완료';
     const kin = body.querySelector('[data-ai-key]');
     if (kin) kin.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); connect(); } });

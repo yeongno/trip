@@ -7,7 +7,7 @@
 import { fakeMapServers } from './smoke.map.mjs';
 
 export async function orderFlow(h) {
-  const { browser, BASE, open, check, ok, tap, sheetReady, signedIn, hasToast, goTab, closeSheets, onHub, openCard,
+  const { browser, BASE, open, check, ok, tap, sheetReady, helpText, signedIn, hasToast, goTab, closeSheets, onHub, openCard,
     shotsAt, noSideScroll, restList, fields, ymdOff, mkGroup, sleep, SHOTS, join } = h;
   const until = async (fn, what, ms = 20000) => {
     const t0 = Date.now();
@@ -156,7 +156,7 @@ export async function orderFlow(h) {
   await O.evaluate(sel => document.querySelector(`${sel} [data-pid="ord-d"] .tl-grip`).click(), L);
   await sheetReady(O, '.ov.open [data-mv="-1"]');
   const m1 = await O.evaluate(() => ({ title: document.querySelector('.ov.open .sheet-h h3').textContent, up: document.querySelector('.ov.open [data-mv="-1"]').disabled, dn: document.querySelector('.ov.open [data-mv="1"]').disabled, hint: (document.querySelector('.ov.open .f-hint') || {}).textContent || '' }));
-  check(m1.title === '점심' && m1.up && m1.dn && m1.hint.includes('시간 순서대로'), '손잡이를 누르면 메뉴: 점심(13:00)은 위로(박물관 11:00 앞)도 아래로(마지막)도 못 함 + 한 줄 안내', m1);
+  check(m1.title === '점심' && m1.up && m1.dn && (await helpText(O)).includes('시간 순서대로'), '손잡이를 누르면 메뉴: 점심(13:00)은 위로(박물관 11:00 앞)도 아래로(마지막)도 못 함 + 안내(? 도움말)', m1);
   await noSideScroll(O, '순서 바꾸기 메뉴');
   await closeSheets(O);
   await O.evaluate(sel => document.querySelector(`${sel} [data-pid="ord-u1"] .tl-grip`).click(), L);

@@ -164,6 +164,50 @@ async function sheetReady(page, sel) { await page.waitForSelector(sel); await sl
 const text = (page, sel) => page.$eval(sel, el => el.textContent.replace(/\s+/g, ' ').trim());
 /** 맨 위(마지막으로 열린) 바닥 창의 글자 */
 const topText = page => page.evaluate(() => { const o = [...document.querySelectorAll('.ov.open')].pop(); return o ? o.querySelector('.sheet').textContent.replace(/\s+/g, ' ').trim() : ''; });
+/** ? 도움말: 버튼(sel, 없으면 맨 위 창의 첫 ?)을 눌러 도움말 창의 글자를 읽고 ‘뒤로’로 닫음.
+ * 열리고(aria-expanded=true · 도움말 창 id 가 aria-controls 와 같음) 닫히는 것(창 수가 그대로 · 초점이 ? 로)까지 확인 */
+async function helpText(page, sel = '') {
+  const before = await page.evaluate(s => {
+    const top = [...document.querySelectorAll('.ov.open')].pop();
+    const b = s ? document.querySelector(s) : top && top.querySelector('[data-help]');
+    if (!b) return -1;
+    b.setAttribute('data-help-now', '');
+    b.click();
+    return overlays.length - 1;
+  }, sel);
+  if (before < 0) throw new Error(`확인 실패: ? 버튼이 없음 (${sel || '맨 위 창'})`);
+  await page.waitForFunction(() => { const h = document.querySelector('.ov.open #help-sheet'), b = document.querySelector('[data-help-now]');
+    return h && b && b.getAttribute('aria-expanded') === 'true' && b.getAttribute('aria-controls') === h.id && h.querySelector('[data-help-body]').textContent.trim()
+      && overlays[overlays.length - 1].pushed; }); // ‘뒤로’를 누르기 전에 도움말 창의 history 항목이 쌓였는지
+  await sleep(120);
+  const t = await page.$eval('.ov.open #help-sheet [data-help-body]', el => el.textContent.replace(/\s+/g, ' ').trim());
+  await page.goBack();
+  await page.waitForFunction(n => overlays.length === n && !document.querySelector('.ov.open #help-sheet'), {}, before);
+  await page.evaluate(() => { const b = document.querySelector('[data-help-now]'); if (b) { b.removeAttribute('data-help-now'); if (b.getAttribute('aria-expanded') !== 'false') throw new Error('닫은 뒤에도 aria-expanded=true'); } });
+  return t;
+}
+/** ? 도움말 훑기: scope 안의 ? 마다 — 버튼 모양(44px · aria-haspopup/expanded/controls · 이름) → 눌러서 내용이 있는 도움말 창 → ‘뒤로’로 닫힘,
+ * 그리고 키보드: 초점 → Enter 로 열림 → Esc 로 닫히고 초점이 ? 로 돌아옴. 확인한 ? 수를 돌려줌 */
+async function helpSweep(page, label, scope) {
+  const keys = [...new Set(await page.$$eval(`${scope} [data-help]`, els => els.map(e => e.dataset.help)))];
+  for (const k of keys) {
+    const sel = `${scope} [data-help="${k}"]`;
+    const a = await page.$eval(sel, b => { const r = b.getBoundingClientRect(); return { tag: b.tagName, type: b.type, pop: b.getAttribute('aria-haspopup'), ex: b.getAttribute('aria-expanded'), ctl: b.getAttribute('aria-controls'), name: (b.getAttribute('aria-label') || b.textContent).trim(), w: r.width, h: r.height }; });
+    if (!(a.tag === 'BUTTON' && a.type === 'button' && a.pop === 'dialog' && a.ex === 'false' && a.ctl === 'help-sheet' && a.name.length > 1 && a.w >= 44 && a.h >= 44)) throw new Error(`확인 실패: ${label} ? (${k}) 버튼 모양 ${JSON.stringify(a)}`);
+    const t = await helpText(page, sel);
+    if (t.length < 8) throw new Error(`확인 실패: ${label} ? (${k}) 도움말이 비어 있음`);
+    if (/[·•—–]|^- | - |→|※|!/.test(t)) throw new Error(`확인 실패: ${label} ? (${k}) 도움말에 쓰지 않는 문구(· 대시 글머리 느낌표): ${t.slice(0, 120)}`);
+    const n0 = await page.evaluate(() => overlays.length);
+    await page.focus(sel);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('.ov.open #help-sheet') && document.activeElement && document.activeElement.closest('#help-sheet'));
+    await sleep(120);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction((n, s) => overlays.length === n && !document.querySelector('.ov.open #help-sheet') && document.activeElement === document.querySelector(s), {}, n0, sel);
+    await sleep(80);
+  }
+  return keys.length;
+}
 const signedIn = page => page.waitForFunction(() => !document.querySelector('#app').hidden && FB.user && FB.tripsLoaded);
 const synced = page => page.waitForFunction(() => document.querySelector('#sync').dataset.state === 'ok');
 const hasToast = (page, part) => page.waitForFunction(p => document.querySelector('#toasts').textContent.includes(p), {}, part);
@@ -379,9 +423,12 @@ try {
   check(await L.$eval('#gate button.gate-note[data-action="privacy"]', el => el.getBoundingClientRect().height >= 44 && el.textContent.includes('안내')), '로그인 화면: 받는 정보 줄을 누르면 개인정보·데이터 안내 (44px 이상)');
   await tap(L, '#gate [data-action="privacy"]');
   await sheetReady(L, '.ov.open .doc');
-  const pv1 = await text(L, '.ov.open .sheet');
-  check(['무엇을 어디에 저장하나요', 'Google Cloud Firestore(서울 리전)', '누가 볼 수 있나요', '그 모임의 멤버만', 'AI 키는 기본으로 이 기기에만', '내가 고른 AI 회사', '내 데이터 내보내기', '회원 탈퇴', '방문 분석, 광고, 추적 도구를 쓰지 않아요'].every(s => pv1.includes(s)),
-    '개인정보·데이터 안내: 저장 위치(서울) · 누가 보는지 · AI 키와 전송 내용 · 내보내기·탈퇴 방법 · 분석·광고 없음');
+  // 섹션마다 제목 + 한 줄 요약 + ?(자세한 내용) → 화면 글과 다섯 섹션의 도움말을 모두 읽어서 같은 내용을 확인
+  const pvKeys = await L.$$eval('.ov.open .doc .pv-sec [data-help]', els => els.map(e => e.dataset.help));
+  let pv1 = await text(L, '.ov.open .sheet');
+  for (const k of pvKeys) pv1 += ` ${await helpText(L, `.ov.open [data-help="${k}"]`)}`;
+  check(pvKeys.length === 5 && ['무엇을 어디에 저장하나요', 'Google Cloud Firestore(서울 리전)', '누가 볼 수 있나요', '그 모임의 멤버만', 'AI 키는 기본으로 이 기기에만', '내가 고른 AI 회사', '내 데이터 내보내기', '회원 탈퇴', '방문 분석, 광고, 추적 도구를 쓰지 않아요'].every(s => pv1.includes(s)),
+    '개인정보·데이터 안내: 섹션 5개마다 ? · 저장 위치(서울) · 누가 보는지 · AI 키와 전송 내용 · 내보내기·탈퇴 방법 · 분석·광고 없음', pvKeys);
   await noSideScroll(L, '개인정보 안내');
   await shots(L, 'privacy');
   await shotsAt(L, 'privacy', 360, 640);
@@ -709,7 +756,7 @@ try {
   await tap(A, '.ov.open [data-act="members"]');
   await sheetReady(A, '.ov.open .mem-row [data-mm]');
   const memA = await text(A, '.ov.open .sheet-b');
-  check(await A.$$eval('.ov.open .mem-row', els => els.length) === 2 && memA.includes('주인') && memA.includes('주인은 바로 나갈 수 없어요') && !(await A.$('.ov.open [data-leave]')),
+  check(await A.$$eval('.ov.open .mem-row', els => els.length) === 2 && memA.includes('주인') && (await helpText(A)).includes('주인은 바로 나갈 수 없어요') && !(await A.$('.ov.open [data-leave]')),
     'A(주인): 함께하는 사람 2명 · 주인 표시 · B 옆에 관리(⋯) · 나가기 대신 ‘먼저 주인을 넘겨요’ 안내');
   await noSideScroll(A, '함께하는 사람');
   await shots(A, 'members');
@@ -884,6 +931,33 @@ try {
   const dHome = await text(D, '#view');
   check(dTabs === '홈|일정|투표|피드|더치페이|더보기2' && ['모임까지', '3월 모임 안내', '다음 일정', '저녁 모임', '18:30', '역 앞 식당', '참석2', '미정1', '4월 모임 언제 할까요?', '할 일', '케이크 주문', '최근 글', '더치페이', '지호', '11,000원'].every(s => dHome.includes(s)) && !dHome.includes('환율'),
     '둘러보기의 간단 모임 예시: 탭(홈·일정·투표·피드·더치페이·더보기) · 홈에 고정 공지 · 다음 일정(날짜·시간·장소)과 참석 · 진행 중인 투표 · 할 일 · 최근 글 · 더치페이 요약', { dTabs, dHome: dHome.slice(0, 400) });
+
+  /* ── 도움말(?): 설명 글은 섹션마다 ? 하나에. 둘러보기의 두 모임에서 화면 · 창마다 모든 ? 를 마우스와 키보드로 열고 닫아 봄 ── */
+  {
+    let n = 0;
+    const inSheet = async (label, fn) => { await D.evaluate(fn); await sheetReady(D, '.ov.open .sheet-h'); await sleep(200); n += await helpSweep(D, label, '.ov.open'); await closeSheets(D); };
+    const inTab = async (label, tab) => { await D.evaluate(t => { setTab(t); scrollTo(0, 0); }, tab); await sleep(300); n += await helpSweep(D, label, '#view'); };
+    // 간단 모임(3월 정기 모임): 탭 화면 + 투표 창 + 설정 · 기능 · 새 모임 · 개인정보 · AI 설정
+    for (const t of ['notice', 'poll', 'rsvp', 'share', 'dues']) if (await D.evaluate(x => hasMod(curTrip(), x), t)) await inTab(`간단 모임 ${t} 탭`, t);
+    await inSheet('투표 창', () => openPoll('mpoll-01'));
+    await inSheet('설정', () => openSettings());
+    await inSheet('기능 켜고 끄기', () => openModules());
+    await inSheet('새 모임 만들기', () => openPicker());
+    await inSheet('개인정보와 데이터 안내', () => openPrivacy());
+    await inSheet('AI 설정', () => AI.openSettings());
+    await inSheet('투표 만들기', () => openPollForm({ kind: '날짜' }));
+    // 여행(세부): 일정 · 준비 탭, 정산 팀, 일정 폼(칸 설명), 공유함 폼은 없음
+    await D.evaluate(() => setTab('home'));
+    await openCard(D, '세부');
+    await inTab('여행 일정 탭', 'plan');
+    await inTab('여행 준비 탭', 'prep');
+    await inSheet('정산 팀', () => openTeams());
+    await inSheet('비용 추가 폼', () => openForm('비용'));
+    await inSheet('일정 추가 폼', () => openForm('일정'));
+    await inSheet('새 그룹', () => openGroupForm());
+    await D.evaluate(() => setTab('home'));
+    check(n >= 20, `도움말(?): 둘러보기의 화면과 창의 ? ${n}개 — 모두 44px 버튼(aria-haspopup=dialog · aria-expanded · aria-controls=help-sheet), 누르면 내용 있는 도움말 창, ‘뒤로’로 닫힘, 키보드 Enter 로 열고 Esc 로 닫으면 초점이 ? 로`);
+  }
 
   /* ── 데모 모드 (FIREBASE_CONFIG 가 빈 index.html) ── */
   const N = await open(ctxD, BASE, 'demo', '', { noConfig: true });
@@ -1126,7 +1200,7 @@ try {
   await tap(O, '[data-action="settings"]');
   await tap(O, '.ov.open [data-act="members"]');
   await sheetReady(O, `.ov.open [data-mm="${peteUid}"]`);
-  check(!(await O.$('.ov.open [data-leave]')) && (await text(O, '.ov.open .sheet-b')).includes('주인은 바로 나갈 수 없어요'), 'O(주인): 나가기 버튼 대신 ‘먼저 주인을 넘겨요’ 안내');
+  check(!(await O.$('.ov.open [data-leave]')) && (await helpText(O)).includes('주인은 바로 나갈 수 없어요'), 'O(주인): 나가기 버튼 대신 ‘먼저 주인을 넘겨요’ 안내(? 도움말)');
   await tap(O, `.ov.open [data-mm="${peteUid}"]`);
   await sheetReady(O, '.ov.open [data-m="owner"]');
   await tap(O, '.ov.open [data-m="owner"]');
@@ -1303,7 +1377,7 @@ try {
   const deniedAs = async (page, fn, ...args) => { expectDenied++; try { const r = await page.evaluate(fn, ...args); await sleep(300); return r; } finally { expectDenied--; } };
   // 화면에서 일부러 거절당하는 흐름(틀린 비밀번호 등): 그동안 SDK 가 찍는 권한 오류는 세지 않음
   const quietDenied = async fn => { expectDenied++; try { return await fn(); } finally { await sleep(400); expectDenied--; } };
-  const helpers = { browser, BASE, open, check, ok, tap, sheetReady, text, topText, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard,
+  const helpers = { browser, BASE, open, check, ok, tap, sheetReady, text, topText, helpText, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard,
     shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied: deniedAs, quietDenied, authUser, SHOTS, join, png };
   if (!ONLY || ONLY === 'groups') await groupModules(helpers);
   /* ══════════════════ 3단계: 친구 (tests/smoke.friends.mjs) ══════════════════ */

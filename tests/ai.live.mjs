@@ -97,7 +97,13 @@ try {
   const ls = await alice.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('uritrip:v1:ai')).sort());
   check(ls.includes(`uritrip:v1:ai:${aliceUid}`) && !ls.includes('uritrip:v1:ai') && ls.includes(`uritrip:v1:ai-models:${aliceUid}`), '로그인 모드: AI 설정은 계정별 칸(ai:<uid>)에 저장', ls);
   check(await alice.evaluate(k => JSON.parse(localStorage.getItem(`uritrip:v1:ai:${myUid()}`)).key.anthropic === k, KEY), 'alice 의 키가 alice 칸에 있음');
-  check((await alice.$eval(`${SET} .sheet-b`, el => el.innerText)).includes('이 기기에서도 내 계정으로 로그인했을 때만 쓰여요'), '설정 안내: 이 기기에서도 내 계정으로 로그인했을 때만');
+  // 설정 안내는 AI 설정 창의 ? 도움말: 눌러 열고 읽은 뒤 Esc 로 닫음
+  await alice.$eval(`${SET} [data-help]`, b => b.click());
+  await alice.waitForSelector('.ov.open #help-sheet [data-help-body]');
+  const setHelp = await alice.$eval('.ov.open #help-sheet [data-help-body]', el => el.innerText);
+  await alice.keyboard.press('Escape');
+  await alice.waitForFunction(() => !document.querySelector('.ov.open #help-sheet'));
+  check(setHelp.includes('이 기기에서도 내 계정으로 로그인했을 때만 쓰여요'), '설정 안내(? 도움말): 이 기기에서도 내 계정으로 로그인했을 때만');
   check(!!(await alice.$(`${SET} .ai-sync`)), '로그인 모드에서는 “내 계정에 저장” 토글이 보임');
   await alice.$eval(`${SET} [data-ai="done"]`, b => b.click());
   await sleep(500);

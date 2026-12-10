@@ -103,14 +103,14 @@ a{color:inherit}
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
   .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
   .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,.xbar button,.pv-dot,.pv-play,.check,
-  button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,.more-info summary,button.gate-note){
+  button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note){
   min-width:44px;transition:background-color .12s,color .12s,border-color .12s,box-shadow .12s;-webkit-user-select:none;user-select:none}
 :where(.btn,.sbtn,.fab,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
   .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
   .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
   .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,.xbar button,.pv-play,
-  button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,.more-info summary,button.gate-note):active:not(:disabled){
+  button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note):active:not(:disabled){
   box-shadow:inset 0 0 0 999px var(--press)}
 @media (hover:hover) and (pointer:fine){
   :where(.btn,.sbtn,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
@@ -118,7 +118,7 @@ a{color:inherit}
     .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
     .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
     .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,.xbar button,.pv-play,
-    button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,.more-info summary,button.gate-note):hover:not(:disabled):not(:active){
+    button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note):hover:not(:disabled):not(:active){
     box-shadow:inset 0 0 0 999px var(--hover)}
 }
 :where(.btn,.sbtn,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.tchip,.opt,.pick,.hp-o,.rs-b,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,
@@ -329,6 +329,23 @@ main{padding:0 var(--s4)}
 .sheet-h h3{margin:0;font-size:var(--fs-20);font-weight:700;flex:1;min-width:0}
 .sheet-h h3:focus{outline:none}
 .sheet-h .x{color:var(--ink)}
+/* 도움말(?): 제목 바로 옆 아이콘 버튼(누르는 곳 44, 보이는 건 20 선 아이콘). 닫기는 오른쪽 끝 그대로 */
+.help-b{color:var(--muted)}
+.help-b .i{width:20px;height:20px}
+.sheet-h:has(.help-b) h3{flex:0 1 auto}
+.sheet-h .help-b{margin-left:calc(-1 * var(--s2))}
+.sheet-h .help-b{margin-right:auto}
+.lbl .help-b,.card-h .help-b,.help-at .help-b,.poll-tags .help-b{margin:-12px 0 -12px -6px}
+.sh-acct .help-b{margin:-4px -8px -4px 0}
+.set-group > .lbl{display:flex;align-items:center;min-height:20px}
+/* 도움말 창: 아이콘 줄(구분선), 글 16 */
+.tab-help{display:flex;justify-content:center;margin:var(--s4) 0 0}
+.help-t{min-height:44px;font-size:var(--fs-14)}
+.help-list{margin:0 0 var(--s2)}
+.help-row{display:flex;gap:var(--s3);margin:0;padding:var(--s3) 0;border-top:1.5px solid var(--line);font-size:var(--fs-16);line-height:1.5;color:var(--ink);text-wrap:pretty}
+.help-row:first-child{border-top:0;padding-top:var(--s1)}
+.help-row > .i{width:20px;height:20px;flex:none;margin-top:2px;color:var(--muted)}
+.help-row b{display:block;font-weight:600}
 .sheet-b{overflow-y:auto;overscroll-behavior:contain;padding:var(--s1) var(--s4) var(--s4);-webkit-overflow-scrolling:touch}
 /* 아래 동작 줄: 주 버튼 + 보조/글자 버튼. 지우기 같은 위험 동작은 왼쪽 글자 버튼 */
 .sheet-f{display:flex;align-items:center;gap:var(--s2);padding:var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));border-top:1.5px solid var(--line);background:var(--surface)}
@@ -496,7 +513,8 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 .held{margin-top:var(--s5)}
 .held-hd{margin:0 0 var(--s2) 56px;font-size:inherit}
 .held-h{display:inline-flex;align-items:center;gap:var(--s2);min-height:44px;padding:0 var(--s2);margin-left:calc(-1 * var(--s2));border-radius:var(--r-ctl);font-size:var(--fs-17);font-weight:600;color:var(--ink)}
-.held-h .cnt{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:var(--r-chip);background:var(--chip);font-size:var(--fs-13);font-weight:600;color:var(--muted)}
+/* 보류 수: 화면 바탕(--bg) 위라 --chip(라이트에서 바탕과 같은 색) 대신 --surface + --line-strong 테두리 + --ink 글자 */
+.held-h .cnt{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:var(--r-chip);background:var(--surface);border:1.5px solid var(--line-strong);font-size:var(--fs-13);font-weight:600;color:var(--ink)}
 .held-c{color:var(--muted);transform:rotate(90deg)}
 .held-c.up{transform:rotate(-90deg)}
 .held .daycard{margin-left:56px}
@@ -607,7 +625,6 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 .quick{display:flex;gap:var(--s2);margin-top:var(--s4)}
 .quick input{flex:1}
 .quick button{min-height:48px;padding:0 var(--s4);border-radius:var(--r-ctl);background:var(--surface);color:var(--ink);border:1.5px solid var(--ink);font-weight:600;flex:none}
-.prep-hint{margin:var(--s3) 0 0;font-size:var(--fs-13);color:var(--muted);text-align:center}
 .grp{padding:6px var(--s2) var(--s2)}
 .grp-h{display:flex;align-items:center;gap:2px}
 .grp-tog{flex:1;min-width:0;display:grid;grid-template-columns:32px 1fr;grid-template-rows:auto auto;column-gap:var(--s1);row-gap:6px;align-items:center;min-height:56px;padding:var(--s2) var(--s1) var(--s2) 2px;text-align:left;border-radius:var(--r-ctl)}
@@ -654,15 +671,7 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 .set-sub{margin:var(--s4) 0 6px}
 .set-row .body > span{display:block}
 .set-rows{margin-top:var(--s3)}
-.set-foot{margin:var(--s4) 0 0;font-size:var(--fs-12);color:var(--muted)}
 .gap-t{margin-top:var(--s3)}
-/* 자세히: 설명 문단 대신 접어 둠 */
-.more-info{margin-top:var(--s4);font-size:var(--fs-13);color:var(--muted);line-height:1.5}
-.more-info summary{display:inline-flex;align-items:center;min-height:44px;font-size:var(--fs-14);font-weight:600;color:var(--accent);cursor:pointer;list-style:none;border-radius:var(--r-ctl)}
-.more-info summary::-webkit-details-marker{display:none}
-.more-info summary::after{content:"";width:7px;height:7px;margin-left:var(--s2);border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
-.more-info[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
-.more-info p{margin:0}
 
 /* ───────── 피드 ───────── */
 /* 사람 얼굴: 이름 첫 글자를 --chip 위에, --ink 테두리 (사진이면 사진) */
@@ -1058,7 +1067,6 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .tpl .mods{display:flex;flex-wrap:wrap;gap:var(--s1);margin-top:var(--s2)}
 .tpl .mods span{height:22px;padding:0 6px;color:var(--muted)}
 .tpl > .i{color:var(--muted)}
-.tpl-note{margin:var(--s4) 2px 0;font-size:var(--fs-13);color:var(--muted);line-height:1.5}
 
 /* 기능 켜고 끄기 */
 .mod-row{display:flex;align-items:center;gap:var(--s3);min-height:64px;padding:6px 0;border-top:1.5px solid var(--line)}
@@ -1086,6 +1094,11 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .doc li{font-size:var(--fs-14);line-height:1.5;color:var(--ink);margin:2px 0}
 .doc b{font-weight:600}
 .doc .fine{font-size:var(--fs-12);color:var(--muted);margin-top:var(--s4)}
+/* 개인정보 안내: 섹션마다 제목 + ? + 한 줄 요약 (자세한 줄은 도움말 창) */
+.pv-sec + .pv-sec{border-top:1.5px solid var(--line);margin-top:var(--s3)}
+.doc .pv-sec h4{margin:var(--s3) 0 2px}
+.doc .pv-sec h4 .help-b{margin:-12px 0 -12px -4px}
+.doc .pv-sec p{font-size:var(--fs-16);color:var(--muted);margin:0 0 var(--s3) 28px}
 
 /* 회원 탈퇴 */
 .chk{display:flex;align-items:flex-start;gap:var(--s3);min-height:52px;margin-top:var(--s4);padding:var(--s3);border-radius:var(--r-ctl);border:1.5px solid var(--line-strong);cursor:pointer;font-size:var(--fs-14);line-height:1.5;color:var(--ink)}
@@ -1251,8 +1264,6 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .poll-f{display:flex;flex-wrap:wrap;gap:0 var(--s3);margin:var(--s3) 2px 0;font-size:var(--fs-13);color:var(--muted);line-height:1.5}
 /* 추가 버튼(FAB)이 있는 화면: 맨 아래 카드의 버튼이 가려지지 않게 */
 #app:has(#fab:not([hidden])) .view{padding-bottom:64px}
-.poll-anon{display:flex;gap:6px;margin:var(--s2) 0 0;font-size:var(--fs-13);color:var(--muted);line-height:1.5}
-.poll-anon .i{width:16px;height:16px;margin-top:2px;flex:none}
 .po-decide{margin-top:var(--s3)}
 .poll.done{background:transparent;border-style:dashed}
 .poll.in-sheet{padding:2px 0 var(--s1);border:0}
@@ -1289,8 +1300,6 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .sh-acct .t b{font-weight:700}
 .sh-acct small{font-size:var(--fs-13);color:var(--muted)}
 .sh-acct .btn{flex:none;margin-right:calc(-1 * var(--s2))}
-.sh-warn{display:flex;align-items:center;gap:6px;margin:var(--s2) 0 0;font-size:var(--fs-13);color:var(--warn);font-weight:500}
-.sh-warn .i{width:16px;height:16px}
 .sh-memo{margin:var(--s2) 0 0;font-size:var(--fs-14);line-height:1.5;color:var(--ink);white-space:pre-wrap}
 .sh-bad{display:flex;align-items:center;gap:6px;margin:var(--s3) 0 0;font-size:var(--fs-14);color:var(--danger)}
 
@@ -1431,7 +1440,6 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .fr-empty.sm > span{margin:0}
 .fr-empty.sm .body{display:flex;flex-direction:column;min-width:0}
 .fr-empty.sm .body span{font-size:var(--fs-14);color:var(--muted);line-height:1.5}
-.fr-ways-h{margin:var(--s5) 0 0;font-size:var(--fs-13);font-weight:600;color:var(--muted)}
 .pj-head + form .field{margin-top:var(--s4)}
 .fr-row .acts{display:flex;gap:6px;flex:none}
 .fr-row .mm{color:var(--ink)}
@@ -1440,11 +1448,6 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .fr-empty .big .i{width:28px;height:28px}
 .fr-empty b{margin-top:var(--s3);font-size:var(--fs-17);font-weight:700}
 .fr-empty > span{margin-top:2px;font-size:var(--fs-14);color:var(--muted);line-height:1.5}
-.fr-ways{width:100%;margin:var(--s3) 0 2px;padding:0;list-style:none;text-align:left}
-.fr-ways li{display:flex;gap:var(--s3);padding:var(--s2) 0;border-top:1.5px solid var(--line);font-size:var(--fs-14);line-height:1.5;color:var(--muted)}
-.fr-ways li:first-child{border-top:0}
-.fr-ways li .i{width:20px;height:20px;flex:none;margin-top:1px;color:var(--ink)}
-.fr-ways b{display:block;color:var(--ink);font-weight:600}
 .fr-tag{height:28px;font-weight:500}
 .fr-tag.sent{color:var(--muted)}
 .fr-tag .i{width:14px;height:14px}
@@ -1601,8 +1604,7 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .pp-sel .i{flex:none;margin-top:3px;color:var(--accent)}
 .pp-sel span{min-width:0;display:flex;flex-direction:column}
 .pp-sel b{font-weight:600}
-.plan-foot{display:flex;flex-direction:column;align-items:center;gap:0;margin:var(--s5) 0 0;text-align:center}
-.plan-foot span{font-size:var(--fs-13);color:var(--muted)}
+.plan-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 var(--s2);margin:var(--s5) 0 0}
 .form-acts{display:flex;flex-wrap:wrap;gap:0 var(--s1);margin:var(--s1) 0 0 calc(-1 * var(--s2))}
 .form-acts .maps{display:contents}
 .ics-notes{list-style:none;margin:var(--s3) 0 0;padding:0;display:flex;flex-direction:column;gap:var(--s2)}
@@ -1874,7 +1876,7 @@ const FIELDS = {
     { k: '링크', label: '링크 주소', type: 'url', req: true, when: { 종류: ['링크'] }, ph: 'https://', hint: '알아보기 쉬운 제목을 위에 적어 주세요.' },
     { k: '주소', label: '주소', type: 'text', when: { 종류: ['장소'] }, ph: '예: ○○역 2번 출구 앞', hint: '비워 두면 제목으로 지도에서 찾아요.' },
     { k: '은행', label: '은행', type: 'text', req: true, when: { 종류: ['계좌'] }, ph: '예: ○○은행' },
-    { k: '계좌번호', label: '계좌번호', type: 'text', req: true, when: { 종류: ['계좌'] }, num: true, hint: '모임 사람 모두가 봐요. 비밀번호나 카드 번호는 적지 마세요.' },
+    { k: '계좌번호', label: '계좌번호', type: 'text', req: true, when: { 종류: ['계좌'] }, num: true, hint: '모임 사람 모두가 봐요.', warn: '비밀번호나 카드 번호는 적지 마세요.' },
     { k: '예금주', label: '예금주', type: 'text', when: { 종류: ['계좌'] } },
     { k: '메모', label: '메모', type: 'textarea' },
   ],
@@ -3879,6 +3881,8 @@ function movePlanNear(id, prevId, nextId, gap) {
   const p = prevId ? order.findIndex(r => r.id === prevId) : -1, n = nextId ? order.findIndex(r => r.id === nextId) : -1;
   return movePlan(id, p >= 0 ? p + 1 : n >= 0 ? n : prevId ? order.length : nextId ? 0 : gap);
 }
+const PLAN_MOVE_HELP = [['grip', '손잡이를 끌어서 옮기거나, 눌러서 위로, 아래로를 골라요.'],
+  ['clock', '시간이 정해진 일정끼리는 시간 순서대로 놓여요. 시간을 바꾸려면 일정을 고쳐 주세요.']];
 /** 손잡이를 눌렀을 때(끌지 않고): 위로 · 아래로 */
 function openPlanMove(id) {
   if (Date.now() < dndEatUntil) return;
@@ -3888,8 +3892,7 @@ function openPlanMove(id) {
   const up = can(-1), dn = can(1);
   const row = (dir, ic, t, okv) => `<button class="set-row" data-mv="${dir}"${okv ? '' : ' disabled'}><span class="ico">${icon(ic)}</span><span class="body"><span class="t">${t}</span></span></button>`;
   const title = r.제목 || '(제목 없음)';
-  const ov = openOverlay(sheetShell(title, `${row(-1, 'arrow-up', '위로', up)}${row(1, 'arrow-down', '아래로', dn)}
-    ${up === false || dn === false ? '<p class="f-hint">시간이 정해진 일정끼리는 시간 순서대로 놓여요. 시간을 바꾸려면 일정을 고쳐 주세요.</p>' : ''}`), { label: `${title} 순서 바꾸기` });
+  const ov = openOverlay(sheetShell(title, `${row(-1, 'arrow-up', '위로', up)}${row(1, 'arrow-down', '아래로', dn)}`, '', helpBtn('plan-move', '순서 바꾸기', PLAN_MOVE_HELP)), { label: `${title} 순서 바꾸기` });
   ov.addEventListener('click', e => {
     const b = e.target.closest('[data-mv]'); if (!b || b.disabled) return;
     closeOverlay();
@@ -4827,8 +4830,10 @@ function openPicker() {
       <span class="mods">${t.modules.map(k => `<span>${esc(modLabel(k, { kind: t.kind }))}</span>`).join('')}</span></span>${icon('chev', 'chev')}</button>`).join('')}</div>`;
   };
   const ov = openOverlay(sheetShell('새 모임 만들기', `<div class="tpls" role="list">${Object.keys(KINDS).map(card).join('')}</div>
-      <div data-mine>${mine()}</div>
-      <p class="tpl-note">기능은 만든 뒤에도 설정에서 켜고 꺼요.</p>`), { label: '새 모임 만들기' });
+      <div data-mine>${mine()}</div>`, '', helpBtn('picker', '새 모임 만들기', [
+    ['grid', '기능은 만든 뒤에도 설정에서 켜고 꺼요.'],
+    ['box', '<b>내 템플릿</b>모임 설정의 템플릿으로 저장에서 만든 틀이에요. 기능과 할 일, 일정 틀이 같이 들어가요.']])), { label: '새 모임 만들기' });
+
   const box = ov.querySelector('[data-mine]');
   loadTemplates().then(() => { if (box.isConnected) morphInner(box, mine()); });
   ov.addEventListener('click', e => {
@@ -5203,7 +5208,14 @@ function viewPlan(trip) {
     </section>`;
   }).join('');
   const undatedHTML = undated.length ? `<section class="day"><h2 class="sr">날짜 미정</h2><div class="day-h" aria-hidden="true"><span class="dm">날짜</span><b class="dd">미정</b></div><div class="daycard"><div class="tl-list${undated.some(r => r.시간) ? '' : ' untimed'}" data-day="">${undated.map(r => planItem(r, undated.length > 1)).join('')}</div></div></section>` : '';
-  const ics = plans.some(p => pd(p.날짜)) || pd(trip.시작일) ? `<div class="plan-foot" data-key="pl-ics"><button class="btn text" data-action="ics-all">${icon('calendar', 'sm')}캘린더로 내보내기</button><span>휴대폰 캘린더에 ${esc(gWord(trip))} 일정을 한 번에 넣어요</span></div>` : '';
+  const w = gWord(trip);
+  const help = helpBtn('plan', '일정', [
+    ['grip', '<b>순서 바꾸기</b>손잡이를 끌거나 눌러서 위로, 아래로 옮겨요. 시간이 정해진 일정끼리는 시간 순서대로 놓여요.'],
+    ['pause', '<b>보류</b>날짜를 정하지 않은 일정을 맨 아래에 담아 둬요. 일정에 넣기를 누르면 날짜를 골라 넣어요.'],
+    ['map', '<b>지도로 보기</b>지도에서 고른 장소가 있는 날은 그날 동선을 지도로 봐요.'],
+    ['calendar', `<b>캘린더로 내보내기</b>휴대폰 캘린더에 ${esc(w)} 일정을 한 번에 넣어요.`]], { label: '일정 도움말' });
+  const ics = `<div class="plan-foot" data-key="pl-ics">${plans.some(p => pd(p.날짜)) || pd(trip.시작일) ? `<button class="btn text" data-action="ics-all">${icon('calendar', 'sm')}캘린더로 내보내기</button>` : ''}${help}</div>`;
+
   return (days.length > 1 ? strip : '<div class="days-gap"></div>') + sections + undatedHTML + heldHTML(held) + ics; // 날짜가 하나면 날짜 줄은 생략
 }
 /** 일정 화면 아래 ‘보류’ 묶음: 접고 펼 수 있음(이 기기에 모임마다 기억) · 손잡이로 순서 · 줄마다 ‘일정에 넣기’ */
@@ -5380,7 +5392,7 @@ function viewMoney(trip) {
   html += `<section class="card"><button class="rate" data-action="edit-trip">
       <span class="ico">₱</span>
       <span class="body"><span class="t">${rate ? `1페소 = ${fmtDec(rate)}원` : '환율 미입력'}</span>
-      <span class="d">${rate ? '직접 입력한 환율로 페소를 원화로 환산해요.' : '입력하면 페소 금액 옆에 원화 환산액을 보여줘요.'}</span></span>${icon('chev', 'chev')}</button></section>`;
+      ${rate ? '' : '<span class="d">입력하면 페소 금액 옆에 원화 환산액을 보여줘요.</span>'}</span>${icon('chev', 'chev')}</button></section>`;
   // 내역
   const costs = rowsOf('비용');
   const won = costs.filter(c => c.통화 === '원').sort((a, b) => (a.지불 === b.지불 ? 0 : a.지불 === '예정' ? 1 : -1));
@@ -5494,21 +5506,23 @@ function openTeams({ draft = null, why = [] } = {}) {
       preview = `<p class="tm-prev" data-key="tm-prev">${icon('wallet', 'sm')}<span>지금 비용으로 계산하면 ${ts.length ? esc(ts.slice(0, 3).join(', ')) + (ts.length > 3 ? ` 외 ${ts.length - 3}건` : '') : '주고받을 돈이 없어요'}</span></p>`;
     }
     const marks = rowsOf('송금').length;
-    return `<p class="confirm-msg" data-key="tm-intro">팀은 정산에서 한 몫으로 계산하고 송금도 팀끼리 해요.</p>
-      ${why.length ? `<div class="note" data-key="tm-why">${icon('alert')}<span>예전 정산 단위를 그대로 옮기지 못했어요. ${esc(why.join(', '))}. 팀을 확인하고 저장해 주세요.</span></div>` : ''}
+    return `${why.length ? `<div class="note" data-key="tm-why">${icon('alert')}<span>예전 정산 단위를 그대로 옮기지 못했어요. ${esc(why.join(', '))}. 팀을 확인하고 저장해 주세요.</span></div>` : ''}
       <div class="tm-list" data-key="tm-list">${cards || '<p class="cm-empty" data-key="tm-none">아직 팀이 없어요.</p>'}</div>
       ${st.teams.length < TEAM_MAX ? `<button type="button" class="add-line" data-tadd data-key="tm-add">${icon('plus', 'sm')}팀 만들기</button>` : ''}
       <div class="tm-solo" data-key="tm-solo"><b>혼자 한 몫</b><span>${solo.length ? esc(solo.map(p => p.name).join(', ')) : '모두 팀에 들어 있어요'}</span></div>
-      ${trip ? `<form class="tm-addm" data-maddf data-key="tm-addm" autocomplete="off"><label class="sr" for="tm-addm">멤버 이름 추가</label><input id="tm-addm" name="m" autocomplete="off" maxlength="20" placeholder="예: 호균" enterkeyhint="done"><button type="submit" class="btn ghost">추가</button></form>
-        <p class="f-hint" data-key="tm-addm-h">여기 없는 사람을 더하면 여행 멤버에도 들어가요.</p>` : ''}
+      ${trip ? `<form class="tm-addm" data-maddf data-key="tm-addm" autocomplete="off"><label class="sr" for="tm-addm">멤버 이름 추가</label><input id="tm-addm" name="m" autocomplete="off" maxlength="20" placeholder="예: 호균" enterkeyhint="done"><button type="submit" class="btn ghost">추가</button></form>` : ''}
       ${n ? `<div class="field" role="group" aria-label="나누는 기준" data-key="tm-mode"><span class="f-label">나누는 기준</span>
         <div class="tm-modes">${[['팀', '팀마다 한 몫', `팀 ${n}개${solo.length ? ` + 혼자 ${solo.length}명` : ''} → ${n + solo.length}분의 1씩`], ['사람', '사람마다 한 몫', `${ps.length}명이 ${ps.length}분의 1씩, 송금만 팀끼리`]]
-          .map(([v, t, d]) => `<button type="button" class="tm-mode" data-mode="${v}" aria-pressed="${st.mode === v}"><b>${t}</b><span>${esc(d)}</span></button>`).join('')}</div>
-        <span class="f-hint">비용마다 나누는 방식을 따로 고를 수도 있어요.</span></div>` : ''}
+          .map(([v, t, d]) => `<button type="button" class="tm-mode" data-mode="${v}" aria-pressed="${st.mode === v}"><b>${t}</b><span>${esc(d)}</span></button>`).join('')}</div></div>` : ''}
       ${preview}
       ${marks && n ? `<p class="mem-note" data-key="tm-marks">${icon('check')}<span>팀을 바꾸면 이미 한 송금 표시를 다시 해야 할 수 있어요.</span></p>` : ''}`;
   };
-  const ov = openOverlay(sheetShell('정산 팀', `<div data-teams>${html()}</div>`, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-ok>저장</button>`), { label: '정산 팀' });
+  const ov = openOverlay(sheetShell('정산 팀', `<div data-teams>${html()}</div>`, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-ok>저장</button>`, helpBtn('teams', '정산 팀', [
+    ['users', '팀은 정산에서 한 몫으로 계산하고 송금도 팀끼리 해요. 팀에 없는 사람은 혼자 한 몫이에요.'],
+    ['coins', '<b>나누는 기준</b>팀마다 한 몫은 팀 수대로 나누고, 사람마다 한 몫은 사람 수대로 나눠요. 어느 쪽이든 송금은 팀끼리 해요.'],
+    ['wallet', '비용마다 나누는 방식을 따로 고를 수도 있어요.'],
+    trip && ['user-plus', '여기 없는 사람을 더하면 여행 멤버에도 들어가요.']])), { label: '정산 팀' });
+
   const box = ov.querySelector('[data-teams]');
   const update = () => { if (box.isConnected) morphInner(box, html()); };
   ov.addEventListener('input', e => {
@@ -5635,7 +5649,9 @@ function viewPrep(trip) {
       <form class="quick" data-form="quick" autocomplete="off"><input id="quick-input" name="quick" autocomplete="off" placeholder="할 일 빠르게 추가" enterkeyhint="done" aria-label="할 일 빠르게 추가"><button type="submit">추가</button></form></section>
     ${groups.map(groupCard).join('')}
     ${singlesCard}
-    ${items.length ? '<p class="prep-hint">동그라미를 누르면 완료로 표시해요.</p>' : ''}`;
+    ${items.length ? tabHelp('prep', modLabel('prep', trip), [
+      ['check', '동그라미를 누르면 완료로 표시해요. 진행중은 항목을 눌러 상태에서 골라요.'],
+      ['note', '그룹은 제목 아래 여러 항목을 묶어요. 그룹의 기본 담당은 담당이 빈 항목에 적용돼요.']]) : ''}`;
 }
 
 /* ── 준비: 추가 고르기 · 그룹 만들기 · 그룹 메뉴 ── */
@@ -5657,9 +5673,9 @@ function openGroupForm() {
   const fWho = { k: '담당', label: '기본 담당 (선택)', type: 'member', hint: '항목마다 따로 정할 수도 있어요.' };
   const body = `<form data-form="group" novalidate autocomplete="off">
       <label class="field"><span class="f-label">그룹 이름<i class="req">필수</i></span><input name="gname" maxlength="30" placeholder="예: 출발 전날 챙길 것" enterkeyhint="next" autocomplete="off"></label>
-      <label class="field"><span class="f-label">항목</span><textarea name="items" autocomplete="off" rows="5" placeholder="예: 환전&#10;여행자 보험"></textarea><span class="f-hint">한 줄에 하나씩 적어요.</span></label>
+      <label class="field"><span class="f-label">항목</span><textarea name="items" autocomplete="off" rows="5" placeholder="예: 환전&#10;여행자 보험"></textarea>${hintMark({ label: '항목', hint: '한 줄에 하나씩 적어요.' })}</label>
       ${fieldHTML(fWho, '', {})}<button type="submit" hidden></button></form>`;
-  const ov = openOverlay(sheetShell('새 그룹', body, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-save>만들기</button>`), { label: '새 그룹' });
+  const ov = openOverlay(sheetShell('새 그룹', body, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-save>만들기</button>`, formHelp('form-group', '새 그룹')), { label: '새 그룹' });
   const form = ov.querySelector('form');
   bindFormUI(form);
   form.gname.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); form.items.focus(); } });
@@ -5744,8 +5760,8 @@ function pickMember(title, cur) {
     let result = null;
     const ms = members(curTrip());
     if (cur && !ms.includes(cur)) ms.push(cur);
-    const ov = openOverlay(sheetShell(title, `<div class="opts" role="group" aria-label="${esc(title)}">${[''].concat(ms).map(m => `<button type="button" class="opt" data-m="${esc(m)}" aria-pressed="${m === (cur || '')}">${m ? esc(m) : '미정'}</button>`).join('')}</div>
-      <p class="f-hint pick-hint">${isMeet(curTrip()) ? '모임에 들어온 사람의 닉네임이 보여요.' : '멤버는 설정의 여행 정보에서 바꿔요.'}</p>`), { label: title, onClose: () => resolve(result) });
+    const ov = openOverlay(sheetShell(title, `<div class="opts" role="group" aria-label="${esc(title)}">${[''].concat(ms).map(m => `<button type="button" class="opt" data-m="${esc(m)}" aria-pressed="${m === (cur || '')}">${m ? esc(m) : '미정'}</button>`).join('')}</div>`,
+      '', helpBtn('pick-member', title, [['users', isMeet(curTrip()) ? '모임에 들어온 사람의 닉네임이 보여요.' : '멤버는 설정의 여행 정보에서 바꿔요.']])), { label: title, onClose: () => resolve(result) });
     ov.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; result = b.dataset.m; closeOverlay(); });
   });
 }
@@ -5771,7 +5787,10 @@ function viewNotice(trip) {
         <span class="ntc-meta">${n.작성자 ? `<b>${esc(n.작성자)}</b>` : ''}<span>${esc(postAgo(n.작성시각))}</span>${n.수정됨 === '예' ? '<span>수정됨</span>' : ''}</span></button>
       <button class="ntc-read" data-action="notice" data-id="${esc(n.id)}" aria-label="읽음 ${st.read.length}/${st.m}명, 누가 읽었는지 보기">${facesHTML(trip, st.read, 4)}<span>읽음 <b class="num">${st.read.length}/${st.m}</b></span>${icon('chev', 'sm')}</button>
     </article>`;
-  }).join('') + (can ? '' : modNote('lock', '공지는 주인과 관리자만 쓸 수 있어요.'));
+  }).join('') + tabHelp('notice', '공지', [
+    ['lock', '공지는 주인과 관리자만 쓸 수 있어요.'],
+    ['pin-on', '고정한 공지는 홈 맨 위에 보여요.'],
+    ['eye', '공지를 누르면 누가 읽었는지 보여요.']]);
 }
 function openNotice(id) {
   markRead([id]);
@@ -5832,13 +5851,17 @@ function pollCardHTML(trip, p) {
   const bestLine = date && tl.max > 0 && !p.결정 ? `<p class="po-best">${icon('calendar', 'sm')}<span>가장 많이 되는 날 <b>${tl.best.map(o => esc(optLabel(p, o))).join(', ')}</b></span></p>` : '';
   const decided = p.결정 ? `<p class="po-done">${icon('check', 'sm')}<span><b>${esc(optLabel(p, p.결정))}</b>${date ? '로 정하고 일정에 넣었어요' : '로 정했어요'}</span></p>` : '';
   const edit = canEditPoll(p);
-  return `<div class="poll-h"><span class="poll-tags">${tags.map(t => `<span class="kb">${t}</span>`).join('')}</span><span class="poll-st${open ? '' : ' shut'}">${icon('clock', 'sm')}${esc(status)}</span>
+  const help = helpBtn(`poll-${p.id}`, '투표', [
+    ['check', pollMulti(p) ? '되는 것을 모두 눌러요. 다시 누르면 취소돼요.' : '하나만 골라요. 다시 누르면 취소돼요.'],
+    anon && ['eye-off', '익명 투표라 누가 골랐는지 화면에 보이지 않아요. 기록에는 계정이 남아요.'],
+    ['clock', '마감되면 더 고를 수 없어요. 마감 시간이 없으면 만든 사람이 직접 마감해요.'],
+    date && ['calendar', '날짜를 정하면 일정에 넣고 투표는 마감돼요.']]);
+  return `<div class="poll-h"><span class="poll-tags">${tags.map(t => `<span class="kb">${t}</span>`).join('')}${help}</span><span class="poll-st${open ? '' : ' shut'}">${icon('clock', 'sm')}${esc(status)}</span>
       ${edit ? `<button class="more" data-action="poll-menu" data-id="${esc(p.id)}" aria-label="투표 메뉴">${icon('more')}</button>` : ''}</div>
     <h3 class="poll-q">${esc(p.질문 || '(질문 없음)')}</h3>${p.메모 ? `<p class="poll-memo">${esc(p.메모)}</p>` : ''}
     ${decided}${bestLine}
     <div class="poll-opts" role="group" aria-label="${esc(p.질문)} ${pollMulti(p) ? '여러 개 고르기' : '하나 고르기'}">${rows}</div>
-    <p class="poll-f"><span class="num">${tl.voters}명 참여</span>${open ? `<span>${pollMulti(p) ? '되는 것을 모두 눌러요' : '다시 누르면 취소돼요'}</span>` : ''}${p.작성자 ? `<span>${esc(p.작성자)}님이 만듦</span>` : ''}</p>
-    ${anon ? `<p class="poll-anon">${icon('eye', 'sm')}<span>익명 투표라 누가 골랐는지 화면에 보이지 않아요.</span></p>` : ''}
+    <p class="poll-f"><span class="num">${tl.voters}명 참여</span>${p.작성자 ? `<span>${esc(p.작성자)}님이 만듦</span>` : ''}</p>
     ${edit && date && !p.결정 && tl.max > 0 ? `<button class="btn ghost block po-decide" data-action="poll-decide" data-id="${esc(p.id)}">${icon('calendar', 'sm')}이 날로 정하기</button>` : ''}`;
 }
 /** 투표 하나를 바닥 창으로 (홈에서 누름) */
@@ -5885,7 +5908,7 @@ function openDecide(id) {
   const body = `<form data-form="decide" novalidate autocomplete="off">
     <div class="field"><span class="f-label">정할 날</span><div class="opts" data-pick>${optsHTML()}</div></div>
     <label class="field"><span class="f-label">일정 제목<i class="req">필수</i></span><input name="t" autocomplete="off" maxlength="60" value="${esc(String(p.질문 || '').replace(/[?？]\s*$/, ''))}"></label>
-    <label class="field"><span class="f-label">시간</span><input type="time" name="tm" value="${esc(d0.time || '')}"><span class="f-hint">정해지지 않았으면 비워 둬요.</span></label>
+    <label class="field"><span class="f-label">시간</span><input type="time" name="tm" value="${esc(d0.time || '')}"></label>
     <label class="field"><span class="f-label">장소</span><input name="pl" autocomplete="off" maxlength="80" placeholder="예: 역 앞 식당"></label>
     <p class="mod-note">${icon('calendar', 'sm')}<span>일정에 넣고 이 투표는 마감돼요.</span></p><button type="submit" hidden></button></form>`;
   const ov = openOverlay(sheetShell('이 날로 정하기', body, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-ok>일정 만들기</button>`), { label: '이 날로 정하기' });
@@ -5932,7 +5955,7 @@ function openPollForm({ id = '', kind = '날짜' } = {}) {
   const dl = p && pollDeadline(p) ? new Date(pollDeadline(p)) : null;
   const choiceOnly = () => `<div class="choice-only"${k === '날짜' ? ' hidden' : ''}>
       ${chipsHTML({ k: '복수', label: '고르는 개수' }, p ? p.복수 : '', [{ v: '', label: '하나만' }, { v: '예', label: '여러 개' }])}
-      ${chipsHTML({ k: '익명', label: '이름 보이기', hint: '익명이면 누가 골랐는지 화면에 보이지 않아요. 기록에는 계정이 남아요.' }, p ? p.익명 : '', [{ v: '', label: '이름 보임' }, { v: '예', label: '익명' }])}</div>`;
+      ${chipsHTML({ k: '익명', label: '이름 보이기' }, p ? p.익명 : '', [{ v: '', label: '이름 보임' }, { v: '예', label: '익명' }])}</div>`;
   const body = `${p ? '' : `<div class="seg poll-seg" role="tablist">${['날짜', '선택'].map(x => `<button type="button" role="tab" data-kind="${x}" aria-selected="${x === k}">${x === '날짜' ? '날짜 투표' : '선택 투표'}</button>`).join('')}</div>`}
     <form data-form="poll" novalidate autocomplete="off">
       <label class="field"><span class="f-label">질문<i class="req">필수</i></span><input name="q" autocomplete="off" maxlength="80" value="${esc(p ? p.질문 : '')}" placeholder="${k === '날짜' ? '예: 다음 모임 언제 할까요?' : '예: 어디서 먹을까요?'}"></label>
@@ -5941,11 +5964,15 @@ function openPollForm({ id = '', kind = '날짜' } = {}) {
         <span class="f-hint" data-opt-hint>${k === '날짜' ? '시간은 비워도 돼요.' : '두 개 이상 적어 주세요.'}${voted.size ? ' 표가 있는 후보는 바꿀 수 없어요.' : ''}</span></div>
       ${choiceOnly()}
       <div class="field"><span class="f-label">마감 (선택)</span><div class="dl-row"><input type="date" name="dd" value="${dl ? ymd(dl) : ''}" aria-label="마감 날짜"><input type="time" name="dt" value="${dl ? `${String(dl.getHours()).padStart(2, '0')}:${String(dl.getMinutes()).padStart(2, '0')}` : ''}" aria-label="마감 시간"></div>
-        <span class="f-hint">비워 두면 직접 마감할 때까지 열려 있어요.</span></div>
+        </div>
       <label class="field"><span class="f-label">메모</span><textarea name="memo" autocomplete="off" rows="2" maxlength="300">${esc(p ? p.메모 : '')}</textarea></label>
       <button type="submit" hidden></button></form>`;
   const title = p ? '투표 고치기' : '투표 만들기';
-  const ov = openOverlay(sheetShell(title, body, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-ok>${p ? '저장' : '만들기'}</button>`), { label: title });
+  const ov = openOverlay(sheetShell(title, body, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-ok>${p ? '저장' : '만들기'}</button>`, helpBtn('form-poll', title, [
+    ['eye-off', '<b>익명</b>누가 골랐는지 화면에 보이지 않아요. 기록에는 계정이 남아요.'],
+    ['clock', '<b>마감</b>비워 두면 직접 마감할 때까지 열려 있어요.'],
+    ['check', '<b>여러 개</b>되는 것을 모두 고를 수 있어요. 날짜 투표는 늘 여러 개예요.']])), { label: title });
+
   const form = ov.querySelector('form'), ed = ov.querySelector('[data-opts]');
   bindFormUI(form);
   const seg = ov.querySelector('.seg');
@@ -6030,7 +6057,9 @@ function viewRsvp(trip) {
       <div class="rs-lists">${lists}</div></section>`;
   };
   return ups.map(card).join('')
-    + (hasMod(trip, 'money') ? modNote('wallet', '그날 낸 돈은 참석한 사람끼리 나눠요.') : '')
+    + tabHelp('rsvp', '참석', [['check', '일정마다 참석, 미정, 불참 중 하나를 눌러요. 다시 눌러 바꿀 수 있어요.'],
+      hasMod(trip, 'money') && ['wallet', '그날 낸 돈은 참석한 사람끼리 나눠요.']])
+
     + (past.length ? `<h3 class="section-title"><b>지난 일정</b></h3><section class="card after-h">${past.slice(0, 10).map(r => { const st = rsvpStat(trip, r.id); return `<div class="row" data-key="rp-${esc(r.id)}"><span class="ico">${icon('calendar')}</span><span class="body"><span class="t">${esc(r.제목 || '(제목 없음)')}</span><span class="d">${esc(md(r.날짜))}</span></span><span class="amt num">참석 ${st.참석.length}명</span></div>`; }).join('')}</section>` : '');
 }
 function openRsvpList(ev) {
@@ -6057,8 +6086,12 @@ function viewShare(trip) {
   const sel = kinds.includes(SHARE_FILTER) ? SHARE_FILTER : '';
   const list = sel ? all.filter(r => r.종류 === sel) : all;
   const chips = kinds.length > 1 ? `<div class="topics" role="group" aria-label="종류로 보기"><button class="tchip" data-key="sf-all" data-action="share-filter" data-k="" aria-pressed="${!sel}">전체<small>${all.length}</small></button>${kinds.map(k => `<button class="tchip" data-key="sf-${k}" data-action="share-filter" data-k="${k}" aria-pressed="${sel === k}">${icon(SHARE_ICON[k], 'sm')}${k}<small>${all.filter(r => r.종류 === k).length}</small></button>`).join('')}</div>` : '';
-  return `${chips}${list.map(r => shareCardHTML(trip, r)).join('')}<div style="height:48px" aria-hidden="true"></div>`;
+  return `${chips}${list.map(r => shareCardHTML(trip, r)).join('')}${tabHelp('share', '공유함', SHARE_HELP)}<div style="height:48px" aria-hidden="true"></div>`;
 }
+const SHARE_ACCT_HELP = [['users', '공유함의 계좌는 이 모임 사람 모두가 볼 수 있어요.'], ['lock', '비밀번호나 카드 번호는 적지 마세요.']];
+const SHARE_HELP = [['users', '공유함은 이 모임 사람 모두가 봐요. 고치고 지우는 건 쓴 사람과 주인, 관리자만 해요.'],
+  ['wallet', '<b>계좌</b>계좌번호만 적어요. 비밀번호나 카드 번호는 적지 마세요.'],
+  ['pin', '<b>장소</b>주소를 비워 두면 제목으로 지도에서 찾아요.']];
 function shareCardHTML(trip, r) {
   const kind = SHARE_KINDS.includes(r.종류) ? r.종류 : '메모';
   const own = isMine(r) || canManage(trip);
@@ -6074,8 +6107,8 @@ function shareCardHTML(trip, r) {
       <div class="sh-maps"><a class="mapb" href="https://map.kakao.com/link/search/${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer"><span>${icon('pin', 'sm')}카카오맵</span></a><a class="mapb" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer"><span>${icon('pin', 'sm')}구글 지도</span></a></div>`;
   } else if (kind === '계좌') {
     body = `<div class="sh-acct"><span class="body"><span class="t">${esc(r.은행 || '')} <b class="num">${esc(r.계좌번호 || '')}</b></span>${r.예금주 ? `<small>예금주 ${esc(r.예금주)}</small>` : ''}</span>
-      <button class="btn text sm" data-action="copy-acct" data-text="${esc(r.계좌번호 || '')}">${icon('copy', 'sm')}복사</button></div>
-      <p class="sh-warn">${icon('users', 'sm')}이 모임 사람 모두가 볼 수 있어요</p>`;
+      <button class="btn text sm" data-action="copy-acct" data-text="${esc(r.계좌번호 || '')}">${icon('copy', 'sm')}복사</button>${helpBtn('sh-acct', '계좌', SHARE_ACCT_HELP, { ic: 'users', aria: '이 모임 사람 모두가 볼 수 있어요. 계좌 도움말' })}</div>
+      `;
   }
   return `<article class="card sh k-${kind}" data-key="sh-${esc(r.id)}">
     <div class="sh-h"><span class="sh-ic">${icon(SHARE_ICON[kind])}</span><span class="sh-t"><b>${esc(r.제목 || '(제목 없음)')}</b><small><span class="sr">${kind}, </span>${r.작성자 ? `${esc(r.작성자)}, ` : ''}${esc(postAgo(r.작성시각))}</small></span>
@@ -6108,7 +6141,8 @@ function viewDues(trip) {
   rows.filter(r => r.구분 !== '지출').forEach(r => { const n = String(r.이름 || '').trim() || '이름 없음'; per.set(n, (per.get(n) || 0) + num(r.금액)); });
   const top = `<section class="settle dues" data-key="du-sum">${SETTLE_WAVE}<div class="k">회비 잔액</div><div class="big"><b class="num">${bal < 0 ? '−' : ''}${fmt(Math.abs(bal))}<small>원</small></b></div>
     <div class="sub du-sub"><span>입금 ${money(inn, '원')}</span><span>지출 ${money(out, '원')}</span><span>${rows.length}건</span></div></section>`;
-  if (!rows.length) return `<div class="card" data-key="du-empty">${emptyBox('아직 기록이 없어요', can ? '모은 회비와 쓴 돈을 적으면 잔액을 계산해요.' : '주인이나 관리자가 적은 기록이 여기에 보여요.')}</div>${modNote('note', '회비 장부는 더치페이와 따로 계산해요.')}`;
+  const help = tabHelp('dues', '회비', [['note', '회비 장부는 더치페이와 따로 계산해요.'], ['lock', '기록은 주인과 관리자만 해요.']]);
+  if (!rows.length) return `<div class="card" data-key="du-empty">${emptyBox('아직 기록이 없어요', can ? '모은 회비와 쓴 돈을 적으면 잔액을 계산해요.' : '주인이나 관리자가 적은 기록이 여기에 보여요.')}</div>${help}`;
   const people = [...per.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const perHTML = `<h3 class="section-title"><b>사람별 입금</b><span class="r num">${money(inn, '원')}</span></h3>
     <section class="card after-h">${people.map(([n, v]) => `<div class="row" data-key="dp-${esc(n)}">${avatar(n, 'sm')}<span class="body"><span class="t">${esc(n)}</span></span><span class="amt num">${v ? money(v, '원') : '<span class="tag">아직</span>'}</span></div>`).join('')}</section>`;
@@ -6121,7 +6155,7 @@ function viewDues(trip) {
         <span class="amt num ${outR ? 'minus' : 'plus'}">${outR ? '−' : '+'}${money(num(r.금액), '원')}<small>잔액 ${b < 0 ? '−' : ''}${fmt(Math.abs(b))}원</small></span>`;
       return can ? `<button class="row" data-key="du-${esc(r.id)}" data-action="edit" data-sheet="회비" data-id="${esc(r.id)}">${inner}</button>` : `<div class="row" data-key="du-${esc(r.id)}">${inner}</div>`;
     }).join('')}</div></section>`;
-  return top + perHTML + ledHTML + modNote(can ? 'note' : 'lock', can ? '회비 장부는 더치페이와 따로 계산해요.' : '회비 장부는 더치페이와 따로 계산해요. 기록은 주인과 관리자만 해요.');
+  return top + perHTML + ledHTML + help;
 }
 
 /** 모임 기능의 누르는 곳 (화면 · 바닥 창 공용) */
@@ -6245,9 +6279,38 @@ function bindDrag(ov) {
     h.addEventListener('pointercancel', end);
   });
 }
-function sheetShell(title, body, foot) {
+/* ═══════════════════════════ 도움말(?) ═══════════════════════════
+ * 설명 글은 화면에 늘어놓지 않고 섹션(창 · 묶음) 제목 옆 ? 하나에 모음 → 누르면 도움말 창(같은 아래 창).
+ * helpBtn(key, 제목, 줄) — 줄: [아이콘, html] 이나 html 문장, 또는 누를 때 줄을 돌려주는 함수(그때의 상태로).
+ * 그릴 때마다 HELP 에 최신 내용을 넣어 두고, 버튼은 data-help 로 그 내용을 찾음(다시 그려도 그대로). */
+const HELP = new Map();
+function helpBtn(key, title, rows, { label = '', ic = 'help', aria = '' } = {}) {
+  HELP.set(key, { title, rows });
+  const a = `data-help="${esc(key)}" aria-haspopup="dialog" aria-expanded="false" aria-controls="help-sheet"`;
+  return label ? `<button type="button" class="btn text help-t" ${a}>${icon(ic, 'sm')}${esc(label)}</button>`
+    : `<button type="button" class="ib help-b${ic !== 'help' ? ` hb-${ic}` : ''}" ${a} aria-label="${esc(aria || `${title} 도움말`)}">${icon(ic)}</button>`;
+}
+/** 제목이 없는 탭 화면(공지 · 참석 · 회비 · 공유함 · 준비): 목록 맨 아래 조용한 글자 버튼 하나 ‘○○ 도움말’ */
+const tabHelp = (key, title, rows) => `<p class="tab-help" data-key="th-${esc(key)}">${helpBtn(key, title, rows, { label: `${title} 도움말` })}</p>`;
+const helpRows = rows => rows.filter(Boolean).map(r => (Array.isArray(r)
+  ? `<p class="help-row">${icon(r[0])}<span>${r[1]}</span></p>` : `<p class="help-row plain"><span>${r}</span></p>`)).join('');
+function openHelp(b) {
+  const h = HELP.get(b.dataset.help); if (!h) return;
+  const rows = typeof h.rows === 'function' ? h.rows(b) : h.rows;
+  const unset = () => $$('[data-help][aria-expanded="true"]').forEach(x => x.setAttribute('aria-expanded', 'false'));
+  const ov = openOverlay(sheetShell(h.title, `<div class="help-list" data-help-body>${helpRows(rows || [])}</div>`), { label: `${h.title} 도움말`, cls: 'help-ov', onClose: unset });
+  ov.querySelector('.sheet').id = 'help-sheet';
+  b.setAttribute('aria-expanded', 'true');
+}
+// 잡는 단계에서 먼저: 창마다 붙은 click 처리(누른 button 을 보는 것들)가 ? 를 자기 버튼으로 보지 않게
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-help]'); if (!b || b.disabled) return;
+  e.preventDefault(); e.stopPropagation();
+  openHelp(b);
+}, true);
+function sheetShell(title, body, foot, help = '') {
   return `<div class="sheet-grab"><span></span></div>
-    <div class="sheet-h"><h3>${esc(title)}</h3><button class="x" data-close aria-label="닫기">${icon('x')}</button></div>
+    <div class="sheet-h"><h3>${esc(title)}</h3>${help}<button class="x" data-close aria-label="닫기">${icon('x')}</button></div>
     <div class="sheet-b">${body}</div>${foot ? `<div class="sheet-f">${foot}</div>` : ''}`;
 }
 
@@ -6263,10 +6326,18 @@ function confirmDialog({ title, message, ok = '확인', danger = false }) {
 
 /* ═══════════════════════════ 입력 폼 ═══════════════════════════ */
 function optList(f) { return (f.options || []).map(o => (typeof o === 'string' ? { v: o, label: o } : o)); }
+/** 칸의 설명(hint)은 화면에 늘어놓지 않고 폼 창의 ? 도움말로: 숨은 표시만 남김(글자 없음). warn(꼭 봐야 할 주의)만 칸 아래 한 줄 */
+const hintMark = f => (f.hint ? `<i class="fh" hidden data-l="${esc(f.label)}" data-h="${esc(f.hint)}"></i>` : '')
+  + (f.warn ? `<span class="f-hint f-warn">${icon('alert', 'sm')}<span>${esc(f.warn)}</span></span>` : '');
+/** 폼 창 머리의 ?: 지금 보이는 칸의 설명을 모아 보여 줌 (+ 앞에 붙일 줄) */
+const formHelp = (key, title, extra = []) => helpBtn(key, title, b => {
+  const sh = b.closest('.sheet') || document;
+  return [...(typeof extra === 'function' ? extra() : extra), ...$$('i.fh', sh).filter(x => !x.parentElement.closest('[hidden]')).map(x => `<b>${esc(x.dataset.l)}</b>${esc(x.dataset.h)}`)];
+});
 function chipsHTML(f, v, opts, cls = '') {
   return `<div class="field" role="group" aria-label="${esc(f.label)}"><span class="f-label">${esc(f.label)}${f.req ? '<i class="req">필수</i>' : ''}</span>
     <div class="opts" data-choice="${esc(f.k)}">${opts.map(o => `<button type="button" class="opt ${cls ? `s-${esc(o.v)}` : ''}" aria-pressed="${String(o.v) === String(v)}" data-v="${esc(o.v)}">${o.html || esc(o.label)}</button>`).join('')}</div>
-    <input type="hidden" name="${esc(f.k)}" value="${esc(v)}">${f.hint ? `<span class="f-hint">${esc(f.hint)}</span>` : ''}</div>`;
+    <input type="hidden" name="${esc(f.k)}" value="${esc(v)}">${hintMark(f)}</div>`;
 }
 /** when: { 칸: [값…] } — 그 칸이 이 값일 때만 보이는 칸 (공유함 종류 · 회비 구분) */
 const whenOn = (f, rec) => !f.when || Object.entries(f.when).every(([k, vs]) => vs.includes(String((rec && rec[k]) ?? '')));
@@ -6278,7 +6349,7 @@ function fieldHTML(f, v, rec) {
 function fieldInner(f, v, rec) {
   const trip = curTrip();
   const lab = `<span class="f-label">${esc(f.label)}${f.req ? `<i class="req"${f.optIf ? ` data-opt-if="${esc(JSON.stringify(f.optIf))}"${optOff(f, rec) ? ' hidden' : ''}` : ''}>필수</i>` : ''}</span>`;
-  const hint = f.hint ? `<span class="f-hint">${esc(f.hint)}</span>` : '';
+  const hint = hintMark(f);
   const name = esc(f.k);
   switch (f.type) {
     case 'textarea':
@@ -6384,7 +6455,7 @@ function splitFieldHTML(f, v, g) {
     : rsvp ? '기본은 그 일정에 참석한 사람끼리 나눠요.' : '기본은 모두가 똑같이 나눠요.';
   return `<div class="field" role="group" aria-label="${esc(f.label)}"><span class="f-label">${esc(f.label)}</span>
     <div class="opts sp-opts" data-choice="${esc(f.k)}">${opts.map(o => `<button type="button" class="opt sp" aria-pressed="${String(o.v) === String(v || '')}" data-v="${esc(o.v)}">${esc(o.t)}<small>${esc(o.s)}</small></button>`).join('')}</div>
-    <input type="hidden" name="${esc(f.k)}" value="${esc(v || '')}"><span class="f-hint">${esc(hint)}</span></div>`;
+    <input type="hidden" name="${esc(f.k)}" value="${esc(v || '')}">${hintMark({ label: f.label, hint })}</div>`;
 }
 /** 직접 고른 것: 팀(t:<id>)은 팀이 한 몫, 사람은 한 사람이 한 몫. 팀을 고르면 그 팀 사람은 ‘팀으로’ 함께 눌린 것처럼 보임 */
 function pickState(g, refs) {
@@ -6455,7 +6526,6 @@ function openForm(sheet, id, preset) {
   const fields = fieldsFor(sheet, ctx);
   const title = sheet === '여행' ? (isNew ? KINDS[kind].newTitle || `새 ${word}` : `${word} 정보`) : FORM_TITLE[sheet] ? FORM_TITLE[sheet][isNew ? 0 : 1] : `${LABEL[sheet]} ${isNew ? '추가' : '수정'}`;
   const note = tpl ? `<p class="form-note">${icon('grid', 'sm')}<span><b>${esc(tpl.name)}</b> 템플릿으로 만들어요. 기능 ${tpl.modules.length}개${tplCount(tpl) ? `, ${esc(tplCount(tpl))}` : ''}</span></p>`
-    : sheet === '공유' ? `<p class="form-note">${icon('users', 'sm')}<span>이 모임 사람 모두가 볼 수 있어요.</span></p>`
     : sheet === '비용' && isNew && window.AI && typeof AI.receipt === 'function' && AI.isReady() ? `<div class="form-acts"><button type="button" class="mapb" data-receipt><span>${icon('camera', 'sm')}영수증 사진으로 채우기</span></button></div>`
     : sheet === '일정' && !isNew ? `<div class="form-acts">${pd(cur.날짜) && !isHeld(cur) ? `<button type="button" class="mapb" data-ics-one><span>${icon('calendar', 'sm')}캘린더에 넣기</span></button>` : ''}${String(cur.장소 || '').trim() ? mapsHTML(String(cur.장소).trim(), 'in-form') : ''}</div>` : '';
   const body = `<form data-form="edit" novalidate autocomplete="off">${note}${fields.map(f => fieldHTML(f, cur[f.k] ?? '', cur)).join('')}<button type="submit" hidden></button></form>`;
@@ -6464,7 +6534,8 @@ function openForm(sheet, id, preset) {
   // 이 표의 행을 만들 때 붙는 값: 쓴 사람 · 쓴 시각 (규칙이 uid 를 확인)
   const stamp = () => (AUTHORED.includes(sheet) || sheet === '공지' ? { 작성자: getMe(), 작성시각: isoLocal(), ...(MODE === 'live' ? { uid: myUid() } : {}) } : {});
   const foot = `${canDel ? `<button class="btn danger" data-del aria-label="삭제">${icon('trash')}</button>` : ''}<button class="btn primary" data-save>${isNew ? '추가하기' : '저장'}</button>`;
-  const ov = openOverlay(sheetShell(title, body, foot), { label: title });
+  const anyHint = fields.some(f => f.hint || f.type === 'split') || sheet === '공유';
+  const ov = openOverlay(sheetShell(title, body, foot, anyHint ? formHelp(`form-${sheet}`, title, sheet === '공유' ? [['users', '공유함은 이 모임 사람 모두가 볼 수 있어요.']] : []) : ''), { label: title });
   const form = ov.querySelector('form');
   bindFormUI(form, { follow: isNew });
   const one = ov.querySelector('[data-ics-one]');
@@ -7359,9 +7430,8 @@ function openTopicManager() {
         <button type="button" class="del" data-remove="${esc(t)}" aria-label="${esc(t)} 삭제">${icon('trash')}</button></div>`).join('')
       : `<p class="cm-empty">아직 토픽이 없어요.</p>`;
   };
-  const ov = openOverlay(sheetShell('토픽', `<p class="confirm-msg">모두가 같이 쓰는 토픽이에요. 글을 쓸 때 하나를 골라요.</p>
-      <div data-tm>${rowsHTML()}</div>
-      <div class="tnew tm-new"><input name="topic" autocomplete="off" maxlength="20" placeholder="예: 맛집" aria-label="새 토픽 이름" enterkeyhint="done"><button type="button" class="btn ghost" data-tm-add>${icon('plus', 'sm')}만들기</button></div>`),
+  const ov = openOverlay(sheetShell('토픽', `<div data-tm>${rowsHTML()}</div>
+      <div class="tnew tm-new"><input name="topic" autocomplete="off" maxlength="20" placeholder="예: 맛집" aria-label="새 토픽 이름" enterkeyhint="done"><button type="button" class="btn ghost" data-tm-add>${icon('plus', 'sm')}만들기</button></div>`, '', helpBtn('topics', '토픽', [['note', '모두가 같이 쓰는 토픽이에요. 글을 쓸 때 하나를 골라요.'], ['edit', '이름을 바꾸면 그 토픽의 글 전부에 반영돼요.']])),
     { label: '토픽', onClose: () => liveViews.delete(update) });
   const box = ov.querySelector('[data-tm]'), input = ov.querySelector('.tnew input');
   const update = () => morphInner(box, rowsHTML());
@@ -7556,56 +7626,70 @@ function openSettings() {
   const trip = curTrip();
   const live = MODE === 'live', u = FB.user;
   const sub = t => `<p class="set-sub">${t}</p>`;
-  const row = (act, ic, t, d, chev = true, danger = false) => `<button class="set-row" data-act="${act}"><span class="ico${danger ? ' danger' : ''}">${icon(ic)}</span><span class="body"><span class="t${danger ? ' danger' : ''}">${esc(t)}</span><span class="d">${esc(d)}</span></span>${chev ? icon('chev', 'chev') : ''}</button>`;
+  const row = (act, ic, t, d, chev = true, danger = false) => `<button class="set-row" data-act="${act}"><span class="ico${danger ? ' danger' : ''}">${icon(ic)}</span><span class="body"><span class="t${danger ? ' danger' : ''}">${esc(t)}</span>${d ? `<span class="d">${esc(d)}</span>` : ''}</span>${chev ? icon('chev', 'chev') : ''}</button>`;
+  // 묶음 제목 + ?: 줄마다의 설명은 도움말로 (줄 아래에는 값만)
+  const lbl = (t, key, rows) => `<p class="lbl">${t}${helpBtn(key, t, rows)}</p>`;
+  const nickHelp = ['user', `<b>닉네임</b>글, 댓글, 할 일 담당에 쓰는 이름이에요. ${NICK_NOTE}`];
+  const tplHelp = ['box', '<b>내 템플릿</b>저장한 템플릿의 이름을 바꾸거나 지워요.'];
   const themeOpt = t => `<button type="button" class="opt" aria-pressed="${S.theme === t[0]}" data-theme-set="${t[0]}">${t[1]}</button>`;
   const nickForm = `<form class="nick-form" data-nick autocomplete="off"><label class="sr" for="nick-in">내 닉네임</label>
         <input id="nick-in" name="nick" value="${esc(getMe())}" maxlength="20" placeholder="내 닉네임 (예: 민아)" autocomplete="nickname" enterkeyhint="done">
-        <button type="submit" class="btn primary">저장</button></form>
-      <span class="f-hint">글, 댓글, 할 일 담당에 쓰는 이름이에요. ${NICK_NOTE}</span>`;
+        <button type="submit" class="btn primary">저장</button></form>`;
   const theme = `<div class="opts" role="group" aria-label="테마">${[['auto', '자동'], ['light', '라이트'], ['dark', '다크']].map(themeOpt).join('')}</div>`;
   const first = live
-    ? `<div class="set-group"><p class="lbl">내 계정</p>
+    ? `<div class="set-group">${lbl('내 계정', 'set-acct', [nickHelp, tplHelp,
+        ['download', '<b>내 데이터 내보내기</b>모든 모임의 내용을 파일(JSON)로 받아요.'],
+        ['logout', '<b>로그아웃</b>이 기기에서만 로그아웃해요.'],
+        ['user-x', '<b>회원 탈퇴</b>계정과 내 데이터를 지워요. 누르면 무엇이 지워지는지 먼저 보여 줘요.']])}
       <div class="acct">${faceHTML(getMe() || u.displayName, u.photoURL, 'lg')}<span class="body"><span class="t">${esc(u.displayName || getMe() || '이름 없음')}</span><span class="d">${esc(u.email || 'Google 계정')}</span></span></div>
       ${nickForm}
-      <div class="set-rows">${row('templates', 'box', '내 템플릿', '저장한 템플릿 이름 바꾸기, 지우기')}
-      ${row('export', 'download', '내 데이터 내보내기', '모든 모임의 내용을 파일(JSON)로 받아요', false)}
-      ${row('logout', 'logout', '로그아웃', '이 기기에서만 로그아웃해요', false)}
-      ${row('delete-account', 'user-x', '회원 탈퇴', '계정과 내 데이터를 지워요', true, true)}</div></div>
+      <div class="set-rows">${row('templates', 'box', '내 템플릿', '')}
+      ${row('export', 'download', '내 데이터 내보내기', '', false)}
+      ${row('logout', 'logout', '로그아웃', '', false)}
+      ${row('delete-account', 'user-x', '회원 탈퇴', '', true, true)}</div></div>
     <div class="set-group"><p class="lbl">화면 테마</p>${theme}</div>`
-    : `<div class="set-group"><p class="lbl">이 기기 설정</p>
+    : `<div class="set-group">${lbl('이 기기 설정', 'set-dev', [nickHelp, tplHelp])}
       ${nickForm}
       ${sub('화면 테마')}
       ${theme}
-      <div class="set-rows">${row('templates', 'box', '내 템플릿', '저장한 템플릿 이름 바꾸기, 지우기')}</div></div>`;
+      <div class="set-rows">${row('templates', 'box', '내 템플릿', '')}</div></div>`;
   let tripGroup = '';
   if (trip) {
     const kind = kindOf(trip), word = gWord(trip);
     const names = live ? peopleNames(trip) : [];
-    tripGroup = `<div class="set-group"><p class="lbl">${esc(KINDS[kind].label)}</p>
-      ${row('trip', KINDS[kind].icon, `${trip.이름}${String(trip.이름).endsWith(word) ? '' : ` ${word}`} 정보`, kind !== 'trip' ? '이름, 날짜, 메모' : '기간, 인원, 멤버, 환율')}
+    const money = hasMod(trip, 'money');
+    tripGroup = `<div class="set-group">${lbl(esc(KINDS[kind].label), 'set-trip', [
+        money && ['users', '<b>정산 팀</b>함께 내는 사람을 한 몫으로 묶어요. 송금도 팀끼리 해요.'],
+        ['clock', '<b>최근 변경</b>누가 무엇을 바꿨는지 봐요.'],
+        ['box', `<b>템플릿으로 저장</b>기능과 할 일, 일정 틀을 다음 ${word}에 다시 써요. 날짜와 사람, 돈은 넣지 않아요.`],
+        live && ['link', '<b>친구 초대</b>링크를 보내거나 친구 목록에서 골라 초대해요.'],
+        live && ['eye', `<b>친구에게 보이기</b>내 친구가 친구의 모임에서 이 ${word}을 보고 들어오게 해요.`]])}
+      ${row('trip', KINDS[kind].icon, `${trip.이름}${String(trip.이름).endsWith(word) ? '' : ` ${word}`} 정보`, '')}
       ${row('modules', 'grid', '기능 켜고 끄기', `${modulesOf(trip).length}개 켜짐`)}
-      ${hasMod(trip, 'money') ? row('teams', 'users', '정산 팀', (() => { const tm = teamUnits(trip); return tm ? `${tm.units.map(u => u.name).join(', ')} (${tm.mode === '사람' ? '사람마다 한 몫' : '팀마다 한 몫'})` : parseUnits(trip.정산단위).length ? '팀으로 바꿀 수 있어요' : '함께 내는 사람을 한 몫으로 묶어요'; })()) : ''}
-      ${row('history', 'clock', '최근 변경', '누가 무엇을 바꿨는지 봐요')}
-      ${row('save-tpl', 'box', '템플릿으로 저장', '기능과 할 일, 일정 틀을 다음에 써요')}
-      ${live ? row('invite', 'link', '친구 초대', '링크나 친구 목록으로 초대해요')
-        + row('members', 'users', `함께하는 사람 ${(trip.memberUids || []).length}명`, names.join(', ') || '초대 링크로 들어온 사람이 여기에 보여요')
+      ${money ? row('teams', 'users', '정산 팀', (() => { const tm = teamUnits(trip); return tm ? `${tm.units.map(u => u.name).join(', ')} (${tm.mode === '사람' ? '사람마다 한 몫' : '팀마다 한 몫'})` : parseUnits(trip.정산단위).length ? '팀으로 바꿀 수 있어요' : ''; })()) : ''}
+      ${row('history', 'clock', '최근 변경', '')}
+      ${row('save-tpl', 'box', '템플릿으로 저장', '')}
+      ${live ? row('invite', 'link', '친구 초대', '')
+        + row('members', 'users', `함께하는 사람 ${(trip.memberUids || []).length}명`, names.join(', '))
         + row('joinmode', 'eye', '친구에게 보이기', joinModeLine(trip)).replace('친구에게 보이기</span>', `친구에게 보이기${FR.pending[trip.id] ? ` <span class="count-dot" aria-label="참여 요청 ${FR.pending[trip.id]}개">${FR.pending[trip.id]}</span>` : ''}</span>`) : ''}</div>`;
   }
   const dataGroup = live
-    ? `<div class="set-row"><span class="ico">${icon('cloud')}</span><span class="body"><span class="t">실시간으로 함께 써요</span>
-        <span class="d">고친 내용은 일행에게 바로 보여요</span></span></div>`
-    : `${EXPLORE ? `<div class="set-row"><span class="ico">${icon('eye')}</span><span class="body"><span class="t">로그인 없이 둘러보는 중</span>
-        <span class="d">바꾼 내용은 이 기기에만 남아요</span></span></div>
-      ${row('explore-exit', 'user', '로그인하기', 'Google 계정으로 내 모임을 만들어요', false)}`
-      : `<div class="set-row"><span class="ico">${icon('cloud')}</span><span class="body"><span class="t">데모 모드</span>
-        <span class="d">바꾼 내용은 이 기기에만 남아요</span></span></div>`}
-      ${row('reset', 'refresh', '데모 데이터 처음으로', '예시 데이터로 되돌려요', false)}`;
+    ? `<div class="set-row"><span class="ico">${icon('cloud')}</span><span class="body"><span class="t">실시간으로 함께 써요</span></span></div>`
+    : `${EXPLORE ? `<div class="set-row"><span class="ico">${icon('eye')}</span><span class="body"><span class="t">로그인 없이 둘러보는 중</span></span></div>
+      ${row('explore-exit', 'user', '로그인하기', '', false)}`
+      : `<div class="set-row"><span class="ico">${icon('cloud')}</span><span class="body"><span class="t">데모 모드</span></span></div>`}
+      ${row('reset', 'refresh', '데모 데이터 처음으로', '', false)}`;
+  const dataHelp = [live ? ['cloud', '고친 내용은 일행에게 바로 보여요.'] : ['cloud', '바꾼 내용은 이 기기에만 남아요.'],
+    EXPLORE && ['user', '<b>로그인하기</b>Google 계정으로 로그인하면 내 모임을 만들고 일행과 함께 써요.'],
+    !live && ['refresh', '<b>데모 데이터 처음으로</b>이 기기에서 바꾼 내용을 지우고 예시 데이터로 되돌려요.'],
+    ['shield', '<b>개인정보와 데이터 안내</b>무엇을 어디에 저장하고 누가 보는지 알려 줘요.'],
+    ['home', '<b>앱처럼 쓰기</b>브라우저 메뉴의 홈 화면에 추가를 누르면 앱처럼 열려요.']];
   const body = `${first}
     ${tripGroup}
     ${window.AI ? `<div class="set-group"><p class="lbl">AI</p>${AI.settingsRowHTML()}</div>` : ''}
-    <div class="set-group"><p class="lbl">데이터</p>${dataGroup}
-      ${row('privacy', 'shield', '개인정보와 데이터 안내', '무엇을 어디에 저장하고 누가 보는지')}</div>
-    <p class="set-foot">브라우저 메뉴의 홈 화면에 추가로 앱처럼 쓸 수 있어요.</p>`;
+    <div class="set-group">${lbl('데이터', 'set-data', dataHelp)}${dataGroup}
+      ${row('privacy', 'shield', '개인정보와 데이터 안내', '')}</div>`;
+
   let nf = null;
   // 저장 버튼을 안 눌러도: 입력칸을 벗어나거나 설정을 닫으면 적어 둔 닉네임을 저장
   const keepTyped = () => { if (!nf || (live && !FB.user) || FB.wiping) return; const v = cleanNick(nf.nick.value); if (v && v !== getMe()) setNick(v); };
@@ -7657,8 +7741,7 @@ function openModules() {
     const t = get();
     if (!t) return TRIP_GONE();
     const on = modulesOf(t), can = canManage(t);
-    return `<p class="confirm-msg">끈 기능은 숨기기만 하고 내용은 그대로 둬요.</p>
-      <div>${kindModules(kindOf(t)).map(k => {
+    return `<div>${kindModules(kindOf(t)).map(k => {
         const isOn = on.includes(k), last = isOn && on.length === 1;
         return `<div class="mod-row${isOn ? '' : ' off'}" data-key="mod-${k}"><span class="ico">${icon(MODULES[k].icon)}</span>
           <span class="body"><span class="t">${esc(modLabel(k, t))}</span><span class="d">${esc(last ? '기능은 하나 이상 켜 둬야 해요' : modDesc(k, t))}</span></span>
@@ -7666,7 +7749,10 @@ function openModules() {
       }).join('')}</div>
       ${can ? '' : `<p class="mem-note">${icon('lock')}<span>주인과 관리자만 바꿀 수 있어요.</span></p>`}`;
   };
-  const ov = openOverlay(sheetShell('기능 켜고 끄기', html()), { label: '기능 켜고 끄기', onClose: () => liveViews.delete(update) });
+  const ov = openOverlay(sheetShell('기능 켜고 끄기', html(), '', helpBtn('modules', '기능 켜고 끄기', [
+    ['eye-off', '끈 기능은 숨기기만 하고 내용은 그대로 둬요. 다시 켜면 그대로 보여요.'],
+    ['grid', '기능은 하나 이상 켜 둬야 해요.'],
+    ['lock', '주인과 관리자만 바꿀 수 있어요. 바꾸면 모두의 화면에 같이 적용돼요.']])), { label: '기능 켜고 끄기', onClose: () => liveViews.delete(update) });
   const box = ov.querySelector('.sheet-b');
   const update = () => morphInner(box, html());
   liveViews.add(update);
@@ -7699,14 +7785,18 @@ function openInvite() {
     const t = get();
     if (!t) return TRIP_GONE();
     const w = gWord(t);
-    return `<p class="confirm-msg">링크를 받은 사람이 Google로 로그인하면 <b>${esc(t.이름 || w)}</b> ${w}을 함께 보고 고쳐요. 함께할 사람에게만 보내 주세요.</p>
-      ${FB.fresh.has(id) ? `<p class="start-hint inv-wait">${icon('alert')}<span>아직 서버에 올라가지 않았어요. 인터넷에 연결되면 링크를 쓸 수 있어요.</span></p>` : ''}
+    return `${FB.fresh.has(id) ? `<p class="start-hint inv-wait">${icon('alert')}<span>아직 서버에 올라가지 않았어요. 인터넷에 연결되면 링크를 쓸 수 있어요.</span></p>` : ''}
       <div class="inv-link">${esc(inviteURL(t))}</div>
       <div class="inv-btns"><button class="btn primary" data-inv="copy">${icon('copy', 'sm')}링크 복사</button>${canShare ? `<button class="btn ghost" data-inv="share">${icon('share', 'sm')}공유</button>` : ''}</div>
-      <div class="set-group"><button class="set-row" data-inv="friends"><span class="ico">${icon('user-plus')}</span><span class="body"><span class="t">친구 초대</span><span class="d">고른 친구의 받은 초대에 바로 들어가요</span></span>${icon('chev', 'chev')}</button>
-      ${canManage(t) ? `<button class="set-row" data-inv="renew"><span class="ico">${icon('refresh')}</span><span class="body"><span class="t">초대 링크 새로 만들기</span><span class="d">지금까지 보낸 링크는 더 쓸 수 없어요</span></span></button>` : ''}</div>`;
+      <div class="set-group"><button class="set-row" data-inv="friends"><span class="ico">${icon('user-plus')}</span><span class="body"><span class="t">친구 초대</span></span>${icon('chev', 'chev')}</button>
+      ${canManage(t) ? `<button class="set-row" data-inv="renew"><span class="ico">${icon('refresh')}</span><span class="body"><span class="t">초대 링크 새로 만들기</span></span></button>` : ''}</div>`;
   };
-  const ov = openOverlay(sheetShell('친구 초대', html()), { label: '친구 초대', onClose: () => liveViews.delete(update) });
+  const ov = openOverlay(sheetShell('친구 초대', html(), '', helpBtn('invite', '친구 초대', () => {
+    const t = get() || t0, w = gWord(t);
+    return [['link', `<b>초대 링크</b>링크를 받은 사람이 Google로 로그인하면 <b>${esc(t.이름 || w)}</b> ${w}을 함께 보고 고쳐요. 함께할 사람에게만 보내 주세요.`],
+      ['user-plus', '<b>친구 초대</b>고른 친구의 받은 초대에 바로 들어가요.'],
+      canManage(t) && ['refresh', '<b>초대 링크 새로 만들기</b>지금까지 보낸 링크는 더 쓸 수 없어요. 이미 들어온 사람은 그대로 함께해요.']];
+  })), { label: '친구 초대', onClose: () => liveViews.delete(update) });
   const box = ov.querySelector('.sheet-b');
   const update = () => morphInner(box, html());
   liveViews.add(update);
@@ -7738,19 +7828,25 @@ function openMembers() {
     const rank = x => (x === t.owner ? 0 : admins.includes(x) ? 1 : 2);
     const uids = (t.memberUids || []).slice().sort((a, b) => rank(a) - rank(b) || (b === me) - (a === me));
     const alone = (t.memberUids || []).length <= 1;
-    return `<p class="confirm-msg">이 ${w}을 함께 보고 고치는 사람이에요.</p>
-      <div>${uids.map(x => {
+    return `<div>${uids.map(x => {
         const p = people[x] || {}, name = p.name || '이름 없음';
         const tags = [x === t.owner ? `<span class="tag own">${icon('crown', 'sm')}주인</span>` : admins.includes(x) ? '<span class="tag adm">관리자</span>' : '', x === me ? '<span class="tag">나</span>' : ''].join('');
         const act = boss && x !== me ? `<button class="mm" data-mm="${esc(x)}" aria-label="${esc(name)} 관리">${icon('more')}</button>`
           : adm && x !== me && x !== t.owner && !admins.includes(x) ? `<button class="out" data-out="${esc(x)}" aria-label="${esc(name)} 내보내기">내보내기</button>` : '';
         return `<div class="mem-row" data-key="mem-${esc(x)}">${faceHTML(name, p.photo)}<span class="t">${esc(name)}${tags ? `<span class="tags">${tags}</span>` : ''}</span>${x !== me ? memberFriendHTML(x, name) : ''}${act}</div>`;
       }).join('')}</div>
-      ${boss ? `<p class="mem-note">${icon('crown')}<span>${alone ? `혼자 있는 ${w}은 ${w} 정보 맨 아래에서 지울 수 있어요.` : `주인은 바로 나갈 수 없어요. 먼저 다른 멤버에게 주인을 넘겨 주세요.`}</span></p>`
-        : `<button class="btn danger block" data-leave>${icon('logout', 'sm')}이 ${w}에서 나가기</button>`}
-      <details class="more-info"><summary>관리자가 할 수 있는 일</summary><p>정보와 기능 바꾸기, 멤버 내보내기, 초대 링크 새로 만들기, 글 정리를 해요. ${w} 지우기, 주인 넘기기, 관리자 정하기는 주인만 해요.</p></details>`;
+      ${boss ? '' : `<button class="btn danger block" data-leave>${icon('logout', 'sm')}이 ${w}에서 나가기</button>`}`;
   };
-  const ov = openOverlay(sheetShell('함께하는 사람', html()), { label: '함께하는 사람', onClose: () => liveViews.delete(update) });
+  const ov = openOverlay(sheetShell('함께하는 사람', html(), '', helpBtn('members', '함께하는 사람', () => {
+    const t = get() || t0, w = gWord(t), alone = (t.memberUids || []).length <= 1;
+    return [['users', `이 ${w}을 함께 보고 고치는 사람이에요.`],
+      ['crown', `<b>주인</b>${w} 지우기, 주인 넘기기, 관리자 정하기는 주인만 해요.`],
+      ['user-check', '<b>관리자</b>정보와 기능 바꾸기, 멤버 내보내기, 초대 링크 새로 만들기, 글 정리를 해요.'],
+      ['user-plus', '<b>친구 추가</b>같은 모임 사람에게 바로 친구 요청을 보내요.'],
+      isOwner(t) ? ['logout', alone ? `혼자 있는 ${w}은 ${w} 정보 맨 아래에서 지울 수 있어요.` : '주인은 바로 나갈 수 없어요. 먼저 다른 멤버에게 주인을 넘겨 주세요.']
+        : ['logout', `나가면 이 ${w}을 더는 볼 수 없어요.`]];
+  })), { label: '함께하는 사람', onClose: () => liveViews.delete(update) });
+
   const box = ov.querySelector('.sheet-b');
   const update = () => morphInner(box, html());
   liveViews.add(update);
@@ -8459,7 +8555,7 @@ function openFriends() {
   if (MODE !== 'live') { openFriendsDemo(); return; }
   if (!FB.user) return;
   const html = () => friendsHTML();
-  const ov = openOverlay(sheetShell('친구', `<div data-fr>${html()}</div>`), { label: '친구', onClose: () => liveViews.delete(update) });
+  const ov = openOverlay(sheetShell('친구', `<div data-fr>${html()}</div>`, '', helpBtn('friends', '친구', FRIEND_HELP)), { label: '친구', onClose: () => liveViews.delete(update) });
   const box = ov.querySelector('[data-fr]');
   const update = () => { if (box.isConnected) morphInner(box, html()); };
   liveViews.add(update);
@@ -8520,17 +8616,10 @@ function friendsHTML() {
   const inbHTML = inbox.length ? `<p class="fr-lbl" data-key="l-ib">받은 초대 <span class="count-dot">${inbox.length}</span></p>
     ${inbox.map(i => row(`ib-${esc(i.gid)}`, `<span class="gc-art sm k-${i.kind}">${icon(KINDS[i.kind].icon, 'sm')}</span>`, esc(i.groupName || KINDS[i.kind].label), `${esc(i.fromName)}님이 초대, ${esc(agoMs(i.at))}`,
       `<span class="acts"><button class="sbtn" data-ib-no="${esc(i.gid)}" aria-label="${esc(i.groupName)} 초대 거절">거절</button><button class="sbtn pri" data-ib-ok="${esc(i.gid)}" aria-label="${esc(i.groupName)} 참여">참여</button></span>`)).join('')}` : '';
-  // 처음(친구·요청이 없음): 짧은 머리말 → 내 코드 → 코드로 찾기 → 친구를 맺는 방법 설명
-  const emptyHTML = empty ? `<div class="fr-empty sm" data-key="fr-empty"><span class="big">${icon('user-plus')}</span><span class="body"><b>아직 친구가 없어요</b>
-      <span>친구는 모임에 바로 초대할 수 있어요.</span></span></div>` : '';
-  const waysHTML = empty ? `<p class="fr-ways-h" data-key="fr-ways-h">친구를 맺는 방법</p><ul class="fr-ways" data-key="fr-ways">
-        <li>${icon('link')}<span><b>링크</b>메신저로 보내면 받은 사람이 바로 친구 요청을 보내요</span></li>
-        <li>${icon('qr')}<span><b>QR 코드</b>만났을 때 휴대폰 카메라로 찍어요</span></li>
-        <li>${icon('key')}<span><b>친구 코드</b>12자리 코드를 알려 줘요</span></li>
-        <li>${icon('users')}<span><b>같은 모임 사람</b>함께하는 사람 목록에서 친구 추가를 눌러요</span></li></ul>` : '';
+  // 처음(친구·요청이 없음): 짧은 머리말 → 내 코드 → 코드로 찾기 (친구를 맺는 방법은 ? 도움말)
+  const emptyHTML = empty ? `<div class="fr-empty sm" data-key="fr-empty"><span class="big">${icon('user-plus')}</span><span class="body"><b>아직 친구가 없어요</b></span></div>` : '';
   const meHTML = `<div class="fr-me" data-key="fr-me"><div class="fr-me-h">${faceHTML(me, myPhoto(), 'lg')}<span class="body"><span class="t">내 친구 코드</span><b>${esc(me)}</b></span></div>
     ${code ? `<div class="fr-code" translate="no" aria-label="친구 코드 ${esc(code.split('').join(' '))}">${esc(codeShow(code))}</div>
-      <span class="d">이 코드나 링크를 받은 사람이 친구 요청을 보내요.</span>
       <div class="fr-btns"><button class="btn primary" data-fr="share">${icon('share', 'sm')}링크 보내기</button><button class="btn ghost" data-fr="qr">${icon('qr', 'sm')}QR 코드</button></div>`
     : `<div class="wait" role="status">${FR.codeErr ? esc(FR.codeErr) : '<span class="spin"></span>내 친구 코드를 만드는 중…'}</div>`}</div>`;
   const findHTML = `<form class="fr-add" data-fr-find data-key="fr-find" autocomplete="off" novalidate><label class="field"><span class="f-label">친구 코드로 찾기</span>
@@ -8543,8 +8632,16 @@ function friendsHTML() {
   const listHTML = !fr ? '<div class="wait-box sm" role="status"><span class="spin"></span>친구 목록을 불러오는 중…</div>'
     : fr.length ? `<p class="fr-lbl" data-key="l-fr">친구 ${fr.length}명</p>${fr.map(f => row(`f-${esc(f.uid)}`, faceHTML(f.name, f.photo), esc(f.name), '',
       `<button class="mm" data-fr-menu="${esc(f.uid)}" aria-label="${esc(f.name)} 메뉴">${icon('more')}</button>`)).join('')}` : '';
-  return `${reqHTML}${inbHTML}${emptyHTML}${reqs.length || inbox.length ? '<div style="height:14px"></div>' : ''}${meHTML}<div style="height:6px"></div>${findHTML}${waysHTML}${sentHTML}${listHTML}`;
+  return `${reqHTML}${inbHTML}${emptyHTML}${reqs.length || inbox.length ? '<div style="height:14px"></div>' : ''}${meHTML}<div style="height:6px"></div>${findHTML}${sentHTML}${listHTML}`;
 }
+/** 친구 창의 ? : 친구를 맺는 방법 + 보이는 것 */
+const FRIEND_HELP = [
+  ['user-plus', '친구는 모임에 바로 초대할 수 있어요. 친구가 보이게 한 모임은 내 모임의 친구의 모임에 나와요.'],
+  ['link', '<b>링크</b>메신저로 보내면 받은 사람이 바로 친구 요청을 보내요.'],
+  ['qr', '<b>QR 코드</b>만났을 때 휴대폰 카메라로 찍어요.'],
+  ['key', '<b>친구 코드</b>12자리 코드를 알려 줘요. 받은 사람은 친구 코드로 찾기에 넣어요.'],
+  ['users', '<b>같은 모임 사람</b>함께하는 사람 목록에서 친구 추가를 눌러요.'],
+  ['eye', '친구가 되면 서로의 이름과 사진이 보여요. 이메일은 보이지 않아요.']];
 function openFriendsDemo() {
   const ov = openOverlay(sheetShell('친구', `<div class="fr-empty"><span class="big">${icon('user-plus')}</span><b>로그인하면 친구를 추가할 수 있어요</b>
       <span>둘러보기에서는 친구 기능을 쓸 수 없어요.</span></div>`,
@@ -8559,12 +8656,13 @@ async function openMyQR() {
   const html = () => {
     const c = FR.code, url = friendURL(c);
     return `<div class="qr-box" role="img" aria-label="내 친구 링크 QR 코드" data-qr="${esc(url)}">${QR.svg(url)}</div>
-      <div class="qr-who"><b>${esc(getMe())}</b><span class="fr-code" translate="no" aria-label="친구 코드 ${esc(c.split('').join(' '))}">${esc(codeShow(c))}</span>
-        <small>휴대폰 카메라로 찍으면 친구 요청을 보낼 수 있어요.</small></div>
+      <div class="qr-who"><b>${esc(getMe())}</b><span class="fr-code" translate="no" aria-label="친구 코드 ${esc(c.split('').join(' '))}">${esc(codeShow(c))}</span></div>
       <div class="inv-btns"><button class="btn primary" data-q="copy">${icon('copy', 'sm')}링크 복사</button><button class="btn ghost" data-q="code">${icon('key', 'sm')}코드 복사</button></div>
-      <div class="set-group"><button class="set-row" data-q="renew"><span class="ico">${icon('refresh')}</span><span class="body"><span class="t">코드 새로 만들기</span><span class="d">지금 코드와 링크, QR은 더 쓸 수 없어요</span></span></button></div>`;
+      <div class="set-group"><button class="set-row" data-q="renew"><span class="ico">${icon('refresh')}</span><span class="body"><span class="t">코드 새로 만들기</span></span></button></div>`;
   };
-  const ov = openOverlay(sheetShell('내 QR 코드', `<div data-qrs>${html()}</div>`), { label: '내 QR 코드' });
+  const ov = openOverlay(sheetShell('내 QR 코드', `<div data-qrs>${html()}</div>`, '', helpBtn('qr', '내 QR 코드', [
+    ['qr', '휴대폰 카메라로 찍으면 친구 요청을 보낼 수 있어요.'],
+    ['refresh', '<b>코드 새로 만들기</b>지금 코드와 링크, QR은 더 쓸 수 없어요. 이미 친구인 사람은 그대로예요.']])), { label: '내 QR 코드' });
   const box = ov.querySelector('[data-qrs]');
   ov.addEventListener('click', async e => {
     const b = e.target.closest('[data-q]'); if (!b) return;
@@ -8589,7 +8687,8 @@ function openFriendAsk(uid, p) {
       sent: '친구 요청을 보냈어요. 상대가 수락하면 친구가 돼요.', new: `${esc(name)}님에게 친구 요청을 보낼까요? 상대가 수락하면 친구가 돼요.` }[st];
     const tag = st === 'friend' ? `<span class="fr-tag">${icon('check')}친구</span>` : st === 'sent' ? `<span class="fr-tag">${icon('clock')}요청 보냄</span>` : '';
     const body = `<div class="fr-ask">${faceHTML(name, photo, 'xl')}<h4>${esc(name)}</h4>${tag}<p>${msg}</p>
-      ${st === 'new' || st === 'theirs' ? `<p class="mem-note">${icon('users')}<span>친구가 되면 서로의 이름과 사진이 보여요. 이메일은 보이지 않아요.</span></p>` : ''}</div>`;
+      </div>`;
+
     const foot = st === 'new' ? `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-a="send">${icon('user-plus', 'sm')}친구 요청 보내기</button>`
       : st === 'theirs' ? `<button class="btn ghost" data-a="no">거절</button><button class="btn primary" data-a="ok">${icon('check', 'sm')}수락</button>`
         : st === 'sent' ? `<button class="btn ghost" data-a="cancel">요청 취소</button><button class="btn primary" data-close>확인</button>`
@@ -8597,7 +8696,9 @@ function openFriendAsk(uid, p) {
     return { body, foot };
   };
   const v = html();
-  const ov = openOverlay(sheetShell('친구 요청', `<div data-ask>${v.body}</div>`, `<div data-askf class="sf-row">${v.foot}</div>`), { label: '친구 요청' });
+  const ov = openOverlay(sheetShell('친구 요청', `<div data-ask>${v.body}</div>`, `<div data-askf class="sf-row">${v.foot}</div>`, helpBtn('fr-ask', '친구 요청', [
+    ['eye', '친구가 되면 서로의 이름과 사진이 보여요. 이메일은 보이지 않아요.'],
+    ['user-x', '친구는 언제든 친구 목록에서 끊을 수 있어요.']])), { label: '친구 요청' });
   const redraw = () => { const x = html(); morphInner(ov.querySelector('[data-ask]'), x.body); ov.querySelector('[data-askf]').innerHTML = x.foot; };
   ov.addEventListener('click', async e => {
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
@@ -8731,15 +8832,22 @@ function openJoinMode(gid) {
         : reqs.length ? reqs.map(r => `<div class="mem-row fr-row" data-key="jr-${esc(r.uid)}">${faceHTML(r.name, r.photo)}<span class="t">${esc(r.name)}<small>${esc(ownerName)}님의 친구, ${esc(agoMs(r.at))}</small></span>
           <span class="acts"><button class="sbtn" data-jr-no="${esc(r.uid)}" aria-label="${esc(r.name)}님 요청 거절">거절</button><button class="sbtn pri" data-jr-ok="${esc(r.uid)}" aria-label="${esc(r.name)}님 요청 수락">수락</button></span></div>`).join('')
           : `<p class="cm-empty sm">기다리는 요청이 없어요.</p>`}</div>` : '';
-    // 순서: 기다리는 요청(할 일) → 설명 → 고르기 → 비밀번호 칸 → 친구에게 보이는 것 (작은 화면에서도 할 일이 먼저 보이게)
-    return `${reqHTML}<p class="confirm-msg">켜면 <b>${own ? '내' : `${esc(ownerName)}님(주인)의`}</b> 친구들이 친구의 모임에서 이 ${w}을 보고 들어와요.</p>
-      <div class="jm-opts" role="radiogroup" aria-label="친구에게 보이기">${opts}</div>
+    // 순서: 기다리는 요청(할 일) → 고르기 → 비밀번호 칸 (누가 보는지 · 무엇이 보이는지는 ? 도움말)
+    return `${reqHTML}<div class="jm-opts" role="radiogroup" aria-label="친구에게 보이기">${opts}</div>
       <div data-key="jm-pw"${sel === 'password' && can ? '' : ' hidden'}>${passFieldHTML({ label: cur === 'password' ? '새 비밀번호 (바꿀 때만)' : '비밀번호', placeholder: cur === 'password' ? '그대로 두려면 비워 둬요' : '6자 이상' })}</div>
-      ${sel !== 'off' ? `<p class="mem-note" data-key="jm-note">${icon('eye')}<span>친구에게는 이름, 날짜, 다음 일정, 인원만 보여요.</span></p>` : ''}
       ${can ? '' : `<p class="mem-note">${icon('lock')}<span>주인과 관리자만 바꿀 수 있어요.</span></p>`}`;
   };
   const t1 = groupById(gid);
-  const ov = openOverlay(sheetShell('친구에게 보이기', `<div data-jmb>${html()}</div>`, canManage(t1) ? `<button class="btn ghost" data-close>닫기</button><button class="btn primary" data-jm-save>저장</button>` : '<button class="btn primary" data-close>확인</button>'),
+  const jmHelp = () => {
+    const t = groupById(gid) || t0, w = gWord(t), own = isOwner(t);
+    const ownerName = ((t.people || {})[t.owner] || {}).name || '주인';
+    return [['users', `켜면 <b>${own ? '내' : `${esc(ownerName)}님(주인)의`}</b> 친구들이 친구의 모임에서 이 ${w}을 보고 들어와요.`],
+      ['eye', '친구에게는 이름, 날짜, 다음 일정, 인원만 보여요.'],
+      ['key', '<b>비밀번호</b>비밀번호를 아는 친구만 바로 들어와요. 비밀번호는 직접 알려 주세요.'],
+      ['user-check', '<b>승인</b>친구가 요청하면 주인이나 관리자가 이 창에서 수락해요.']];
+  };
+  const ov = openOverlay(sheetShell('친구에게 보이기', `<div data-jmb>${html()}</div>`, canManage(t1) ? `<button class="btn ghost" data-close>닫기</button><button class="btn primary" data-jm-save>저장</button>` : '<button class="btn primary" data-close>확인</button>', helpBtn('joinmode', '친구에게 보이기', jmHelp)),
+
     { label: '친구에게 보이기', onClose: () => liveViews.delete(update) });
   const box = ov.querySelector('[data-jmb]');
   const update = () => { if (box.isConnected) morphInner(box, html()); };
@@ -8938,47 +9046,38 @@ async function wipeFriends(me) {
 
 /* ── 개인정보·데이터 안내 (로그인 화면 · 설정). 코드가 실제로 하는 일만 적음 ── */
 function privacyHTML() {
+  // 섹션마다 한 줄 요약 + ? (자세한 내용은 그 섹션의 도움말)
+  const sec = (key, ic, h, sum, items) => `<section class="pv-sec"><h4>${icon(ic)}<span>${h}</span>${helpBtn(key, h, items)}</h4><p>${sum}</p></section>`;
   return `<div class="doc">
-    <h4>${icon('cloud')}무엇을 어디에 저장하나요</h4>
-    <ul>
-      <li><b>Google 로그인 정보</b>: 이름, 이메일, 프로필 사진 주소를 Google의 Firebase 인증에 저장해요. 비밀번호는 받지 않아요.</li>
-      <li><b>모임 내용</b>: 모임 정보와 각 기능에 적은 내용, 글, 댓글, 사진을 Google Cloud Firestore(서울 리전)에 저장해요. 사진은 긴 변 1080px로 줄여서 올려요.</li>
-      <li><b>내 계정 문서</b>: 닉네임, 프로필 사진 주소, 보관함에 넣은 모임 목록, 친구 코드, 보낸 요청 목록, 새 소식을 마지막으로 본 시각. <b>내 템플릿</b>(기능과 할 일, 일정 틀만 있고 날짜와 사람, 돈은 없음)은 나만 읽어요.</li>
-      <li><b>친구</b>: 내 친구 목록(이름과 사진), 받은 친구 요청과 초대, 공개 프로필(닉네임과 사진 주소), 친구에게 보이게 한 모임의 카드.</li>
-      <li><b>이 기기</b>: 빨리 열기 위한 사본, 본 사진의 캐시, 화면 설정을 브라우저 저장소에 둬요. 인터넷 없이도 열리도록 앱 파일(화면, 프로그램, 글꼴, 아이콘)을 서비스 워커 캐시에 둬요. 모임 내용은 여기에 넣지 않아요. 로그아웃하면 사본과 사진 캐시를 지워요.</li>
-    </ul>
-    <h4>${icon('users')}누가 볼 수 있나요</h4>
-    <ul>
-      <li>모임 내용은 그 모임의 멤버만 읽고 쓸 수 있어요. 서버의 보안 규칙이 막아요. 항목마다 마지막으로 고친 사람과 시각이 남아서 멤버가 최근 변경에서 볼 수 있어요.</li>
-      <li>공유함에 적은 계좌번호 같은 정보도 그 모임 멤버 모두가 볼 수 있어요. 익명 투표는 화면에서 이름을 숨길 뿐, 기록에는 누가 골랐는지 계정이 남아요.</li>
-      <li>초대 링크를 가진 사람은 로그인하면 멤버가 될 수 있어요. 함께할 사람에게만 보내고, 필요하면 주인이나 관리자가 링크를 새로 만들어 예전 링크를 막아요.</li>
-      <li>내 계정 문서와 비공개 설정(AI 키 동기화)은 나만 읽을 수 있어요.</li>
-      <li><b>친구가 볼 수 있는 것</b>: 내 프로필 이름과 사진, 그리고 친구에게 보이기를 켠 모임의 카드(모임 이름, 날짜, 다음 일정, 인원). 모임 내용은 들어온 뒤에만 보여요. 카드는 모임 주인을 친구로 둔 사람에게만 보여요.</li>
-      <li><b>로그인한 다른 사람</b>은 내 계정 id나 친구 코드를 알 때만 이름과 사진을 찾아볼 수 있어요. 목록으로 훑거나 이메일로 찾을 수는 없어요(가입했는지 드러나지 않게).</li>
-      <li>친구 요청은 친구 코드나 QR, 링크를 받은 사람과 같은 모임 멤버만 보낼 수 있고, 받은 사람이 수락해야 친구가 돼요.</li>
-      <li>모임 비밀번호는 그대로 저장하지 않고 모임마다 다른 값으로 바꾼 해시(SHA-256)만 저장해요. 해시는 그 모임 멤버만 읽을 수 있고, 들어오려는 시도는 한 사람에 30초에 한 번만 돼요.</li>
-      <li>앱을 운영하는 사람은 Firebase 관리 화면에서 저장된 데이터에 접근할 수 있어요.</li>
-    </ul>
-    <h4>${icon('spark')}AI 도우미</h4>
-    <ul>
-      <li>AI 키는 기본으로 이 기기에만, 계정마다 따로 저장돼요. 내 계정에 저장을 켰을 때만 내 계정의 비공개 문서에 올라가요.</li>
-      <li>AI에게 물어보면 질문과 지금 보는 모임의 켜 둔 기능 내용이 내가 고른 AI 회사(Anthropic, OpenAI, Google)로 바로 전송돼요. 피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 보내요. 이메일과 계정 정보, 공유함의 계좌번호는 보내지 않아요.</li>
-      <li><b>영수증 사진</b>: 내가 사진을 고르고 보내기를 누를 때만(매번 물어봐요) 그 한 장을 긴 변 1280px로 줄여 AI 회사로 보내요. 앱과 서버, 이 기기에 저장하지 않고 보낸 뒤에는 대화에서도 지워요. 피드 사진은 AI에게 보내지 않아요.</li>
-      <li>AI 요금은 키를 연결한 각자의 AI 계정에 청구돼요.</li>
-    </ul>
-    <h4>${icon('download')}내보내기와 삭제</h4>
-    <ul>
-      <li><b>내 데이터 내보내기</b>(설정의 내 계정): 내 프로필, 친구 이름과 친구 코드, 내가 속한 모든 모임의 내용을 JSON 파일로 받아요. 사진 파일은 빼고 사진 id만 들어가요.</li>
-      <li><b>회원 탈퇴</b>(설정의 내 계정): 혼자 있는 모임은 지우고 다른 모임에서는 나가요. 친구 관계(상대 목록의 나 포함), 요청, 초대, 친구 코드, 공개 프로필, 내 계정 문서와 로그인 계정을 지워요. 원하면 내가 쓴 글과 댓글, 사진도 지워요.</li>
-      <li>모임 하나에서만 나가려면 모임 설정의 함께하는 사람에서 나가요.</li>
-    </ul>
-    <h4>${icon('eye')}분석과 광고</h4>
-    <ul>
-      <li>방문 분석, 광고, 추적 도구를 쓰지 않아요.</li>
-      <li><b>지도</b>: ${kkKey() ? '국내 장소를 찾거나 국내 지도를 열면 검색어와 지도에서 누른 곳이 카카오로 가요. 카카오맵은 따로 된 사이트에서 열려서 카카오는 이 앱의 AI 키나 모임 내용을 보지 못해요. 카카오에서 고른 곳은 카카오 장소 ID와 내가 적은 검색어만 저장하고, 위치는 지도를 열 때마다 카카오에서 다시 받아요. ' : ''}${gmKey() ? `${kkKey() ? '해외는 ' : ''}지도를 열면 지도 그림, 장소를 찾을 때 적은 검색어, 지도에서 누른 곳은 Google 지도로 가요. 구글 지도에서 고른 곳은 좌표와 구글 장소 ID만 일정에 저장하고 이름과 주소는 저장하지 않아요. 좌표는 30일이 지나면 지도를 열 때 다시 받아요. 구글 지도를 못 쓰는 때에는 검색어가 Photon(komoot)으로 가요.` : `${kkKey() ? '해외는 ' : ''}장소를 찾을 때 적은 검색어는 Photon(komoot)으로 가고, 지도 그림은 OpenFreeMap에서 받아요.`} 어느 곳이든 이 기기의 IP 주소를 볼 수 있어요. 고른 위치(좌표와 이름)는 그 일정에 저장돼 모임 멤버가 봐요.</li>
-      <li>Firebase 프로그램(gstatic.com)을 받아 올 때와 Google 프로필 사진을 보여 줄 때 그 회사 서버에 접속 기록(IP 주소 등)이 남을 수 있어요. 글꼴은 이 앱 서버에서 받아요.</li>
-    </ul>
-    <p class="fine">로그인 없이 둘러볼 때는 바꾼 내용이 이 기기에만 저장되고 서버로 보내지 않아요.</p></div>`;
+    ${sec('pv-0', 'cloud', '무엇을 어디에 저장하나요', '모임 내용은 Google Cloud Firestore(서울 리전)에, 로그인 정보는 Firebase 인증에 저장해요.', [
+      `<b>Google 로그인 정보</b>이름, 이메일, 프로필 사진 주소를 Google의 Firebase 인증에 저장해요. 비밀번호는 받지 않아요.`,
+      `<b>모임 내용</b>모임 정보와 각 기능에 적은 내용, 글, 댓글, 사진을 Google Cloud Firestore(서울 리전)에 저장해요. 사진은 긴 변 1080px로 줄여서 올려요.`,
+      `<b>내 계정 문서</b>닉네임, 프로필 사진 주소, 보관함에 넣은 모임 목록, 친구 코드, 보낸 요청 목록, 새 소식을 마지막으로 본 시각. <b>내 템플릿</b>(기능과 할 일, 일정 틀만 있고 날짜와 사람, 돈은 없음)은 나만 읽어요.`,
+      `<b>친구</b>내 친구 목록(이름과 사진), 받은 친구 요청과 초대, 공개 프로필(닉네임과 사진 주소), 친구에게 보이게 한 모임의 카드.`,
+      `<b>이 기기</b>빨리 열기 위한 사본, 본 사진의 캐시, 화면 설정을 브라우저 저장소에 둬요. 인터넷 없이도 열리도록 앱 파일(화면, 프로그램, 글꼴, 아이콘)을 서비스 워커 캐시에 둬요. 모임 내용은 여기에 넣지 않아요. 로그아웃하면 사본과 사진 캐시를 지워요.`,
+      `로그인 없이 둘러볼 때는 바꾼 내용이 이 기기에만 저장되고 서버로 보내지 않아요.`])}
+    ${sec('pv-1', 'users', '누가 볼 수 있나요', '모임 내용은 그 모임의 멤버만 읽고 쓸 수 있어요.', [
+      `모임 내용은 그 모임의 멤버만 읽고 쓸 수 있어요. 서버의 보안 규칙이 막아요. 항목마다 마지막으로 고친 사람과 시각이 남아서 멤버가 최근 변경에서 볼 수 있어요.`,
+      `공유함에 적은 계좌번호 같은 정보도 그 모임 멤버 모두가 볼 수 있어요. 익명 투표는 화면에서 이름을 숨길 뿐, 기록에는 누가 골랐는지 계정이 남아요.`,
+      `초대 링크를 가진 사람은 로그인하면 멤버가 될 수 있어요. 함께할 사람에게만 보내고, 필요하면 주인이나 관리자가 링크를 새로 만들어 예전 링크를 막아요.`,
+      `내 계정 문서와 비공개 설정(AI 키 동기화)은 나만 읽을 수 있어요.`,
+      `<b>친구가 볼 수 있는 것</b>내 프로필 이름과 사진, 그리고 친구에게 보이기를 켠 모임의 카드(모임 이름, 날짜, 다음 일정, 인원). 모임 내용은 들어온 뒤에만 보여요. 카드는 모임 주인을 친구로 둔 사람에게만 보여요.`,
+      `<b>로그인한 다른 사람</b>은 내 계정 id나 친구 코드를 알 때만 이름과 사진을 찾아볼 수 있어요. 목록으로 훑거나 이메일로 찾을 수는 없어요(가입했는지 드러나지 않게).`,
+      `친구 요청은 친구 코드나 QR, 링크를 받은 사람과 같은 모임 멤버만 보낼 수 있고, 받은 사람이 수락해야 친구가 돼요.`,
+      `모임 비밀번호는 그대로 저장하지 않고 모임마다 다른 값으로 바꾼 해시(SHA-256)만 저장해요. 해시는 그 모임 멤버만 읽을 수 있고, 들어오려는 시도는 한 사람에 30초에 한 번만 돼요.`,
+      `앱을 운영하는 사람은 Firebase 관리 화면에서 저장된 데이터에 접근할 수 있어요.`])}
+    ${sec('pv-2', 'spark', 'AI 도우미', 'AI에게 물어볼 때만 질문과 모임 내용이 내가 고른 AI 회사로 가요.', [
+      `AI 키는 기본으로 이 기기에만, 계정마다 따로 저장돼요. 내 계정에 저장을 켰을 때만 내 계정의 비공개 문서에 올라가요.`,
+      `AI에게 물어보면 질문과 지금 보는 모임의 켜 둔 기능 내용이 내가 고른 AI 회사(Anthropic, OpenAI, Google)로 바로 전송돼요. 피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 보내요. 이메일과 계정 정보, 공유함의 계좌번호는 보내지 않아요.`,
+      `<b>영수증 사진</b>내가 사진을 고르고 보내기를 누를 때만(매번 물어봐요) 그 한 장을 긴 변 1280px로 줄여 AI 회사로 보내요. 앱과 서버, 이 기기에 저장하지 않고 보낸 뒤에는 대화에서도 지워요. 피드 사진은 AI에게 보내지 않아요.`,
+      `AI 요금은 키를 연결한 각자의 AI 계정에 청구돼요.`])}
+    ${sec('pv-3', 'download', '내보내기와 삭제', '설정의 내 계정에서 내 데이터를 받거나 탈퇴할 수 있어요.', [
+      `<b>내 데이터 내보내기 (설정의 내 계정)</b>내 프로필, 친구 이름과 친구 코드, 내가 속한 모든 모임의 내용을 JSON 파일로 받아요. 사진 파일은 빼고 사진 id만 들어가요.`,
+      `<b>회원 탈퇴 (설정의 내 계정)</b>혼자 있는 모임은 지우고 다른 모임에서는 나가요. 친구 관계(상대 목록의 나 포함), 요청, 초대, 친구 코드, 공개 프로필, 내 계정 문서와 로그인 계정을 지워요. 원하면 내가 쓴 글과 댓글, 사진도 지워요.`,
+      `모임 하나에서만 나가려면 모임 설정의 함께하는 사람에서 나가요.`])}
+    ${sec('pv-4', 'eye', '분석과 광고', '방문 분석, 광고, 추적 도구를 쓰지 않아요.', [
+      `<b>지도</b>${kkKey() ? '국내 장소를 찾거나 국내 지도를 열면 검색어와 지도에서 누른 곳이 카카오로 가요. 카카오맵은 따로 된 사이트에서 열려서 카카오는 이 앱의 AI 키나 모임 내용을 보지 못해요. 카카오에서 고른 곳은 카카오 장소 ID와 내가 적은 검색어만 저장하고, 위치는 지도를 열 때마다 카카오에서 다시 받아요. ' : ''}${gmKey() ? `${kkKey() ? '해외는 ' : ''}지도를 열면 지도 그림, 장소를 찾을 때 적은 검색어, 지도에서 누른 곳은 Google 지도로 가요. 구글 지도에서 고른 곳은 좌표와 구글 장소 ID만 일정에 저장하고 이름과 주소는 저장하지 않아요. 좌표는 30일이 지나면 지도를 열 때 다시 받아요. 구글 지도를 못 쓰는 때에는 검색어가 Photon(komoot)으로 가요.` : `${kkKey() ? '해외는 ' : ''}장소를 찾을 때 적은 검색어는 Photon(komoot)으로 가고, 지도 그림은 OpenFreeMap에서 받아요.`} 어느 곳이든 이 기기의 IP 주소를 볼 수 있어요. 고른 위치(좌표와 이름)는 그 일정에 저장돼 모임 멤버가 봐요.`,
+      `Firebase 프로그램(gstatic.com)을 받아 올 때와 Google 프로필 사진을 보여 줄 때 그 회사 서버에 접속 기록(IP 주소 등)이 남을 수 있어요. 글꼴은 이 앱 서버에서 받아요.`])}</div>`;
 }
 function openPrivacy() {
   openOverlay(sheetShell('개인정보와 데이터 안내', privacyHTML(), `<button class="btn primary" data-close>확인</button>`), { label: '개인정보와 데이터 안내', cls: 'privacy' });
@@ -9282,9 +9381,11 @@ function openHistory() {
         <span class="when">${esc(agoMs(at))}</span></button>`;
     }).join('');
     return `${rows ? `<div class="hist">${rows}</div>` : `<p class="cm-empty" data-key="hi-none">아직 기록이 없어요.</p>`}
-      <p class="mem-note" data-key="hi-note">${icon('clock')}<span>최근 ${HIST_MAX}개까지 보여요. 지운 것은 남지 않아요.</span></p>`;
+      `;
   };
-  const ov = openOverlay(sheetShell('최근 변경', `<div data-hist>${html()}</div>`), { label: '최근 변경', onClose: () => liveViews.delete(update) });
+  const ov = openOverlay(sheetShell('최근 변경', `<div data-hist>${html()}</div>`, '', helpBtn('history', '최근 변경', [
+    ['clock', `최근 ${HIST_MAX}개까지 보여요. 지운 것은 남지 않아요.`],
+    ['refresh', '방금 고치거나 지운 것은 알림의 되돌리기로 되돌려요.']])), { label: '최근 변경', onClose: () => liveViews.delete(update) });
   const box = ov.querySelector('[data-hist]');
   const update = () => { if (box.isConnected) morphInner(box, html()); };
   liveViews.add(update);
@@ -9363,12 +9464,14 @@ async function openSaveTemplate() {
   if (MODE === 'live' && !navigator.onLine) { toast('인터넷에 연결된 뒤에 저장할 수 있어요.', { type: 'error' }); return; }
   const full = buildTemplate(g, g.이름 || gWord(g), true);
   const has = full.prep.length + full.plans.length;
-  const body = `<p class="confirm-msg"><b>${esc(g.이름 || gWord(g))}</b>의 틀을 내 템플릿으로 저장해요. 나에게만 보여요.</p>
+  const body = `<p class="confirm-msg"><b>${esc(g.이름 || gWord(g))}</b>의 틀을 내 템플릿으로 저장해요.</p>
     <label class="field"><span class="f-label">템플릿 이름<i class="req">필수</i></span><input name="tname" autocomplete="off" maxlength="40" value="${esc(clip(g.이름 || gWord(g), 40))}" enterkeyhint="done"></label>
     <div class="tpl-sum"><span class="kb k-${kindOf(g)}">${esc(KINDS[kindOf(g)].label)}</span>${full.modules.map(m => `<span class="mchip2">${esc(modLabel(m, g))}</span>`).join('')}</div>
-    ${has ? `<label class="chk"><input type="checkbox" name="content" checked><span>시작 내용도 넣기 (${esc(tplCount(full))})<small>할 일은 글자만, 일정은 며칠째인지와 시간, 장소만 저장해요.</small></span></label>` : ''}
-    <p class="mem-note">${icon('lock')}<span>날짜, 멤버, 담당, 비용, 회비, 글, 사진은 저장하지 않아요.</span></p>`;
-  const ov = openOverlay(sheetShell('템플릿으로 저장', body, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-ok>저장</button>`), { label: '템플릿으로 저장' });
+    ${has ? `<label class="chk"><input type="checkbox" name="content" checked><span>시작 내용도 넣기 (${esc(tplCount(full))})</span></label>` : ''}`;
+  const ov = openOverlay(sheetShell('템플릿으로 저장', body, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-ok>저장</button>`, helpBtn('save-tpl', '템플릿으로 저장', [
+    ['eye-off', '내 템플릿은 나에게만 보여요. 새 모임 만들기에서 골라 써요.'],
+    ['lock', '날짜, 멤버, 담당, 비용, 회비, 글, 사진은 저장하지 않아요.'],
+    has && ['check-square', '<b>시작 내용도 넣기</b>할 일은 글자만, 일정은 며칠째인지와 시간, 장소만 저장해요.']])), { label: '템플릿으로 저장' });
   const input = ov.querySelector('[name=tname]');
   ov.querySelector('[data-ok]').addEventListener('click', async () => {
     const name = clip(input.value, 40);
@@ -9393,7 +9496,9 @@ function openTemplates() {
       <button type="button" data-rename="${esc(t.id)}" aria-label="${esc(t.name)} 이름 바꾸기">${icon('edit')}</button>
       <button type="button" class="del" data-remove="${esc(t.id)}" aria-label="${esc(t.name)} 삭제">${icon('trash')}</button></div>`).join('');
   };
-  const ov = openOverlay(sheetShell('내 템플릿', `<p class="confirm-msg">새 모임 만들기에서 골라 쓰는 내 템플릿이에요.</p><div data-tpls>${html()}</div>`), { label: '내 템플릿' });
+  const ov = openOverlay(sheetShell('내 템플릿', `<div data-tpls>${html()}</div>`, '', helpBtn('templates', '내 템플릿', [
+    ['box', '새 모임 만들기에서 골라 쓰는 내 템플릿이에요. 나에게만 보여요.'],
+    ['edit', '여기서는 이름을 바꾸거나 지워요. 내용을 바꾸려면 모임에서 템플릿으로 다시 저장해요.']])), { label: '내 템플릿' });
   const box = ov.querySelector('[data-tpls]');
   const update = () => { if (box.isConnected) morphInner(box, html()); };
   loadTemplates({ force: true }).then(update);
@@ -9497,10 +9602,11 @@ function openIcsSheet(fname, text, n) {
   try { file = new File([text], fname, { type: 'text/calendar' }); } catch (e) { file = null; }
   let canFiles = false;
   try { canFiles = !!(file && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { canFiles = false; }
-  const ov = openOverlay(sheetShell('캘린더에 넣기', `<p class="confirm-msg">일정 ${n}개를 캘린더 파일(.ics)로 만들었어요. 받은 파일을 열면 캘린더에 들어가요.</p>
-      <ul class="ics-notes"><li>${icon('clock', 'sm')}<span>시간은 적어 둔 현지 시각 그대로 들어가요.</span></li>
-      <li>${icon('refresh', 'sm')}<span>다시 넣으면 같은 일정은 새로 생기지 않고 고쳐져요.</span></li></ul>`,
-    `${canFiles ? `<button class="btn ghost" data-ics="share">${icon('share', 'sm')}공유</button>` : ''}<button class="btn primary" data-ics="save">${icon('download', 'sm')}파일 받기</button>`), { label: '캘린더에 넣기' });
+  const ov = openOverlay(sheetShell('캘린더에 넣기', `<p class="confirm-msg">일정 ${n}개를 캘린더 파일(.ics)로 만들었어요.</p>`,
+    `${canFiles ? `<button class="btn ghost" data-ics="share">${icon('share', 'sm')}공유</button>` : ''}<button class="btn primary" data-ics="save">${icon('download', 'sm')}파일 받기</button>`, helpBtn('ics', '캘린더에 넣기', [
+      ['download', '받은 파일을 열면 휴대폰 캘린더에 들어가요.'],
+      ['clock', '시간은 적어 둔 현지 시각 그대로 들어가요.'],
+      ['refresh', '다시 넣으면 같은 일정은 새로 생기지 않고 고쳐져요.']])), { label: '캘린더에 넣기' });
   ov.addEventListener('click', async e => {
     const b = e.target.closest('[data-ics]'); if (!b) return;
     if (b.dataset.ics === 'save') { downloadFile(fname, text, 'text/calendar'); closeOverlay(); toast('캘린더 파일을 받았어요. 열어서 캘린더에 넣어 주세요.'); return; }
@@ -10048,7 +10154,10 @@ function openPlacePicker({ cur = null, query = '', onPick, onFresh = null }) {
   const kakaoSide = () => side === '국내';
   const sideHTML = () => (side ? `<div class="seg pp-side" role="tablist" aria-label="찾을 곳">${['국내', '해외'].map(x => `<button type="button" role="tab" data-pp-side="${x}" aria-selected="${x === side}">${x}</button>`).join('')}</div>` : '');
   const inner = `<div class="sheet-grab"><span></span></div>
-    <div class="sheet-h"><h3>지도에서 고르기</h3><button class="x" data-close aria-label="닫기">${icon('x')}</button></div>
+    <div class="sheet-h"><h3>지도에서 고르기</h3>${helpBtn('place', '지도에서 고르기', [
+      ['search', '장소 이름이나 주소로 찾거나, 지도를 눌러 골라요.'],
+      side && ['map', '<b>국내, 해외</b>국내 장소는 카카오맵에서, 해외 장소는 다른 지도에서 찾아요.'],
+      ['users', '고른 위치는 그 일정에 저장돼 모임 멤버가 봐요.']])}<button class="x" data-close aria-label="닫기">${icon('x')}</button></div>
     <div class="pp-top">${sideHTML()}<label class="pp-q">${icon('search')}<input type="search" name="pp-q" value="${esc(query)}" placeholder="장소 이름이나 주소" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="장소 찾기"></label>
       <p class="pp-st" role="status" aria-live="polite" hidden></p><ul class="pp-res" hidden></ul></div>
     ${mapBoxHTML('pp-map')}
@@ -10061,7 +10170,7 @@ function openPlacePicker({ cur = null, query = '', onPick, onFresh = null }) {
   const paintSel = () => {
     const nm = sel && (sel.이름 || (sel.show && sel.show.이름) || geoNote(sel) || '지도에서 고른 곳');
     const ad = sel && (sel.주소 || (sel.show && sel.show.주소) || '');
-    ov.querySelector('[data-pp-sel]').innerHTML = sel ? `${icon('pin', 'sm')}<span><b>${esc(nm)}</b>${ad ? `<small>${esc(ad)}</small>` : ''}</span>` : `<span class="muted">찾거나 지도를 눌러 골라 주세요</span>`;
+    ov.querySelector('[data-pp-sel]').innerHTML = sel ? `${icon('pin', 'sm')}<span><b>${esc(nm)}</b>${ad ? `<small>${esc(ad)}</small>` : ''}</span>` : ''; // 고르기 전에는 비워 둠 (찾는 법은 ? 도움말)
     ov.querySelector('[data-pp-ok]').disabled = !sel;
   };
   const placePin = (p, fly) => {

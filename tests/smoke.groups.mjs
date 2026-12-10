@@ -1,7 +1,7 @@
 // 스모크 테스트 2단계: 모임 기능 (공지 · 투표 · 참석 · 공유함 · 회비) · 행사 템플릿 · 내 모임 카드의 다음 일정
 // tests/smoke.mjs 가 부름 (같은 브라우저 · 같은 도우미). 두 계정(우마 = 주인, 빅 = 멤버)이 동시에 누르는 것까지 본다.
 export async function groupModules(h) {
-  const { browser, BASE, open, check, ok, tap, sheetReady, text, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard,
+  const { browser, BASE, open, check, ok, tap, sheetReady, helpText, text, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard,
     shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied, SHOTS, join } = h;
   const settled = p => p.waitForFunction(() => S.pending === 0 && !FB.fresh.size && (!FB.meta.rows || !FB.meta.rows.hasPendingWrites));
   const both = (fn) => Promise.all([fn(U), fn(V)]);
@@ -92,7 +92,7 @@ export async function groupModules(h) {
   await V.waitForSelector(`#view [data-key="hn-${noteId}"].new`);
   check((await text(V, '#view [data-key="h-notice"]')).includes('읽음 1/2'), '빅의 홈: 고정 공지가 맨 위에 · 안 읽음 표시 · 읽음 1/2 (쓴 사람은 읽은 것으로)');
   await goTab(V, 'notice');
-  check(await V.evaluate(() => document.querySelector('#fab').hidden && document.querySelector('#view').textContent.includes('공지는 주인과 관리자만')), '멤버: 공지 쓰기 버튼 없음 · ‘주인·관리자만’ 안내');
+  check(await V.evaluate(() => document.querySelector('#fab').hidden) && (await helpText(V, '#view [data-help="notice"]')).includes('공지는 주인과 관리자만'), '멤버: 공지 쓰기 버튼 없음 · ‘주인·관리자만’ 안내(공지 도움말)');
   // 공지 탭을 보면 읽음 → 우마 화면에 2/2, Firestore 의 읽음 맵에 빅의 키(서버 시각)
   await U.waitForFunction(id => { const n = S.data.공지.find(x => x.id === id); return n && Object.keys(n.읽음 || {}).length === 1; }, { timeout: 15000 }, noteId);
   const readDoc = fields((await restGet(`groups/${gM}/rows/${noteId}`)).doc);
@@ -192,7 +192,7 @@ export async function groupModules(h) {
   await tap(V, '.ov.open [data-opt-add]');
   await V.evaluate(() => { const os = document.querySelectorAll('.ov.open input[name="oc"]'); os[2].value = '파스타'; });
   await V.$eval('.ov.open [data-choice="익명"] [data-v="예"]', b => b.click());
-  check((await text(V, '.ov.open .choice-only')).includes('기록에는 계정이 남아요'), '익명 투표 안내: 화면에선 숨기지만 기록에는 남는다고 솔직하게');
+  check((await helpText(V)).includes('기록에는 계정이 남아요'), '익명 투표 안내: 화면에선 숨기지만 기록에는 남는다고 솔직하게(투표 창 ? 도움말)');
   await tap(V, '.ov.open [data-ok]');
   await V.waitForFunction(() => S.data.투표.some(p => p.질문 === '뭐 먹을까요?'));
   await settled(V);
@@ -207,7 +207,7 @@ export async function groupModules(h) {
   check((cv[uUid] || []).join() === '회' && (cv[vUid] || []).join() === '고기', '하나만 고르는 투표: 동시에 눌러도 각자 하나씩, 바꾸면 내 표만 바뀜', cv);
   await U.waitForFunction(id => document.querySelector(`#poll-${id}`).textContent.includes('2명 참여'), {}, pollC);
   const anonUI = await U.evaluate(id => ({ who: document.querySelectorAll(`#poll-${id} .po-who`).length, opts: document.querySelector(`#poll-${id} .poll-opts`).textContent, txt: document.querySelector(`#poll-${id}`).textContent }), pollC);
-  check(anonUI.who === 0 && !/Vic|Uma/.test(anonUI.opts) && anonUI.txt.includes('익명 투표'), '익명 투표: 화면에는 수만 (이름 없음) · 안내 문구', anonUI.txt.slice(0, 200));
+  check(anonUI.who === 0 && !/Vic|Uma/.test(anonUI.opts) && anonUI.txt.includes('익명') && (await helpText(U, `#poll-${pollC} [data-help]`)).includes('익명 투표'), '익명 투표: 화면에는 수만 (이름 없음) · 익명 표시 · 안내 문구(투표 카드 ? 도움말)', anonUI.txt.slice(0, 200));
   await U.evaluate(id => document.getElementById(`poll-${id}`).scrollIntoView({ block: 'start' }), pollC);
   await sleep(200);
   await shots(U, 'poll-choice-anon');
@@ -323,7 +323,7 @@ export async function groupModules(h) {
   await V.waitForSelector('.ov.open .field.invalid input[name="링크"]');
   check((await text(V, '.ov.open .f-err')).includes('https://'), '공유함 링크: http(s) 가 아닌 주소는 저장 전에 막음');
   await V.$eval('.ov.open input[name="링크"]', el => { el.value = 'https://example.com/booking'; });
-  check((await text(V, '.ov.open form')).includes('알아보기 쉬운 제목을 위에 적어 주세요'), '링크: 제목은 직접 적는다고 살짝 안내');
+  check((await helpText(V)).includes('알아보기 쉬운 제목을 위에 적어 주세요'), '링크: 제목은 직접 적는다고 안내(폼 창 ? 도움말, 보이는 칸의 설명)');
   await tap(V, '.ov.open [data-save]');
   await V.waitForFunction(() => S.data.공유.some(r => r.제목 === '예약 페이지'));
   await addShare('장소', { 제목: '모임 장소', 주소: '역 앞 1번 출구' });
@@ -343,7 +343,7 @@ export async function groupModules(h) {
   const q = encodeURIComponent('역 앞 1번 출구');
   check(sh.href === 'https://example.com/booking' && sh.target === '_blank' && sh.rel === 'noopener noreferrer'
     && sh.maps.length === 2 && sh.maps[0][0] === `https://map.kakao.com/link/search/${q}` && sh.maps[1][0] === `https://www.google.com/maps/search/?api=1&query=${q}` && sh.maps.every(m => m[1] === '_blank' && m[2] === 'noopener noreferrer')
-    && sh.acct.includes('000-0000-0000') && sh.acct.includes('이 모임 사람 모두가 볼 수 있어요'), '공유함: 링크(새 창 · noopener noreferrer) · 장소(카카오맵 · 구글 지도 검색 주소) · 계좌(복사 · 모두가 본다는 안내)', sh);
+    && sh.acct.includes('000-0000-0000') && (await helpText(U, '#view .sh.k-계좌 [data-help]')).includes('이 모임 사람 모두가 볼 수 있어요'), '공유함: 링크(새 창 · noopener noreferrer) · 장소(카카오맵 · 구글 지도 검색 주소) · 계좌(복사 · 모두가 본다는 안내는 계좌 옆 ?)', sh);
   check(sh.menus === 4, '주인(우마)은 남이 올린 항목도 고치기·지우기 메뉴가 있음');
   await U.evaluate(() => window.scrollTo(0, 0));
   await noSideScroll(U, '공유함', false);
@@ -399,10 +399,10 @@ export async function groupModules(h) {
   await settled(U);
   await U.waitForFunction(() => document.querySelector('#view .settle.dues').textContent.includes('25,000'));
   const dues = await text(U, '#view');
-  check(['회비 잔액', '25,000', '입금 40,000원', '지출 15,000원', 'Uma', 'Vic', '케이크', '영수증은 단톡방', '잔액 25,000원', '더치페이와 따로'].every(s => dues.includes(s)), '회비 장부: 잔액 · 입금/지출 합계 · 사람별 입금 · 장부(누적 잔액 · 영수증 메모) · 더치페이와 따로', dues.slice(0, 300));
+  check(['회비 잔액', '25,000', '입금 40,000원', '지출 15,000원', 'Uma', 'Vic', '케이크', '영수증은 단톡방', '잔액 25,000원'].every(s => dues.includes(s)) && (await helpText(U, '#view [data-help="dues"]')).includes('더치페이와 따로'), '회비 장부: 잔액 · 입금/지출 합계 · 사람별 입금 · 장부(누적 잔액 · 영수증 메모) · 더치페이와 따로', dues.slice(0, 300));
   await goTab(V, 'dues');
   await V.waitForFunction(() => document.querySelector('#view .settle.dues') && document.querySelector('#view .settle.dues').textContent.includes('25,000'));
-  check(await V.evaluate(() => document.querySelector('#fab').hidden && !document.querySelector('#view [data-sheet="회비"]') && document.querySelector('#view').textContent.includes('주인과 관리자만')), '멤버: 회비는 읽기만 (기록 버튼 없음 · 줄을 눌러 고칠 수 없음)');
+  check(await V.evaluate(() => document.querySelector('#fab').hidden && !document.querySelector('#view [data-sheet="회비"]')) && (await helpText(V, '#view [data-help="dues"]')).includes('주인과 관리자만'), '멤버: 회비는 읽기만 (기록 버튼 없음 · 줄을 눌러 고칠 수 없음 · 회비 도움말에 주인과 관리자만)');
   const duDenied = await denied(V, async () => { try { await FB.F.setDoc(rowRef(S.trip, 'dues-hack'), { tab: '회비', 구분: '입금', 이름: 'Vic', 금액: 999999, 수정자: myUid(), 수정시각: FB.F.serverTimestamp() }); return 'ok'; } catch (e) { return e.code; } });
   check(duDenied === 'permission-denied', '멤버가 회비를 직접 쓰면 permission-denied');
   await noSideScroll(U, '회비 장부', false);
