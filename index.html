@@ -1693,7 +1693,7 @@ const GOOGLE_MAP_ID = '';
  *                    카카오 스크립트는 이 페이지(AI 키가 있음)에서 돌리지 않음: 따로 된 Hosting 사이트(KAKAO_MAP_ORIGIN, 저장소의 mapsite/)를 iframe 으로 넣고 postMessage 로만 주고받음.
  *                    비워 두면 국내도 해외와 같은 길(구글 키가 있으면 구글, 없으면 MapLibre). 키가 있는데 카카오를 못 불러오면 국내 지도는 한 줄 안내(카카오 결과를 다른 지도에 그리지 않음).
  * KAKAO_MAP_ORIGIN : 그 지도 사이트의 출처(끝에 / 없음). Kakao Developers 의 JavaScript SDK 도메인에도 이 주소를 등록. */
-const KAKAO_JS_KEY = '';
+const KAKAO_JS_KEY = '778df67f75c89d8fb5db15f3094af05d';
 const KAKAO_MAP_ORIGIN = 'https://uri-trip-map.web.app';
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/13.4.0';
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname); // 개발 · 테스트용 주소 (?emu · ?demo · 테스트 예시 데이터는 여기서만)
@@ -9477,8 +9477,8 @@ function gmFit(map, pts) {
  * 카카오를 못 불러오면(키 거절 · 도메인 미등록 · 오프라인 · 12초) 국내 지도 자리는 한 줄 안내, 다른 지도로 바꾸지 않음. */
 const KK_NS = 'uritrip-map', KK_V = 1, KK_WAIT = 12000;
 const KK_FAIL = '카카오맵을 불러오지 못했어요. 인터넷 연결을 확인해 주세요';
-/** 키 · 지도 사이트 출처 (개발용 에뮬레이터 주소에서만 테스트가 가짜 값을 넣을 수 있음) */
-const kkKey = () => KAKAO_JS_KEY || (EMU && typeof window.__KAKAO_TEST_KEY__ === 'string' ? window.__KAKAO_TEST_KEY__ : '');
+/** 키 · 지도 사이트 출처 (localhost 에서는 진짜 키를 쓰지 않음, 에뮬레이터 주소에서만 테스트가 가짜 값을 넣을 수 있음) */
+const kkKey = () => (LOCAL ? (EMU && typeof window.__KAKAO_TEST_KEY__ === 'string' ? window.__KAKAO_TEST_KEY__ : '') : KAKAO_JS_KEY);
 const kkOrigin = () => (EMU && typeof window.__KAKAO_TEST_ORIGIN__ === 'string' && window.__KAKAO_TEST_ORIGIN__) || KAKAO_MAP_ORIGIN;
 /** 지도 페이지에 보낼 색 (CSS 변수는 출처를 넘지 못함) */
 const kkTheme = () => ({ accent: cssVar('--accent'), 'on-accent': cssVar('--on-accent'), ink: cssVar('--ink'), bg: cssVar('--bg'), surface: cssVar('--surface'), chip: cssVar('--chip'), dark: mapDark() });
