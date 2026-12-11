@@ -561,6 +561,54 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 /* 예약 가격 한 줄 (선택 칸, 있으면 정산의 비용으로 연결) */
 .bk .d.bk-price{display:flex;align-items:center;flex-wrap:wrap;gap:0 var(--s2)}
 .bk .d.bk-price .i{margin-right:0}
+/* 정산에 들어갔는지: 연결 비용이 있으면 작은 표시(--ok), 없으면 조용한 한 줄 */
+.bk-in{display:inline-flex;align-items:center;gap:2px;color:var(--ok);font-weight:600}
+.bk-in .i{width:14px;height:14px;margin-top:0}
+.bk-out{color:var(--muted)}
+/* 예약 탭 위 가격 합계 (통화마다) */
+.summary-line.bk-sum{justify-content:space-between;flex-wrap:wrap;gap:var(--s1) var(--s3)}
+.bk-sum .k{display:inline-flex;align-items:center;gap:var(--s1)}
+.bk-sum .k .i{width:16px;height:16px}
+.bk-sum .v{color:var(--ink)}
+.bk-sum .v b{font-weight:600}
+/* 메모에 적은 주소 · 위치 없는 주소의 지도 찾기: 카드 아래 링크 줄 (버튼 안에는 링크를 넣지 않음) */
+.bk-links{margin:calc(-1 * var(--s2)) 0 var(--s1) 44px}
+.bk-links.air-links{margin:var(--s1) 0 0 calc(-1 * var(--s2))}
+.lnk-b{max-width:100%}
+.lnk-b > span{max-width:100%;min-width:0}
+.lnk-b .lt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.memo-links{margin:var(--s1) 0 0 calc(-1 * var(--s2))}
+.memo-links:empty{display:none}
+.lnk{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+/* 클립 + 첨부 수 (카드 · 일정 줄의 제목 옆) */
+.att-n{display:inline-flex;align-items:center;gap:2px;margin-left:var(--s1);flex:none;vertical-align:middle;font-size:var(--fs-12);font-weight:600;color:var(--muted);line-height:1}
+.att-n .i{width:14px;height:14px}
+/* 폼의 비용 구역 · 첨부 칸 */
+.f-sec{margin:var(--s5) 0 0;padding-top:var(--s4);border-top:1.5px solid var(--line);font-size:var(--fs-17);font-weight:600;line-height:1.25;color:var(--ink)}
+.f-sec + .field,.f-sec + .when > .field{margin-top:var(--s3)}
+.att-list{display:flex;flex-direction:column}
+.att-cnt{display:inline-flex;align-items:center;gap:2px;font-size:var(--fs-12);font-weight:600;color:var(--muted)}
+.att-cnt .i{width:14px;height:14px}
+.att-row{display:flex;align-items:center;gap:var(--s1);border-bottom:1.5px solid var(--line)}
+.att-o{flex:1;min-width:0;display:flex;align-items:center;gap:var(--s3);min-height:56px;padding:var(--s2) 0;color:var(--ink);text-decoration:none;border-radius:var(--r-ctl)}
+.att-th{position:relative;flex:none;width:40px;height:40px;border-radius:var(--r-chip);overflow:hidden;background:var(--chip);display:grid;place-items:center;color:var(--muted)}
+.att-th img{width:100%;height:100%;object-fit:cover;display:block}
+.att-th .i{width:20px;height:20px}
+.att-th .spin{position:absolute}
+.att-nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.att-nm .t{font-size:var(--fs-14);font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att-nm small{font-size:var(--fs-12);color:var(--muted)}
+.att-x{flex:none;color:var(--muted)}
+.att-add{position:relative;align-self:flex-start;margin-top:var(--s2)}
+.att-add .i{width:16px;height:16px}
+.att-add input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:var(--fs-16)}
+.att-add:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.att-pdf{display:flex;align-items:center;gap:var(--s3)}
+.att-msg{display:flex;align-items:center;gap:var(--s2);margin:var(--s4) 0 0;font-size:var(--fs-14);color:var(--muted)}
+.att-msg[hidden]{display:none}
+.bk-links > .bk-map{margin:0}
+a.btn{text-decoration:none}
+.btn[aria-disabled="true"]{opacity:.45;pointer-events:none}
 /* 예약에서 나온 비용의 폼 머리: 잠긴 값 + 예약 열기 */
 .bk-lock{margin:0 0 var(--s2);padding:0 0 var(--s3);border-bottom:1.5px solid var(--line)}
 .bl-h{display:flex;gap:var(--s3);align-items:flex-start}
@@ -1684,6 +1732,8 @@ html,body{overflow-anchor:none}
   <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></symbol>
   <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/></symbol>
   <symbol id="i-note" viewBox="0 0 24 24"><path d="M5.5 3.5h9l4 4v12a1 1 0 0 1-1 1h-12a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z"/><path d="M8.5 12h7M8.5 16h4.5"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M19.5 11.5 12 19a5 5 0 0 1-7.1-7.1l8-8a3.4 3.4 0 0 1 4.8 4.8l-7.9 7.9a1.7 1.7 0 0 1-2.4-2.4l7.1-7.1"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6.5 3.5h7.5l4.5 4.5v11.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z"/><path d="M13.5 3.5V8.5h5"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.5M7.5 7.5 12 3.5l4.5 4"/><path d="M5 12v6.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V12"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10"/><path d="M15 8l4 4-4 4M19 12H9.5"/></symbol>
@@ -2090,6 +2140,37 @@ function safeLink(u) {
   if (!/^https?:\/\/\S+$/i.test(s) || s.length > 2000) return '';
   try { const x = new URL(s); return /^https?:$/.test(x.protocol) && x.hostname ? x.href : ''; } catch (e) { return ''; }
 }
+/* ── 긴 글(메모 · 본문)의 주소 ──
+ * 사람이 적은 글에서 http(s) 주소만 찾아 링크로 (safeLink 를 거친 것만, 새 탭 · noopener noreferrer). 나머지 글자는 늘 esc.
+ * 주소 끝에 붙은 문장 부호(. , ) 」 등)는 주소에서 뺌 */
+const URL_RE = /https?:\/\/[^\s<>"'`]+/gi;
+const urlTrim = u => u.replace(/[.,;:!?)\]}>'"」』。，、]+$/u, '');
+/** 글 → [{ t: 글 }, { u: 정리한 주소, raw: 적힌 글자 }] */
+function textParts(s) {
+  const str = String(s ?? ''), out = [];
+  let at = 0;
+  for (const m of str.matchAll(URL_RE)) {
+    const raw = urlTrim(m[0]), href = safeLink(raw);
+    if (!href) continue;
+    if (m.index > at) out.push({ t: str.slice(at, m.index) });
+    out.push({ u: href, raw });
+    at = m.index + raw.length;
+  }
+  if (at < str.length) out.push({ t: str.slice(at) });
+  return out;
+}
+/** 링크에 보일 짧은 이름: 호스트 + 경로 앞부분 (www. 와 끝의 / 는 뺌) */
+function linkLabel(u, n = 32) {
+  try { const x = new URL(u); const s = `${x.hostname.replace(/^www\./, '')}${x.pathname === '/' ? '' : x.pathname}`.replace(/\/$/, ''); return Array.from(s).length > n ? `${Array.from(s).slice(0, n - 1).join('')}…` : s; } catch (e) { return clip(u, n); }
+}
+/** 글을 화면에: 주소는 눌러 여는 링크, 나머지는 그대로 (esc) */
+const linkify = s => textParts(s).map(p => (p.u ? `<a class="lnk" href="${esc(p.u)}" target="_blank" rel="noopener noreferrer">${esc(p.raw)}</a>` : esc(p.t))).join('');
+/** 글에 든 주소들 (겹침 없이 n 개까지) */
+const linksIn = (s, n = 5) => [...new Set(textParts(s).filter(p => p.u).map(p => p.u))].slice(0, n);
+/** 주소를 뺀 글 (버튼 안처럼 링크를 넣을 수 없는 곳: 주소는 따로 링크 줄로) */
+const textNoLinks = s => textParts(s).map(p => p.t || '').join('').replace(/[ \t]+/g, ' ').replace(/ ([.,!?)])/g, '$1').replace(/\s*\n\s*/g, '\n').trim();
+/** 링크 줄의 링크 하나 (글자 버튼 모양) */
+const linkBtn = u => `<a class="mapb lnk-b" href="${esc(u)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(linkLabel(u, 60))} 열기"><span>${icon('link', 'sm')}<span class="lt">${esc(linkLabel(u))}</span></span></a>`;
 const fmt = n => Math.round(n).toLocaleString('ko-KR');
 const fmtDec = n => (Math.round(n * 100) / 100).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
 /* ── 통화 ──
@@ -2193,7 +2274,7 @@ function normStatus(v) {
   if (s === '+' || s === 'o' || s === 'v' || s === '✓' || s === '✔' || s === 'done' || s === 'y' || /완료|완/.test(s)) return '완료';
   return '미완';
 }
-const RAW_KEYS = ['memberUids', 'people', '좋아요uids', 'modules', 'admins', '표', '읽음', '체크', '반복', '건너뜀', '선택지', 'next', 'joinMode', 'activity', 'bar', 'teams', '대상', '위치', '환율자동', 'viewers', 'perms', 'banned', 'pn']; // 배열·맵 값 (글자로 바꾸지 않음)
+const RAW_KEYS = ['memberUids', 'people', '좋아요uids', 'modules', 'admins', '표', '읽음', '체크', '반복', '건너뜀', '선택지', 'next', 'joinMode', 'activity', 'bar', 'teams', '대상', '위치', '환율자동', 'viewers', 'perms', 'banned', 'pn', '첨부']; // 배열·맵 값 (글자로 바꾸지 않음)
 // 일반 저장(commit)으로는 쓰지 않는 칸: 멤버·권한·초대·들어오는 방법은 전용 함수(규칙이 따로 확인)로만. 종류(kind)는 만든 뒤 바뀌지 않음.
 // 투표의 표 · 공지의 읽음 · 각자 챙길 것의 체크는 사람마다 자기 키만(setMyKeys), 다음 일정 요약(next)은 일정이 바뀔 때 nextWrites 로만, 새 소식 요약(activity)은 activityWrites 로만
 // 정산 팀을 고친 사람·시각(teamsBy · teamsAt)은 teams · 정산방식을 쓸 때 opWrites 가 붙임
@@ -3583,11 +3664,12 @@ function syncNextSoon(id) {
 /** 보낸 저장의 결과를 뒤에서 챙김: 거절되면 되돌리고 알림 (rollback 은 오류를 받음) */
 function fbTrack(promise, { label = '저장', rollback, fresh } = {}) {
   S.pending++; renderSync();
-  promise.then(() => { S.error = ''; }, e => {
+  return promise.then(() => { S.error = ''; return true; }, e => { // 결과(저장됨 true · 되돌림 false): 저장된 뒤에 할 일(첨부 파일 지우기)이 기다림
     if (fresh) FB.fresh.delete(fresh);
     if (rollback) rollback(e);
     resync();
     toast(`${label}하지 못해서 되돌렸어요 (${fbMsg(e)})`, { type: 'error', ms: 7000 });
+    return false;
   }).finally(() => { S.pending--; renderSync(); });
 }
 
@@ -3595,6 +3677,7 @@ function fbTrack(promise, { label = '저장', rollback, fresh } = {}) {
 async function commit(op) {
   if (!opAllowed(op)) { toast(opDenyMsg([op]), { type: 'error' }); return false; } // 권한: 화면에서 숨겼어도 한 번 더
   const before = op.undo ? undoBefore([op]) : null; // 되돌리기: 바꾸기 전의 행
+  const drops = attDrops([op]); // 지우는 행 · 빼는 첨부의 파일 (행이 저장된 뒤에 지움)
   if (MODE === 'live') {
     if (!FB.user) return false;
     const trip = opTrip(op);
@@ -3606,13 +3689,13 @@ async function commit(op) {
       writes = opWrites(op, trip); if (op.sheet === '일정') writes = writes.concat(nextWrites(trip)); if (writes.length) writes = writes.concat(opsActivity([op], [trip]));
       if (op.sheet === '여행') writes = mergeUpdates(writes); // 정산 팀 + 새 소식 요약: 같은 모임 문서는 한 번에
     }
-    catch (e) { op.rollback(); if (fresh) FB.fresh.delete(fresh); render(); toast(`저장하지 못했어요 (${fbMsg(e)})`, { type: 'error' }); return false; }
+    catch (e) { op.rollback(); attUndrop(drops); if (fresh) FB.fresh.delete(fresh); render(); toast(`저장하지 못했어요 (${fbMsg(e)})`, { type: 'error' }); return false; }
     persist(); render();
     if (op.undo) offerUndo([op], before, op.undo);
-    fbTrack(fbSend(writes), { rollback: op.rollback, fresh });
+    attAfter(fbTrack(fbSend(writes), { rollback: op.rollback, fresh }), drops);
     return true;
   }
-  op.apply(); stampLocal([op]); persist(); render();
+  op.apply(); stampLocal([op]); persist(); render(); attAfter(Promise.resolve(true), drops);
   S.pending++; renderSync();
   try {
     await sleep(220);
@@ -3637,6 +3720,7 @@ async function commitBatch({ ops, apply, rollback, done, label = '저장', undo 
   if (!ops.length) return true;
   if (!ops.every(opAllowed)) { toast(opDenyMsg(ops), { type: 'error' }); return false; }
   const before = undo ? undoBefore(ops) : null; // 되돌리기: 바꾸기 전의 행
+  const drops = attDrops(ops); // 지우는 행 · 빼는 첨부의 파일 (행이 저장된 뒤에 한 장씩)
   if (MODE === 'live') {
     if (!FB.user) return false;
     const tripIds = ops.map(opTrip);
@@ -3650,14 +3734,14 @@ async function commitBatch({ ops, apply, rollback, done, label = '저장', undo 
       [...new Set(ops.map((op, i) => (op.sheet === '일정' ? tripIds[i] : '')).filter(Boolean))].forEach(t => { writes = writes.concat(nextWrites(t)); });
       writes = writes.concat(opsActivity(ops, tripIds));
     }
-    catch (e) { rollback(); if (fresh) FB.fresh.delete(fresh); render(); toast(`${label}하지 못했어요 (${fbMsg(e)})`, { type: 'error' }); return false; }
+    catch (e) { rollback(); attUndrop(drops); if (fresh) FB.fresh.delete(fresh); render(); toast(`${label}하지 못했어요 (${fbMsg(e)})`, { type: 'error' }); return false; }
     persist(); render();
     if (done) done();
     if (undo) offerUndo(ops, before, undo);
-    fbTrack(fbSend(writes), { label, rollback, fresh });
+    attAfter(fbTrack(fbSend(writes), { label, rollback, fresh }), drops);
     return true;
   }
-  apply(); stampLocal(ops); persist(); render();
+  apply(); stampLocal(ops); persist(); render(); attAfter(Promise.resolve(true), drops);
   S.pending++; renderSync();
   try {
     await sleep(220);
@@ -3740,10 +3824,12 @@ function restoreRecord(sheet, row) {
   if (sheet === '공지') r.읽음 = {};
   if (sheet === '준비' && r.체크) r.체크 = {};
   if (sheet === '피드') { r.좋아요 = ''; r.좋아요uids = []; }
+  if ('첨부' in r) r.첨부 = attOf(r).filter(a => !ATT_GONE.has(a.id)); // 지운 첨부 파일은 살아나지 않음 (파일 없는 첨부를 남기지 않게)
   return r;
 }
 function inverseOps(ops, before) {
   const inv = [], lost = [];
+  let lostAtt = 0;
   ops.forEach((op, i) => {
     const prev = before[i];
     if (op.sheet === '여행' && op.action !== 'update') return;
@@ -3752,13 +3838,14 @@ function inverseOps(ops, before) {
       if (!prev) return;
       const rec = {};
       Object.keys(op.record || {}).filter(k => !STAMP_KEYS.includes(k) && !NO_WRITE.includes(k) && k !== 'id' && k !== '여행').forEach(k => { rec[k] = prev[k] ?? ''; });
+      if ('첨부' in rec) { const all = attOf(prev); rec.첨부 = all.filter(a => !ATT_GONE.has(a.id)); lostAtt += all.length - rec.첨부.length; } // 뺀 첨부는 파일이 지워져서 못 살림
       if (Object.keys(rec).length) inv.push({ action: 'update', sheet: op.sheet, id: op.id, record: rec });
     } else if (prev) {
-      if (canRestore(op.sheet, prev)) inv.push({ action: 'create', sheet: op.sheet, id: op.id, record: restoreRecord(op.sheet, prev) });
+      if (canRestore(op.sheet, prev)) { inv.push({ action: 'create', sheet: op.sheet, id: op.id, record: restoreRecord(op.sheet, prev) }); lostAtt += attOf(prev).filter(a => ATT_GONE.has(a.id)).length; }
       else lost.push(op.sheet);
     }
   });
-  return { inv: inv.reverse(), lost };
+  return { inv: inv.reverse(), lost, lostAtt };
 }
 /** 저장한 뒤 알림: ‘되돌리기’를 8초 동안 */
 function offerUndo(ops, before, { msg = '저장했어요.' } = {}) {
@@ -3777,9 +3864,10 @@ function runUndo(ops, before, after, trip) {
   });
   if (moved) { toast('그사이 다른 사람이 고쳐서 되돌리지 않았어요.', { type: 'error' }); return; }
   if (MODE === 'live' && !groupById(trip)) { toast('이 모임을 더는 볼 수 없어요.', { type: 'error' }); return; }
-  const { inv, lost } = inverseOps(ops, before);
+  const { inv, lost, lostAtt } = inverseOps(ops, before);
   if (!inv.length) return;
-  runOps(inv, { label: '되돌리기', done: () => toast(lost.length ? `되돌렸어요. 다른 사람의 ${[...new Set(lost.map(t => LABEL[t] || t))].join(', ')} ${lost.length}개는 되돌릴 수 없어요.` : '되돌렸어요.', { ms: lost.length ? 5000 : 2600 }) });
+  const msg = (lost.length ? `되돌렸어요. 다른 사람의 ${[...new Set(lost.map(t => LABEL[t] || t))].join(', ')} ${lost.length}개는 되돌릴 수 없어요.` : '되돌렸어요.') + (lostAtt ? ` 지운 첨부 ${lostAtt}개는 되돌릴 수 없어요.` : '');
+  runOps(inv, { label: '되돌리기', done: () => toast(msg, { ms: lost.length || lostAtt ? 5000 : 2600 }) });
 }
 
 /* ═══════════════════════════ 계산 ═══════════════════════════ */
@@ -5314,7 +5402,7 @@ const bkCostMsg = ops => { const a = (ops.find(o => o.sheet === '비용') || {})
 /** 예약 저장 (폼): 연결 비용이 따라가면 한 묶음으로 */
 function saveBooking(tab, cur, rec, isNew) {
   if (isNew) {
-    const row = normRow(tab, { ...rec, id: uid(tab), 여행: S.trip });
+    const row = normRow(tab, { ...rec, id: rec.id || uid(tab), 여행: S.trip }); // id: 폼이 첨부를 위해 미리 정한 것
     const extra = bkCostOps(tab, row);
     const msg = `${LABEL[tab]}${josa(LABEL[tab], '을', '를')} 추가했어요.`;
     if (!extra.length) { createRow(tab, row); toast(msg); return; }
@@ -5348,11 +5436,21 @@ function linkBookings() {
   if (!ops.length) return;
   runOps(ops, { undo: { msg: `예약 가격 ${ops.length}건을 정산에 넣었어요.` } });
 }
-/** 예약 카드의 가격 한 줄 */
-function bkPriceHTML(r) {
+/** 예약 카드의 가격 한 줄: 금액 · 낸 사람 + 정산에 들어갔는지 (연결 비용이 있으면 작은 표시, 없으면 한 줄) */
+function bkPriceHTML(r, tab = '') {
   if (!bkPriced(r)) return '';
   const who = r.지불 === '예정' ? (r.결제자 ? `${r.결제자} 낼 예정` : '낼 예정') : r.결제자 ? `${r.결제자} 냄` : '낸 사람 미정';
-  return `<span class="d bk-price">${icon('wallet', 'sm')}<b class="num">${esc(money(num(r.금액), r.통화))}</b><span>${esc(who)}</span></span>`;
+  const g = curTrip(), linked = !!tab && !!bkCostOf(tab, r);
+  const st = !tab || !g || kindOf(g) !== 'trip' ? '' : linked ? `<span class="bk-in" data-bk-in>${icon('check', 'sm')}정산</span>` : `<span class="bk-out" data-bk-out>정산에 안 들어감</span>`;
+  return `<span class="d bk-price">${icon('wallet', 'sm')}<b class="num">${esc(money(num(r.금액), r.통화))}</b><span>${esc(who)}</span>${st}</span>`;
+}
+/** 예약 탭 위: 이 종류의 가격 합계 (통화마다 따로, 표시만 · 정산 계산과 상관없음) */
+function bkSumHTML(tab) {
+  const tot = new Map();
+  rowsOf(tab).filter(bkPriced).forEach(r => { const c = normCur(r.통화) || '원'; tot.set(c, (tot.get(c) || 0) + num(r.금액)); });
+  if (!tot.size) return '';
+  const parts = [...tot].sort((a, b) => (a[0] === '원' ? -1 : b[0] === '원' ? 1 : a[0].localeCompare(b[0]))).map(([c, v]) => `<b class="num">${esc(money(Math.round(v * 100) / 100, c))}</b>`);
+  return `<div class="summary-line bk-sum" data-key="bk-sum-${tab}"><span class="k">${icon('wallet', 'sm')}${tab} 가격 합계</span><span class="v">${parts.join('<span class="sep">, </span>')}</span></div>`;
 }
 
 /* ── 숙소 → 일정 화면 (저장하지 않음: 숙소 행이 하나뿐인 진실, 일정 행으로 만들지 않음) ──
@@ -5428,18 +5526,19 @@ function bookItem(x) {
   }
   return `<div class="tl-s bkl" data-key="tb-${esc(r.id)}" data-bk="${esc(r.id)}" data-bk-tab="${tab}"><button class="tl stay${x.time ? '' : ' notime'}" data-action="edit" data-sheet="${tab}" data-id="${esc(r.id)}" aria-label="${esc(`${x.time ? `${x.time} ` : ''}${k} ${name}, ${tab} 예약 열기`)}">
       <span class="time${x.time ? '' : ' none'}">${x.time ? esc(x.time) : ''}</span>
-      <span class="ct"><span class="t"><span class="bub" aria-hidden="true">${icon(BK_ICON[tab], 'sm')}</span><span class="stay-k">${esc(k)}</span><span class="stay-n">${esc(name)}</span></span>${sub}</span>
+      <span class="ct"><span class="t"><span class="bub" aria-hidden="true">${icon(BK_ICON[tab], 'sm')}</span><span class="stay-k">${esc(k)}</span><span class="stay-n">${esc(name)}</span>${attBadge(r)}</span>${sub}</span>
     </button></div>`;
 }
 
 /* ── 일정 ── */
 /** 일정 한 줄: 시간 칸, 제목(분류 아이콘), 장소, 메모. mock: 로그인 화면 미리보기용(누를 수 없는 div) */
-function tlItem(r, mock = false) {
+function tlItem(r, mock = false, noLinks = false) { // noLinks: 메모의 주소는 줄 아래 링크로 따로 (planItem)
   const cat = PLAN_CATS.includes(r.분류) ? r.분류 : '';
   const tag = mock ? 'div' : 'button';
+  const memo = noLinks ? textNoLinks(r.메모) : r.메모;
   return `<${tag} class="tl"${mock ? '' : ` data-action="edit" data-sheet="일정" data-id="${esc(r.id)}"`}>
       <span class="time${r.시간 ? '' : ' none'}">${r.시간 ? esc(r.시간) : '<span class="sr">시간 미정</span>'}</span>
-      <span class="ct"><span class="t">${cat ? `<span class="bub c-${cat}" aria-hidden="true">${icon(CAT_ICON[cat], 'sm')}</span>` : ''}<span>${esc(r.제목 || '(제목 없음)')}</span>${seriesOf(r) ? `<span class="rp-i" role="img" aria-label="반복">${icon('repeat', 'sm')}</span>` : ''}</span>${r.장소 || geoOf(r) ? `<span class="d">${icon('pin', 'sm')}${esc(r.장소 || geoOf(r).이름 || '지도에서 고른 곳')}</span>` : ''}${r.메모 ? `<span class="d">${esc(r.메모)}</span>` : ''}</span>
+      <span class="ct"><span class="t">${cat ? `<span class="bub c-${cat}" aria-hidden="true">${icon(CAT_ICON[cat], 'sm')}</span>` : ''}<span>${esc(r.제목 || '(제목 없음)')}</span>${seriesOf(r) ? `<span class="rp-i" role="img" aria-label="반복">${icon('repeat', 'sm')}</span>` : ''}${attBadge(r)}</span>${r.장소 || geoOf(r) ? `<span class="d">${icon('pin', 'sm')}${esc(r.장소 || geoOf(r).이름 || '지도에서 고른 곳')}</span>` : ''}${memo ? `<span class="d">${esc(memo)}</span>` : ''}</span>
     </${tag}>`;
 }
 function viewPlan(trip) {
@@ -5494,7 +5593,7 @@ function viewBook(trip) {
   const all = segs.map(t => rowsOf(t)).flat();
   const done = all.filter(r => r.상태 === '완료').length;
   const seg = `<div class="seg" role="tablist">${segs.map(t => `<button role="tab" aria-selected="${S.seg === t}" data-action="seg" data-seg="${t}">${t}<small>${rowsOf(t).length}</small></button>`).join('')}</div>`;
-  const line = all.length ? `<div class="summary-line"><span>예약 ${all.length}건 중 ${done}건 완료</span><span class="bar" aria-hidden="true"><i style="width:${(done / all.length) * 100}%"></i></span></div>` : '';
+  const line = (all.length ? `<div class="summary-line"><span>예약 ${all.length}건 중 ${done}건 완료</span><span class="bar" aria-hidden="true"><i style="width:${(done / all.length) * 100}%"></i></span></div>` : '') + bkSumHTML(S.seg);
   let cards = '';
   if (S.seg === '숙소') cards = rowsOf('숙소').slice().sort((a, b) => String(a.체크인).localeCompare(String(b.체크인))).map(stayCard).join('');
   if (S.seg === '항공') cards = rowsOf('항공').slice().sort((a, b) => String(a.날짜).localeCompare(String(b.날짜))).map(airCard).join('');
@@ -5503,7 +5602,11 @@ function viewBook(trip) {
   else if (S.seg !== '항공') cards = `<div class="card bk-list"><div class="list">${cards}</div></div>`;
   return seg + line + cards;
 }
-const bkMemo = r => (r.메모 ? `<span class="d memo">${esc(r.메모)}</span>` : '');
+// 카드(누르는 버튼) 안의 메모: 주소는 빼고 글만. 주소는 카드 아래 링크 줄(bkLinks)에서 눌러 엶
+const bkMemo = r => { const t = textNoLinks(r.메모); return t ? `<span class="d memo">${esc(t)}</span>` : ''; };
+/** 카드 아래 줄: 메모에 적은 주소 링크 (버튼 안에는 링크를 넣을 수 없어서 바깥에) */
+//   지도 링크(map)가 있으면 같은 줄에 (메모 링크가 없으면 지도 링크만 예전 자리 그대로)
+const bkLinks = (r, cls = '', map = '') => { const ls = linksIn(r.메모, 3); return ls.length ? `<div class="maps bk-links${cls ? ` ${cls}` : ''}">${map}${ls.map(linkBtn).join('')}</div>` : map; };
 const bkWho = r => (r.예약담당 ? `예약 ${whoName(curTrip(), r.예약담당)}` : '담당 미정');
 /** 고른 위치를 지도 앱에서 열기 (공식 주소 모양만): 카카오에서 고른 곳 /link/map/장소ID · 카카오맵을 누른 점 /link/map/이름,위도,경도 · 구글에서 고른 곳 maps/search(좌표 + query_place_id) · 그 밖 좌표로 구글 지도 */
 function geoViewURL(g, name = '') {
@@ -5519,23 +5622,25 @@ function stayCard(r) {
   const g = geoOf(r), name = bookTitle('숙소', r);
   const at = r.주소 || (g && g.이름) || (g ? geoNote(g) || '지도에서 고른 곳' : '');
   const url = geoViewURL(g, r.숙소명 || r.주소);
+  const addr = String(r.주소 || '').trim(), app = !url && addr ? placeApp(r) : ''; // 위치를 안 골랐으면 주소 글자로 지도 앱에서 찾기 (국내 카카오맵 · 해외 구글 지도)
   return `<div class="bk-w" data-key="bk-${esc(r.id)}"><button class="bk row" data-action="edit" data-sheet="숙소" data-id="${esc(r.id)}">
     <span class="ico">${icon('bed')}</span>
-    <span class="body"><span class="t${r.숙소명 ? '' : ' tbd'}">${esc(r.숙소명 || `${r.유형 || '숙소'} (이름 미정)`)}</span>
+    <span class="body"><span class="t${r.숙소명 ? '' : ' tbd'}">${esc(r.숙소명 || `${r.유형 || '숙소'} (이름 미정)`)}${attBadge(r)}</span>
       <span class="d num">${esc(when)}</span>
       <span class="d">${esc([r.숙소명 ? r.유형 : '', bkWho(r)].filter(Boolean).join(', '))}</span>
-      ${at ? `<span class="d">${icon('pin', 'sm')}${esc(at)}</span>` : ''}${bkPriceHTML(r)}${bkMemo(r)}</span>
-    ${statusTag(r.상태)}</button>${url ? `<a class="mapb bk-map" data-stay-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(name)} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>` : ''}</div>`;
+      ${at ? `<span class="d">${icon('pin', 'sm')}${esc(at)}</span>` : ''}${bkPriceHTML(r, '숙소')}${bkMemo(r)}</span>
+    ${statusTag(r.상태)}</button>${bkLinks(r, '', url ? `<a class="mapb bk-map" data-stay-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(name)} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>`
+    : app ? `<a class="mapb bk-map" data-addr-map href="${esc(mapURL[app](addr))}" target="_blank" rel="noopener noreferrer" aria-label="${MAP_APP[app]}에서 ${esc(addr)} 찾기"><span>${icon('pin', 'sm')}${MAP_APP[app]}</span></a>` : '')}</div>`;
 }
 /** 항공: 탑승권 모양 (본문: 구간, 출발 → 도착, 편명, 꼬리: 날짜, 상태) */
 function airCard(r) {
   const d = pd(r.날짜);
   const end = (place, time, what) => `<span class="ap"><b>${esc(place || '미정')}</b><small class="num">${time ? esc(time) : `${what} 시간 미정`}</small></span>`;
   return `<button class="bk tk air" data-action="edit" data-sheet="항공" data-id="${esc(r.id)}">
-    <span class="tk-main"><span class="air-h">${esc(r.구간 || '항공')}</span>
+    <span class="tk-main"><span class="air-h">${esc(r.구간 || '항공')}${attBadge(r)}</span>
       <span class="air-r">${end(r.출발지, r.출발시각, '출발')}<span class="air-m" aria-hidden="true">${icon('plane', 'sm')}</span>${end(r.도착지, r.도착시각, '도착')}</span>
-      <span class="d">${esc([r.편명 || '편명 미정', bkWho(r)].join(', '))}</span>${bkPriceHTML(r)}${bkMemo(r)}</span>
-    <span class="tk-stub">${d ? `<span class="stub-k">${d.getMonth() + 1}월</span><b class="stub-v num">${d.getDate()}</b><span class="stub-k">${WD[d.getDay()]}</span>` : '<span class="stub-k">날짜 미정</span>'}${statusTag(r.상태)}</span></button>`;
+      <span class="d">${esc([r.편명 || '편명 미정', bkWho(r)].join(', '))}</span>${bkPriceHTML(r, '항공')}${bkMemo(r)}</span>
+    <span class="tk-stub">${d ? `<span class="stub-k">${d.getMonth() + 1}월</span><b class="stub-v num">${d.getDate()}</b><span class="stub-k">${WD[d.getDay()]}</span>` : '<span class="stub-k">날짜 미정</span>'}${statusTag(r.상태)}</span></button>${bkLinks(r, 'air-links')}`;
 }
 function tourCard(r) {
   const n = num(r.인원);
@@ -5546,11 +5651,11 @@ function tourCard(r) {
   const url = geoViewURL(g, r.투어명);
   return `<div class="bk-w" data-key="bk-${esc(r.id)}"><button class="bk row" data-action="edit" data-sheet="투어" data-id="${esc(r.id)}">
     <span class="ico">${icon('waves')}</span>
-    <span class="body"><span class="t">${esc(r.투어명 || '투어')}</span><span class="d">${esc(meta)}</span>
-      ${at ? `<span class="d">${icon('pin', 'sm')}${esc(at)}</span>` : ''}${bkPriceHTML(r)}
+    <span class="body"><span class="t">${esc(r.투어명 || '투어')}${attBadge(r)}</span><span class="d">${esc(meta)}</span>
+      ${at ? `<span class="d">${icon('pin', 'sm')}${esc(at)}</span>` : ''}${bkPriceHTML(r, '투어')}
       ${pre ? `<span class="d">선결제 <b class="num">${money(pre * (n || 1), '원')}</b>${n ? ` (인당 ${fmt(pre)}원)` : ''}</span>` : ''}
       ${site ? `<span class="d">현장 지불 <b class="num">${money(site * (n || 1), '페소')}</b>${n ? ` (인당 ${fmt(site)}페소)` : ''}${rate ? `, 약 ${fmt(site * (n || 1) * rate)}원` : ''}</span>` : ''}${bkMemo(r)}</span>
-    ${statusTag(r.상태)}</button>${url ? `<a class="mapb bk-map" data-bk-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.투어명 || '투어')} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>` : ''}</div>`;
+    ${statusTag(r.상태)}</button>${bkLinks(r, '', url ? `<a class="mapb bk-map" data-bk-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.투어명 || '투어')} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>` : '')}</div>`;
 }
 
 /* ── 환율 자동으로 받기 ──
@@ -6266,7 +6371,7 @@ function openNotice(id) {
     const st = readStat(trip, n), author = noticeKey(n);
     const who = (k, sub) => `<div class="who-row">${faceHTML(keyName(trip, k), keyPhoto(trip, k), 'sm')}<span class="t">${esc(keyName(trip, k))}</span><small>${esc(sub)}</small></div>`;
     return `<article class="ntc-full"><div class="ntc-meta">${n.고정 === '예' ? `<span class="kb pin">${icon('pin-on', 'sm')}고정</span>` : ''}${n.작성자 ? `<b>${esc(n.작성자)}</b>` : ''}<span>${esc(postAgo(n.작성시각))}</span>${n.수정됨 === '예' ? '<span>수정됨</span>' : ''}</div>
-        <h4>${esc(n.제목 || '(제목 없음)')}</h4>${n.본문 ? `<p class="ntc-text">${esc(n.본문)}</p>` : ''}</article>
+        <h4>${esc(n.제목 || '(제목 없음)')}</h4>${n.본문 ? `<p class="ntc-text">${linkify(n.본문)}</p>` : ''}</article>
       <h5 class="sub-h">읽음 <b class="num">${st.read.length}/${st.m}</b></h5>
       <div class="who-list" data-key="read">${st.read.map(k => who(k, k === author && !(k in st.at) ? '쓴 사람' : st.at[k] ? postAgo(isoLocal(new Date(st.at[k]))) : '읽음')).join('') || '<p class="cm-empty">아직 아무도 읽지 않았어요</p>'}</div>
       ${st.unread.length ? `<h5 class="sub-h">아직 안 읽음 <b class="num">${st.unread.length}</b></h5><div class="who-list dim" data-key="unread">${st.unread.map(k => who(k, '')).join('')}</div>` : ''}`;
@@ -7012,7 +7117,9 @@ function defaults(sheet, preset = {}) {
     rec[f.k] = f.def ?? '';
     if ((f.type === 'date' || f.type === 'tripdate') && !f.noToday) rec[f.k] = TODAY;
   }
-  if (sheet === '숙소') rec.체크아웃 = addDays(preset.체크인 || rec.체크인, 1); // 쌍인 날짜: 끝이 시작보다 앞서지 않게
+  // 새 숙소 · 항공 · 투어의 날짜: 일정과 같게 여행 기간 안으로 (보던 날 → 여행 중이면 오늘 → 여행 첫날)
+  if (BK_TABS.includes(sheet) && !isMeet(trip)) { const d = planDayDefault(trip); if (sheet === '숙소') rec.체크인 = d; else rec.날짜 = d; }
+  if (sheet === '숙소') rec.체크아웃 = addDays(preset.체크인 || rec.체크인, 1); // 쌍인 날짜: 끝이 시작보다 앞서지 않게 (체크인 다음 날)
   if (sheet === '여행' && ctx.kind === 'trip') { rec.종료일 = preset.시작일 || ''; rec.환율자동 = true; } // 새 여행: 날짜는 비워 둠(고르면 짝을 맞춤) · 외화 달러(def) · 환율 자동
   if (sheet === '투어') rec.인원 = headCount(trip) || '';
   if (sheet === '비용') rec.결제자 = myPayer(trip); // 낸 사람: 나 (미정이면 정산에서 조용히 빠져서)
@@ -7043,8 +7150,15 @@ function openForm(sheet, id, preset) {
   const note = tpl ? `<p class="form-note">${icon('grid', 'sm')}<span><b>${esc(tpl.name)}</b> 템플릿으로 만들어요. 기능 ${tpl.modules.length}개${tplCount(tpl) ? `, ${esc(tplCount(tpl))}` : ''}</span></p>`
     : sheet === '비용' && isNew && window.AI && typeof AI.receipt === 'function' && AI.isReady() ? `<div class="form-acts"><button type="button" class="mapb" data-receipt><span>${icon('camera', 'sm')}영수증 사진으로 채우기</span></button></div>`
     : link ? bkLockHTML(cur, link)
-    : sheet === '일정' && !isNew ? `<div class="form-acts">${pd(cur.날짜) && !isHeld(cur) ? `<button type="button" class="mapb" data-ics-one><span>${icon('calendar', 'sm')}캘린더에 넣기</span></button>` : ''}${String(cur.장소 || '').trim() ? mapOneHTML(String(cur.장소).trim(), placeApp(cur), 'in-form') : ''}</div>` : '';
-  const inner = `${note}${fields.map(f => fieldHTML(f, f.type === 'repeat' ? seriesRule(cur) || '' : cur[f.k] ?? '', cur)).join('')}`; // 반복: 시리즈의 규칙 (어느 회차를 열어도)
+    : sheet === '일정' && !isNew ? `<div class="form-acts">${pd(cur.날짜) && !isHeld(cur) ? `<button type="button" class="mapb" data-ics-one><span>${icon('calendar', 'sm')}캘린더에 넣기</span></button>` : ''}${String(cur.장소 || '').trim() ? mapOneHTML(String(cur.장소).trim(), placeApp(cur), 'in-form') : ''}</div>`
+    : sheet === '숙소' && !isNew && String(cur.주소 || '').trim() ? `<div class="form-acts">${mapOneHTML(String(cur.주소).trim(), placeApp(cur), 'in-form')}</div>` : ''; // 숙소 주소: 위치를 안 골랐어도 지도 앱에서 찾기
+  // 첨부(일정 · 숙소 · 항공 · 투어): 메모 아래. 새 항목은 id 를 미리 정해 두고 저장한 뒤에 올림 (attState)
+  const att = ATT_TABS.includes(sheet) ? attState(sheet, cur, isNew, ro) : null;
+  const fieldsHTML = fields.map(f => (BK_TABS.includes(sheet) && f.k === '금액' ? `<h4 class="f-sec">비용</h4>` : '') // 예약의 가격 묶음: 구역 제목
+    + fieldHTML(f, f.type === 'repeat' ? seriesRule(cur) || '' : cur[f.k] ?? '', cur) // 반복: 시리즈의 규칙 (어느 회차를 열어도)
+    + (f.type === 'textarea' ? `<div class="maps memo-links" data-memo-links="${esc(f.k)}">${linksIn(cur[f.k]).map(linkBtn).join('')}</div>` : '') // 메모에 적은 주소: 눌러서 열기
+    + (att && f.k === '메모' ? attFieldHTML(att) : '')).join('');
+  const inner = `${note}${fieldsHTML}${att && !fields.some(f => f.k === '메모') ? attFieldHTML(att) : ''}`;
   const body = `<form data-form="edit" novalidate autocomplete="off">${ro ? `<fieldset class="ro-f" disabled><p class="mem-note">${icon('lock')}<span>${esc(denyMsg(roG, sheet === '여행' ? 'info' : TAB_MOD[sheet]))}</span></p>${inner}</fieldset>` : inner}<button type="submit" hidden></button></form>`;
   const wholeTrip = MODE === 'live' && sheet === '여행'; // 로그인 모드에서 모임을 지우면 안의 내용까지 모두 지움 (주인만)
   const canDel = !isNew && (!wholeTrip || isOwner(cur)) && (!ro || roMine);
@@ -7052,10 +7166,15 @@ function openForm(sheet, id, preset) {
   const stamp = () => (AUTHORED.includes(sheet) || sheet === '공지' ? { 작성자: getMe(), 작성시각: isoLocal(), ...(MODE === 'live' ? { uid: myUid() } : {}) } : {});
   const foot = `${canDel ? `<button class="btn danger" data-del aria-label="삭제">${icon('trash')}</button>` : ''}${ro ? '<button class="btn primary" data-close>닫기</button>' : `<button class="btn primary" data-save>${isNew ? '추가하기' : '저장'}</button>`}`;
   const anyHint = fields.some(f => f.hint || f.type === 'split') || sheet === '공유';
-  const ov = openOverlay(sheetShell(title, body, foot, anyHint ? formHelp(`form-${sheet}`, title, sheet === '공유' ? [['users', '공유함은 이 모임 사람 모두가 볼 수 있어요.']] : []) : ''), { label: title });
+  const ov = openOverlay(sheetShell(title, body, foot, anyHint ? formHelp(`form-${sheet}`, title, sheet === '공유' ? [['users', '공유함은 이 모임 사람 모두가 볼 수 있어요.']] : []) : ''), { label: title, onClose: att ? () => attClosed(att) : undefined });
   const form = ov.querySelector('form');
   if (ro) $$('[placeholder]', form).forEach(el => el.removeAttribute('placeholder')); // 읽기만: 빈 칸의 예시 글이 값처럼 보이지 않게
   bindFormUI(form, { follow: isNew });
+  form.addEventListener('input', e => { // 메모에 주소를 적으면 아래 링크 줄도 바로
+    const t = e.target, box = t.tagName === 'TEXTAREA' && t.name ? form.querySelector(`[data-memo-links="${CSS.escape(t.name)}"]`) : null;
+    if (box) box.innerHTML = linksIn(t.value).map(linkBtn).join('');
+  });
+  if (att) bindAttach(ov, att);
   if (sheet === '여행' && kind === 'trip') bindFxForm(form, isNew ? null : cur);
   const one = ov.querySelector('[data-ics-one]');
   if (one) one.addEventListener('click', () => exportIcs('one', cur.id));
@@ -7066,6 +7185,8 @@ function openForm(sheet, id, preset) {
   const save = async () => {
     const rec = readForm(form, fields);
     if (!rec) return;
+    if (att && att.add.some(x => x.status === 'busy')) { toast('첨부를 준비하는 중이에요. 잠시만요.'); return; }
+    if (att && isNew) rec.id = att.rowId; // 첨부가 붙을 행 id (저장한 뒤에 올림)
     if (sheet === '여행') {
       if (rec.시작일 && rec.종료일 && rec.종료일 < rec.시작일) { markInvalid(form, '종료일', '귀국일이 출발일보다 빨라요.'); return; }
       if (kind === 'trip' && !!rec.시작일 !== !!rec.종료일) { rec.시작일 = rec.시작일 || rec.종료일; rec.종료일 = rec.시작일; } // 하나만 골랐으면 같은 날로
@@ -7091,6 +7212,7 @@ function openForm(sheet, id, preset) {
       }
       if (sheet === '일정') rec.순서 = orderFor(rec.날짜, rec.시간, null, isHeld(rec));
       closeOverlay();
+      if (att) attSend(att); // 행을 만든 다음에 (같은 기기의 쓰기는 순서대로 감)
       if (sheet === '일정') { if (isRule(rec.반복) && !isHeld(rec)) { createSeries(rec); return; } delete rec.반복; } // 반복: 첫 회차 + 앞으로의 회차를 한 묶음으로
       if (BK_TABS.includes(sheet)) { saveBooking(sheet, null, rec, true); return; } // 가격이 있으면 정산의 비용도 같은 묶음으로
       createRow(sheet, { ...rec, ...stamp() });
@@ -7109,10 +7231,12 @@ function openForm(sheet, id, preset) {
       }
       if ((sheet === '공지' || sheet === '공유') && Object.keys(changes).length) changes.수정됨 = '예'; // 고친 시각은 수정시각(서버 시각)에 저절로
       if (sheet === '일정' && ('날짜' in changes || '시간' in changes || '보류' in changes)) { const o = orderFor(rec.날짜, rec.시간, cur, isHeld(rec)); if (o !== num(cur.순서)) changes.순서 = o; }
+      if (att && att.removed.size) changes.첨부 = attOf(cur).filter(a => !att.removed.has(a.id)); // 뺀 첨부: 행에서 빼고, 저장되면 그 파일도 지움 (attDrops)
       closeOverlay();
+      if (att) attSend(att); // 새 첨부는 한 장씩 올리면서 행에 더함 (다른 칸 저장과 따로)
       if (sheet === '일정' && !seriesOf(cur) && '반복' in changes && !(isRule(changes.반복) && !isHeld(rec))) delete changes.반복; // 반복이 아닌 일정에서 끈 채로: 바뀐 것 없음
       if (!Object.keys(changes).length) return;
-      if (sheet === '일정' && (seriesOf(cur) || '반복' in changes)) { setTimeout(() => saveSeriesEdit(cur, changes), 340); return; } // 반복 일정: 이 회차만 · 이후 모두
+      if (sheet === '일정' && (seriesOf(cur) || '반복' in changes) && !Object.keys(changes).every(k => k === '첨부')) { setTimeout(() => saveSeriesEdit(cur, changes), 340); return; } // 반복 일정: 이 회차만 · 이후 모두 (첨부만 바꾸면 이 회차만)
       if (BK_TABS.includes(sheet)) { saveBooking(sheet, cur, changes, false); return; }
       updateRow(sheet, cur.id, changes, { undo: { msg: '저장했어요.' } });
     }
@@ -7124,10 +7248,11 @@ function openForm(sheet, id, preset) {
     if (sheet === '일정' && seriesOf(cur)) { closeOverlay(); setTimeout(() => deleteSeriesRow(cur.id), 340); return; } // 반복 일정: 이 회차만 · 이후 모두 (고르는 창이 확인)
     const name = cur[TITLE_KEY[sheet]] || LABEL[sheet];
     const linked = BK_TABS.includes(sheet) ? bkCostOf(sheet, cur) : null; // 이 예약에서 나온 정산 비용
+    const nAtt = att ? attOf(cur).length : 0; // 첨부는 행과 같이 지워지고 되돌리기로 살아나지 않음
     const ok = await confirmDialog(wholeTrip
       ? { title: `${name} ${word}을 지울까요?`, message: `안의 내용과 사진이 모두 지워지고 되돌릴 수 없어요. 멤버들의 화면에서도 사라져요.`, ok: `${word} 지우기`, danger: true }
       : { title: '삭제할까요?', message: `${name}${josa(name, '을', '를')} 삭제해요.${sheet === '여행' ? ` ${word} 정보만 지워지고 일정, 비용 같은 내용은 이 기기에 남아요.` : sheet === '일정' && rowsOf('참석').some(r => r.일정id === cur.id) ? ' 이 일정의 참석 응답도 함께 지워져요.'
-        : linked ? ` 정산의 비용 ${money(num(linked.금액), linked.통화)}도 함께 지워져요.` : link ? ` ${link.tab} 예약의 가격도 함께 지워져요.` : ''}`, ok: '삭제', danger: true });
+        : linked ? ` 정산의 비용 ${money(num(linked.금액), linked.통화)}도 함께 지워져요.` : link ? ` ${link.tab} 예약의 가격도 함께 지워져요.` : ''}${nAtt ? ` 첨부 ${nAtt}개도 함께 지워지고, 첨부는 되돌릴 수 없어요.` : ''}`, ok: '삭제', danger: true });
     if (!ok) return;
     setTimeout(() => {
       closeOverlay();
@@ -7376,7 +7501,8 @@ async function saveSeriesEdit(cur0, changes0) {
 async function deleteSeriesRow(id) {
   const cur = S.data.일정.find(r => r.id === id); if (!cur) return;
   const list = seriesRows(seriesOf(cur)), def = seriesDefIn(list), later = list.filter(r => r.id !== cur.id && r.날짜 > cur.날짜);
-  const scope = await askScope({ title: '반복 일정 지우기', one: `${md(cur.날짜, false)} 일정만 지워요`, all: `${md(cur.날짜, false)}부터 뒤의 ${later.length}개도 지우고 반복을 끝내요` });
+  const nAtt = attOf(cur).length, nAttAll = nAtt + later.reduce((n, r) => n + attOf(r).length, 0); // 첨부는 같이 지워지고 되돌릴 수 없음
+  const scope = await askScope({ title: '반복 일정 지우기', one: `${md(cur.날짜, false)} 일정만 지워요${nAtt ? `. 첨부 ${nAtt}개도 지워져요` : ''}`, all: `${md(cur.날짜, false)}부터 뒤의 ${later.length}개도 지우고 반복을 끝내요${nAttAll ? `. 첨부 ${nAttAll}개도 지워져요` : ''}` });
   if (!scope) return;
   const ops = [{ action: 'delete', sheet: '일정', id: cur.id, record: null }, ...rsvpDelOps(cur.id)];
   if (scope === 'one') ops.push(...seriesSkipOps(cur));
@@ -8291,6 +8417,262 @@ function cancelUpload(u) {
   forgetPhotos(u.photos.map(p => p.id));
   dropPhotoDocs(u.trip, u.photos.filter(p => p.sent).map(p => p.id)); // 서버에 이미 올라간 사진 정리
   toast('올리기를 취소했어요.');
+}
+
+/* ═══════════════════════════ 첨부 (일정 · 숙소 · 항공 · 투어) ═══════════════════════════
+ * 폼의 메모 아래 ‘첨부’: 사진(피드처럼 긴 변 1080 JPEG 로 줄임) · PDF(원본 그대로, ATT_PDF_MAX 까지 — 문서 하나 1MiB 한도 안).
+ * 파일 하나 = photos 문서 하나 (피드 사진과 같은 컬렉션 · 같은 photoCount 300 한도, Storage 없음 · Spark)
+ *   문서: { data(Bytes), bytes, mime, w, h, post = 행id, 행id, 탭, 종류(image|pdf), 이름(100자), uid, at } — 규칙: 그 행 기능의 권한(plan · book) · 크기 · 종류 · 이름
+ *   행: 첨부 = [{ id, 종류, 이름, b(바이트), w, h, uid }] 10개까지 (파일 데이터 없음 · 카드와 일정 줄은 이 목록으로 클립 + 수만)
+ * 올리기: 폼에서 고른 파일은 기기에서 준비만(줄이기 · 크기 확인) → 저장한 뒤 한 장씩 batch 하나로
+ *   [파일 문서 + 모임 photoCount +1 · photoLast + 행의 첨부 arrayUnion · 수정자 · 수정시각] — 파일 없는 첨부 · 행 없는 파일이 생기지 않음.
+ *   폼을 닫으면(취소) 아무것도 올라가지 않음. 실패하면 알림의 ‘다시 시도’ (보낸 요청을 기억해서 같은 파일을 두 번 보내지 않음).
+ * 지우기: 행을 지우거나 폼에서 첨부를 빼고 저장하면, 행이 저장된 뒤 그 파일 문서를 한 장씩(장수 -1) 지움 (commit · commitBatch 의 attDrops → attAfter).
+ *   batch 하나에 장수를 하나만 바꿀 수 있어서(규칙 photoOk) 행과 같은 batch 가 아니라 바로 뒤에 (피드 글 지우기와 같은 순서).
+ *   남의 첨부를 빼는 것은 올린 사람 · 주인 · 관리자만(규칙: 행이 남아 있으면 그 사람들, 행이 같이 지워지면 누구나). 지운 파일은 되돌리기로 살아나지 않음(ATT_GONE).
+ * 읽기: 필요할 때 한 장씩 (ensurePhoto: 메모리 → 기기 IndexedDB → 서버). 사진은 크게 보기, PDF 는 창에서 열기 · 내려받기(blob 주소).
+ * 피드 · 앨범은 피드 글의 사진정보만 보므로 첨부가 섞이지 않음. AI 는 ‘첨부 n개’만 봄(ai.js). */
+const ATT_TABS = ['일정', '숙소', '항공', '투어'];
+const ATT_MAX = 10;              // 행 하나의 첨부 (규칙과 같은 수)
+const ATT_PDF_MAX = 700 * 1024;  // PDF 한 파일 (규칙과 같은 수)
+const ATT_GONE = new Set();      // 이 기기에서 지운(지우는 중인) 첨부 파일 id: 되돌리기가 파일 없는 첨부를 살리지 않게
+const ATT_UP = new Map();        // 행 id → 저장한 뒤 올리는 중인 첨부 { tab, gid, rowId, items, running }
+const ATT_ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
+/** 행의 첨부 목록 (모양이 틀린 것은 버림) */
+function attOf(r) {
+  const a = r && Array.isArray(r.첨부) ? r.첨부 : [];
+  return a.filter(x => x && typeof x === 'object' && ATT_ID_RE.test(String(x.id || ''))).slice(0, ATT_MAX)
+    .map(x => ({ id: String(x.id), 종류: x.종류 === 'pdf' ? 'pdf' : 'image', 이름: clip(x.이름, 100) || (x.종류 === 'pdf' ? '문서.pdf' : '사진.jpg'), b: num(x.b), w: num(x.w), h: num(x.h), uid: String(x.uid || '') }));
+}
+const fmtBytes = b => (b >= 1048576 ? `${fmtDec(b / 1048576)}MB` : `${Math.max(1, Math.round(b / 1024))}KB`);
+/** 카드 · 일정 줄의 클립 + 수 (올리는 중인 것도 셈) */
+function attBadge(r) {
+  const up = r && ATT_UP.get(r.id), n = attOf(r).length + (up ? up.items.filter(x => !x.done).length : 0);
+  return n ? `<span class="att-n" role="img" aria-label="첨부 ${n}개">${icon('clip', 'sm')}<span class="num">${n}</span></span>` : '';
+}
+/** 저장할 작업이 지우는 첨부 파일 [{ gid, id }]: 지우는 행의 첨부 전부 · 고친 행에서 빠진 첨부. 바로 ATT_GONE 에 표시 (작업을 반영하기 전에 부름) */
+function attDrops(ops) {
+  const out = [];
+  for (const op of ops) {
+    if (!ATT_TABS.includes(op.sheet) || op.action === 'create') continue;
+    const cur = (S.data[op.sheet] || []).find(r => r.id === op.id); if (!cur) continue;
+    const had = attOf(cur); if (!had.length) continue;
+    let gone = [];
+    if (op.action === 'delete') gone = had;
+    else if (op.record && '첨부' in op.record) { const keep = new Set(attOf({ 첨부: op.record.첨부 }).map(a => a.id)); gone = had.filter(a => !keep.has(a.id)); }
+    const gid = opTrip(op);
+    gone.forEach(a => { if (!ATT_GONE.has(a.id)) { ATT_GONE.add(a.id); out.push({ gid, id: a.id }); } });
+  }
+  return out;
+}
+const attUndrop = drops => drops.forEach(d => ATT_GONE.delete(d.id));
+/** 행이 저장되면(saved → true) 그 파일 문서를 한 장씩 지움 · 되돌려지면 표시만 풂 */
+function attAfter(saved, drops) {
+  if (!drops.length) return;
+  saved.then(ok => {
+    if (!ok) { attUndrop(drops); return; }
+    forgetPhotos(drops.map(d => d.id));
+    if (MODE !== 'live' || !FB.user) return;
+    const by = new Map();
+    drops.forEach(d => { if (!by.has(d.gid)) by.set(d.gid, []); by.get(d.gid).push(d.id); });
+    for (const [gid, ids] of by) dropPhotos(gid, ids).catch(() => { });
+  });
+}
+
+/* ── 폼의 첨부 칸 ── */
+function attState(tab, cur, isNew, ro) {
+  return { tab, rowId: isNew ? (cur.id || uid(tab)) : cur.id, isNew, ro, gid: S.trip, keep: isNew ? [] : attOf(cur), removed: new Set(), add: [], sent: false, el: null };
+}
+/** 이미 있는 첨부를 뺄 수 있는지: 올린 사람 · 주인 · 관리자 (규칙과 같음). 파일이 이미 없는 첨부는 누구나 */
+const attCanDrop = (st, a) => !st.ro && (MODE !== 'live' || a.uid === myUid() || canManage(curTrip()) || PHOTO_GONE.has(a.id));
+const attShown = st => st.keep.filter(a => !st.removed.has(a.id)).map(a => ({ ...a, saved: true })).concat(st.add);
+function attRowHTML(st, a) {
+  const key = a.saved ? a.id : a.key, busy = a.status === 'busy', gone = a.saved && PHOTO_GONE.has(a.id);
+  const url = a.saved ? PHOTO_URL.get(a.id) : a.url;
+  const th = a.종류 === 'pdf' ? `<span class="att-th pdf">${icon('file')}</span>`
+    : `<span class="att-th">${url ? `<img src="${esc(url)}" alt="">` : a.saved && !gone ? `<img data-aid="${esc(a.id)}" alt="">` : icon('image')}${busy ? '<span class="spin"></span>' : ''}</span>`;
+  const sub = busy ? '준비하는 중' : gone ? '불러올 수 없어요' : !a.saved ? '저장하면 올려요' : `${a.종류 === 'pdf' ? 'PDF' : '사진'}${a.b ? `, ${fmtBytes(a.b)}` : ''}`;
+  const rm = !st.ro && (!a.saved || attCanDrop(st, a)) ? `<button type="button" class="ib att-x" data-att-rm="${esc(key)}" aria-label="${esc(a.이름)} 빼기">${icon('x')}</button>` : '';
+  return `<div class="att-row" data-att-key="${esc(key)}"><a class="att-o" href="#" role="button" data-att-open="${esc(key)}" aria-label="${esc(a.이름)} ${a.종류 === 'pdf' ? '열기' : '크게 보기'}">${th}<span class="att-nm"><span class="t">${esc(a.이름)}</span><small>${esc(sub)}</small></span></a>${rm}</div>`;
+}
+function attItemsHTML(st) {
+  const list = attShown(st);
+  const add = st.ro || list.length >= ATT_MAX ? '' : `<label class="btn ghost sm att-add">${icon('clip', 'sm')}사진, PDF 추가<input type="file" accept="image/*,application/pdf,.pdf" multiple data-att-input aria-label="첨부할 사진이나 PDF 고르기"></label>`;
+  return `${list.map(a => attRowHTML(st, a)).join('')}${add}`;
+}
+function attFieldHTML(st) {
+  if (st.ro && !st.keep.length) return ''; // 읽기만인데 첨부가 없으면 칸도 없음
+  const n = attShown(st).length;
+  return `<div class="field att-f" role="group" aria-label="첨부"><span class="f-label">첨부<span class="att-cnt num" data-att-cnt>${n ? `${icon('clip', 'sm')}${n}` : ''}</span></span>${hintMark({ label: '첨부', hint: `사진과 PDF를 ${ATT_MAX}개까지 붙여요. PDF는 한 파일에 700KB까지예요. 큰 파일은 드라이브에 올리고 링크를 메모에 붙여 주세요. 저장하면 올라가고, 모임 사람 모두가 봐요.` })}<div class="att-list" data-att>${attItemsHTML(st)}</div></div>`;
+}
+const attName = (name, pdf) => { const n = clip(name, 100); if (pdf) return n || '문서.pdf'; const b = clip(String(n).replace(/\.[^.]+$/, ''), 96); return `${b || '사진'}.jpg`; }; // 사진은 JPEG 로 줄여서 올림
+function bindAttach(ov, st) {
+  const box = ov.querySelector('[data-att]'); if (!box) return;
+  st.el = box;
+  const hydrate = () => $$('img[data-aid]', box).forEach(img => {
+    const id = img.dataset.aid;
+    ensurePhoto(id).then(u => { if (!box.isConnected) return; if (u) { img.src = u; img.removeAttribute('data-aid'); } else if (PHOTO_GONE.has(id)) paint(); });
+  });
+  const cnt = ov.querySelector('[data-att-cnt]');
+  const paint = () => { morphInner(box, attItemsHTML(st)); hydrate(); const n = attShown(st).length; if (cnt) cnt.innerHTML = n ? `${icon('clip', 'sm')}${n}` : ''; };
+  st.paint = paint;
+  hydrate();
+  ov.addEventListener('change', e => {
+    if (!e.target.matches('[data-att-input]')) return;
+    const files = Array.from(e.target.files || []); e.target.value = '';
+    attAddFiles(st, files);
+  });
+  box.addEventListener('click', e => {
+    const rm = e.target.closest('[data-att-rm]');
+    if (rm) {
+      const k = rm.dataset.attRm, i = st.add.findIndex(x => x.key === k);
+      if (i >= 0) { const [x] = st.add.splice(i, 1); if (x.url) URL.revokeObjectURL(x.url); } else st.removed.add(k); // 이미 있는 첨부는 저장할 때 빠짐
+      paint();
+      const next = box.querySelector('.att-add') || box.querySelector('.att-o'); if (next) next.focus({ preventScroll: true });
+      return;
+    }
+    const op = e.target.closest('[data-att-open]');
+    if (!op) return;
+    e.preventDefault();
+    const k = op.dataset.attOpen, x = st.add.find(y => y.key === k);
+    if (x) { if (x.status === 'ok') attOpenItem(x, st.add.filter(y => y.status === 'ok')); return; }
+    attOpen(st.tab, st.rowId, k, st.keep);
+  });
+}
+/** 고른 파일 담기: 사진 · PDF 만, 행마다 ATT_MAX 개, PDF 는 ATT_PDF_MAX 까지. 사진은 한 장씩 줄여 둠 (저장한 뒤에 올림) */
+async function attAddFiles(st, files) {
+  let bad = 0, over = 0, big = 0;
+  for (const f of files) {
+    const pdf = f.type === 'application/pdf' || (!f.type && /\.pdf$/i.test(f.name || ''));
+    const img = !pdf && (/^image\//.test(f.type || '') || isHeic(f));
+    if (!pdf && !img) { bad++; continue; }
+    if (attShown(st).length >= ATT_MAX) { over++; continue; }
+    if (pdf && f.size > ATT_PDF_MAX) { big++; continue; }
+    st.add.push({ key: uid('사진'), file: f, 종류: pdf ? 'pdf' : 'image', 이름: attName(f.name, pdf), status: 'busy' });
+  }
+  if (big) toast('PDF는 한 파일에 700KB까지 올릴 수 있어요. 큰 파일은 드라이브에 올리고 링크를 메모에 붙여 주세요.', { type: 'error', ms: 8000 });
+  else if (over) toast(`첨부는 ${ATT_MAX}개까지 넣을 수 있어요.`, { type: 'error' });
+  else if (bad) toast('사진이나 PDF만 첨부할 수 있어요.', { type: 'error' });
+  if (st.paint) st.paint();
+  for (const x of st.add.filter(y => y.status === 'busy' && !y.tried)) {
+    x.tried = true;
+    try {
+      if (x.종류 === 'pdf') {
+        const head = new Uint8Array(await x.file.slice(0, 5).arrayBuffer());
+        if (String.fromCharCode(...head) !== '%PDF-') throw new Error('PDF 파일을 열 수 없어요. 다른 파일을 골라 주세요.');
+        Object.assign(x, { blob: new Blob([x.file], { type: 'application/pdf' }), mime: 'application/pdf', b: x.file.size, w: 0, h: 0 });
+      } else {
+        const r = await compressImage(x.file);
+        Object.assign(x, { blob: r.blob, mime: 'image/jpeg', b: r.blob.size, w: r.w, h: r.h });
+      }
+      if (!st.add.includes(x)) continue; // 그새 뺐음
+      Object.assign(x, { id: x.key, status: 'ok', file: null, url: URL.createObjectURL(x.blob) });
+    } catch (e) {
+      const i = st.add.indexOf(x); if (i >= 0) st.add.splice(i, 1);
+      toast(e.message || '파일을 열 수 없어요.', { type: 'error' });
+    }
+    if (st.paint && st.el && st.el.isConnected) st.paint();
+  }
+}
+/** 폼이 닫힐 때: 저장하지 않았으면 준비해 둔 파일을 버림 (올라간 것이 없음) */
+function attClosed(st) { setTimeout(() => { if (!st.sent) st.add.forEach(x => { if (x.url) URL.revokeObjectURL(x.url); }); }, 0); } // 저장은 창을 닫은 바로 뒤에 attSend (같은 차례)
+/** 폼 저장 뒤: 새 첨부를 이 행에 올림 (행을 만든 쓰기 뒤에 — 같은 기기의 쓰기는 보낸 순서대로) */
+function attSend(st) {
+  st.sent = true;
+  const items = st.add.filter(x => x.status === 'ok');
+  st.add.filter(x => x.status !== 'ok').forEach(x => { if (x.url) URL.revokeObjectURL(x.url); });
+  if (!items.length) return;
+  items.forEach(x => PHOTO_URL.set(x.id, x.url)); // 올리는 동안에도 이 기기에서 보임
+  const job = ATT_UP.get(st.rowId) || { tab: st.tab, gid: st.gid, rowId: st.rowId, items: [], running: false };
+  job.items.push(...items.map(x => ({ id: x.id, 종류: x.종류, 이름: x.이름, blob: x.blob, mime: x.mime, w: x.w, h: x.h, b: x.b })));
+  ATT_UP.set(st.rowId, job);
+  setTimeout(() => runAttach(job), 0);
+}
+/** 첨부 한 장: 파일 문서 + 모임 장수 + 행의 첨부를 batch 하나로 (보낸 요청은 기억: 다시 시도해도 두 번 보내지 않음) */
+function putAttach(job, x, meta) {
+  if (!x.job) {
+    x.job = x.blob.arrayBuffer().then(buf => {
+      const { F, db } = FB, b = F.writeBatch(db);
+      b.set(photoRef(job.gid, x.id), { data: F.Bytes.fromUint8Array(new Uint8Array(buf)), bytes: buf.byteLength, mime: x.mime, w: x.w || 0, h: x.h || 0, post: job.rowId, 행id: job.rowId, 탭: job.tab, 종류: x.종류, 이름: x.이름, uid: myUid(), at: isoLocal() });
+      b.update(tripRef(job.gid), { photoCount: F.increment(1), photoLast: x.id });
+      b.update(rowRef(job.gid, job.rowId), new F.FieldPath('첨부'), F.arrayUnion(meta), new F.FieldPath('수정자'), myUid(), new F.FieldPath('수정시각'), F.serverTimestamp());
+      return b.commit();
+    });
+    x.job.catch(() => { x.job = null; });
+  }
+  return within(x.job, 60000, '연결이 느려서 아직 올리지 못했어요. 다시 시도하면 이어서 올려요.');
+}
+async function runAttach(job) {
+  if (job.running) return;
+  job.running = true;
+  const live = MODE === 'live', total = job.items.length;
+  try {
+    const g = groupOfKey(job.gid);
+    if (live && !FB.user) throw new Error('다시 로그인한 뒤에 올려 주세요.');
+    if (live && !navigator.onLine) throw new Error('인터넷 연결을 확인해 주세요.');
+    if (g && !canEditTab(g, job.tab)) throw new Error(denyMsg(g, TAB_MOD[job.tab]));
+    const left = job.items.filter(x => !x.done).length;
+    if (live && g && left && num(g.photoCount) + left > PHOTO_MAX) throw new Error(`사진과 첨부는 ${gWord(g)}마다 ${PHOTO_MAX}개까지 올릴 수 있어요. 지금 ${num(g.photoCount)}개가 있어요.`);
+    for (const x of job.items) {
+      if (x.done) continue;
+      const row = (S.data[job.tab] || []).find(r => r.id === job.rowId);
+      if (!row) throw new Error('그사이 지워진 항목이에요.');
+      if (attOf(row).length >= ATT_MAX) throw new Error(`첨부는 ${ATT_MAX}개까지 넣을 수 있어요.`);
+      const meta = { id: x.id, 종류: x.종류, 이름: x.이름, b: x.b, w: x.w || 0, h: x.h || 0, uid: live ? myUid() : '' };
+      if (live) await putAttach(job, x, meta); else await sleep(200);
+      await PhotoDB.put(x.id, { blob: x.blob, w: x.w, h: x.h }); // 내가 올린 파일은 바로 기기에 보관 (데모는 여기에만)
+      x.done = true;
+      S.data[job.tab] = S.data[job.tab].map(r => (r.id === job.rowId ? normRow(job.tab, { ...r, 첨부: attOf(r).filter(a => a.id !== x.id).concat(meta) }) : r));
+      persist(); render();
+    }
+    ATT_UP.delete(job.rowId);
+    toast(`첨부 ${total}개를 올렸어요.`);
+  } catch (e) {
+    toast(`첨부를 올리지 못했어요 (${fbMsg(e)})`, { type: 'error', action: { label: '다시 시도', fn: () => runAttach(job) }, ms: 9000 });
+  } finally { job.running = false; render(); }
+}
+/* ── 첨부 열기 ── */
+/** 저장된 첨부 열기: 사진은 그 행의 사진들을 크게 보기, PDF 는 열기 · 내려받기 창 */
+function attOpen(tab, rowId, id, list = null) {
+  const all = list || attOf((S.data[tab] || []).find(r => r.id === rowId));
+  const a = all.find(x => x.id === id); if (!a) return;
+  attOpenItem(a, all.filter(x => x.종류 === 'image'));
+}
+function attOpenItem(a, imgs) {
+  if (a.종류 === 'pdf') { attPdfSheet(a); return; }
+  const list = imgs.filter(x => x.종류 !== 'pdf');
+  attLightbox(list, Math.max(0, list.findIndex(x => (x.id || x.key) === (a.id || a.key))));
+}
+function attLightbox(imgs, start = 0) {
+  if (!imgs.length) return;
+  const src = p => PHOTO_URL.get(p.id) || p.url || '';
+  const ov = openOverlay(`<div class="lb">
+      <div class="lb-track">${imgs.map(p => `<div class="lb-slide"><img data-pid="${esc(p.id)}" class="${src(p) ? 'ok' : ''}" ${src(p) ? `src="${esc(src(p))}"` : ''} alt="${esc(p.이름)}"></div>`).join('')}</div>
+      <span class="lb-count" data-count>${start + 1} / ${imgs.length}</span>
+      <button class="lb-x" data-close aria-label="닫기">${icon('x')}</button>
+      <button class="lb-save" data-save aria-label="이 사진 저장">${icon('download')}<span>저장</span></button>
+      <div class="lb-who" data-lb-name>${esc(imgs[start].이름)}</div>
+    </div>`, { label: '첨부 사진 크게 보기', cls: 'full' });
+  const tr = ov.querySelector('.lb-track'), nameEl = ov.querySelector('[data-lb-name]');
+  const at = () => Math.max(0, Math.min(imgs.length - 1, Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth))));
+  tr.addEventListener('scroll', () => { nameEl.textContent = imgs[at()].이름; }, { passive: true });
+  ov.querySelector('[data-save]').addEventListener('click', () => { const p = imgs[at()]; savePhoto(p.id, String(p.이름).replace(/\.[^.]+$/, '')); });
+  requestAnimationFrame(() => { tr.scrollLeft = start * tr.clientWidth; updateCarousel(tr); });
+  imgs.forEach(p => { if (!src(p)) ensurePhoto(p.id); });
+}
+/** PDF: 이 기기로 받아서(blob 주소) 새 탭에서 열기 · 내려받기. 누르는 것은 링크라서 팝업 차단에 걸리지 않음 */
+async function attPdfSheet(a) {
+  const ov = openOverlay(sheetShell('PDF 첨부', `<div class="att-pdf"><span class="att-th pdf">${icon('file')}</span><span class="att-nm"><span class="t">${esc(a.이름)}</span><small>${esc(a.b ? `PDF, ${fmtBytes(a.b)}` : 'PDF')}</small></span></div>
+      <p class="att-msg" data-pdf-msg role="status"><span class="spin"></span>불러오는 중이에요</p>`,
+    `<a class="btn ghost" data-pdf-dl aria-disabled="true">${icon('download', 'sm')}내려받기</a><a class="btn primary" data-pdf-open target="_blank" rel="noopener" aria-disabled="true">${icon('file', 'sm')}열기</a>`), { label: 'PDF 첨부' });
+  const url = PHOTO_URL.get(a.id) || a.url || await ensurePhoto(a.id);
+  if (!ov.isConnected) return;
+  const msg = ov.querySelector('[data-pdf-msg]');
+  if (!url) { msg.textContent = PHOTO_GONE.has(a.id) ? '파일을 불러올 수 없어요. 지워졌을 수 있어요.' : '파일을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; return; }
+  msg.hidden = true;
+  const dl = ov.querySelector('[data-pdf-dl]'), op = ov.querySelector('[data-pdf-open]');
+  dl.href = url; dl.download = /\.pdf$/i.test(a.이름) ? a.이름 : `${a.이름}.pdf`; dl.removeAttribute('aria-disabled');
+  op.href = url; op.removeAttribute('aria-disabled');
 }
 
 /* ── 토픽 관리 ── */
@@ -10135,6 +10517,7 @@ async function buildExport() {
     const list = rows.docs.map(r => {
       const x = { id: r.id, ...r.data() };
       if (x.사진정보) { const ph = photosOf(x); ph.forEach(p => photoIds.push(p.id)); x.사진정보 = ph.map(p => ({ id: p.id, w: p.w, h: p.h })); } // 작은 미리보기 그림(t)은 뺌
+      if (Array.isArray(x.첨부)) x.첨부.forEach(a => { if (a && a.id) photoIds.push(a.id); }); // 첨부: 행에는 이름 · 크기 같은 목록만 (파일 바이트는 넣지 않음)
       return x;
     });
     const info = { ...g };
@@ -10676,7 +11059,10 @@ const planItem = (r, grip = false) => {
   const place = String(r.장소 || '').trim();
   const h = grip ? `<button type="button" class="tl-grip" data-action="plan-grip" data-id="${esc(r.id)}" aria-label="${esc(r.제목 || '(제목 없음)')} 순서 바꾸기" aria-describedby="dnd-help">${icon('grip')}</button>` : '';
   const inBtn = isHeld(r) ? `<button type="button" class="btn text sm held-in" data-action="unhold" data-id="${esc(r.id)}" aria-label="${esc(r.제목 || '(제목 없음)')} 일정에 넣기">${icon('calendar', 'sm')}일정에 넣기</button>` : '';
-  return `<div class="tl-w${grip ? ' dnd' : ''}${isHeld(r) ? ' held-w' : ''}" data-key="tw-${esc(r.id)}" data-pid="${esc(r.id)}">${tlItem(r)}${h}${place ? mapOneHTML(place, placeApp(r), 'tl-maps') : ''}${inBtn}</div>`;
+  // 장소 지도 링크 + 메모에 적은 주소 링크: 한 줄 (버튼 안에는 링크를 넣을 수 없어서 줄 아래)
+  const links = linksIn(r.메모, 3), app = place ? placeApp(r) : '';
+  const maps = place || links.length ? `<div class="maps tl-maps">${place ? `<a class="mapb" href="${esc(mapURL[app](place))}" target="_blank" rel="noopener noreferrer" aria-label="${MAP_APP[app]}에서 ${esc(place)} 찾기"><span>${icon('pin', 'sm')}${MAP_APP[app]}</span></a>` : ''}${links.map(linkBtn).join('')}</div>` : '';
+  return `<div class="tl-w${grip ? ' dnd' : ''}${isHeld(r) ? ' held-w' : ''}" data-key="tw-${esc(r.id)}" data-pid="${esc(r.id)}">${tlItem(r, false, true)}${h}${maps}${inBtn}</div>`;
 };
 
 /* ═══════════════════════════ 지도: 일정 장소 고르기 · 하루 경로 ═══════════════════════════

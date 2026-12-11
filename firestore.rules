@@ -14,6 +14,8 @@ rules_version = '2';
 // 권한 설정(모임 문서의 선택 칸, 없으면 예전과 같음): viewers[] 보기 전용 · perms{기능: all|admin} · joinRole member|viewer · banned[] · inviteExp(밀리초)
 //   내용 쓰기(행 · 사진)는 editOk = 같은 모임 문서(isMember 와 같은 조회) → 조회 추가 없음. 모임 문서의 칸 검사는 조회 0
 //   사진 장수(photoCount · photoLast): 사진 만들기 = 모임 문서 get + getAfter(같은 문서) · 모임 문서의 장수 바꾸기 = 그 사진 문서 exists + existsAfter
+// 첨부(일정 · 숙소 · 항공 · 투어의 사진 · PDF): 파일 = photos 문서(행id · 탭 · 종류 · 이름, 그 기능의 권한) · 행의 첨부 목록 = 10개까지 모양만.
+//   한 장 올리기 batch = [파일 문서 + 모임 장수 + 행의 첨부 arrayUnion] — 쓰기마다 조회 2개 이하 그대로(파일: 모임 문서 · 장수: 파일 문서 · 행: 모임 문서)
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -628,6 +630,13 @@ service cloud.firestore {
               && p.get('q', '') is string && p.get('q', '').size() <= 100)
             || (p.keys().hasOnly(['lat', 'lng', 'src']) && p.keys().hasAll(['lat', 'lng', 'src']) && p.src == 'kakao' && llOk(p))));
         }
+        // 첨부 목록(일정 · 숙소 · 항공 · 투어): 없음 · [] 또는 맵 10개까지 { id, 종류, 이름, b, w, h, uid } — 파일 데이터는 photos 문서에.
+        //   칸마다의 모양은 보지 않음(식 개수 한도 · 화면이 읽을 때 걸러 냄 attOf). 파일 문서는 아래 photos 규칙이 봄 (조회 없음)
+        //   칸이 없는 행(송금 같은 무거운 길 포함)은 `in` 하나로 끝냄 (식 개수)
+        function attachListOk(d) {
+          return !('첨부' in d) || d['첨부'] == [] || d['첨부'] == ''
+            || (d['첨부'] is list && d['첨부'].size() <= 10 && d.get('tab', '') in ['일정', '숙소', '항공', '투어']);
+        }
         // 일정의 보류(날짜 없이 담아 둠): 없음 · '' · '예', 일정에만 (조회 없음)
         function holdOk(d) {
           return d.get('보류', '') == '' || (d.get('tab', '') == '일정' && d['보류'] == '예');
@@ -682,7 +691,8 @@ service cloud.firestore {
           && tabExtraOk(request.resource.data)
           && bookPriceOk(request.resource.data)
           && costLinkOk(request.resource.data)
-          && (!xfer(request.resource.data.tab) || (xferShape() && xferPartyOne(request.resource.data)));
+          // 송금은 칸 목록(xferShape)이 첨부를 막아서 첨부 검사를 건너뜀 (가장 무거운 길의 식 개수)
+          && (xfer(request.resource.data.tab) ? (xferShape() && xferPartyOne(request.resource.data)) : attachListOk(request.resource.data));
         allow update: if isMember(groupId)
           && request.resource.data.tab == resource.data.tab
           && placeOk(request.resource.data)
@@ -690,6 +700,7 @@ service cloud.firestore {
           && tabExtraOk(request.resource.data)
           && bookPriceOk(request.resource.data)
           && costLinkOk(request.resource.data)
+          && (xfer(resource.data.tab) || attachListOk(request.resource.data)) // 송금은 xferShape 가 첨부를 막음
           && (
             // 사람마다 누르는 것 (고친 사람·시각을 붙이지 않음): 공지 읽음 · 자기 표 · 좋아요 · 각자 챙길 것의 내 체크 (보기 전용도)
             (resource.data.tab == '공지' && readUpdate())
@@ -738,19 +749,34 @@ service cloud.firestore {
       // 사진: 한 장 = 문서 하나 (data는 Bytes). 고치기는 없다.
       //   올리기: 피드 권한(editOk) + 같은 batch 에서 모임 문서의 photoCount 를 1 올리고 photoLast = 이 사진 (모임 문서의 gatesOk 가 300장까지 봄)
       //   → 한 batch 에 사진 한 장. 조회: 모임 문서 get + getAfter (같은 문서). 지우기는 장수를 같이 내리지 않아도 됨 (화면은 같이 내림)
+      //   첨부(일정 · 숙소 · 항공 · 투어의 사진 · PDF): 행id(= post) · 탭 · 종류(image | pdf) · 이름(1~100자) 이 있는 문서. 그 행 기능의 권한(일정 = plan, 예약 = book),
+      //   사진은 image/jpeg 300,000 바이트 · PDF 는 application/pdf 716,800 바이트(700KB)까지. 화면은 같은 batch 에서 행의 첨부 목록에도 더함(행 규칙 attachListOk).
+      //   조회: 피드 사진과 같음 (모임 문서 get + getAfter, editOk 도 같은 문서) → 추가 조회 없음
       match /photos/{photoId} {
         function photoBumped() {
           let a = getAfter(/databases/$(database)/documents/groups/$(groupId)).data;
           return a.get('photoLast', '') == photoId && a.get('photoCount', 0) == groupData(groupId).get('photoCount', 0) + 1;
         }
+        function attachOk(d) {
+          let pdf = d.get('종류', '') == 'pdf';
+          return d.keys().hasOnly(['data', 'bytes', 'mime', 'w', 'h', 'post', 'uid', 'at', '행id', '탭', '종류', '이름'])
+            && d['행id'] is string && d['행id'].size() >= 1 && d['행id'].size() <= 100 && d['행id'] == d.post
+            && d.get('탭', '') in ['일정', '숙소', '항공', '투어']
+            && d.get('종류', '') in ['image', 'pdf']
+            && d.get('이름', '') is string && d.get('이름', '').size() >= 1 && d.get('이름', '').size() <= 100
+            && d.get('mime', '') == (pdf ? 'application/pdf' : 'image/jpeg')
+            && d.data.size() <= (pdf ? 716800 : 300000)
+            && editOk(groupId, d['탭'] == '일정' ? 'plan' : 'book');
+        }
         allow read: if isMember(groupId);
         allow create: if isMember(groupId)
-          && editOk(groupId, 'feed')
           && photoBumped()
           && request.resource.data.uid == me()
           && request.resource.data.post is string
           && request.resource.data.data is bytes
-          && request.resource.data.data.size() <= 300000
+          && ('행id' in request.resource.data
+            ? attachOk(request.resource.data)
+            : (editOk(groupId, 'feed') && request.resource.data.data.size() <= 300000))
           && (!('bytes' in request.resource.data) || (request.resource.data.bytes is int && request.resource.data.bytes == request.resource.data.data.size()));
         allow update: if false;
         allow delete: if isMember(groupId) && (

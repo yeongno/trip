@@ -2092,6 +2092,12 @@ describe('꽉 찬 모임 문서 (30명 · 권한 칸 모두)에서도 식 개수
     await assertFails(updateDoc(group(db('bob')), new FieldPath('people', 'bob'), { name: 'M5', photo: '' }, new FieldPath('pn', 'bob'), 'M5'));
     await assertSucceeds(updateDoc(group(db('bob')), { 이름: '세부 2', 메모: 'm', 'activity.plan': serverTimestamp() }));
     await assertSucceeds(upPhoto(db('bob'), 'pf', { post: 'postB', uid: 'bob', data: bytes(5) }));
+    // 첨부 한 장 (파일 + 장수 + 행의 첨부 목록): 멤버는 됨, 보기 전용은 거부
+    const att = (who, id) => { const d = db(who), b = writeBatch(d); b.set(photo(d, id), { data: bytes(5), bytes: 5, mime: 'image/jpeg', w: 1, h: 1, post: 'plan1', 행id: 'plan1', 탭: '일정', 종류: 'image', 이름: 'a.jpg', uid: who, at: 'x' });
+      b.update(group(d), { photoCount: increment(1), photoLast: id }); b.update(row(d, 'plan1'), new FieldPath('첨부'), arrayUnion({ id, 종류: 'image', 이름: 'a.jpg', b: 5, w: 1, h: 1, uid: who }), new FieldPath('수정자'), who, new FieldPath('수정시각'), serverTimestamp()); return b.commit(); };
+    await assertSucceeds(att('bob', 'pa1'));
+    await assertSucceeds(att('dave', 'pa2'));
+    await assertFails(att('m10', 'pa3'));
     await assertSucceeds(updateDoc(group(db('m10')), new FieldPath('people', 'm10'), { name: '보기', photo: '' }, new FieldPath('pn', 'm10'), '보기'));
     await assertSucceeds(updateDoc(group(db('m11')), { memberUids: arrayRemove('m11'), viewers: arrayRemove('m11'), 'pn.m11': deleteField() }));
   });
@@ -2203,6 +2209,84 @@ describe('여행에서도 투표 · 공지 · 공유함 (같은 규칙)', () => 
     await assertFails(setDoc(row(db('bob'), 'tn1'), st('bob', { tab: '공지', uid: 'bob', 제목: 'x', 본문: '', 읽음: {} })));
     await assertSucceeds(setDoc(row(db('dave'), 'tn1'), st('dave', { tab: '공지', uid: 'dave', 제목: 'x', 본문: '', 읽음: {} })));
     await assertSucceeds(updateDoc(group(db('alice')), { modules: ['plan', 'book', 'feed', 'money', 'prep', 'notice', 'poll', 'share'], 'activity.poll': serverTimestamp() }));
+  });
+});
+
+describe('첨부 (일정 · 숙소 · 항공 · 투어의 사진 · PDF = photos 문서 + 행의 첨부 목록)', () => {
+  const meta = (id, who, extra = {}) => ({ id, 종류: 'image', 이름: 'a.jpg', b: 10, w: 1, h: 1, uid: who, ...extra });
+  const file = (who, rowId, extra = {}) => ({ data: bytes(10), bytes: 10, mime: 'image/jpeg', w: 1, h: 1, post: rowId, 행id: rowId, 탭: '일정', 종류: 'image', 이름: 'a.jpg', uid: who, at: 'x', ...extra });
+  // 화면이 하는 것: 파일 문서 + 모임 장수 +1 + 행의 첨부 arrayUnion (고친 사람 · 시각) 을 batch 하나로
+  const upAtt = (d, who, id, rowId, extra = {}) => {
+    const b = writeBatch(d);
+    b.set(photo(d, id), file(who, rowId, extra));
+    b.update(group(d), { photoCount: increment(1), photoLast: id });
+    b.update(row(d, rowId), new FieldPath('첨부'), arrayUnion(meta(id, who, { 종류: extra.종류 || 'image' })), new FieldPath('수정자'), who, new FieldPath('수정시각'), serverTimestamp());
+    return b.commit();
+  };
+  const pdf = n => ({ 종류: 'pdf', mime: 'application/pdf', 이름: '바우처.pdf', data: bytes(n), bytes: n });
+  beforeEach(async () => { await asAdmin(d => setDoc(row(d, 'st1'), { tab: '숙소', 숙소명: '호텔' })); });
+  test('멤버는 일정 · 숙소에 사진과 PDF(700KB 까지)를 올림: 행의 첨부 목록 · 모임 장수가 같이', async () => {
+    await assertSucceeds(upAtt(db('bob'), 'bob', 'at1', 'plan1'));
+    await assertSucceeds(upAtt(db('bob'), 'bob', 'at2', 'st1', { 탭: '숙소', ...pdf(716800) }));
+    await assertSucceeds(upAtt(db('bob'), 'bob', 'at3', 'st1', { 탭: '숙소', data: bytes(300000), bytes: 300000 }));
+    let g = null, r = null; await asAdmin(async d => { g = (await getDoc(group(d))).data(); r = (await getDoc(row(d, 'st1'))).data(); });
+    if (g.photoCount !== 7 || r.첨부.length !== 2 || r.첨부[0].종류 !== 'pdf') throw new Error(`장수 ${g.photoCount} · 첨부 ${JSON.stringify(r.첨부)}`);
+    await assertSucceeds(getDoc(photo(db('alice'), 'at2')));
+    await assertFails(getDoc(photo(db('carol'), 'at2')));
+  });
+  test('크기 · 종류 · 이름 · 탭 · 행id · 모르는 칸이 틀리면 거부', async () => {
+    await assertFails(upAtt(db('bob'), 'bob', 'b1', 'st1', { 탭: '숙소', ...pdf(716801) }));
+    await assertFails(upAtt(db('bob'), 'bob', 'b1', 'plan1', { data: bytes(300001), bytes: 300001 }));
+    await assertFails(upAtt(db('bob'), 'bob', 'b1', 'plan1', { ...pdf(100), mime: 'image/jpeg' }));
+    await assertFails(upAtt(db('bob'), 'bob', 'b1', 'plan1', { mime: 'text/html' }));
+    await assertFails(upAtt(db('bob'), 'bob', 'b1', 'plan1', { 종류: 'zip' }));
+    await assertFails(upAtt(db('bob'), 'bob', 'b1', 'plan1', { 이름: '' }));
+    await assertFails(upAtt(db('bob'), 'bob', 'b1', 'plan1', { 이름: 'x'.repeat(101) }));
+    await assertFails(upAtt(db('bob'), 'bob', 'b1', 'plan1', { 탭: '비용' }));
+    await assertFails(upAtt(db('bob'), 'bob', 'b1', 'plan1', { 행id: 'st1' }));
+    await assertFails(upAtt(db('bob'), 'bob', 'b1', 'plan1', { 몰래: 1 }));
+    await assertFails(upAtt(db('bob'), 'alice', 'b1', 'plan1')); // 남의 uid
+    await assertSucceeds(upAtt(db('bob'), 'bob', 'b1', 'plan1', { 이름: 'x'.repeat(100) }));
+  });
+  test('권한: 보기 전용 · 예약이 관리자만(perms.book)이면 멤버는 예약에 못 올림(일정은 됨) · 관리자는 됨 · 비멤버는 거부', async () => {
+    await asAdmin(d => updateDoc(group(d), { 'perms.book': 'admin' }));
+    await assertFails(upAtt(db('bob'), 'bob', 'c1', 'st1', { 탭: '숙소' }));
+    await assertSucceeds(upAtt(db('bob'), 'bob', 'c2', 'plan1'));
+    await assertSucceeds(upAtt(db('dave'), 'dave', 'c3', 'st1', { 탭: '숙소' }));
+    await assertFails(upAtt(db('carol'), 'carol', 'c4', 'plan1'));
+    await asAdmin(d => updateDoc(group(d), { viewers: ['bob'] }));
+    await assertFails(upAtt(db('bob'), 'bob', 'c5', 'plan1'));
+    // 파일 문서만 (행에 더하지 않고) 올려도 보기 전용은 거부
+    await assertFails((() => { const d = db('bob'), x = writeBatch(d); x.set(photo(d, 'c6'), file('bob', 'plan1')); x.update(group(d), { photoCount: increment(1), photoLast: 'c6' }); return x.commit(); })());
+  });
+  test('행의 첨부 목록: 10개까지, 일정 · 숙소 · 항공 · 투어에만 (빈 목록은 어디나)', async () => {
+    const list = n => Array.from({ length: n }, (_, i) => meta(`m${i}`, 'bob'));
+    await assertSucceeds(updateDoc(row(db('bob'), 'st1'), st('bob', { 첨부: list(10) })));
+    await assertFails(updateDoc(row(db('bob'), 'st1'), st('bob', { 첨부: list(11) })));
+    await assertFails(updateDoc(row(db('bob'), 'st1'), st('bob', { 첨부: 'a.jpg' })));
+    await assertFails(setDoc(row(db('bob'), 'todo9'), st('bob', { tab: '준비', 할일: 'x', 첨부: list(1) })));
+    await assertFails(setDoc(row(db('bob'), 'cost9'), st('bob', { tab: '비용', 항목: 'x', 금액: 1, 통화: '원', 첨부: list(1) })));
+    await assertSucceeds(setDoc(row(db('bob'), 'todo9'), st('bob', { tab: '준비', 할일: 'x', 첨부: [] })));
+    await assertSucceeds(setDoc(row(db('bob'), 'air9'), st('bob', { tab: '항공', 구간: '가는 편', 첨부: list(2) })));
+    await assertSucceeds(setDoc(row(db('bob'), 'tour9'), st('bob', { tab: '투어', 투어명: 'x', 첨부: list(2) })));
+  });
+  test('지우기: 행이 남아 있으면 올린 사람 · 주인 · 관리자만, 행을 지우고 나면 누구나 (장수도 하나씩 내림)', async () => {
+    await assertSucceeds(upAtt(db('alice'), 'alice', 'd1', 'plan1'));
+    await assertSucceeds(upAtt(db('alice'), 'alice', 'd2', 'st1', { 탭: '숙소' }));
+    await assertSucceeds(upAtt(db('bob'), 'bob', 'd3', 'st1', { 탭: '숙소' }));
+    await assertFails(dropPhoto(db('bob'), 'd1'));          // 남의 첨부 (행이 남아 있음)
+    await assertSucceeds(dropPhoto(db('bob'), 'd3'));       // 내가 올린 것
+    await assertSucceeds(dropPhoto(db('dave'), 'd2'));      // 관리자
+    await assertSucceeds(deleteDoc(row(db('bob'), 'plan1'))); // 행을 지운 뒤에는
+    await assertSucceeds(dropPhoto(db('bob'), 'd1'));       // 그 행의 첨부를 누구나
+    let g = null; await asAdmin(async d => { g = (await getDoc(group(d))).data(); });
+    if (g.photoCount !== 4) throw new Error(`장수 ${g.photoCount}`);
+  });
+  test('꽉 찬 첨부 목록 · 긴 메모의 예약 행에도 한 장 더 올리기 (식 한도 안)', async () => {
+    await asAdmin(d => setDoc(row(d, 'st2'), { tab: '숙소', 숙소명: '호텔', 메모: 'm'.repeat(4900), 금액: 300000, 통화: '원', 지불: '완료', 결제자: 'Bob', 위치: { lat: 10, lng: 120, placeId: 'p'.repeat(300), at: 1 },
+      첨부: Array.from({ length: 9 }, (_, i) => meta(`f${i}`, 'bob', { 이름: 'n'.repeat(100) })) }));
+    await assertSucceeds(upAtt(db('bob'), 'bob', 'f9', 'st2', { 탭: '숙소', ...pdf(700000), 이름: 'n'.repeat(100) }));
+    await assertFails(upAtt(db('bob'), 'bob', 'f10', 'st2', { 탭: '숙소' })); // 11번째
   });
 });
 

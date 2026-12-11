@@ -697,7 +697,8 @@ const utc = s => { const [y, m, d] = String(s).split('-').map(Number); return Da
 const dlabel = s => (isYMD(s) ? `${s} (${WDAY[new Date(utc(s)).getUTCDay()]})` : str(s));
 const today = () => { const t = safe(() => TODAY, ''); if (isYMD(t)) return t; const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const clip = (s, n) => { const v = str(s).replace(/\s+/g, ' '); return v.length > n ? `${v.slice(0, n)}…(줄임)` : v; };
-const memo = r => (str(r.메모) ? ` — 메모: ${clip(r.메모, CAP.memo)}` : '');
+// 메모 + 첨부 수 (첨부 파일의 내용 · 이름은 읽지 않고 수만)
+const memo = r => (str(r.메모) ? ` — 메모: ${clip(r.메모, CAP.memo)}` : '') + (Array.isArray(r.첨부) && r.첨부.length ? ` (첨부 ${r.첨부.length}개)` : '');
 const kv = (label, v) => (str(v) ? `${label} ${clip(v, 120)}` : '');
 const joinDot = parts => parts.filter(Boolean).join(' · ');
 const rowsIn = tab => safe(() => rowsOf(tab), []) || [];
