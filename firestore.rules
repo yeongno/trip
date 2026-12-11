@@ -118,8 +118,14 @@ service cloud.firestore {
     function inviteLive(g) { return g.get('inviteExp', 0) == 0 || request.time.toMillis() < g.get('inviteExp', 0); }
 
     // ───── 내 계정 (본인만) ─────
+    // 즐겨찾기 fav[]: 모임 id 목록, 100개까지 (규칙은 목록의 칸마다 볼 수 없어서 종류 · 개수만, 앱은 arrayUnion/Remove 로 글자 id 만). 조회 0
     match /users/{uid} {
-      allow read, write: if signedIn() && me() == uid;
+      function favOk() {
+        let f = request.resource.data.get('fav', []);
+        return f is list && f.size() <= 100;
+      }
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid && favOk();
       match /private/{name} {
         allow read, write: if signedIn() && me() == uid;
       }

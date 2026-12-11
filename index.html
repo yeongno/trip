@@ -102,14 +102,14 @@ a{color:inherit}
   .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
   .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
-  .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.check,
+  .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,.check,
   button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note){
   min-width:44px;transition:background-color .12s,color .12s,border-color .12s,box-shadow .12s;-webkit-user-select:none;user-select:none}
 :where(.btn,.sbtn,.fab,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
   .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
   .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
-  .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,
+  .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,
   button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note):active:not(:disabled){
   box-shadow:inset 0 0 0 999px var(--press)}
 @media (hover:hover) and (pointer:fine){
@@ -117,7 +117,7 @@ a{color:inherit}
     .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
     .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
     .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
-    .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,
+    .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,
     button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note):hover:not(:disabled):not(:active){
     box-shadow:inset 0 0 0 999px var(--hover)}
 }
@@ -1034,8 +1034,25 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .avs .pav:first-child{margin-left:0}
 .avs small{margin-left:6px;font-size:var(--fs-13);color:var(--muted);font-weight:500;white-space:nowrap}
 .gc-more{width:48px;flex:none;display:grid;place-items:center;color:var(--muted)}
+/* 오른쪽 칸: 위 별(즐겨찾기) + 아래 ⋯ (둘 다 44 이상) */
+.gc-side{flex:none;width:48px;display:flex;flex-direction:column}
+.gc-side .gc-more{flex:1;width:auto;min-height:44px}
+.gc-fav{height:48px;flex:none;display:grid;place-items:center;color:var(--muted)}
+.gc-fav:focus-visible{outline-offset:-3px}
+.gc-fav[aria-pressed="true"]{color:var(--accent)}
+.gc-fav[aria-pressed="true"] .i{fill:currentColor}
+/* 내 모임의 탭: [별] [여행] [간단 모임] [행사] (나누기 선택 .seg 그대로, 별 칸만 좁게) */
+.hub-tabs{grid-template-columns:52px;margin-top:var(--s3)}
+.hub-tabs button{padding:0 var(--s1);white-space:nowrap}
+.hub-tabs button .i{width:20px;height:20px}
+.hub-tabs button[aria-selected="true"] .i{fill:currentColor}
+.hub-tabs + .gcard{margin-top:var(--s3)}
+.hub-empty .hub-how{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:var(--s1);font-size:var(--fs-14);color:var(--muted)}
+.hub-empty .hub-how .i{width:16px;height:16px}
+.hub-empty .btn:not(.primary){flex:none;width:100%;max-width:320px}
 .gcard.arch{background:transparent;border-style:dashed}
 .gcard.arch .avs .pav{box-shadow:0 0 0 2px var(--bg)}
+.gcard.arch .gc-d .kb{background:var(--surface)} /* 라이트에서 --chip 이 바탕과 같은 색이라 */
 .arch-tog{display:flex;align-items:center;gap:6px;width:100%;min-height:48px;margin:var(--s5) 0 0;padding:0 var(--s1);font-size:var(--fs-14);font-weight:600;color:var(--ink);border-radius:var(--r-ctl)}
 .arch-tog .i{color:var(--muted);transition:transform .2s}
 .arch-tog[aria-expanded="true"] .i{transform:rotate(90deg)}
@@ -1704,6 +1721,7 @@ html,body{overflow-anchor:none}
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path d="M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11.5M7.5 11 12 15.5l4.5-4.5"/><path d="M5 17v1.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V17"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 5 6v5.5c0 4.4 3 7.9 7 9 4-1.1 7-4.6 7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></symbol>
   <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="4.5" rx="1.5"/><path d="M5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/></symbol>
   <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 8l4 4 4-6.5 4 6.5 4-4-1.5 10h-13z"/><path d="M5.5 20.5h13"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></symbol>
@@ -2258,15 +2276,18 @@ const S = {
   seg: prefs.seg || '숙소',
   theme: prefs.theme || 'auto',
   archOpen: !!prefs.archOpen,   // 내 모임의 보관함을 펼쳐 둠
+  hubTab: '',                   // 내 모임에서 마지막으로 고른 탭 (fav | 종류 · 아래 HUB_TAB_PREF, 비면 즐겨찾기 → 맨 앞 모임의 종류)
   lastSync: 0,
   pending: 0,       // 아직 끝나지 않은 저장 수
   error: '',
 };
-function savePrefs() { saveLS('prefs', { ...loadLS('prefs', {}), [TRIP_PREF]: S.trip, tab: S.tab, seg: S.seg, theme: S.theme, archOpen: S.archOpen }); }
+const HUB_TAB_PREF = MODE === 'live' ? 'hubTab' : 'demoHubTab'; // 데모와 로그인 모드가 서로 덮어쓰지 않게
+S.hubTab = prefs[HUB_TAB_PREF] === 'fav' || KINDS[prefs[HUB_TAB_PREF]] ? prefs[HUB_TAB_PREF] : '';
+function savePrefs() { saveLS('prefs', { ...loadLS('prefs', {}), [TRIP_PREF]: S.trip, tab: S.tab, seg: S.seg, theme: S.theme, archOpen: S.archOpen, [HUB_TAB_PREF]: S.hubTab }); }
 /** 다음에 열 때 첫 화면을 바로 그리려고 남겨 두는 사본 (사진은 들어가지 않음). 로그인 모드는 같은 계정일 때만 씀 */
 function persist() {
   if (MODE === 'demo') saveLS('demo', { data: S.data, at: Date.now() });
-  else if (FB.user) saveLS('cache', { uid: FB.user.uid, data: S.data, loaded: [...FB.loaded], at: S.lastSync, archived: FB.archived, seen: FB.seenLoaded ? FB.seen : null });
+  else if (FB.user) saveLS('cache', { uid: FB.user.uid, data: S.data, loaded: [...FB.loaded], at: S.lastSync, archived: FB.archived, fav: FB.fav, seen: FB.seenLoaded ? FB.seen : null });
 }
 
 const trips = () => S.data.여행.slice().sort((a, b) => String(a.시작일).localeCompare(String(b.시작일)));
@@ -2454,7 +2475,7 @@ function tripDays(trip) {
  *   groups/{모임id}/photos/{id}   사진 한 장 = 문서 하나 (목록으로 듣지 않고 필요할 때 하나씩 읽음)
  *   groups/{모임id}/joins/{uid}   초대 링크로 들어올 때 낸 코드 { code, at } · 비밀번호 시도 { pass, passAt }
  *   groups/{모임id}/requests/{uid} 친구 공개 + 승인제의 참여 요청
- *   users/{uid}(이름·사진·보관함 archived[] · friendCode · 보낸 요청 sentReqs[] · groupReqs[]) · users/{uid}/private/{이름}   내 계정 (본인만)
+ *   users/{uid}(이름·사진·보관함 archived[] · 즐겨찾기 fav[] · friendCode · 보낸 요청 sentReqs[] · groupReqs[]) · users/{uid}/private/{이름}   내 계정 (본인만)
  *   users/{uid}/requests/{보낸 uid} · friends/{uid} · inbox/{모임id} · cards/{모임id}   친구 (아래 ‘친구’ 참고)
  *   profiles/{uid} { name, photo } · friendCodes/{코드} { uid }   uid·코드를 알 때만 찾는 공개 정보
  * 실시간으로 듣는 건: 내 모임 목록, 지금 보는 모임의 rows (‘내 모임’ 화면에서는 목록만), 받은 친구 요청 · 받은 초대(작은 컬렉션 둘).
@@ -2479,6 +2500,7 @@ const FB = {
   meta: { trips: null, rows: null },        // 스냅샷 상태 (캐시에서 왔는지 · 저장 대기가 있는지)
   joining: false, joinTo: '', joinWarned: false,
   archived: [],                             // 내가 보관함에 넣은 모임 id (users/{uid}.archived)
+  fav: [], favAt: 0,                        // 내가 즐겨찾기한 모임 id (users/{uid}.fav, 100개까지) · 이 기기에서 마지막으로 바꾼 시각
   wiping: false,                            // 회원 탈퇴 진행 중 (프로필을 다시 만들지 않음)
   seen: {}, seenLoaded: false,              // 새 소식: 모임id → { 기능: 내가 마지막으로 본 시각(밀리초) } (users/{uid}.seen)
 };
@@ -2807,7 +2829,7 @@ function fbWipe() {
   FB.tripDocs = []; FB.tripsLoaded = false;
   FB.rowDocs.clear(); FB.loaded.clear(); FB.fresh.clear(); FB.deleting.clear(); FB.quiet.clear(); FB.fixed.clear();
   FB.meta = { trips: null, rows: null };
-  FB.nick = ''; FB.joinTo = ''; FB.archived = []; FB.wiping = false; FB.seen = {}; FB.seenLoaded = false;
+  FB.nick = ''; FB.joinTo = ''; FB.archived = []; FB.fav = []; FB.favAt = 0; FB.wiping = false; FB.seen = {}; FB.seenLoaded = false;
   SELF_ACT.clear(); ACT_LAST.clear(); ACT_TIMER.forEach(t => clearTimeout(t)); ACT_TIMER.clear(); TPL.list = null; TPL.at = 0; seenPruned = false;
   frReset();
   S.landed = false; S.hub = true; groupPushed = false;
@@ -2841,6 +2863,7 @@ function onUser(user) {
     S.data = normalizeAll(cache.data);
     FB.loaded = new Set(cache.loaded || []);
     FB.archived = Array.isArray(cache.archived) ? cache.archived : [];
+    FB.fav = Array.isArray(cache.fav) ? cache.fav : [];
     if (cache.seen && typeof cache.seen === 'object') { FB.seen = cache.seen; FB.seenLoaded = true; }
     S.lastSync = cache.at || 0;
   } else delLS('cache');
@@ -2862,6 +2885,7 @@ async function loadProfile() {
   const u = FB.user; if (!u) return;
   const ref = FB.F.doc(FB.db, 'users', u.uid);
   let fresh = false;
+  const t0 = Date.now();
   try {
     const snap = await FB.F.getDoc(ref);
     if (myUid() !== u.uid) return;
@@ -2871,11 +2895,15 @@ async function loadProfile() {
       const a = d.archived.filter(x => typeof x === 'string');
       if (a.join() !== FB.archived.join()) { FB.archived = a; persist(); render(); }
     }
+    if (d && FB.favAt < t0) { // 즐겨찾기: 없으면 빈 목록 (다른 기기에서 다 뺐을 수 있음). 읽는 사이에 별을 눌렀으면 이 기기 것을 둠
+      const f = (Array.isArray(d.fav) ? d.fav : []).filter(x => typeof x === 'string');
+      if (f.join() !== FB.fav.join()) { FB.fav = f; persist(); render(); }
+    }
     frFromProfile(d);
     if (!snap.metadata.fromCache || d) { FB.seen = mergeSeen(FB.seen, seenFrom(d && d.seen)); FB.seenLoaded = true; persist(); render(); }
     const name = cleanNick((d && d.name) || FB.nick);
     if (name && (!d || d.name !== name || (d.photo || '') !== (u.photoURL || ''))) {
-      FB.F.setDoc(ref, { name, photo: u.photoURL || '', at: isoLocal() }, { merge: true }).catch(() => { }); // 보관함(archived)은 그대로
+      FB.F.setDoc(ref, { name, photo: u.photoURL || '', at: isoLocal() }, { merge: true }).catch(() => { }); // 보관함(archived) · 즐겨찾기(fav)는 그대로
     }
     if (name && name !== FB.nick) { FB.nick = name; render(); }
     if (name) { saveLS('nick', { uid: u.uid, name }); syncProfile(); }
@@ -3318,6 +3346,25 @@ function setArchived(g, on) {
       { label: '보관함을 저장', rollback: () => { FB.archived = prev; persist(); } });
   } else { saveLS('demoArchived', next); render(); }
   toast(on ? `${g.이름}${josa(g.이름, '을', '를')} 보관함으로 옮겼어요.` : `${g.이름}${josa(g.이름, '을', '를')} 보관함에서 꺼냈어요.`);
+}
+
+/* ── 즐겨찾기 (내 모임의 ★ 탭 · 종류 탭 맨 위, 나에게만): 로그인 모드는 users/{uid}.fav, 데모는 이 기기 ──
+ * 나간 · 지운 모임의 id 는 화면에서 무시 (정리 쓰기 없음). 규칙이 100개까지 */
+const FAV_MAX = 100;
+const favIds = () => (MODE === 'live' ? FB.fav : loadLS('demoFav', []));
+const isFav = g => !!g && favIds().includes(g.id);
+function setFav(g, on) {
+  if (!g || on === isFav(g)) return;
+  const prev = favIds();
+  if (on && prev.length >= FAV_MAX) { toast(`즐겨찾기는 ${FAV_MAX}개까지 넣을 수 있어요.`, { type: 'error' }); return; }
+  const next = on ? prev.concat(g.id) : prev.filter(x => x !== g.id);
+  if (MODE === 'live') {
+    FB.fav = next; FB.favAt = Date.now(); persist(); render();
+    // 실패하면 이 모임만 되돌림 (그사이 다른 별을 눌렀어도 그것은 그대로)
+    fbTrack(FB.F.setDoc(FB.F.doc(FB.db, 'users', myUid()), { fav: on ? FB.F.arrayUnion(g.id) : FB.F.arrayRemove(g.id) }, { merge: true }),
+      { label: '즐겨찾기를 저장', rollback: () => { FB.fav = on ? FB.fav.filter(x => x !== g.id) : FB.fav.concat(g.id); persist(); } });
+  } else { saveLS('demoFav', next); render(); }
+  if (!on) toast(`${g.이름}${josa(g.이름, '을', '를')} 즐겨찾기에서 뺐어요.`, { action: { label: '되돌리기', fn: () => setFav(groupById(g.id) || g, true) } });
 }
 
 /* ── 내 계정에만 보이는 문서 (users/{uid}/private/{이름}) ── */
@@ -4791,40 +4838,78 @@ function groupFaces(g) {
   if (!list.length) return '';
   return `<span class="avs" aria-label="${n}명">${list.slice(0, 4).map(p => faceHTML(p.name, p.photo)).join('')}<small>${n}명</small></span>`;
 }
-/** 모임 한 장: 이름(17/600), 종류(아이콘 + 글자), 날짜 또는 다음 일정, 얼굴, 새 소식. 그림 칸 없이 가벼운 테두리 카드 */
-function hubCard(g, arch, recent) {
+/** 모임 한 장: 이름(17/600), 날짜 또는 다음 일정, 얼굴, 새 소식, 오른쪽 별(즐겨찾기) · ⋯. 그림 칸 없이 가벼운 테두리 카드.
+ *  종류 태그(아이콘 + 글자)는 종류가 섞이는 ★ 탭에서만 (tag) */
+function hubCard(g, arch, recent, tag = false) {
   const kind = kindOf(g);
   const asks = MODE === 'live' ? (FR.pending[g.id] || 0) : 0; // 친구 공개 + 승인제: 기다리는 참여 요청 (주인·관리자)
   const news = newsOf(g); // 새 소식: 내가 아직 안 본 기능
   const newsNames = news.slice(0, 3).map(m => modLabel(m, g)).join(', ') + (news.length > 3 ? ` 외 ${news.length - 3}개` : '');
+  const fav = isFav(g);
   return `<div class="gcard${arch ? ' arch' : ''}${news.length ? ' has-new' : ''}" data-key="g-${esc(g.id)}">
     <button class="gc-main" data-action="open-group" data-trip="${esc(g.여행)}" aria-label="${esc(g.이름)} ${esc(KINDS[kind].label)} 열기${news.length ? `, 새 소식: ${esc(newsNames)}` : ''}${asks ? `, 참여 요청 ${asks}개` : ''}">
       <span class="gc-t"><b>${esc(g.이름 || g.여행)}</b>${news.length ? '<i class="ndot" aria-hidden="true"></i>' : ''}${recent && !news.length ? '<span class="kb last">최근</span>' : ''}${asks ? `<span class="kb req">요청 ${asks}</span>` : ''}</span>
-      <span class="gc-d"><span class="kb k-${kind}">${icon(KINDS[kind].icon, 'sm')}${KINDS[kind].label}</span>${groupWhen(g)}</span>${groupNextHTML(g)}
+      <span class="gc-d">${tag ? `<span class="kb k-${kind}">${icon(KINDS[kind].icon, 'sm')}${KINDS[kind].label}</span>` : ''}${groupWhen(g)}</span>${groupNextHTML(g)}
       ${news.length ? `<span class="gc-new"><span class="kb new">새 소식</span><span>${esc(newsNames)}</span></span>` : ''}${groupFaces(g)}</button>
-    <button class="gc-more" data-action="group-menu" data-trip="${esc(g.여행)}" aria-label="${esc(g.이름)} 메뉴">${icon('more')}</button></div>`;
+    <span class="gc-side"><button class="gc-fav" data-action="fav-toggle" data-trip="${esc(g.여행)}" aria-pressed="${fav}" aria-label="${esc(g.이름)} 즐겨찾기">${icon('star')}</button>
+    <button class="gc-more" data-action="group-menu" data-trip="${esc(g.여행)}" aria-label="${esc(g.이름)} 메뉴">${icon('more')}</button></span></div>`;
+}
+/** 내 모임의 탭: ★(즐겨찾기) + 모임 종류. 고른 탭은 이 기기에 기억, 없으면 즐겨찾기가 있을 때 ★, 아니면 맨 앞에 오는 모임의 종류 */
+const HUB_TABS = ['fav', ...Object.keys(KINDS)];
+function hubTabNow({ list, archive }) {
+  if (HUB_TABS.includes(S.hubTab)) return S.hubTab;
+  if (list.concat(archive).some(isFav)) return 'fav';
+  const first = list[0] || archive[0];
+  return first ? kindOf(first) : 'trip';
+}
+function setHubTab(t) {
+  if (!HUB_TABS.includes(t) || S.hubTab === t) return;
+  S.hubTab = t; savePrefs(); render();
 }
 function viewHub() {
   const all = S.data.여행;
   const live = MODE === 'live';
   const top = live ? hubTopHTML() : '';            // 친구 요청 알림 줄 · 받은 초대
-  const friends = live ? hubFriendGroupsHTML() : ''; // 친구의 모임 (친구가 공개한 모임 카드)
   if (!all.length) {
+    const friends = live ? hubFriendGroupsHTML() : ''; // 친구의 모임 (친구가 공개한 모임 카드)
     // 내 모임이 없을 때: 받은 초대, 친구의 모임(바로 들어갈 수 있는 것)을 빈 안내보다 먼저. 빈 안내는 한 줄 + 할 일 하나
     return `<div class="hub-top"><h1>내 모임</h1></div>${top}${friends}
       <div class="hub-empty${top || friends ? ' after' : ''}">${HUB_ART}<p>아직 모임이 없어요</p>
         <button class="btn primary" data-action="new-group">${icon('plus')}새 모임 만들기</button></div>`;
   }
-  const { list, archive } = hubModel();
+  const m = hubModel();
+  const tab = hubTabNow(m);
   const recent = all.length > 1 ? S.trip : '';
-  const cards = list.map(g => hubCard(g, false, g.여행 === recent)).join('');
-  const archHTML = archive.length ? `<button class="arch-tog" data-action="arch-toggle" aria-expanded="${S.archOpen}">${icon('chev', 'sm')}<span>보관함 <small>${archive.length}</small></span></button>
-      ${S.archOpen ? archive.map(g => hubCard(g, true, false)).join('') : ''}` : '';
+  const card = (g, arch, tag = false) => hubCard(g, arch, g.여행 === recent, tag);
+  const tabs = `<div class="seg hub-tabs" role="tablist" aria-label="모임 종류" data-key="hub-tabs">
+    <button role="tab" aria-selected="${tab === 'fav'}" data-action="hub-tab" data-hub="fav" aria-label="즐겨찾기">${icon('star')}</button>
+    ${Object.keys(KINDS).map(k => `<button role="tab" aria-selected="${tab === k}" data-action="hub-tab" data-hub="${k}">${KINDS[k].label}<small>${all.filter(g => kindOf(g) === k).length}</small></button>`).join('')}</div>`;
+  let body;
+  if (tab === 'fav') {
+    // 즐겨찾기: 종류를 섞어 지금 순서대로 (다가오는 → 날짜 없음 → 지난 것), 카드마다 종류 태그
+    const favs = m.list.filter(isFav).map(g => card(g, false, true)).concat(m.archive.filter(isFav).map(g => card(g, true, true)));
+    body = favs.length ? favs.join('') : `<div class="hub-empty after" data-key="fav-none">${icon('star')}<p>즐겨찾기한 모임이 없어요</p>
+      <span class="hub-how">카드의 ${icon('star')}별을 누르면 여기에 모여요</span></div>`;
+  } else {
+    // 종류 탭: 즐겨찾기(지난 것도)를 맨 위, 나머지는 지금 순서, 지난 것은 보관함
+    const K = KINDS[tab], mine = g => kindOf(g) === tab;
+    const favs = m.list.filter(g => mine(g) && isFav(g)).map(g => card(g, false))
+      .concat(m.archive.filter(g => mine(g) && isFav(g)).map(g => card(g, true)));
+    const rest = m.list.filter(g => mine(g) && !isFav(g)).map(g => card(g, false));
+    const archive = m.archive.filter(g => mine(g) && !isFav(g));
+    const cards = favs.concat(rest).join('');
+    const archHTML = archive.length ? `<button class="arch-tog" data-action="arch-toggle" aria-expanded="${S.archOpen}">${icon('chev', 'sm')}<span>보관함 <small>${archive.length}</small></span></button>
+      ${S.archOpen ? archive.map(g => card(g, true)).join('') : ''}` : '';
+    const newBtn = `<button class="btn" data-action="new-kind" data-kind="${tab}">${icon('plus')}${esc(K.newTitle || `새 ${K.label}`)}</button>`;
+    const none = `${K.label}${josa(K.label, '이', '가')} 없어요`;
+    body = cards ? cards + archHTML
+      : archive.length ? `<p class="hub-none">다가오는 ${none}</p>${archHTML}`
+        : `<div class="hub-empty after" data-key="kind-none-${tab}">${icon(K.icon)}<p>아직 ${none}</p>${newBtn}</div>`;
+    body += live ? hubFriendGroupsHTML(tab) : '';
+  }
   return `<div class="hub-top"><h1>내 모임</h1><button class="btn primary sm" data-action="new-group">${icon('plus', 'sm')}새 모임</button></div>
-    ${top}
-    ${list.length ? cards : '<p class="hub-none">다가오는 모임이 없어요</p>'}
-    ${archHTML}
-    ${friends}`;
+    ${top}${tabs}
+    ${body}`;
 }
 /** 모임 카드의 ⋯: 열기 · 보관함 넣기/빼기 (나에게만) */
 function openGroupCardMenu(key) {
@@ -4833,6 +4918,7 @@ function openGroupCardMenu(key) {
   const asks = MODE === 'live' ? (FR.pending[g.id] || 0) : 0;
   const ov = openOverlay(sheetShell(g.이름 || gWord(g), `
     <button class="set-row" data-g="open"><span class="ico">${icon(KINDS[kindOf(g)].icon)}</span><span class="body"><span class="t">열기</span><span class="d">${esc(KINDS[kindOf(g)].label)}, ${groupWhen(g).replace(/<[^>]+>/g, '')}</span></span>${icon('chev', 'chev')}</button>
+    <button class="set-row" data-g="${isFav(g) ? 'unfav' : 'fav'}"><span class="ico">${icon('star')}</span><span class="body"><span class="t">${isFav(g) ? '즐겨찾기에서 빼기' : '즐겨찾기에 넣기'}</span><span class="d">${isFav(g) ? '별 탭에서 빠져요' : '별 탭과 종류 탭 맨 위에 보여요'}</span></span></button>
     ${asks ? `<button class="set-row" data-g="asks"><span class="ico">${icon('user-plus')}</span><span class="body"><span class="t">참여 요청 <span class="count-dot">${asks}</span></span><span class="d">승인을 기다리는 친구</span></span>${icon('chev', 'chev')}</button>` : ''}
     ${arch ? `<button class="set-row" data-g="unarch"><span class="ico">${icon('archive')}</span><span class="body"><span class="t">보관함에서 꺼내기</span><span class="d">${past ? '날짜가 지난 모임이라 꺼내도 보관함에 남아요' : '다가오는 모임 목록으로 돌아가요'}</span></span></button>`
       : past ? `<div class="set-row"><span class="ico">${icon('archive')}</span><span class="body"><span class="t">보관함에 있어요</span><span class="d">날짜가 지난 모임은 저절로 보관함에 들어가요</span></span></div>`
@@ -4842,6 +4928,7 @@ function openGroupCardMenu(key) {
     closeOverlay();
     if (a.dataset.g === 'open') setTimeout(() => openGroup(key), 340);
     else if (a.dataset.g === 'asks') setTimeout(() => openJoinMode(g.id), 340);
+    else if (a.dataset.g === 'fav' || a.dataset.g === 'unfav') setFav(g, a.dataset.g === 'fav');
     else setArchived(g, a.dataset.g === 'arch');
   });
 }
@@ -9545,14 +9632,16 @@ function hubTopHTML() {
   }).join('')}` : '';
   return ping + inv;
 }
-function hubFriendGroupsHTML() {
+/** 친구의 모임 (kind 가 있으면 그 종류만: 내 모임의 종류 탭 안) */
+function hubFriendGroupsHTML(kind = '') {
   if (!FR.friends || !FR.friends.length) return ''; // 친구가 없으면 섹션도 없음 (친구 버튼에서 시작)
-  const list = (FR.cards || []).filter(c => !groupById(c.gid));
+  const list = (FR.cards || []).filter(c => !groupById(c.gid) && (!kind || c.kind === kind));
   const busy = !!FR.cardsJob;
   const head = `<h2 class="hub-h" data-key="h-fg">친구의 모임${list.length ? ` <small>${list.length}</small>` : ''}<span class="sp"></span>${busy ? '<span class="spin" role="status" aria-label="친구의 모임을 불러오는 중"></span>'
     : `<button class="lnk" data-action="friend-groups-refresh" aria-label="친구의 모임 새로 고침">${icon('refresh')}새로 고침</button>`}</h2>`;
   if (!FR.cards) return head;
-  if (!list.length) return `${head}<p class="fr-hint" data-key="fg-none">친구가 공개한 모임이 여기에 보여요.</p>`;
+  const word = kind ? KINDS[kind].label : '모임';
+  if (!list.length) return `${head}<p class="fr-hint" data-key="fg-none">친구가 공개한 ${word}${josa(word, '이', '가')} 여기에 보여요.</p>`;
   return head + list.map(c => {
     const asked = FR.asked.includes(c.gid), k = c.kind;
     const pill = asked ? `<span class="fc-m sent">${icon('clock')}요청함</span>` : c.mode === 'password' ? `<span class="fc-m pass">${icon('key')}비밀번호</span>` : `<span class="fc-m appr">${icon('user-check')}승인</span>`;
@@ -10084,7 +10173,7 @@ function privacyHTML() {
     ${sec('pv-0', 'cloud', '무엇을 어디에 저장하나요', '모임 내용은 Google Cloud Firestore(서울 리전)에, 로그인 정보는 Firebase 인증에 저장해요.', [
       `<b>Google 로그인 정보</b>이름, 이메일, 프로필 사진 주소를 Google의 Firebase 인증에 저장해요. 비밀번호는 받지 않아요.`,
       `<b>모임 내용</b>모임 정보와 각 기능에 적은 내용, 글, 댓글, 사진을 Google Cloud Firestore(서울 리전)에 저장해요. 사진은 긴 변 1080px로 줄여서 올려요.`,
-      `<b>내 계정 문서</b>닉네임, 프로필 사진 주소, 보관함에 넣은 모임 목록, 친구 코드, 보낸 요청 목록, 새 소식을 마지막으로 본 시각. <b>내 템플릿</b>(기능과 할 일, 일정 틀만 있고 날짜와 사람, 돈은 없음)은 나만 읽어요.`,
+      `<b>내 계정 문서</b>닉네임, 프로필 사진 주소, 보관함에 넣은 모임과 즐겨찾기한 모임 목록, 친구 코드, 보낸 요청 목록, 새 소식을 마지막으로 본 시각. <b>내 템플릿</b>(기능과 할 일, 일정 틀만 있고 날짜와 사람, 돈은 없음)은 나만 읽어요.`,
       `<b>친구</b>내 친구 목록(이름과 사진), 받은 친구 요청과 초대, 공개 프로필(닉네임과 사진 주소), 친구에게 보이게 한 모임의 카드.`,
       `<b>이 기기</b>빨리 열기 위한 사본, 본 사진의 캐시, 화면 설정을 브라우저 저장소에 둬요. 인터넷 없이도 열리도록 앱 파일(화면, 프로그램, 글꼴, 아이콘)을 서비스 워커 캐시에 둬요. 모임 내용은 여기에 넣지 않아요. 로그아웃하면 사본과 사진 캐시를 지워요.`])}
     ${sec('pv-1', 'users', '누가 볼 수 있나요', '모임 내용은 그 모임의 멤버만 읽고 쓸 수 있어요.', [
@@ -10204,7 +10293,7 @@ function openDeleteAccount() {
   const body = `<p class="confirm-msg">탈퇴하면 아래 일이 차례로 일어나고 되돌릴 수 없어요.</p>
     <ul class="wl">${items.join('')}
       <li>${icon('users')}<span><b>친구</b><small>친구 관계, 받은 요청과 초대, 보낸 요청, 친구 코드, 공개 프로필을 지워요</small></span></li>
-      <li>${icon('user')}<span><b>내 계정 문서</b><small>닉네임, 보관함, 내 템플릿, 계정에 저장한 설정을 지워요</small></span></li>
+      <li>${icon('user')}<span><b>내 계정 문서</b><small>닉네임, 보관함, 즐겨찾기, 내 템플릿, 계정에 저장한 설정을 지워요</small></span></li>
       <li>${icon('lock')}<span><b>로그인 계정</b><small>${esc(FB.user.email || 'Google 계정')}으로 만든 이 앱의 계정을 지워요. Google 계정은 그대로예요</small></span></li>
       <li>${icon('refresh')}<span><b>이 기기</b><small>사본과 사진 캐시, AI 키를 지우고 로그인 화면으로 돌아가요</small></span></li></ul>
     <label class="chk"><input type="checkbox" name="mine"><span>내가 쓴 글과 댓글, 사진도 지우기<small>끄면 ${p.leave.length ? '남는 모임의 ' : ''}내 글은 남고 마지막 닉네임(${esc(getMe())})으로 보여요.</small></span></label>
@@ -11797,7 +11886,10 @@ document.addEventListener('click', e => {
     case 'group-menu': openGroupCardMenu(d.trip); break;
     case 'hub': goHub(); break;
     case 'arch-toggle': S.archOpen = !S.archOpen; savePrefs(); render(); break;
+    case 'hub-tab': setHubTab(d.hub); break;
+    case 'fav-toggle': { const g = S.data.여행.find(t => t.여행 === d.trip); if (g) setFav(g, !isFav(g)); break; }
     case 'new-group': openPicker(); break;
+    case 'new-kind': if (KINDS[d.kind]) openForm('여행', null, { kind: d.kind }); break;
     case 'add-trip': openPicker(); break;
     case 'edit-trip': if (curTrip()) openForm('여행', curTrip().id); break;
     case 'invite': openInvite(); break;

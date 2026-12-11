@@ -12,7 +12,7 @@ const ROOT = pjoin(dirname(fileURLToPath(import.meta.url)), '..');
 
 export async function polishFlow(h) {
   const { browser, BASE, open, check, ok, tap, sheetReady, helpText, text, topText, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard,
-    shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied, SHOTS, join, png } = h;
+    shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied, SHOTS, join, png, showCard } = h;
   /** 조건이 될 때까지 Firestore(REST)를 다시 봄 */
   const until = async (fn, what, ms = 20000) => {
     const t0 = Date.now();
@@ -72,6 +72,7 @@ export async function polishFlow(h) {
   const qSeen = await until(async () => { const u = await raw(`users/${qUid}`); return u && u.seen && u.seen.mapValue.fields[gid]; }, '퀸의 seen');
   check(!!qSeen.mapValue.fields.plan.timestampValue, 'Firestore: 내가 고친 기능은 같은 batch 에서 users/{나}.seen.{모임}.plan (내 배지는 안 생김)');
   check(await Q.evaluate(id => !newsOf(groupById(id)).includes('plan'), gid), '퀸(쓴 사람)에게는 일정 새 소식이 없음');
+  await showCard(P, gid);
   await P.waitForSelector(`#view [data-key="g-${gid}"] .kb.new`);
   const pCard = await text(P, `#view [data-key="g-${gid}"]`);
   check(pCard.includes('새 소식') && pCard.includes('일정'), '피아의 내 모임: 카드에 ‘새 소식’ + 어떤 기능(일정)', pCard.slice(0, 120));

@@ -84,6 +84,21 @@ describe('users', () => {
     await assertSucceeds(setDoc(doc(db('alice'), 'users', 'alice'), { archived: arrayUnion(G) }, { merge: true }));
     await assertSucceeds(setDoc(doc(db('bob'), 'users', 'bob'), { name: 'Bob', photo: '' }));
   });
+  test('즐겨찾기 fav: 본인은 목록으로 100개까지 넣고 빼며, 다른 칸 쓰기도 그대로 된다', async () => {
+    const ref = doc(db('alice'), 'users', 'alice');
+    await assertSucceeds(setDoc(ref, { fav: arrayUnion(G) }, { merge: true }));
+    await assertSucceeds(setDoc(ref, { fav: arrayRemove(G) }, { merge: true }));
+    await assertSucceeds(setDoc(ref, { fav: Array.from({ length: 100 }, (_, i) => `g${i}`) }, { merge: true }));
+    await assertSucceeds(setDoc(ref, { name: '앨리스' }, { merge: true })); // 꽉 찬 즐겨찾기여도 다른 칸은 고침
+    await assertFails(setDoc(ref, { fav: arrayUnion('g100') }, { merge: true }));    // 101개
+    await assertFails(setDoc(ref, { fav: Array.from({ length: 101 }, (_, i) => `g${i}`) }, { merge: true }));
+    await assertFails(setDoc(ref, { fav: 'g1' }, { merge: true }));                  // 목록이 아님
+    await assertFails(setDoc(ref, { fav: { g1: true } }, { merge: true }));
+    await assertFails(setDoc(doc(db('bob'), 'users', 'alice'), { fav: arrayUnion('x') }, { merge: true })); // 남의 즐겨찾기
+    await assertSucceeds(setDoc(doc(db('bob'), 'users', 'bob'), { name: 'Bob', fav: ['g1'] }));            // 새 문서도 같은 검사
+    await assertFails(setDoc(doc(db('carol'), 'users', 'carol'), { name: 'Carol', fav: 5 }));
+    await assertSucceeds(setDoc(ref, { fav: [] }, { merge: true }));
+  });
   test('남의 문서는 읽지도 쓰지도 못한다', async () => {
     await assertFails(getDoc(doc(db('bob'), 'users', 'alice')));
     await assertFails(setDoc(doc(db('bob'), 'users', 'alice'), { name: 'x' }));

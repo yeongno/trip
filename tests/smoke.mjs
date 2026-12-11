@@ -24,6 +24,7 @@ import { bookCostFlow } from './smoke.bookcost.mjs';
 import { currencyFlow } from './smoke.currency.mjs';
 import { permsFlow } from './smoke.perms.mjs';
 import { modules2Flow } from './smoke.modules2.mjs';
+import { hubFlow } from './smoke.hub.mjs';
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/';
 const SHOTS = join(dirname(fileURLToPath(import.meta.url)), 'shots');
@@ -244,8 +245,31 @@ async function toHub(page) {
   await tap(page, '#back');
   await onHub(page);
 }
+/** 내 모임에서 그 모임의 카드가 보이게: 지금 탭에 없으면 그 종류 탭을 누름 (key = 카드의 data-trip 값 또는 문서 id) */
+async function showCard(page, key) {
+  await page.waitForFunction(k => {
+    const g = S.data.여행.find(t => t.여행 === k || t.id === k);
+    if (!g || !S.hub) return false;
+    if (document.querySelector(`#view .gcard[data-key="g-${CSS.escape(g.id)}"]`)) return true;
+    const b = document.querySelector(`#view .hub-tabs [data-hub="${kindOf(g)}"][aria-selected="false"]`);
+    if (b) b.click();
+    return false;
+  }, { polling: 100 }, key);
+}
+/** 친구의 모임 카드가 보이게: 받아 둔 카드의 종류 탭을 누름 */
+async function showFcard(page, gid) {
+  await page.waitForFunction(id => {
+    const c = (FR.cards || []).find(x => x.gid === id);
+    if (!c || !S.hub || FR.cardsJob) return false;
+    if (document.querySelector(`#view .fcard[data-gid="${CSS.escape(id)}"]`)) return true;
+    const b = document.querySelector(`#view .hub-tabs [data-hub="${c.kind}"][aria-selected="false"]`);
+    if (b) b.click();
+    return false;
+  }, { polling: 100 }, gid);
+}
 async function openCard(page, key) {
   await toHub(page);
+  await showCard(page, key);
   await tap(page, `#view [data-action="open-group"][data-trip="${key}"]`);
   await page.waitForFunction(k => !S.hub && S.trip === k && !!document.querySelector('#view .hero'), {}, key);
 }
@@ -361,7 +385,7 @@ guardBrowser(browser);
 let failed = null;
 try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
-  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
+  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = process.env.SMOKE_ONLY || '';
   if (!ONLY) {
 
@@ -866,9 +890,9 @@ try {
   const D = await open(ctxD, `${BASE}?demo`, 'devdemo');
   await onHub(D);
   const dh = await hubOrder(D);
-  const dk = await D.$$eval('#view .gcard .kb', els => els.map(e => e.textContent));
-  check(dh.list.join('|') === '세부|3월 정기 모임' && dk.join('|') === '여행|간단 모임' && await D.evaluate(() => document.querySelector('#back').hidden && document.querySelector('#ai-btn').hidden && document.querySelector('#tabbar').hidden),
-    '데모(테스트 예시): 모임이 둘(세부 여행 + 간단 모임)이라 ‘내 모임’에서 시작, 다가오는 순 카드, 종류 표시 (AI · 탭바는 모임 안에서만)');
+  const dHubTabs = await D.$$eval('#view .hub-tabs [role="tab"]', els => els.map(e => `${e.dataset.hub}:${e.getAttribute('aria-selected')}`));
+  check(dh.list.join('|') === '세부' && dHubTabs.join() === 'fav:false,trip:true,meetup:false,event:false' && !(await D.$('#view .gcard .kb.k-trip')) && await D.evaluate(() => document.querySelector('#back').hidden && document.querySelector('#ai-btn').hidden && document.querySelector('#tabbar').hidden),
+    '데모(테스트 예시): 모임이 둘(세부 여행 + 간단 모임)이라 ‘내 모임’에서 시작, 맨 앞 모임의 종류(여행) 탭, 종류 탭 카드에는 종류 태그 없음 (AI · 탭바는 모임 안에서만)', { dh, dHubTabs });
   check(await D.evaluate(() => MODE === 'demo' && DEV_DEMO && !EMU && !!FIREBASE_CONFIG.projectId && document.querySelector('#gate').hidden && !document.querySelector('#app').hidden && !document.querySelector('#xbar')) && (await text(D, '#sync-text')) === '데모 모드',
     '?demo(localhost 개발용): 실제 설정이 있어도 로그인 없이 넣어 둔 테스트 예시가 바로 보임 (둘러보기 띠 없음, 연결 상태는 ‘데모 모드’)');
   await openCard(D, '세부');
@@ -996,9 +1020,15 @@ try {
   await A.waitForFunction(() => S.data.여행.length === 5 && !FB.fresh.size && S.pending === 0);
   await toHub(A);
   const seedPast = '2027-01-17' < ymdOff(0);
+  await tap(A, '#view .hub-tabs [data-hub="meetup"]');
+  await A.waitForSelector('#view .hub-tabs [data-hub="meetup"][aria-selected="true"]');
   let ho = await hubOrder(A);
-  check(ho.list.join('|') === [...(seedPast ? [] : ['세부']), '보관할 여행', '늦은 모임', '날짜 없는 모임'].join('|') && await A.$eval('#view .arch-tog', el => el.textContent.includes('보관함') && el.getAttribute('aria-expanded') === 'false'),
-    '내 모임 순서: 진행 중·다가오는 모임(날짜순) → 날짜 없는 모임 → (접힌) 보관함', ho);
+  check(ho.list.join('|') === '늦은 모임|날짜 없는 모임' && !(await A.$('#view .arch-tog')), '간단 모임 탭: 다가오는 모임(날짜순) → 날짜 없는 모임, 여행은 안 보임', ho);
+  await tap(A, '#view .hub-tabs [data-hub="trip"]');
+  await A.waitForSelector('#view .hub-tabs [data-hub="trip"][aria-selected="true"]');
+  ho = await hubOrder(A);
+  check(ho.list.join('|') === [...(seedPast ? [] : ['세부']), '보관할 여행'].join('|') && await A.$eval('#view .arch-tog', el => el.textContent.includes('보관함') && el.getAttribute('aria-expanded') === 'false'),
+    '여행 탭 순서: 진행 중·다가오는 여행(날짜순) → (접힌) 보관함', ho);
   await tap(A, `#view .gcard[data-key="g-${gArch}"] [data-action="group-menu"]`);
   await sheetReady(A, '.ov.open [data-g="arch"]');
   await tap(A, '.ov.open [data-g="arch"]');
@@ -1006,8 +1036,8 @@ try {
   await tap(A, '#view [data-action="arch-toggle"]');
   await A.waitForSelector('#view .gcard.arch');
   ho = await hubOrder(A);
-  check(ho.list.join('|') === [...(seedPast ? [] : ['세부']), '늦은 모임', '날짜 없는 모임'].join('|') && ho.arch.join('|') === ['보관할 여행', ...(seedPast ? ['세부'] : []), '지난 여행'].join('|'),
-    '보관함: 내가 넣은 모임 + 날짜가 지난 모임 (최근 것부터), 펼치면 보임', ho);
+  check(ho.list.join('|') === [...(seedPast ? [] : ['세부'])].join('|') && ho.arch.join('|') === ['보관할 여행', ...(seedPast ? ['세부'] : []), '지난 여행'].join('|'),
+    '보관함(여행 탭): 내가 넣은 여행 + 날짜가 지난 여행 (최근 것부터), 펼치면 보임', ho);
   await A.waitForFunction(() => S.pending === 0);
   const archDoc = fields((await restGet(`users/${await A.evaluate(() => myUid())}`)).doc);
   check(Array.isArray(archDoc.archived) && archDoc.archived.includes(gArch) && archDoc.name === 'Alice', '보관함은 나에게만: users/{uid}.archived 에 저장 (프로필 이름은 그대로)', archDoc);
@@ -1374,7 +1404,7 @@ try {
   const deniedAs = async (page, fn, ...args) => { expectDenied++; try { const r = await page.evaluate(fn, ...args); await sleep(300); return r; } finally { expectDenied--; } };
   // 화면에서 일부러 거절당하는 흐름(틀린 비밀번호 등): 그동안 SDK 가 찍는 권한 오류는 세지 않음
   const quietDenied = async fn => { expectDenied++; try { return await fn(); } finally { await sleep(400); expectDenied--; } };
-  const helpers = { browser, BASE, open, check, ok, tap, sheetReady, text, topText, helpText, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard,
+  const helpers = { browser, BASE, open, check, ok, tap, sheetReady, text, topText, helpText, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard, showCard, showFcard,
     shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied: deniedAs, quietDenied, authUser, SHOTS, join, png, mapServed };
   if (!ONLY || ONLY === 'groups') await groupModules(helpers);
   /* ══════════════════ 3단계: 친구 (tests/smoke.friends.mjs) ══════════════════ */
@@ -1397,6 +1427,8 @@ try {
   if (!ONLY || ONLY === 'perms') await permsFlow(helpers);
   /* ══════════════════ 3단계 새 기능: 여행의 투표 · 공지 · 공유함 · 각자 챙길 것 · 반복 일정 · 내 차례 · 담당은 멤버 키 (tests/smoke.modules2.mjs) ══════════════════ */
   if (!ONLY || ONLY === 'modules2') await modules2Flow(helpers);
+  /* ══════════════════ 내 모임: 종류 탭 · 즐겨찾기 (tests/smoke.hub.mjs) ══════════════════ */
+  if (!ONLY || ONLY === 'hub') await hubFlow(helpers);
 
   check(problems.length === 0, `콘솔 오류 없음${problems.length ? `\n  ${problems.join('\n  ')}` : ''}`);
   check(!realHits.length, `${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);

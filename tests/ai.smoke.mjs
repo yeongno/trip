@@ -208,6 +208,7 @@ const lastReq = (pid, re) => [...mock.requests].reverse().find(r => r.provider =
 /** ‘내 모임’에서 세부 여행 카드를 눌러 엶 (이미 열려 있으면 그대로) */
 async function openCebu(page) {
   if (await page.evaluate(() => !S.hub && S.trip === '세부')) return;
+  await page.evaluate(() => { const b = document.querySelector('#view .hub-tabs [data-hub="trip"]'); if (b) b.click(); }); // 내 모임의 여행 탭
   await page.waitForSelector('[data-action="open-group"][data-trip="세부"]', { timeout: T });
   await page.$eval('[data-action="open-group"][data-trip="세부"]', el => el.click());
   await page.waitForFunction(() => !S.hub && S.trip === '세부' && !document.querySelector('[data-action="ai-open"]').hidden, { timeout: T });
@@ -803,6 +804,8 @@ try {
   await u.gone('.ov.ai-chat');
   await page.$eval('[data-action="hub"]', b => b.click());
   await page.waitForFunction(() => S.hub, { timeout: T });
+  await page.$eval('#view .hub-tabs [data-hub="meetup"]', b => b.click()); // 내 모임의 간단 모임 탭
+  await page.waitForSelector('[data-action="open-group"][data-trip="3월 정기 모임"]', { timeout: T });
   await page.$eval('[data-action="open-group"][data-trip="3월 정기 모임"]', b => b.click());
   await page.waitForFunction(() => !S.hub && S.trip === '3월 정기 모임', { timeout: T });
   await D(() => updateRow('여행', curTrip().id, { modules: ['plan', 'feed', 'money'] })); // 할 일 끄기

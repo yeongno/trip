@@ -12,7 +12,7 @@ const pbk = (gid, pw) => pbkdf2Sync(pw, `uritrip:${gid}`, 310000, 32, 'sha256').
 
 export async function friendsFlow(h) {
   const { browser, BASE, open, check, ok, tap, sheetReady, helpText, text, topText, signedIn, hasToast, closeSheets, onHub, toHub, openCard,
-    shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied, quietDenied, authUser } = h;
+    shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied, quietDenied, authUser, showCard, showFcard } = h;
   /** 조건이 될 때까지 Firestore(REST)를 다시 봄 */
   const until = async (fn, what, ms = 20000) => {
     const t0 = Date.now();
@@ -267,7 +267,7 @@ export async function friendsFlow(h) {
   /* ══════════ 리아의 내 모임: 받은 초대 + 친구의 모임 → 초대로 참여 ══════════ */
   await L.waitForSelector(`#view [data-key="ib-${g1}"]`);
   await tap(L, '#view [data-action="friend-groups-refresh"]'); // 친구의 모임은 듣지 않음 → 새로 고침(또는 내 모임에 다시 들어올 때)
-  await L.waitForSelector(`#view .fcard[data-gid="${g2}"]`);
+  await showFcard(L, g2);
   const lh = await text(L, '#view');
   check(['받은 초대', 'Kai님이 초대했어요', '스모크 친구 모임', '친구의 모임', '스모크 비밀 모임', 'Kai님의 간단 모임', '비밀번호', '1명'].every(s => lh.includes(s)) && await L.$eval('#fr-badge', b => b.textContent === '1'),
     '리아의 내 모임: 받은 초대(Kai → 스모크 친구 모임 · 참여/거절) + 친구의 모임(스모크 비밀 모임 · 비밀번호 · 1명) · 배지 1', lh.slice(0, 300));
@@ -288,7 +288,7 @@ export async function friendsFlow(h) {
 
   /* ══════════ 리아: 비밀번호로 들어가기 (틀림 → 30초 기다림 → 서버도 막음 → 맞음) ══════════ */
   await toHub(L);
-  await L.waitForSelector(`#view .fcard[data-gid="${g2}"]`);
+  await showFcard(L, g2);
   await tap(L, `#view .fcard[data-gid="${g2}"]`);
   await sheetReady(L, '.ov.open form[data-pj] input[name="pw"]');
   const pjHead = await text(L, '.ov.open .pj-head');
@@ -379,8 +379,12 @@ export async function friendsFlow(h) {
   // 노아: 친구의 모임에 행사(승인) → 참여 요청
   await toHub(N);
   await tap(N, '#view [data-action="friend-groups-refresh"]');
-  await N.waitForSelector(`#view .fcard[data-gid="${g3}"]`);
-  check((await text(N, `#view .fcard[data-gid="${g3}"]`)).includes('승인') && !!(await N.$(`#view .fcard[data-gid="${g2}"]`)), '노아(이제 카이의 친구): 친구의 모임에 승인 행사와 비밀번호 모임이 보임');
+  await showFcard(N, g3);
+  const n3 = await text(N, `#view .fcard[data-gid="${g3}"]`);
+  const nOther = await N.evaluate(id => !document.querySelector(`#view .fcard[data-gid="${id}"]`) && (FR.cards || []).some(c => c.gid === id), g2);
+  await showFcard(N, g2);
+  check(n3.includes('승인') && nOther, '노아(이제 카이의 친구): 친구의 모임에 승인 행사(행사 탭)와 비밀번호 모임(간단 모임 탭)이 각자 종류 탭에 보임');
+  await showFcard(N, g3);
   await tap(N, `#view .fcard[data-gid="${g3}"]`);
   await sheetReady(N, '.ov.open [data-ak="send"]');
   await noSideScroll(N, '참여 요청');
@@ -394,6 +398,7 @@ export async function friendsFlow(h) {
   ok('노아의 카드: ‘요청함’');
   // 리아(관리자): 내 모임 카드에 ‘요청 1’ → 모임을 열면 안내 → 친구에게 보이기에서 수락
   await toHub(L);
+  await showCard(L, g3);
   await L.waitForSelector(`#view [data-key="g-${g3}"] .kb.req`);
   check((await text(L, `#view [data-key="g-${g3}"] .kb.req`)) === '요청 1', '관리자 리아의 내 모임 카드: ‘요청 1’ 배지');
   await openCard(L, g3);
@@ -427,6 +432,7 @@ export async function friendsFlow(h) {
   check(!('passHash' in (await doc(`groups/${g2}`))), '비밀번호에서 승인으로 바꾸면 passHash 는 지워짐');
   await tap(N, '#view [data-action="friend-groups-refresh"]');
   await N.waitForFunction(id => (FR.cards || []).some(c => c.gid === id && c.mode === 'approval') && !FR.cardsJob, {}, g2);
+  await showFcard(N, g2);
   await tap(N, `#view .fcard[data-gid="${g2}"]`);
   await sheetReady(N, '.ov.open [data-ak="send"]');
   await tap(N, '.ov.open [data-ak="send"]');

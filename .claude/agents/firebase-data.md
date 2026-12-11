@@ -26,6 +26,7 @@ description: 우리 모임 앱의 Firebase 영역 전담 — Firestore 데이터
 - 정산 팀 송금 표시: 행의 팀 id(`보낸팀`·`받는팀`) → 같은 모임 문서의 `teams.<id>` 이름이 그 쪽 이름과 같고 내 키(uid · 여행은 내 이름)가 members 에 있을 때(조회 추가 없음). 팀 구성은 멤버 누구나 고치므로 ‘지금 팀 설정의 팀원’까지만 보장한다.
 - 스냅샷이 진실이다. 낙관적 반영은 화면 반응용이고, 쓰기가 거절되면 스냅샷 기준으로 다시 맞춘다. 여러 번 빨리 바뀌는 배열 칸(기능 목록 등)은 통째로 쓰지 말고 `arrayUnion`/`arrayRemove`로.
 - 읽기 수를 아낀다: 리스너는 내 모임 목록 + 지금 연 모임의 `rows` + 받은 친구 요청·알림함(`inbox`, `type` 없음 = 초대 · `friendAccepted`)만. 새 종류의 알림도 이 알림함에 `type` 으로(규칙: 받는 사람이 나를 친구로 둠). 내 모임 화면은 모임 문서만 쓰고 어느 모임의 rows도 듣지 않는다. 친구 목록·친구의 모임 카드·승인 요청 수(`getCountFromServer`)는 필요할 때 읽고 메모리에 기억(30초~5분). 사진은 한 장씩 필요할 때, 한 번 받은 것은 IndexedDB에서.
+- 나만 보는 목록(보관함 `archived[]` · 즐겨찾기 `fav[]`)은 `users/{uid}` 칸에 `arrayUnion/Remove`(merge), 데모는 localStorage(`demoArchived` · `demoFav`). 나간 · 지운 모임 id 는 화면에서 무시(정리 쓰기 없음). 프로필을 다시 읽어 덮을 때는 그사이 이 기기에서 바꾼 것을 지우지 않게(`favAt`). 내 모임 탭(★ · 종류)의 기억은 이 기기 `prefs`.
 - 친구에게 보이는 카드(`users/{주인}/cards/{모임}`)는 주인 기기만, 모임 목록 스냅샷에서 만들어 값이 바뀔 때만 쓴다(관리자가 바꾼 이름·날짜는 주인 앱이 열릴 때 반영). 카드에 해시·초대 코드를 넣지 않는다.
 - 새 기능(모듈)은 `MODULES` 한 줄 + `KINDS`의 `modules`·`home` + 화면 함수 + 규칙의 rows `tab` 목록. 꺼진 기능은 숨김만, 데이터는 지우지 않는다. 기능은 하나 이상 켜져 있어야 한다(규칙도 1~12개).
 - 필드 이름이 한국어이고 괄호·공백이 있는 것도 있다(`인당 선결제(원)`). 부분 갱신은 `FieldPath`로. 멤버·권한·초대·들어오는 방법 칸(`NO_WRITE`: … `joinMode` · `passHash`)은 일반 저장으로 쓰지 않고 전용 함수로만. 맵 칸은 `RAW_KEYS` 에도(글자로 바뀌지 않게).
@@ -43,7 +44,7 @@ description: 우리 모임 앱의 Firebase 영역 전담 — Firestore 데이터
 
 ## 체크리스트
 - [ ] 규칙 테스트 통과(`firebase emulators:exec --only firestore --project demo-uritrip "npm --prefix tests test"`, 정산 계산 단위 테스트 `settle.test.mjs` 포함) — 에뮬레이터는 Java 21 이상, 처음 한 번 `npm --prefix tests install`
-- [ ] 화면 스모크 테스트 통과(`firebase emulators:exec --only auth,firestore,hosting --project demo-uritrip "node tests/smoke.mjs"`, 친구는 `tests/smoke.friends.mjs` · 다듬기(새 소식·되돌리기·템플릿·.ics·서비스 워커·송금·앨범)는 `tests/smoke.polish.mjs` · 개발 중엔 `SMOKE_ONLY=friends|polish`) — 설치된 Chrome과 인터넷(SDK CDN) 필요, 화면 캡처는 `tests/shots/`에 남으니 눈으로도 확인(라이트/다크, 내 모임·템플릿·친구 창·비밀번호 입력은 360×640도). 시간에 걸린 확인은 한 번 `evaluate` 말고 `waitForFunction`/REST 다시 보기로
+- [ ] 화면 스모크 테스트 통과(`firebase emulators:exec --only auth,firestore,hosting --project demo-uritrip "node tests/smoke.mjs"`, 친구는 `tests/smoke.friends.mjs` · 다듬기(새 소식·되돌리기·템플릿·.ics·서비스 워커·송금·앨범)는 `tests/smoke.polish.mjs` · 내 모임 탭 · 즐겨찾기는 `tests/smoke.hub.mjs` · 개발 중엔 `SMOKE_ONLY=friends|polish|hub`) — 설치된 Chrome과 인터넷(SDK CDN) 필요, 화면 캡처는 `tests/shots/`에 남으니 눈으로도 확인(라이트/다크, 내 모임·템플릿·친구 창·비밀번호 입력은 360×640도). 시간에 걸린 확인은 한 번 `evaluate` 말고 `waitForFunction`/REST 다시 보기로
 - [ ] 새 규칙 경로마다 허용·거부 테스트, 규칙 조회 수(쓰기 하나 2개 이하)를 규칙 주석에 적어 둠
 - [ ] 권한(`tests/smoke.perms.mjs`, `SMOKE_ONLY=perms`): 기능마다 관리자만 → 추가 버튼 · 손잡이 숨김 · 읽기만 폼 · 화면을 속인 저장은 규칙 거절 → 되돌림 · 보기 전용 상태 줄 · 처음 역할 보기만 · 내보내며 막기 → 재참여 거부 → 풀기 · 지난 초대 기한 · 관리자 그만두기 · 주인 넘기고 나가기. 규칙은 새 칸마다 허용 · 거부 + 30명 꽉 찬 문서 테스트
 - [ ] 친구: 링크·코드·QR(jsQR 로 다시 읽기)·같은 모임 멤버 · 요청/수락/거절/취소/끊기 · 받은 초대 → 참여 · 비밀번호(틀림 → 30초 → 맞음) · 승인(관리자 수락) · 친구 아닌 사람에게 아무것도 안 보임 · 탈퇴 정리 · 데모 안내

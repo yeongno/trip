@@ -2,7 +2,7 @@
 // tests/smoke.mjs 가 부름 (같은 브라우저 · 같은 도우미). 두 계정(우마 = 주인, 빅 = 멤버)이 동시에 누르는 것까지 본다.
 export async function groupModules(h) {
   const { browser, BASE, open, check, ok, tap, sheetReady, helpText, text, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard,
-    shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied, SHOTS, join } = h;
+    shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied, SHOTS, join, showCard } = h;
   const settled = p => p.waitForFunction(() => S.pending === 0 && !FB.fresh.size && (!FB.meta.rows || !FB.meta.rows.hasPendingWrites));
   const both = (fn) => Promise.all([fn(U), fn(V)]);
   /** 홈 맨 위에서 전체 길이로 한 장 (라이트/다크) */
@@ -419,13 +419,14 @@ export async function groupModules(h) {
   await fullShots(U, 'meetup-home-full');
   await shotsAt(U, 'meetup-home', 360, 640);
   await toHub(U);
-  await U.waitForSelector(`#view .gcard[data-key="g-${gM}"]`);
+  await showCard(U, gM);
   const card = await text(U, `#view .gcard[data-key="g-${gM}"]`);
   check(card.includes('12월 정기 모임') && card.includes('18:30') && card.includes(dd === 0 ? '오늘' : `D-${dd}`), '내 모임 카드: 날짜 없는 모임도 다음 일정(날짜 · 시간 · 제목)이 보임', card);
-  const vCard = await (async () => { await toHub(V); await V.waitForSelector(`#view .gcard[data-key="g-${gM}"]`); return text(V, `#view .gcard[data-key="g-${gM}"]`); })();
+  const vCard = await (async () => { await toHub(V); await showCard(V, gM); return text(V, `#view .gcard[data-key="g-${gM}"]`); })();
   check(vCard.includes('12월 정기 모임') && await V.evaluate(() => !FB.rowsOff && !FB.rowsTrip), '빅의 내 모임 카드도 모임 문서의 next 로 (내 모임 화면은 rows 를 듣지 않음)', vCard);
+  await showCard(U, gEvent);
   const evCard = await text(U, `#view .gcard[data-key="g-${gEvent}"]`);
-  check(evCard.includes('D-20') && evCard.includes('행사'), '행사 카드: D-day · 종류 표시', evCard);
+  check(evCard.includes('D-20') && await U.$eval('#view .hub-tabs [data-hub="event"]', b => b.getAttribute('aria-selected') === 'true'), '행사 카드: D-day, 행사 탭에 보임', evCard);
   await noSideScroll(U, '내 모임(다음 일정)', false);
   await shots(U, 'hub-next');
 
