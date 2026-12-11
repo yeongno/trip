@@ -328,12 +328,12 @@ async function checkSettlement(page, who) {
   await goTab(page, 'home');
   await page.waitForSelector('#view .stat.lagoon');
   const home = await text(page, '#view .stat.lagoon');
-  check(home.includes('700,517') && home.includes('세윤 측 → 민아 측'), `${who}: 홈 정산 카드 = 세윤 측 → 민아 측 700,517원`);
+  check(home.includes('700,517') && home.includes('세윤네 → 민아네'), `${who}: 홈 정산 카드 = 세윤네 → 민아네 700,517원`);
   await goTab(page, 'money');
   await page.waitForSelector('#view .settle .flow');
   const flow = await page.$$eval('#view .settle .flow .who', els => els.map(e => e.textContent.trim()));
   const big = await text(page, '#view .settle .big .num');
-  check(flow.join('→') === '세윤 측→민아 측' && big === '700,517원', `${who}: 정산 탭 = 세윤 측 → 민아 측 700,517원`);
+  check(flow.join('→') === '세윤네→민아네' && big === '700,517원', `${who}: 정산 탭 = 세윤네 → 민아네 700,517원 (예전 ‘측’ 대신 쉬운 말)`);
   await goTab(page, 'home');
 }
 function png(w, h) {
@@ -484,6 +484,8 @@ try {
   await tap(A, '.ov.open .tpl[data-kind="trip"]');
   await sheetReady(A, '.ov.open form[data-form="edit"] input[name="이름"]');
   check(await A.evaluate(() => document.querySelector('.ov.open .sheet-h h3').textContent === '새 여행' && !!document.querySelector('.ov.open input[name="환율"]')), '여행 폼: 제목 ‘새 여행’, 여행 칸(환율 등) 그대로');
+  const newTripForm = await A.evaluate(() => { const f = document.querySelector('.ov.open form[data-form="edit"]'); return { names: [...f.querySelectorAll('[name]')].map(e => e.name).filter(n => n !== '환율자동').join(), s: f.querySelector('input[name="시작일"]').value, e: f.querySelector('input[name="종료일"]').value }; });
+  check(newTripForm.names === '이름,시작일,종료일,외화,환율' && !newTripForm.s && !newTripForm.e, '새 여행 폼: 이름 · 날짜(비어 있음, 당일 여행이 저절로 생기지 않음) · 현지 통화만 (인원 · 멤버 · 정산 단위 · 메모 없음)', newTripForm);
   await A.type('.ov.open input[name="이름"]', '스모크 여행');
   await A.evaluate(() => {
     const f = document.querySelector('.ov.open form[data-form="edit"]');
@@ -497,6 +499,25 @@ try {
   await synced(A);
   const tripId2 = await A.evaluate(() => S.trip);
   check(await A.evaluate(() => isOwner(curTrip()) && curTrip().inviteCode.length >= 20 && !FB.fresh.size && !S.hub), 'A: 폼으로 새 여행을 만들고 서버에 올라감, 만든 여행이 바로 열림');
+  /* 새 여행 홈: 처음 할 일 · 비용 폼의 낸 사람 기본값 · 새 일정의 날짜 기본값 */
+  await A.waitForSelector('#view [data-key="h-start"]');
+  const start0 = await A.evaluate(() => ({ ks: [...document.querySelectorAll('#view [data-start]')].map(b => b.dataset.start).join(), done: document.querySelector('#view').textContent.includes('할 일을 모두 끝냈어요'), stats: !!document.querySelector('#view .stats') }));
+  check(start0.ks === 'invite,plan,cost' && !start0.done && !start0.stats, '새 여행 홈: 처음 할 일 세 줄(일행 초대 · 첫 일정 · 첫 비용) · 할 일이 0개면 ‘모두 끝냈어요’가 아님 · 빈 요약 칸(현장 지불 · 정산 없음)은 숨김', start0);
+  await A.waitForFunction(() => members(curTrip()).includes(myNameIn(curTrip())), { timeout: 20000 }); // 내 이름이 여행 멤버에 들어간 뒤(fixMe)
+  await tap(A, '#view [data-start="plan"]');
+  await sheetReady(A, '.ov.open input[name="제목"]');
+  const planF = await A.evaluate(() => { const f = document.querySelector('.ov.open form[data-form="edit"]'); const ks = [...f.querySelectorAll('input[name], textarea[name]')].map(e => e.name); return { date: f.querySelector('input[name="날짜"]').value, first: ks[0], last: ks[ks.length - 1], start: curTrip().시작일 }; });
+  check(planF.date === planF.start && planF.date !== '2026-12-11' && planF.first === '제목' && planF.last === '보류', '새 일정 폼: 날짜 기본값 = 여행 첫날(오늘이 여행 밖이면) · 제목이 맨 위 · 보류 스위치는 맨 아래', planF);
+  await closeSheets(A);
+  await tap(A, '#view [data-start="cost"]');
+  await sheetReady(A, '.ov.open [data-choice="결제자"]');
+  const payer = await A.evaluate(() => ({ v: document.querySelector('.ov.open input[name="결제자"]').value, me: myNameIn(curTrip()), lab: document.querySelector('.ov.open [data-choice="결제자"]').closest('.field').querySelector('.f-label').textContent }));
+  check(payer.v && payer.v === payer.me && payer.lab === '낸 사람', '비용 폼: 낸 사람 기본값 = 나(미정이면 정산에서 조용히 빠져서) · 칸 이름 ‘낸 사람’', payer);
+  await A.type('.ov.open input[name="항목"]', '첫 비용');
+  await A.type('.ov.open input[name="금액"]', '1000');
+  await tap(A, '.ov.open [data-save]');
+  await A.waitForFunction(() => !document.querySelector('#view [data-start="cost"]') && !!document.querySelector('#view [data-start="plan"]'));
+  ok('처음 할 일: 비용을 적으면 ‘첫 비용 적기’ 줄이 사라짐 (데이터로 판단, 따로 저장 없음)');
   await openCard(A, seedId);
 
   /* ── A: 내 계정에만 보이는 문서 (Account) ── */
@@ -926,6 +947,17 @@ try {
   check(await N.evaluate(() => !FIREBASE_CONFIG.projectId && MODE === 'demo' && !DEV_DEMO && !EMU && document.querySelector('#gate').hidden && !document.querySelector('#app').hidden) && (await text(N, '#sync-text')) === '데모 모드',
     '데모(설정 없음 + 테스트 예시): 로그인 없이 넣어 둔 예시 데이터가 바로 보임');
   await checkSettlement(N, '데모(설정 없음)');
+  // 정산: 내가 보낼 · 받을 송금만 티켓으로 맨 위, 남의 송금은 조용한 줄
+  const meWas = await N.evaluate(() => getMe());
+  await N.evaluate(() => { saveLS('me', '테스터'); render(); });
+  await goTab(N, 'money');
+  const xf0 = await N.evaluate(() => ({ tk: document.querySelectorAll('#view .settle .tk').length, quiet: document.querySelectorAll('#view .settle.quiet').length }));
+  await N.evaluate(() => { saveLS('me', '세윤'); render(); });
+  await N.waitForSelector('#view .settle .tk');
+  const xf1 = await N.evaluate(() => ({ tk: document.querySelectorAll('#view .settle .tk').length, flow: [...document.querySelectorAll('#view .settle .tk .flow .who')].map(e => e.textContent.trim()).join('→'), first: document.querySelector('#view .settle').matches('.xt:not(.quiet)') }));
+  check(xf0.tk === 0 && xf0.quiet === 1 && xf1.tk === 1 && xf1.first && xf1.flow === '세윤네→민아네', '정산: 내 송금(세윤네 → 민아네)만 맨 위 티켓, 내가 낀 송금이 없으면 조용한 줄', { xf0, xf1 });
+  await N.evaluate(w => { saveLS('me', w); render(); }, meWas);
+  await goTab(N, 'home');
   const demoAcct = await N.evaluate(async () => [Account.uid(), await Account.getPrivate('ai'), await Account.setPrivate('ai', { k: 1 }).then(() => 'saved', e => (e instanceof Error ? 'rejected' : 'odd'))]);
   check(demoAcct[0] === '' && demoAcct[1] === null && demoAcct[2] === 'rejected', "데모: Account.uid() = '', getPrivate = null, setPrivate 는 Error 로 거절");
   check(!N.requests.some(u => /firebasejs|:9099|:8080/.test(u)), '데모: Firebase SDK 를 받지도, 서버에 연결하지도 않음');

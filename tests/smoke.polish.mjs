@@ -127,7 +127,7 @@ export async function polishFlow(h) {
   await tap(P, `#view .tl[data-id="${qPlan}"]`);
   await sheetReady(P, '.ov.open form[data-form="edit"] input[name="제목"]');
   const formActs = await P.$$eval('.ov.open .form-acts a, .ov.open .form-acts button', els => els.map(e => e.textContent.trim()));
-  check(formActs.join() === '캘린더에 넣기,카카오맵,구글 지도', '일정 고치기 창 맨 위: 캘린더에 넣기 · 카카오맵 · 구글 지도', formActs);
+  check(formActs.join() === '캘린더에 넣기,카카오맵', '일정 고치기 창 맨 위: 캘린더에 넣기 · 지도 링크 하나(간단 모임, 위치 없음 = 카카오맵)', formActs);
   await noSideScroll(P, '일정 고치기 (캘린더 · 지도)');
   await P.$eval('.ov.open input[name="제목"]', el => { el.value = '피아가 고친 저녁'; });
   await tap(P, '.ov.open [data-save]');
@@ -289,8 +289,8 @@ export async function polishFlow(h) {
   await P.waitForSelector('#view .tl-maps a');
   const maps = await P.$$eval('#view .tl-w', els => els.map(w => ({ t: w.querySelector('.tl .t').textContent.trim(), a: [...w.querySelectorAll('.tl-maps a')].map(a => [a.textContent.trim(), a.href, a.target, a.rel]) })));
   const sw = maps.find(m => m.t === '본 모임');
-  check(sw && sw.a[0][1] === `https://map.kakao.com/link/search/${encodeURIComponent('역 앞 식당')}` && sw.a[1][1] === `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('역 앞 식당')}`
-    && sw.a.every(x => x[2] === '_blank' && x[3] === 'noopener noreferrer'), '장소가 있는 일정: 카카오맵 · 구글 지도 버튼 (공식 주소 모양 · 새 창 · noopener)', sw);
+  check(sw && sw.a.length === 1 && sw.a[0][1] === `https://map.kakao.com/link/search/${encodeURIComponent('역 앞 식당')}`
+    && sw.a.every(x => x[2] === '_blank' && x[3] === 'noopener noreferrer'), '장소가 있는 일정: 지도 버튼 하나(간단 모임 · 위치 없음 = 카카오맵, 공식 주소 모양 · 새 창 · noopener)', sw);
   await noSideScroll(P, '일정(지도 버튼)');
   await P.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await sleep(200);
@@ -335,7 +335,7 @@ export async function polishFlow(h) {
   await goTab(P, 'feed');
   const img = pjoin(tmpdir(), `uritrip-polish-${Date.now()}.png`);
   writeFileSync(img, png(1200, 800));
-  await tap(P, '.composer');
+  await tap(P, (await P.$('#view .composer')) ? '#view .composer' : '#fab'); // 글이 없으면 글쓰기 칸 없이 추가 버튼 하나
   await sheetReady(P, '.ov.open input[type=file]');
   await (await P.$('.ov.open input[type=file]')).uploadFile(img);
   await sheetReady(P, '.ov.open .cmp-ph img');

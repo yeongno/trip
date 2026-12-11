@@ -740,7 +740,8 @@ function buildDigest(chat) {
       info.push(`오늘 기준: ${before > 0 ? `출발 ${before}일 전` : after > 0 ? `여행이 끝난 지 ${after}일` : `여행 ${1 - before}일차`}`);
     }
   } else info.push(meet ? '날짜: 정해지지 않음' : '기간: 정해지지 않음');
-  if (!meet && str(trip.인원)) info.push(`인원: ${n0(trip.인원)}명`);
+  const hc = !meet ? safe(() => headCount(trip), 0) || toNum(trip.인원) : 0; // 화면(홈 티켓 · 내 모임 카드)과 같은 수
+  if (hc) info.push(`인원: ${n0(hc)}명`);
   if (mem.length) info.push(`멤버: ${mem.map(m => clip(m, 30)).join(', ')}`);
   const tm = on('비용') ? safe(() => teamUnits(trip), null) : null;
   if (tm) info.push(`정산 팀: ${tm.units.map(u => (u.team ? `${clip(u.name, 30)}(${(u.names || []).map(x => clip(x, 20)).join('·')})` : `${clip(u.name, 30)}(혼자)`)).join(' / ')} · 기본 나누기: ${tm.mode === '사람' ? '사람마다 한 몫(송금만 팀끼리)' : '팀마다 한 몫'} (팀 구성은 사람이 앱에서 정함)`);
@@ -812,7 +813,7 @@ function buildDigest(chat) {
 
     // 정산 결과 — 앱의 계산(settlement)을 그대로 옮긴다. 여기서 다시 계산하지 않는다.
     const st = [];
-    const ul = u => (u.team ? str(u.name) : toNum(u.n) > 1 ? `${u.name} 측` : str(u.name));
+    const ul = u => safe(() => unitLabel(u), null) || (u.team ? str(u.name) : toNum(u.n) > 1 ? `${u.name}네` : str(u.name)); // 화면과 같은 이름(민아네)
     const groups = safe(() => settlement(trip), null);
     // 송금 완료 표시(4a): 앱이 기억한 ‘보냈어요·받았어요’를 송금마다 짧게. 표시 기능이 없는 페이지면 붙이지 않음
     const hasMarks = typeof safe(() => xferState, null) === 'function';
@@ -980,7 +981,7 @@ function listGroups() {
   const lines = [`내 모임 ${list.length}개`];
   list.forEach(t => {
     const meet = gKind(t) !== 'trip';
-    const n = (Array.isArray(t.memberUids) && t.memberUids.length) || (meet ? (safe(() => members(t), []) || []).length : toNum(t.인원));
+    const n = safe(() => headCount(t), 0) || (Array.isArray(t.memberUids) && t.memberUids.length) || (meet ? (safe(() => members(t), []) || []).length : toNum(t.인원));
     const nights = isYMD(t.시작일) && isYMD(t.종료일) ? Math.round((utc(t.종료일) - utc(t.시작일)) / 864e5) : -1;
     const when = !isYMD(t.시작일) ? '날짜 미정' : meet || nights <= 0 ? dlabel(t.시작일) : `${dlabel(t.시작일)} ~ ${dlabel(t.종료일)} (${nights}박 ${nights + 1}일)`;
     lines.push(`- ${clip(t.이름 || t.여행, 60)} [${kindName(t)}] · ${when}${n ? ` · ${n0(n)}명` : ''}${cur && t === cur ? ' ← 지금 보고 있는 모임' : ''}`);

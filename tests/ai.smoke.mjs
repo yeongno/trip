@@ -327,7 +327,7 @@ try {
   check('샘플링 값·생각 설정을 보내지 않음', NO_SAMPLING(B) && Object.keys(B).sort().join() === 'max_tokens,messages,model,stream,system,tools', Object.keys(B));
   check('Anthropic 도구: read_feed · list_groups · propose_changes (input_schema · eager_input_streaming)', B.tools.map(t => t.name).join() === 'read_feed,list_groups,propose_changes' && B.tools.every(t => t.input_schema && t.input_schema.type === 'object' && t.eager_input_streaming === true && t.description) && B.tools[2].description.includes('준비: 할일*(글자)') && !JSON.stringify(B.tools).includes('멤버(글자)'), B.tools.map(t => Object.keys(t)));
   const sys = B.system;
-  const must = ['세부', '2027-01-13 (수) ~ 2027-01-17 (일)', '4박 5일', '민아, 세윤', '출국 (밤 비행)', '오슬롭', '모알보알', '골드호핑', '리조트 체크인', '공항 도착', '13:00', '오슬롭 + 모알보알', '항공권', '3,053,297원', '24,000페소', '이심 (eSIM)', '수화물 구매', '출국 전 구매', 'STAYMARK 리조트', 'FLIGHTMARK123', '세윤 측 → 민아 측 700,517원', '오늘 날짜: 2027-01-05 (화)', '출발 8일 전', '환율: 입력 안 됨', '한국어'];
+  const must = ['세부', '2027-01-13 (수) ~ 2027-01-17 (일)', '4박 5일', '민아, 세윤', '출국 (밤 비행)', '오슬롭', '모알보알', '골드호핑', '리조트 체크인', '공항 도착', '13:00', '오슬롭 + 모알보알', '항공권', '3,053,297원', '24,000페소', '이심 (eSIM)', '수화물 구매', '출국 전 구매', 'STAYMARK 리조트', 'FLIGHTMARK123', '세윤네 → 민아네 700,517원', '오늘 날짜: 2027-01-05 (화)', '출발 8일 전', '환율: 입력 안 됨', '한국어'];
   check('여행 요약에 지금 여행의 일정·예약·비용·정산·준비가 들어 있음', must.every(s => sys.includes(s)), must.filter(s => !sys.includes(s)));
   const mustNot = ['FEEDMARK', 'COMMENTMARK', 'OTHERTRIPMARK', 'OTHERPLANMARK', 'OTHERMEMOMARK', '도쿄', 'trip-cebu', 'plan-01', 'post-smoke', 'stay-smoke'];
   check('피드 글 · 댓글 · 다른 여행 · 내부 id 는 보내지 않음', mustNot.every(s => !JSON.stringify(B).includes(s)), mustNot.filter(s => JSON.stringify(B).includes(s)));

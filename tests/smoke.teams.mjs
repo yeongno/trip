@@ -207,16 +207,16 @@ export async function teamsFlow(h) {
   await goTab(D, 'money');
   await D.waitForSelector('#view [data-action="teams-convert"]');
   const offer = await text(D, '#view [data-key="tbar"]');
-  check(offer.includes('정산 단위를 팀으로 바꿀 수 있어요') && offer.includes('민아 측 2명 / 세윤 측 2명') && (await flows(D)) === '세윤>민아:700517',
-    '예전 정산 단위(민아:2, 세윤:2)만 있는 여행: 계산은 그대로(세윤 측 → 민아 측 700,517원) · ‘팀으로 바꾸기’ 제안', offer);
+  check(offer.includes('정산 팀으로 바꿀 수 있어요') && offer.includes('민아네 2명, 세윤네 2명') && (await flows(D)) === '세윤>민아:700517',
+    '예전 정산 단위(민아:2, 세윤:2)만 있는 여행: 계산은 그대로(세윤네 → 민아네 700,517원) · ‘팀으로 바꾸기’ 제안', offer);
   await noSideScroll(D, '정산(팀으로 바꾸기 제안)');
   await D.evaluate(() => document.querySelector('#view [data-key="tbar"]').scrollIntoView({ block: 'center' }));
   await shots(D, 'teams-offer');
   await tap(D, '#view [data-action="teams-convert"]');
   await sheetReady(D, '.ov.open [data-teams] .tm-card');
   const why = await text(D, '.ov.open [data-key="tm-why"]');
-  check(why.includes('민아 측 2명 중 멤버 이름과 맞는 사람이 1명이에요') && await D.evaluate(() => [...document.querySelectorAll('.ov.open .tm-name')].map(i => i.value).join()) === '민아 측,세윤 측',
-    '이름·인원이 멤버와 안 맞으면 팀 창을 채워서 엶 (민아 측 · 세윤 측, 이유 안내) — 예전 글자는 지우지 않음', why);
+  check(why.includes('민아네 2명 중 멤버 이름과 맞는 사람이 1명이에요') && await D.evaluate(() => [...document.querySelectorAll('.ov.open .tm-name')].map(i => i.value).join()) === '민아네,세윤네',
+    '이름·인원이 멤버와 안 맞으면 팀 창을 채워서 엶 (민아네 · 세윤네, 이유 안내) — 예전 글자는 지우지 않음', why);
   for (const n of ['호균', '영노']) {
     await D.$eval('.ov.open [data-maddf] input', (el, v) => { el.value = v; }, n);
     await tap(D, '.ov.open [data-maddf] button[type="submit"]');
@@ -282,7 +282,7 @@ export async function teamsFlow(h) {
   await D.waitForFunction(() => !teamUnits(curTrip()));
   await D.evaluate(() => { const c = curTrip(); return updateRow('여행', c.id, { 멤버: '민아, 세윤' }); });
   await D.waitForFunction(() => settlement(curTrip())[0].transfers.map(t => `${t.from.name}>${t.to.name}:${t.amount}`).join() === '세윤>민아:700517');
-  ok('팀을 모두 지우고 멤버를 되돌리면 예전 정산 단위 그대로: 세윤 측 → 민아 측 700,517원');
+  ok('팀을 모두 지우고 멤버를 되돌리면 예전 정산 단위 그대로: 세윤네 → 민아네 700,517원');
   await D.close();
   await ctxD.close();
 

@@ -214,11 +214,18 @@ export async function mapFlow(h) {
   M.offline = true; // 일부러 끊은 동안 브라우저가 찍는 연결 실패는 콘솔 오류로 세지 않음 (smoke.mjs watch)
   await tap(M, `#view [data-action="route"][data-date="${day}"]`);
   await M.waitForSelector('.ov.open .map-box.failed .map-st:not([hidden])', { timeout: 20000 });
-  const failT = await text(M, '.ov.open .map-st');
+  const failT = await text(M, '.ov.open .map-st > span');
   check(failT === '지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요' && await M.evaluate(() => document.querySelectorAll('.ov.open [data-rt-go]').length === 4 && !!document.querySelector('.ov.open [data-gdir]')),
     '지도 그림을 못 받으면: 한 줄 안내 · 목록과 길찾기 버튼은 그대로', failT);
   await M.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove()));
   await shotsAt(M, 'map-fail', 390, 844);
+  // ‘다시 시도’: 연결이 돌아온 뒤 누르면 같은 창에서 지도를 다시 불러옴
+  check(!!(await M.$('.ov.open .map-st [data-map-retry]')), '지도를 못 불러오면 안내 옆에 ‘다시 시도’ 버튼');
+  mode.block = false; M.offline = false;
+  await tap(M, '.ov.open [data-map-retry]');
+  await M.waitForSelector('.ov.open .map-box.ready:not(.failed)', { timeout: 20000 });
+  ok('‘다시 시도’를 누르면 같은 창에서 지도를 다시 불러옴');
+  mode.block = true; M.offline = true;
   await M.evaluate(() => { while (overlays.length) closeOverlay(); });
   await sleep(400);
   await M.evaluate(d => openForm('일정', null, { 날짜: d }), day2);
@@ -519,8 +526,8 @@ async function googleFlow(h, M, mode, { day, day2, gid, libReq }) {
   /* 키가 거절되면(gm_authFailure): 구글이 아닌 지도로 바꾸지 않고 한 줄 안내 · 목록 · 길찾기 · 저장은 그대로 · 찾기는 Photon */
   await M.evaluate(() => window.gm_authFailure());
   await M.waitForSelector('.ov.open .map-box.failed .map-st:not([hidden])');
-  const af = await M.evaluate(() => ({ kind: topMap().kind, st: document.querySelector('.ov.open .map-st').textContent, ml: !!document.querySelector('.ov.open .maplibregl-canvas, .ov.open .maplibregl-map'), gm: !!document.querySelector('.ov.open .map-box.gm'), rows: document.querySelectorAll('.ov.open [data-rt-go]').length, gdir: !!document.querySelector('.ov.open [data-gdir]') }));
-  check(af.kind === 'none' && af.st === '지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요' && !af.ml && !af.gm && af.rows === 3 && af.gdir,
+  const af = await M.evaluate(() => ({ kind: topMap().kind, st: document.querySelector('.ov.open .map-st > span').textContent, retry: !!document.querySelector('.ov.open .map-st [data-map-retry]'), ml: !!document.querySelector('.ov.open .maplibregl-canvas, .ov.open .maplibregl-map'), gm: !!document.querySelector('.ov.open .map-box.gm'), rows: document.querySelectorAll('.ov.open [data-rt-go]').length, gdir: !!document.querySelector('.ov.open [data-gdir]') }));
+  check(af.kind === 'none' && af.st === '지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요' && !af.retry && !af.ml && !af.gm && af.rows === 3 && af.gdir,
     '키가 거절되면(gm_authFailure) 열린 경로 창은 한 줄 안내 · MapLibre 로 바꾸지 않음(구글 좌표를 다른 지도에 그리지 않음) · 목록 3줄 · 길찾기 그대로', af);
   await M.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove()));
   await shotsAt(M, 'gmap-authfail', 390, 844);
@@ -824,8 +831,8 @@ async function kakaoFlow(h, M, mode, { day2 }) {
   mode.kakaoFail = true; M.offline = true;
   await tap(M, `#view [data-action="route"][data-date="${day3}"]`);
   await M.waitForSelector('.ov.open .map-box.failed .map-st:not([hidden])', { timeout: 20000 });
-  const kf = await M.evaluate(() => ({ kind: topMap().kind, st: document.querySelector('.ov.open .map-st').textContent, ml: !!document.querySelector('.ov.open .maplibregl-map'), fr: !!document.querySelector('.ov.open iframe.kk-f'), rows: [...document.querySelectorAll('.ov.open .rt-row')].map(li => li.dataset.rt + (li.classList.contains('none') ? '-' : '+')).join(), kdir: !!document.querySelector('.ov.open [data-kdir]') }));
-  check(kf.kind === 'none' && kf.st === '카카오맵을 불러오지 못했어요. 인터넷 연결을 확인해 주세요' && !kf.ml && !kf.fr && kf.kdir && kf.rows.includes('plan-k2-') && kf.rows.includes('plan-k1+'),
+  const kf = await M.evaluate(() => ({ kind: topMap().kind, st: document.querySelector('.ov.open .map-st > span').textContent, retry: !!document.querySelector('.ov.open .map-st [data-map-retry]'), ml: !!document.querySelector('.ov.open .maplibregl-map'), fr: !!document.querySelector('.ov.open iframe.kk-f'), rows: [...document.querySelectorAll('.ov.open .rt-row')].map(li => li.dataset.rt + (li.classList.contains('none') ? '-' : '+')).join(), kdir: !!document.querySelector('.ov.open [data-kdir]') }));
+  check(kf.kind === 'none' && kf.st === '카카오맵을 불러오지 못했어요. 인터넷 연결을 확인해 주세요' && kf.retry && !kf.ml && !kf.fr && kf.kdir && kf.rows.includes('plan-k2-') && kf.rows.includes('plan-k1+'),
     '카카오를 못 불러오면 한 줄 안내 · MapLibre/구글로 바꾸지 않음 · 장소 ID 만 있는 곳은 핀 번호 없이 · 길찾기 그대로', kf);
   await M.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove()));
   await shotsAt(M, 'kmap-fail', 390, 844);

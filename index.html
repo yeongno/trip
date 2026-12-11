@@ -252,7 +252,7 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 /* 로고(세 사람): 가운데 --accent, 양옆 --ink · --muted */
 .lg-a{fill:var(--accent)} .lg-b{fill:var(--ink)} .lg-c{fill:var(--muted)}
 /* 연결 상태: 괜찮으면 점 하나, 아닐 때만 점 + 짧은 글 */
-.sync{display:flex;align-items:center;min-height:44px;min-width:28px;padding:0 var(--s1);flex:none;border-radius:var(--r-ctl)}
+.sync{display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 var(--s1);flex:none;border-radius:var(--r-ctl)}
 .sync .pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 var(--s1);font-size:var(--fs-13);font-weight:500;color:var(--muted);white-space:nowrap;max-width:46vw;overflow:hidden}
 .sync .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
 .sync[data-state="ok"] #sync-text,.sync[data-state="idle"] #sync-text{display:none}
@@ -327,6 +327,7 @@ main{padding:0 var(--s4)}
 .sheet.dragging{transition:none}
 .sheet-grab{display:flex;justify-content:center;padding:var(--s2) 0 2px;cursor:grab;touch-action:none}
 .sheet-grab span{width:36px;height:4px;border-radius:50%;background:var(--line-strong)}
+.ov.under .sheet-grab span{visibility:hidden}
 .sheet-h{display:flex;align-items:center;gap:var(--s2);padding:2px var(--s2) var(--s1) var(--s4);touch-action:none}
 .sheet-h h3{margin:0;font-size:var(--fs-20);font-weight:700;flex:1;min-width:0}
 .sheet-h h3:focus{outline:none}
@@ -391,6 +392,9 @@ main{padding:0 var(--s4)}
 .hero-people .avs{margin:0}
 .mchip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 var(--s2) 0 var(--s1);border-radius:var(--r-chip);background:var(--chip);color:var(--ink);font-size:var(--fs-13);font-weight:500}
 .mchip.ghost{position:relative;padding:0 var(--s2);background:transparent;border:1.5px dashed var(--line-strong);color:var(--ink);min-width:0}
+/* 누르는 ‘+N명’: 보이는 칩은 28 그대로, 누르는 곳은 44 (점선은 ::before 로) */
+button.mchip.ghost{height:44px;margin:-8px 0;padding:0 var(--s3);border:0}
+button.mchip.ghost::before{content:'';position:absolute;inset:8px 0;border:1.5px dashed var(--line-strong);border-radius:var(--r-chip);pointer-events:none}
 .mchip.ghost::after{content:"";position:absolute;inset:-9px -4px}
 .hero-memo{display:flex;gap:6px;margin:var(--s2) var(--s1) 0;font-size:var(--fs-14);line-height:1.5;color:var(--muted)}
 .hero-memo .i{margin-top:2px;flex:none}
@@ -399,6 +403,7 @@ main{padding:0 var(--s4)}
 .stats{display:grid;grid-template-columns:1fr 1fr;margin-top:var(--s3);background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r-card);overflow:hidden}
 .stat{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;min-height:44px;padding:var(--s3);text-align:left}
 .stat + .stat{border-left:1.5px solid var(--line)}
+.stats.one{grid-template-columns:1fr}
 .stat:focus-visible{outline-offset:-3px}
 .stat .k{font-size:var(--fs-13);font-weight:500;color:var(--muted)}
 .stat .v{font-size:var(--fs-17);font-weight:600;line-height:1.25}
@@ -508,6 +513,9 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 .tl-list > .tl-s:first-child,.tl-s > .tl{border-top:0}
 .tl-w.lift + .tl-s{border-top-color:transparent}
 .tl.stay{min-height:44px;padding:var(--s2) 0}
+/* 시간이 없는 숙소 · 예약 줄: 빈 시간 칸을 두지 않아 이름이 밀려 갈리지 않게 */
+.tl.notime{grid-template-columns:minmax(0,1fr)}
+.tl.notime > .time{display:none}
 .tl.stay .t{align-items:center;font-weight:500;color:var(--muted)}
 .stay-k{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:var(--r-chip);background:var(--chip);color:var(--muted);font-size:var(--fs-12);font-weight:600}
 .stay-n{min-width:0;color:var(--ink)}
@@ -585,6 +593,7 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 .settle.xt{padding:0;background:none;border:0;border-radius:0}
 .settle.xt .k{margin:0 var(--s1) var(--s2)}
 .settle.xt > .sub{margin:var(--s2) var(--s1) 0;font-size:var(--fs-13)}
+.settle.xf-sum{margin-top:0} /* 송금 목록 아래 나눈 방식 한 줄 */
 .xt .big-row{display:flex;align-items:center;flex-wrap:wrap;gap:0 var(--s2);margin-top:var(--s1)}
 .xt .big-row .big{margin:0}
 .settle .copy{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 var(--s2);margin-left:calc(-1 * var(--s2));border-radius:var(--r-ctl);color:var(--accent);font-weight:600;font-size:var(--fs-14)}
@@ -610,6 +619,9 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 .xt.done .xf-l{flex:1 1 100%;font-size:var(--fs-13);font-weight:500;color:var(--ok)}
 .xt-line > .xf{flex:none;display:flex;flex-direction:column;gap:var(--s1)}
 .xt-line .xf-b{flex:none;min-height:44px;padding:0 var(--s3);font-size:var(--fs-14)}
+.xf-tog{margin-top:var(--s3)}
+.xt-ok.wait{background:var(--chip);color:var(--muted)}
+.xt.quiet .xf-l{color:var(--muted)}
 .settle.all-done{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4)}
 .settle.all-done .body{display:flex;flex-direction:column;min-width:0}
 .settle.all-done b{font-size:var(--fs-16);font-weight:600}
@@ -890,6 +902,8 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 .gf .body span{display:block;margin-top:2px;font-size:var(--fs-14);line-height:1.5;color:var(--muted);text-wrap:pretty}
 @media (max-height:720px){.gate-tk .gate-top.big{padding:var(--s3) var(--s4)}.gate-tk .gate-top.big .gate-brand svg{width:56px;height:56px}.gate-tk .gate-top.big .gate-brand h1{font-size:var(--fs-24)}.gate-tk .gate-top.big p{display:block;font-size:var(--fs-14)}
   .gf{min-height:44px}}
+/* 큰 화면(430×932 등): 티켓을 남는 높이만큼 늘리지 않고 제 키로, 티켓과 아래 패널을 함께 가운데에 */
+@media (min-height:800px){.gate:not(:has(.gate-hero)){justify-content:center}.gate-tk{flex:none}.gate-tk .gate-top.big{flex:none;padding:var(--s6) var(--s4) var(--s5)}}
 /* 초대 · 오류 · 기억한 계정으로 아래 패널이 길어지면 꼬리는 이름만 */
 @media (max-height:760px){.gate:has(.gate-inv,.gate-err,.acct-wrap) .gf .body span{display:none}.gate:has(.gate-inv,.gate-err,.acct-wrap) .gf{min-height:40px;padding:2px 0}}
 
@@ -968,7 +982,7 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .acct .body{flex:1;min-width:0}
 .acct .t{display:block;font-weight:700;font-size:var(--fs-16);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .acct .d{display:block;font-size:var(--fs-13);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.inv-link{padding:var(--s3);border-radius:var(--r-ctl);background:var(--chip);color:var(--ink);font-size:var(--fs-14);line-height:1.5;-webkit-user-select:all;user-select:all}
+.inv-link{margin:0;padding:var(--s2) var(--s3);border-radius:var(--r-ctl);background:var(--chip);color:var(--muted);font-size:var(--fs-13);line-height:1.5;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;-webkit-user-select:all;user-select:all}
 .inv-btns{display:flex;gap:var(--s2);margin-top:var(--s3)}
 .inv-wait{margin:0 0 var(--s3)}
 .ask-msg{margin-top:var(--s3)}
@@ -1069,6 +1083,10 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .pm-row .opt:disabled:not([aria-pressed="true"]){color:var(--muted)}
 fieldset.ro-f{border:0;margin:0;padding:0;min-width:0}
 .ro-f .mem-note{margin:0 0 var(--s2)}
+/* 읽기만 폼: 빈 칸의 예시 글 · 필수 표시를 숨기고 테두리를 구분선 색으로 (입력할 수 있어 보이지 않게) */
+.ro-f input::placeholder,.ro-f textarea::placeholder{color:transparent;-webkit-text-fill-color:transparent}
+.ro-f .req,.ro-f .fh{display:none}
+.ro-f :is(input,textarea,select){border-color:var(--line);background:transparent;opacity:1;-webkit-text-fill-color:var(--ink)}
 
 /* 권한: 고칠 수 없는 기능의 추가 · 편집 버튼은 숨김 (body[data-ro] = 막힌 기능, paint 가 정함). 화면의 편의일 뿐, 규칙이 진짜 방어선 */
 body[data-ro~="plan"] [data-action="add"][data-sheet="일정"],body[data-ro~="plan"] [data-action="unhold"],
@@ -1258,7 +1276,7 @@ body[data-ro~="info"] [data-action="edit-trip"],body[data-ro~="dues"] [data-acti
 .po-best .i,.po-done .i{width:16px;height:16px;margin-top:3px;flex:none}
 .poll-f{display:flex;flex-wrap:wrap;gap:0 var(--s3);margin:var(--s3) 2px 0;font-size:var(--fs-13);color:var(--muted);line-height:1.5}
 /* 추가 버튼(FAB)이 있는 화면: 맨 아래 카드의 버튼이 가려지지 않게 */
-#app:has(#fab:not([hidden])) .view{padding-bottom:64px}
+#app:has(#fab:not([hidden])) #view{padding-bottom:calc(52px + var(--s4))} /* 예전 선택자(.view)는 아무것도 못 잡았음 */
 .po-decide{margin-top:var(--s3)}
 .poll.done{background:transparent;border-style:dashed}
 .poll.in-sheet{padding:2px 0 var(--s1);border:0}
@@ -1552,6 +1570,7 @@ body[data-ro~="info"] [data-action="edit-trip"],body[data-ro~="dues"] [data-acti
 .map-box.failed{height:auto;min-height:0;flex:none;touch-action:auto}
 .map-box.failed .map-c{display:none}
 .map-box.failed .map-st{position:static;margin:var(--s3) var(--s4)}
+.map-st .map-retry{margin-left:var(--s1)}
 .map-box .maplibregl-ctrl.maplibregl-ctrl-attrib{font-size:var(--fs-11);line-height:1.5;background:var(--surface);color:var(--muted)}
 .map-box .maplibregl-ctrl.maplibregl-ctrl-attrib a{color:var(--ink)}
 /* 핀: 번호(같은 순서) · 고른 것은 --ink. 보이는 30px, 누르는 곳은 44px */
@@ -1787,25 +1806,26 @@ const BK_PRICE = [
 const FIELDS = {
   여행: [
     { k: '이름', label: '여행 이름', type: 'text', req: true, ph: '예: 도쿄 여행' },
-    { k: '시작일', label: '출발일', type: 'date', req: true },
-    { k: '종료일', label: '귀국일', type: 'date', req: true },
-    { k: '인원', label: '인원', type: 'count', min: 1, def: 2 },
-    { k: '멤버', label: '멤버 이름', type: 'text', ph: '예: 지민, 서준', hint: '쉼표로 나눠요. 담당을 고를 때 쓰여요.' },
-    { k: '정산단위', label: '정산 단위', type: 'units', hint: '비용을 인원 비율대로 나눠요. 예: 지민 측 2명 / 서준 측 2명' },
+    { k: '시작일', label: '출발일', type: 'date', noToday: true, hint: '정해지지 않았으면 비워 둬요. 하나만 고르면 다른 날도 같은 날로 맞춰요.' },
+    { k: '종료일', label: '귀국일', type: 'date', noToday: true },
+    // 예전 칸(keep): 새 여행 폼에는 없고, 값이 있는 여행의 고치기 폼에만. 사람 수는 계정 멤버 + 이름만 있는 멤버로 셈(headCount)
+    { k: '인원', label: '인원', type: 'count', min: 1, keep: true, hint: '함께하는 사람보다 많을 때만 그 수를 보여 줘요.' },
+    { k: '멤버', label: '멤버 이름', type: 'text', ph: '예: 지민, 서준', keep: true, hint: '쉼표로 나눠요. 앱에 들어오지 않은 사람도 적어 두면 담당과 낸 사람으로 고를 수 있어요.' },
+    { k: '정산단위', label: '나눠 내는 비율 (예전 칸)', type: 'units', keep: true, hint: '예전에 적은 비율이에요. 정산 화면에서 정산 팀으로 바꿀 수 있어요.' },
     // 현지 통화(ISO 코드, 새 여행은 USD) · 환율(1 외화의 원). 환율 칸에 자동 받기 스위치(환율자동)가 같이 있음
     { k: '외화', label: '현지 통화', type: 'fxcur', def: 'USD', hint: '비용과 예약 가격을 원이나 이 통화로 적어요. 이 통화로 적은 금액이 있으면 먼저 그 금액을 고쳐야 바꿀 수 있어요.' },
     { k: '환율', label: '환율', type: 'fxrate', ph: '예: 1350', hint: '자동으로 받기를 켜면 하루 한 번 갱신되는 공개 환율을 받아 와요. 직접 넣으면 자동이 꺼져요. 여행이 끝나면 그때 값으로 멈춰서 송금 금액이 바뀌지 않아요. 비워 두면 외화 금액을 원으로 바꾸지 않고 따로 정산해요.' },
-    { k: '메모', label: '메모', type: 'textarea' },
+    { k: '메모', label: '메모', type: 'textarea', noNew: true }, // 새 여행 폼은 이름 · 날짜 · 현지 통화만
   ],
   일정: [
-    { k: '보류', label: '보류', type: 'choice', ui: 'switch', options: [{ v: '', label: '날짜에 넣음' }, { v: '예', label: '보류' }], def: '', hint: '날짜를 정하지 않고 담아 둬요.' }, // 켜면 날짜는 비워도 됨 (optIf)
+    { k: '제목', label: '제목', type: 'text', req: true, ph: '예: 박물관 관람' },
     { k: '날짜', label: '날짜', type: 'tripdate', req: true, optIf: { 보류: ['예'] } },
     { k: '시간', label: '시간', type: 'time', hint: '정해지지 않았으면 비워 둬요.' },
-    { k: '제목', label: '제목', type: 'text', req: true, ph: '예: 오슬롭 고래상어' },
     { k: '분류', label: '분류', type: 'choice', options: PLAN_CATS, def: '기타' },
     { k: '장소', label: '장소', type: 'text', ph: '예: 시청역' },
     { k: '위치', label: '지도 위치', type: 'geo' }, // 고르면 { lat, lng, 이름, 주소 } (지도에서 고르기)
     { k: '메모', label: '메모', type: 'textarea' },
+    { k: '보류', label: '날짜 정하지 않고 보류', type: 'choice', ui: 'switch', options: [{ v: '', label: '날짜에 넣음' }, { v: '예', label: '보류' }], def: '', hint: '날짜를 정하지 않고 일정 화면 맨 아래 보류에 담아 둬요.' }, // 켜면 날짜는 비워도 됨 (optIf)
   ],
   숙소: [
     { k: '숙소명', label: '숙소 이름', type: 'text', ph: '예: 시내 호텔' },
@@ -1851,7 +1871,7 @@ const FIELDS = {
     { k: '항목', label: '항목', type: 'text', req: true, ph: '예: 저녁 식사' },
     { k: '금액', label: '금액', type: 'money', req: true, suffixFrom: '통화' },
     { k: '통화', label: '통화', type: 'choice', cur: true, options: ['원'], def: '원' },
-    { k: '결제자', label: '낸 사람 (정산 단위)', type: 'payer', hint: '비워 두면 정산에서 빠져요.' },
+    { k: '결제자', label: '낸 사람', type: 'payer', hint: '미정으로 두면 정산에서 빠져요.' },
     { k: '지불', label: '지불', type: 'choice', options: [{ v: '완료', label: '이미 냄' }, { v: '예정', label: '낼 예정' }], def: '완료', status: true, hint: '낼 예정인 비용은 정산에 들어가지 않아요. 내고 나면 이미 냄으로 바꿔요.' },
     ...SPLIT_FIELDS,
     { k: '분류', label: '분류', type: 'choice', options: COST_CATS, def: '기타' },
@@ -1970,9 +1990,9 @@ const KIND_FIELDS = {
       { k: '메모', label: '메모', type: 'textarea', ph: '예: 장소는 투표로 정해요' },
     ],
     일정: [
+      { k: '제목', label: '제목', type: 'text', req: true, ph: '예: 저녁 모임' },
       { k: '날짜', label: '날짜', type: 'date', req: true },
       { k: '시간', label: '시간', type: 'time', hint: '정해지지 않았으면 비워 둬요.' },
-      { k: '제목', label: '제목', type: 'text', req: true, ph: '예: 저녁 모임' },
       { k: '장소', label: '장소', type: 'text', ph: '예: 역 앞 식당' },
       { k: '위치', label: '지도 위치', type: 'geo' }, // 고르면 { lat, lng, 이름, 주소 } (지도에서 고르기)
       { k: '메모', label: '메모', type: 'textarea' },
@@ -2302,6 +2322,27 @@ function members(trip) {
   }
   return String((trip && trip.멤버) || '').split(/[,，、\n]/).map(s => s.trim()).filter(Boolean);
 }
+/** 함께하는 사람 한 목록: 계정 멤버(로그인) + 계정 없이 이름만 적어 둔 멤버(‘멤버’ 칸). 홈 티켓 · 얼굴 · 내 모임 카드가 같은 수를 씀 */
+function peopleOf(g) {
+  if (!g) return [];
+  const ppl = g.people || {}, out = [], seen = new Set();
+  if (MODE === 'live' && Array.isArray(g.memberUids)) g.memberUids.forEach(u => { const p = ppl[u] || {}, name = cleanNick(p.name) || '?'; seen.add(name); out.push({ key: u, name, photo: p.photo || '', acct: true }); });
+  if (!(MODE === 'live' && isMeet(g))) members(g).forEach(name => { if (!seen.has(name)) { seen.add(name); out.push({ key: name, name, photo: '', acct: false }); } });
+  return out;
+}
+/** 사람 수: peopleOf 의 수. 예전 여행에 적어 둔 ‘인원’이 더 크면 그 수(아직 안 들어온 사람) */
+const headCount = g => (g ? Math.max(peopleOf(g).length, kindOf(g) === 'trip' ? num(g.인원) : 0) : 0);
+/** 이 모임에서 내 이름 (로그인: 모임 안의 내 이름, 없으면 닉네임) */
+const myNameIn = g => (MODE === 'live' ? cleanNick((((g && g.people) || {})[myUid()] || {}).name) || getMe() : getMe());
+/** 새 비용의 낸 사람 기본값: 나. 정산 팀이면 내 이름, 예전 정산 단위면 내가 든 단위, 못 찾으면 빈 값(미정) */
+function myPayer(g) {
+  const me = myNameIn(g); if (!g || !me) return '';
+  const tm = teamUnits(g);
+  if (tm) return tm.persons.some(p => p.name === me) ? me : '';
+  const us = tripUnits(g);
+  const hit = us.find(u => u.name === me) || us.find(u => u.name.split(/\s*[·&+/,]\s*|\s+/).map(s => s.replace(/(측|네)$/, '').trim()).includes(me));
+  return hit ? hit.name : '';
+}
 /** 정산 단위: 정산 팀이 있으면 팀 + 팀에 없는 사람(혼자 한 몫), 없으면 예전 정산 단위 글자(이름:인원), 그것도 없으면 멤버 한 명씩 */
 function tripUnits(trip) {
   const tm = teamUnits(trip);
@@ -2310,7 +2351,8 @@ function tripUnits(trip) {
   if (u.length) return u;
   return members(trip).map(name => ({ name, n: 1 }));
 }
-const unitLabel = u => (u.team ? u.name : u.n > 1 ? `${u.name} 측` : u.name);
+// 예전 정산 단위(여럿이 한 몫)는 ‘민아네’처럼 (이미 ‘측’ · ‘네’로 끝나면 그대로)
+const unitLabel = u => (u.team || !(u.n > 1) || /(측|네)$/.test(u.name) ? u.name : `${u.name}네`);
 /* ── 정산 팀 ──
  * 모임 문서 teams = { 팀id: { name, members: [멤버 키], o: 순서 } } · 정산방식 = '팀'(팀마다 한 몫, 기본) | '사람'(사람마다 한 몫, 팀은 송금만 묶음).
  * 멤버 키는 앱이 이미 쓰는 것: 간단 모임·행사(로그인)는 uid, 여행과 데모는 ‘멤버’ 칸의 이름.
@@ -3076,6 +3118,8 @@ function newInviteCode() {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/\+/g, '-').replace(/\//g, '_');
 }
 /** 초대 링크: 코드에 모임 이름·내 닉네임·종류를 붙여 받는 사람의 로그인 화면에 보여 줌 (꾸밈용 · 길이 제한) */
+/** 화면에 보여 줄 주소: %EC%84… 대신 사람이 읽는 글자로 (복사 · 공유는 inviteURL 그대로) */
+const readableURL = u => { try { return decodeURI(u); } catch (e) { return u; } };
 function inviteURL(trip) {
   const q = new URLSearchParams({ join: `${trip.id}.${trip.inviteCode}` });
   const t = clip(trip.이름, 40), by = clip(getMe(), 20);
@@ -4689,12 +4733,9 @@ function groupNextHTML(g) {
 }
 /** 함께하는 사람 얼굴 (최대 4명 + 사람 수) */
 function groupFaces(g) {
-  const people = g.people || {};
-  const list = MODE === 'live'
-    ? (g.memberUids || []).map(u => people[u] || {}).map(p => ({ name: p.name || '?', photo: p.photo || '' }))
-    : members(g).map(name => ({ name, photo: '' }));
+  const list = peopleOf(g), n = headCount(g); // 홈 티켓과 같은 수
   if (!list.length) return '';
-  return `<span class="avs" aria-label="${list.length}명">${list.slice(0, 4).map(p => faceHTML(p.name, p.photo)).join('')}<small>${list.length}명</small></span>`;
+  return `<span class="avs" aria-label="${n}명">${list.slice(0, 4).map(p => faceHTML(p.name, p.photo)).join('')}<small>${n}명</small></span>`;
 }
 /** 모임 한 장: 이름(17/600), 종류(아이콘 + 글자), 날짜 또는 다음 일정, 얼굴, 새 소식. 그림 칸 없이 가벼운 테두리 카드 */
 function hubCard(g, arch, recent) {
@@ -4826,21 +4867,18 @@ function meetWhen(trip) {
   if (pd(trip.시작일)) return { date: trip.시작일, end: groupEnd(trip), time: '', place: '', src: 'group' };
   return null;
 }
-/** 맨 위 티켓의 사람: 얼굴(최대 5) + 여행 인원보다 적어 둔 이름이 적으면 ‘+N명’(이름 적기) */
+/** 맨 위 티켓의 사람: 얼굴(계정 멤버 + 이름만 있는 멤버, 최대 5) + 예전 여행의 인원보다 적으면 ‘+N명’(누르면 초대).
+ *  얼굴 수 + N = 도장의 인원(headCount) — 홈 · 내 모임 카드가 같은 수 */
 function heroPeople(trip) {
-  const people = trip.people || {};
-  const list = MODE === 'live' && Array.isArray(trip.memberUids) && trip.memberUids.length
-    ? trip.memberUids.map(u => people[u] || {}).map(p => ({ name: p.name || '?', photo: p.photo || '' }))
-    : members(trip).map(name => ({ name, photo: '' }));
-  const extra = kindOf(trip) === 'trip' ? Math.max(0, num(trip.인원) - members(trip).length) : 0;
+  const list = peopleOf(trip), extra = Math.max(0, headCount(trip) - list.length);
   if (!list.length && !extra) return '';
-  return `<div class="hero-people">${list.length ? `<span class="avs" role="img" aria-label="함께하는 사람 ${esc(list.map(p => p.name).join(', '))}">${list.slice(0, 5).map(p => faceHTML(p.name, p.photo)).join('')}${list.length > 5 ? `<small>+${list.length - 5}</small>` : ''}</span>` : ''}${extra ? `<button class="mchip ghost" data-action="edit-trip" aria-label="멤버 이름 ${extra}명 더 적기">+${extra}명</button>` : ''}</div>`;
+  const inv = MODE === 'live' && canInvite(trip);
+  const chip = !extra ? '' : inv ? `<button class="mchip ghost" data-action="invite" aria-label="아직 안 들어온 ${extra}명 초대하기">+${extra}명</button>`
+    : `<span class="mchip ghost" role="img" aria-label="아직 안 들어온 사람 ${extra}명">+${extra}명</span>`;
+  return `<div class="hero-people">${list.length ? `<span class="avs" role="img" aria-label="함께하는 사람 ${esc(list.map(p => p.name).join(', '))}">${list.slice(0, 5).map(p => faceHTML(p.name, p.photo)).join('')}${list.length > 5 ? `<small>+${list.length - 5}</small>` : ''}</span>` : ''}${chip}</div>`;
 }
-/** 도장에 찍을 인원: 여행은 적어 둔 인원(이름보다 많으면 그쪽), 간단 모임, 행사는 함께하는 사람 */
-function heroCount(trip) {
-  const n = MODE === 'live' && Array.isArray(trip.memberUids) && trip.memberUids.length ? trip.memberUids.length : members(trip).length;
-  return kindOf(trip) === 'trip' ? Math.max(num(trip.인원), members(trip).length, n) : n;
-}
+/** 도장에 찍을 인원 (headCount) */
+const heroCount = trip => headCount(trip);
 /** 홈 맨 위 티켓: 본문(남은 날, 날짜, 장소, 사람) + 꼬리(만나는 시간, 없으면 인원 도장) */
 function heroTicket(trip, { kicker, big, when = '', place = '', time = '' }) {
   const n = heroCount(trip);
@@ -4878,27 +4916,45 @@ function viewHome(trip) {
   if (kind !== 'trip') hero = meetHero(trip);
   else { const { kicker, big, meta } = heroTop(trip); hero = heroTicket(trip, { kicker, big, when: meta }); }
   const memo = trip.메모 ? `<p class="hero-memo" data-key="h-memo">${icon('note', 'sm')}<span>${esc(trip.메모)}</span></p>` : '';
-  return `${hero}${memo}${parts || `<div class="card">${emptyBox('켜진 기능이 없어요', '설정의 기능 켜고 끄기에서 켜 주세요.')}</div>`}`;
+  const anyOn = KINDS[kind].home.some(p => HOME_PARTS[p].needs.some(k => hasMod(trip, k))); // 칸이 모두 비어도(새 여행) ‘켜진 기능이 없어요’는 아님
+  return `${hero}${memo}${kind === 'trip' ? homeStart(trip) : ''}${parts || (anyOn ? '' : `<div class="card">${emptyBox('켜진 기능이 없어요', '설정의 기능 켜고 끄기에서 켜 주세요.')}</div>`)}`;
 }
 /* 여행 홈: 현장 지불 예정, 정산 (조용한 요약 한 줄) */
 function homeStats(trip) {
-  const headcount = num(trip.인원);
+  const headcount = headCount(trip);
   const pl = planned(trip);
   const rate = num(trip.환율);
   const per = headcount ? pl.fx / headcount : 0;
   const pesoSub = pl.fx ? [headcount ? `인당 ${money(per, pl.cur)}` : '', rate ? `약 ${fmt(pl.fx * rate)}원` : ''].filter(Boolean).join(', ') : '';
-  const pesoStat = `<button class="stat coral" data-action="goto" data-tab="money">
+  const pesoStat = !pl.fx ? '' : `<button class="stat coral" data-action="goto" data-tab="money">
       <span class="k">현장 지불 예정</span>
       <span class="v">${pl.fx ? moneyHTML(pl.fx, pl.cur) : '없음'}</span>${pesoSub ? `<span class="s">${pesoSub}</span>` : ''}</button>`;
   const st = settlement(trip);
   const allT = st.flatMap(g => g.transfers.map(t => ({ ...t, cur: g.cur })));
   const left = allT.filter(t => !xferState(trip, t.cur, t).done); // ‘보냈어요’로 표시한 송금은 빼고
   const firstT = left[0];
-  const settleStat = `<button class="stat lagoon" data-action="goto" data-tab="money">
+  const settleStat = !allT.length ? '' : `<button class="stat lagoon" data-action="goto" data-tab="money">
       <span class="k">정산</span>
       <span class="v">${firstT ? moneyHTML(firstT.amount, firstT.cur) : allT.length ? '완료' : '없음'}</span>
       <span class="s">${firstT ? `${esc(unitLabel(firstT.from))} → ${esc(unitLabel(firstT.to))}${left.length > 1 ? `, 외 ${left.length - 1}건` : ''}` : allT.length ? '모두 보냈어요' : '주고받을 돈이 없어요'}</span></button>`;
-  return `<div class="stats" data-key="h-stats">${pesoStat}${settleStat}</div>`;
+  // 쓸모없는 빈 칸(현장 지불 예정 없음, 정산 없음)은 그리지 않음
+  return pesoStat || settleStat ? `<div class="stats${pesoStat && settleStat ? '' : ' one'}" data-key="h-stats">${pesoStat}${settleStat}</div>` : '';
+}
+/** 새 여행의 처음 할 일 (일행 초대 · 첫 일정 · 첫 비용): 데이터로 판단(저장 없음), 한 것은 사라지고 다 하면 칸도 없음.
+ *  권한이 없거나 꺼진 기능의 줄은 없음 */
+function startSteps(trip) {
+  if (!trip || kindOf(trip) !== 'trip' || tripPhase(trip).phase === 'after') return [];
+  const out = [];
+  if (MODE === 'live' && canInvite(trip) && (trip.memberUids || []).length <= 1 && peopleOf(trip).length <= 1) out.push({ k: 'invite', ic: 'user-plus', t: '일행 초대하기', a: 'data-action="invite"' });
+  if (hasMod(trip, 'plan') && canEdit(trip, 'plan') && !rowsOf('일정').length) out.push({ k: 'plan', ic: 'calendar', t: '첫 일정 추가하기', a: 'data-action="add" data-sheet="일정"' });
+  if (hasMod(trip, 'money') && canEdit(trip, 'money') && !rowsOf('비용').length) out.push({ k: 'cost', ic: 'wallet', t: '첫 비용 적기', a: 'data-action="add" data-sheet="비용"' });
+  return out;
+}
+function homeStart(trip) {
+  const st = startSteps(trip);
+  if (!st.length) return '';
+  return `<section class="card start" data-key="h-start"><h2 class="card-h">처음 할 일</h2>
+    <div class="list">${st.map(x => `<button class="row" data-key="hs-${x.k}" data-start="${x.k}" ${x.a}><span class="ico">${icon(x.ic)}</span><span class="body"><span class="t">${x.t}</span></span>${icon('chev', 'chev')}</button>`).join('')}</div></section>`;
 }
 /* 지금 할 일 (할 일 + 여행이면 예약 마무리) */
 function homeTodo(trip) {
@@ -4924,29 +4980,33 @@ function homeTodo(trip) {
       <span class="d">${g.rows.map(r => esc(bookTitle(g.t, r))).join(', ')}</span></span>${icon('chev', 'chev')}</button>`).join('');
   const todoCount = todos.length + pgroups.length + sum(books.map(b => b.rows.length));
   const title = meet ? modLabel('prep', trip) : '지금 할 일';
-  const empty = meet && !prepItems().length
-    ? `<div class="empty sm"><b>아직 할 일이 없어요</b><span>장소 예약처럼 챙길 일을 적어 두면 같이 체크해요.</span></div>
-      <div class="card-act"><button class="btn" data-action="add" data-sheet="준비">${icon('plus', 'sm')}할 일 추가</button></div>`
+  // 할 일이 하나도 없을 때(0개)와 모두 끝냈을 때를 나눔
+  const none = !prepItems().length && !BK_TABS.some(t => rowsOf(t).length);
+  if (!todoCount && none && !meet && startSteps(trip).length) return ''; // 새 여행: 처음 할 일 칸이 먼저
+  const addBtn = prep && canEdit(trip, 'prep') ? `<div class="card-act"><button class="btn" data-action="add" data-sheet="준비">${icon('plus', 'sm')}할 일 추가</button></div>` : '';
+  const empty = none
+    ? `<div class="empty sm"><b>아직 할 일이 없어요</b>${meet ? '<span>장소 예약처럼 챙길 일을 적어 두면 같이 체크해요.</span>' : ''}</div>${addBtn}`
     : `<div class="empty sm">${icon('check-square')}<b>할 일을 모두 끝냈어요</b></div>`;
   return `<section class="card" data-key="h-todo"><h2 class="card-h">${esc(title)}
-      ${prep ? `<button class="more" data-action="goto" data-tab="prep">${meet ? '전체' : esc(modLabel('prep', trip))} ${icon('chev', 'sm')}</button>` : ''}</h2>
+      ${prep ? `<button class="more" data-action="goto" data-tab="prep" aria-label="${esc(modLabel('prep', trip))} 전체 보기">전체 ${icon('chev', 'sm')}</button>` : ''}</h2>
       ${todoCount ? `<div class="list">${todoRows}${groupRows}${bookRows}</div>` : empty}</section>`;
 }
 /* 여행 홈: 오늘·다가오는 날의 일정 */
 function homePlan(trip) {
+  if (startSteps(trip).some(x => x.k === 'plan')) return ''; // 새 여행: 처음 할 일의 ‘첫 일정 추가하기’가 대신
   const ph = tripPhase(trip);
   const plans = planRows().sort(planSort);
   const focusDay = ph.phase === 'during' ? TODAY : plans.map(p => p.날짜).concat(bookDays(trip)).filter(d => d >= TODAY).sort()[0];
   const dayPlans = focusDay ? plans.filter(p => p.날짜 === focusDay) : [];
   const mixed = focusDay ? dayMix(dayPlans, bookLines(focusDay, trip)) : []; // 그날 항공 · 투어 줄도 시간 자리에
   // 숙소는 오늘 밤 묵는 곳 한 줄만 맨 끝에 (체크아웃 줄까지 넣으면 홈 칸이 붐벼서 일정 화면에만)
-  const night = mixed.length ? stayLines(focusDay, trip).last.slice(-1) : [];
+  const night = mixed.length && !dayPlans.some(r => r.분류 === '숙소') ? stayLines(focusDay, trip).last.slice(-1) : [];
   const days = tripDays(trip);
   const dayIdx = days.indexOf(focusDay);
   return `<section class="card" data-key="h-plan"><h2 class="card-h">${focusDay === TODAY ? '오늘 일정' : '다가오는 일정'}
       <button class="more" data-action="goto" data-tab="plan">전체 ${icon('chev', 'sm')}</button></h2>
       ${mixed.length ? `<p class="card-sub"><b>${esc(md(focusDay))}</b>${dayIdx >= 0 ? `<span>${dayIdx + 1}일차</span>` : ''}${mixed.some(x => geoOf(x.bk ? x.r : x)) ? `<button class="mapb sub-map" data-action="route" data-date="${focusDay}"><span>${icon('map', 'sm')}지도로 보기</span></button>` : ''}</p>
-        <div class="tl-list${mixed.some(x => (x.bk ? x.time : x.시간)) ? '' : ' untimed'}">${mixed.slice(0, 5).map(x => (x.bk ? bookItem(x) : tlItem(x))).join('')}${night.map(x => stayItem(x)).join('')}</div>` : '<div class="empty sm"><b>예정된 일정이 없어요</b></div>'}</section>`;
+        <div class="tl-list${mixed.some(x => (x.bk ? x.time : x.시간)) ? '' : ' untimed'}">${mixed.slice(0, 5).map(x => (x.bk ? bookItem(x) : tlItem(x))).join('')}${night.map(x => stayItem(x)).join('')}</div>` : `<div class="empty sm"><b>예정된 일정이 없어요</b></div>${canEdit(trip, 'plan') ? `<div class="card-act"><button class="btn" data-action="add" data-sheet="일정"${focusDay ? ` data-date="${focusDay}"` : ''}>${icon('plus', 'sm')}일정 추가</button></div>` : ''}`}</section>`;
 }
 /* 간단 모임 홈: 다음 일정 (날짜·시간·장소) 또는 추가하라는 안내 */
 /** 일정 한 장 (달력 칸, 제목, 시간, 장소). t = rsvpTarget 모양. same: 맨 위 티켓과 같은 일정이면 날짜, 시간, 장소는 거기에만 (제목만) */
@@ -4961,13 +5021,13 @@ function eventCardHTML(t, same = false) {
         ${t.time || t.place ? `<span class="d">${t.time ? `<span>${icon('clock', 'sm')}${esc(t.time)}</span>` : ''}${t.place ? `<span>${icon('pin', 'sm')}${esc(t.place)}</span>` : ''}</span>` : ''}</span>${icon('chev', 'chev')}</button>`;
 }
 /** 참석 응답 버튼 세 개(수는 버튼에) + 누가 오는지 (홈, 참석 화면) */
-function rsvpStripHTML(trip, ev) {
+function rsvpStripHTML(trip, ev, { who: showWho = true } = {}) {
   const st = rsvpStat(trip, ev), mine = myRsvp(ev);
   const btns = RSVP_ANS.map(a => `<button class="rs-b rs-${a}" data-action="rsvp" data-ev="${esc(ev)}" data-a="${a}" aria-pressed="${!!mine && mine.답 === a}">${icon(RSVP_ICON[a], 'sm')}<span>${a}</span><small class="num">${st[a].length}</small></button>`).join('');
   const who = st.참석.length ? facesHTML(trip, st.참석) : '';
   const line = st.아직.length ? `아직 ${st.아직.length}명 응답 전` : '누가 오는지 보기';
   return `<div class="rsvp" data-key="rs-${esc(ev)}"><div class="rs-btns" role="group" aria-label="참석 응답">${btns}</div>
-    <button class="rs-who" data-action="rsvp-list" data-ev="${esc(ev)}">${who}<span>${line}</span>${icon('chev', 'sm')}</button></div>`;
+    ${showWho ? `<button class="rs-who" data-action="rsvp-list" data-ev="${esc(ev)}">${who}<span>${line}</span>${icon('chev', 'sm')}</button>` : ''}</div>`;
 }
 function homeNext(trip) {
   const plan = hasMod(trip, 'plan'), rs = hasMod(trip, 'rsvp');
@@ -4980,7 +5040,7 @@ function homeNext(trip) {
     body = `<div class="empty sm"><b>다가오는 일정이 없어요</b><span>${plan ? '언제 어디서 만날지 적어 두면 모두에게 보여요.' : `${gWord(trip)} 정보에서 날짜를 정하면 참석을 받을 수 있어요.`}</span></div>
       <div class="card-act">${plan ? `<button class="btn primary" data-action="add" data-sheet="일정">${icon('plus', 'sm')}일정 추가</button>` : `<button class="btn primary" data-action="edit-trip">${icon('calendar', 'sm')}날짜 정하기</button>`}${hasMod(trip, 'poll') ? `<button class="btn" data-action="new-poll" data-kind="날짜">${icon('vote', 'sm')}날짜 투표</button>` : ''}</div>`;
   }
-  const more = plan ? `<button class="more" data-action="goto" data-tab="plan">${esc(modLabel('plan', trip))} ${icon('chev', 'sm')}</button>` : rs ? `<button class="more" data-action="goto" data-tab="rsvp">참석 ${icon('chev', 'sm')}</button>` : '';
+  const more = plan ? `<button class="more" data-action="goto" data-tab="plan" aria-label="${esc(modLabel('plan', trip))} 전체 보기">전체 ${icon('chev', 'sm')}</button>` : rs ? `<button class="more" data-action="goto" data-tab="rsvp" aria-label="참석 전체 보기">전체 ${icon('chev', 'sm')}</button>` : '';
   return `<section class="card" data-key="h-next"><h2 class="card-h">다음 일정${more}</h2>${body}</section>`;
 }
 /* 간단 모임·행사 홈: 고정한 공지 (없으면 칸 없음) */
@@ -5047,7 +5107,7 @@ function homePost(trip) {
     : `<div class="empty sm"><b>아직 글이 없어요</b><span>사진이나 한마디를 남겨 보세요.</span></div>
       <div class="card-act"><button class="btn" data-action="compose">${icon('image', 'sm')}글쓰기</button></div>`;
   const n = rowsOf('피드').length;
-  return `<section class="card" data-key="h-post"><h2 class="card-h">최근 글${n ? `<span class="count">${n}</span>` : ''}<button class="more" data-action="goto" data-tab="feed">${esc(modLabel('feed', trip))} ${icon('chev', 'sm')}</button></h2>${body}</section>`;
+  return `<section class="card" data-key="h-post"><h2 class="card-h">최근 글${n ? `<span class="count">${n}</span>` : ''}<button class="more" data-action="goto" data-tab="feed" aria-label="${esc(modLabel('feed', trip))} 전체 보기">전체 ${icon('chev', 'sm')}</button></h2>${body}</section>`;
 }
 /* 간단 모임 홈: 더치페이 요약 (원) */
 function homeDutch(trip) {
@@ -5066,7 +5126,7 @@ function homeDutch(trip) {
       : '<div class="dutch"><span class="w">정산 끝</span><span class="muted">주고받을 돈이 없어요</span></div>')
       + `<p class="card-note">${g.teams ? esc(splitSummary(g)) : g.split ? `낸 돈 ${money(g.total, '원')} 중 ${g.split}건은 그날 참석한 사람끼리, ${g.split < g.valid ? `나머지는 ${g.N}명이 똑같이 ` : ''}나눴어요.` : `낸 돈 ${money(g.total, '원')}을 ${units.every(u => u.n === 1) ? `${g.N}명이 똑같이` : '인원 비율로'} 나눴어요.`}</p>`;
   }
-  return `<section class="card" data-key="h-dutch"><h2 class="card-h">${esc(modLabel('money', trip))}<button class="more" data-action="goto" data-tab="money">자세히 ${icon('chev', 'sm')}</button></h2>${body}</section>`;
+  return `<section class="card" data-key="h-dutch"><h2 class="card-h">${esc(modLabel('money', trip))}<button class="more" data-action="goto" data-tab="money" aria-label="${esc(modLabel('money', trip))} 전체 보기">전체 ${icon('chev', 'sm')}</button></h2>${body}</section>`;
 }
 
 function bookTitle(t, r) {
@@ -5182,7 +5242,7 @@ function stayEnds(date, g = curTrip()) {
 /** 숙소 줄 하나 (조용한 모양: 침대 아이콘 + 체크인 · 숙소 · 체크아웃 표시, 손잡이 없음). 누르면 숙소 폼 */
 function stayItem(x, mock = false) {
   const name = bookTitle('숙소', x.s), tag = mock ? 'div' : 'button';
-  return `<div class="tl-s" data-key="ts-${esc(x.s.id)}-${x.k}" data-stay="${esc(x.s.id)}" data-stay-k="${x.k}"><${tag} class="tl stay"${mock ? '' : ` data-action="edit" data-sheet="숙소" data-id="${esc(x.s.id)}" aria-label="${x.k} ${esc(name)}, 숙소 예약 열기"`}>
+  return `<div class="tl-s" data-key="ts-${esc(x.s.id)}-${x.k}" data-stay="${esc(x.s.id)}" data-stay-k="${x.k}"><${tag} class="tl stay notime"${mock ? '' : ` data-action="edit" data-sheet="숙소" data-id="${esc(x.s.id)}" aria-label="${x.k} ${esc(name)}, 숙소 예약 열기"`}>
       <span class="time none"></span>
       <span class="ct"><span class="t"><span class="bub" aria-hidden="true">${icon('bed', 'sm')}</span><span class="stay-k">${x.k}</span><span class="stay-n">${esc(name)}</span></span></span>
     </${tag}></div>`;
@@ -5225,7 +5285,7 @@ function bookItem(x) {
     const g = geoOf(r);
     if (g) sub = `<span class="d">${icon('pin', 'sm')}${esc(g.이름 || geoNote(g) || '지도에서 고른 곳')}</span>`;
   }
-  return `<div class="tl-s bkl" data-key="tb-${esc(r.id)}" data-bk="${esc(r.id)}" data-bk-tab="${tab}"><button class="tl stay" data-action="edit" data-sheet="${tab}" data-id="${esc(r.id)}" aria-label="${esc(`${x.time ? `${x.time} ` : ''}${k} ${name}, ${tab} 예약 열기`)}">
+  return `<div class="tl-s bkl" data-key="tb-${esc(r.id)}" data-bk="${esc(r.id)}" data-bk-tab="${tab}"><button class="tl stay${x.time ? '' : ' notime'}" data-action="edit" data-sheet="${tab}" data-id="${esc(r.id)}" aria-label="${esc(`${x.time ? `${x.time} ` : ''}${k} ${name}, ${tab} 예약 열기`)}">
       <span class="time${x.time ? '' : ' none'}">${x.time ? esc(x.time) : ''}</span>
       <span class="ct"><span class="t"><span class="bub" aria-hidden="true">${icon(BK_ICON[tab], 'sm')}</span><span class="stay-k">${esc(k)}</span><span class="stay-n">${esc(name)}</span></span>${sub}</span>
     </button></div>`;
@@ -5256,7 +5316,8 @@ function viewPlan(trip) {
   // 날짜마다: 왼쪽 날짜 칸(월, 일, 요일, n일차) + 오른쪽 일정 줄
   const sections = days.map(d => {
     const items = plans.filter(p => p.날짜 === d), st = stayLines(d, trip), bl = bookLines(d, trip);
-    const rows = st.first.map(x => stayItem(x)).join('') + dayMix(items, bl).map(x => (x.bk ? bookItem(x) : planItem(x, items.length > 1))).join('') + st.last.map(x => stayItem(x)).join('');
+    const stLast = items.some(r => r.분류 === '숙소') ? [] : st.last; // 그날 숙소 일정을 직접 적었으면 예약에서 나온 밤 · 체크인 줄은 겹쳐서 뺌
+    const rows = st.first.map(x => stayItem(x)).join('') + dayMix(items, bl).map(x => (x.bk ? bookItem(x) : planItem(x, items.length > 1))).join('') + stLast.map(x => stayItem(x)).join('');
     const idx = meet ? -1 : range.indexOf(d); // 간단 모임은 ‘n일차’ 없이 날짜만
     const dt = pd(d);
     return `<section class="day${d === TODAY ? ' today' : ''}" id="day-${d}">
@@ -5475,7 +5536,7 @@ function fxFormRec(form, rec, g) {
 const SETTLE_WAVE = ''; // 예전 물결 그림 자리 (장식은 걷음)
 /** 송금 한 건. 아직이면 티켓(본문: 누가 → 누구, 금액, 복사, 꼬리: 상태 도장) + 아래 보냈어요, 받았어요, 끝났으면 조용한 한 줄.
  *  label: 통화 묶음의 첫 송금 위 제목, sub: 마지막 송금 아래 나눈 방식 (같은 말을 송금마다 되풀이하지 않게) */
-function xferCardHTML(trip, cur, t, { label = '', sub = '' } = {}) {
+function xferCardHTML(trip, cur, t, { label = '', sub = '', quiet = false } = {}) {
   const st = xferState(trip, cur, t), x = xferParts(trip, cur, t);
   const unit = curName(cur), peso = cur !== '원' ? ' peso' : '';
   const key = `st-${esc(xferId(cur, t.from.name, t.to.name))}`;
@@ -5483,6 +5544,10 @@ function xferCardHTML(trip, cur, t, { label = '', sub = '' } = {}) {
   const amt = `<span class="big"><b class="num">${fmtAmt(t.amount, cur)}<small>${unit}</small></b></span>`;
   const head = label ? `<p class="k">${esc(label)}</p>` : '';
   const foot = sub ? `<p class="sub">${sub}</p>` : '';
+  if (quiet && !st.done) { // 다른 사람끼리의 송금: 조용한 한 줄 (표시 버튼은 주인 · 관리자에게만 나옴)
+    return `<section class="settle xt done quiet${peso}" data-key="${key}">${head}<div class="xt-line"><span class="xt-ok wait" aria-hidden="true">${icon(st.stale ? 'alert' : 'clock', 'sm')}</span>
+      <span class="xt-b">${flow}${amt}<span class="xf-l">${esc(x.label || '보내기 전')}</span></span>${x.btns ? `<span class="xf">${x.btns}</span>` : ''}</div>${foot}</section>`;
+  }
   if (st.done) {
     return `<section class="settle xt done${peso}" data-key="${key}">${head}<div class="xt-line"><span class="xt-ok" aria-hidden="true">${icon('check', 'sm')}</span>
       <span class="xt-b">${flow}${amt}<span class="xf-l">${esc(x.label)}</span></span>${x.btns ? `<span class="xf">${x.btns}</span>` : ''}</div>${foot}</section>`;
@@ -5507,8 +5572,8 @@ function viewDutch(trip) {
       <div class="sub">${g.total ? '서로 주고받을 돈이 없어요.' : T && g.hasTeams ? `누가 얼마 냈는지 적으면 ${g.mode === '사람' ? `${g.N}명이 똑같이 나누고 팀끼리 모아요` : `${g.per.length}몫으로 똑같이 나눠요`}.` : `누가 얼마 냈는지 적으면 ${units.length}명이 ${even ? '똑같이' : '인원 비율로'} 나눠요.`}</div></section>`;
   } else {
     if (xferAllDone(trip, [g])) html += settleDoneHTML();
-    const sub = T ? esc(splitSummary(g)) : `낸 돈 ${money(g.total, '원')}을 ${even ? `${g.N}명이 똑같이` : `${units.map(u => `${esc(unitLabel(u))} ${u.n}명`).join(' / ')} 비율로`} 나눴어요.${g.split ? ` 그중 ${g.split}건은 그날 참석한 사람끼리 나눴어요.` : ''}`;
-    g.transfers.forEach((t, i) => { html += xferCardHTML(trip, '원', t, { sub: i === g.transfers.length - 1 ? sub : '' }); });
+    const sub = T ? esc(splitSummary(g)) : `낸 돈 ${money(g.total, '원')}을 ${even ? `${g.N}명이 똑같이` : `${units.map(u => `${esc(unitLabel(u))} ${u.n}명`).join(', ')} 비율로`} 나눴어요.${g.split ? ` 그중 ${g.split}건은 그날 참석한 사람끼리 나눴어요.` : ''}`;
+    html += xfersHTML(trip, [g], () => sub); // 내 송금만 티켓, 나머지는 조용한 줄
   }
   html += teamBarHTML(trip);
   if (units.length && g.total) {
@@ -5533,38 +5598,63 @@ function viewDutch(trip) {
     <section class="card flush">${costs.length ? `<div class="list">${costs.map(row).join('')}</div>` : '<div class="empty sm">아직 적은 내역이 없어요</div>'}</section>`;
   return html;
 }
+let XF_OTHERS = false; // 정산 화면의 ‘다른 송금’을 펼쳤는지 (이 화면에서만)
+/** 송금 목록: 내가 보낼 돈 · 받을 돈만 티켓으로 맨 위, 나머지(다른 사람끼리, 이미 표시한 것)는 조용한 줄. 내 송금이 있으면 나머지는 접힘 */
+function xfersHTML(trip, st, sub) {
+  const all = st.flatMap(g => g.transfers.map(t => ({ g, t })));
+  if (!all.length) return '';
+  const multi = st.filter(g => g.transfers.length).length > 1;
+  const curHead = g => (multi ? `${curName(g.cur)}${josa(curName(g.cur), '으로', '로')} 주고받을 돈` : '');
+  const mineOf = x => inUnit(trip, x.t.from) || inUnit(trip, x.t.to);
+  const done = x => xferState(trip, x.g.cur, x.t).done;
+  // 내 것: 아직이면 티켓, 표시했으면 조용한 한 줄(늘 보임). 남의 것: 내 것이 있으면 ‘다른 송금 N건’으로 접음
+  const mine = all.filter(x => mineOf(x) && !done(x)).concat(all.filter(x => mineOf(x) && done(x))), rest = all.filter(x => !mineOf(x));
+  let html = '', lastG = null;
+  mine.forEach(x => { html += xferCardHTML(trip, x.g.cur, x.t, { label: x.g !== lastG ? curHead(x.g) : '' }); lastG = x.g; });
+  if (rest.length) {
+    const open = !mine.length || XF_OTHERS;
+    if (mine.length) html += `<button class="tin-tog xf-tog" data-key="xf-tog" data-action="xf-others" aria-expanded="${open}">${icon('users', 'sm')}<span>다른 송금 ${rest.length}건</span>${icon('chev', 'chev')}</button>`;
+    if (open) { lastG = null; rest.forEach(x => { html += xferCardHTML(trip, x.g.cur, x.t, { label: x.g !== lastG && multi ? curHead(x.g) : '', quiet: true }); lastG = x.g; }); }
+  }
+  const subs = st.filter(g => g.transfers.length).map(sub).filter(Boolean);
+  return html + (subs.length ? `<div class="settle xt xf-sum" data-key="xf-sub"><p class="sub">${subs.join(' ')}</p></div>` : '');
+}
+const bkUnlHTML = unl => (unl.length ? `<div class="tbar-line bk-unl" data-key="bk-unl">${icon('ticket', 'sm')}<span class="body"><span class="t">예약 가격 ${unl.length}건이 정산에 없어요</span><span class="d">${esc(unl.slice(0, 3).map(x => bookTitle(x.t, x.r)).join(', '))}${unl.length > 3 ? ` 외 ${unl.length - 3}건` : ''}</span></span>
+      <button class="btn text sm" data-action="link-bookings">정산에 넣기</button></div>` : '');
 function viewMoney(trip) {
   if (isMeet(trip)) return viewDutch(trip);
   const st = settlement(trip);
   const units = tripUnits(trip);
   const rate = num(trip.환율);
+  const costs = rowsOf('비용');
+  // 빈 정산: 빈 상자 여럿 대신 한 칸 안내 + 비용 추가
+  if (!costs.length) {
+    return `<div class="card" data-key="mo-empty">${emptyBox('아직 적은 비용이 없어요', '', canEdit(trip, 'money') ? `<button class="btn empty-go" data-action="add" data-sheet="비용">${icon('plus', 'sm')}비용 추가</button>` : '')}</div>${bkUnlHTML(bkUnlinked(trip))}`;
+  }
   let html = '';
   if (!units.length) {
-    html += `<div class="card">${emptyBox('정산 단위가 없어요', '여행 정보에서 멤버나 정산 단위를 적어 주세요.', '<button class="btn primary empty-go" data-action="edit-trip">여행 정보 수정</button>')}</div>`;
+    html += `<div class="card">${emptyBox('함께하는 사람이 없어요', '여행 정보에서 멤버 이름을 적어 주세요.', '<button class="btn primary empty-go" data-action="edit-trip">여행 정보 수정</button>')}</div>`;
   }
-  // 송금 (아직이면 티켓, 표시하면 한 줄로 접힘. 모두 끝나면 맨 위에 정산 완료)
+  // 송금 (내 것은 티켓, 나머지는 한 줄. 모두 끝나면 맨 위에 정산 완료)
   if (units.length && xferAllDone(trip, st)) html += settleDoneHTML();
   const fx = fxOf(trip), fxN = curName(fx);
-  st.forEach(g => {
-    if (!units.length) return;
-    if (g.cur !== '원' && !g.count) return;
-    const label = g.conv ? `정산 (${fxN}${josa(fxN, '을', '를')} 원화로 환산)` : g.cur === '원' ? '원화 정산' : `${curName(g.cur)} 정산`;
-    if (!g.transfers.length) {
-      html += `<section class="settle ${g.cur !== '원' ? 'peso' : ''}"><div class="k">${label}</div>
+  const multiG = st.filter(g => g.cur === '원' || g.count).length > 1;
+  const gName = g => (g.conv ? '' : multiG ? curName(g.cur) : '');
+  if (units.length) {
+    st.forEach(g => {
+      if (g.transfers.length || (g.cur !== '원' && !g.count)) return;
+      html += `<section class="settle ${g.cur !== '원' ? 'peso' : ''}">${gName(g) ? `<div class="k">${esc(gName(g))}</div>` : ''}
         <div class="big"><b>${g.total ? '정산 끝' : '아직 낸 돈이 없어요'}</b></div>
         <div class="sub">${g.total ? '서로 주고받을 돈이 없어요.' : '이미 낸 비용이 생기면 계산해요.'}</div></section>`;
-      return;
-    }
-    const sub = g.teams ? esc(splitSummary(g)) : `총 ${money(g.total, g.cur)}${josa(money(g.total, g.cur), '을', '를')} ${units.map(u => `${esc(unitLabel(u))} ${u.n}명`).join(' / ')} 비율로 나눴어요.`;
-    g.transfers.forEach((t, i) => { html += xferCardHTML(trip, g.cur, t, { label: i === 0 ? label : '', sub: i === g.transfers.length - 1 ? sub : '' }); });
-  });
+    });
+    html += xfersHTML(trip, st, g => (g.teams ? esc(splitSummary(g)) : `낸 돈 ${money(g.total, g.cur)}${josa(money(g.total, g.cur), '을', '를')} ${units.map(u => `${esc(unitLabel(u))} ${u.n}명`).join(', ')} 비율로 나눴어요.`) + (g.conv ? ` ${esc(fxN)}${josa(fxN, '은', '는')} 원으로 바꿔서 계산했어요.` : ''));
+  }
   if (units.length) html += teamBarHTML(trip);
-  // 단위별 (정산 팀이면 팀별)
+  // 누가 얼마 냈나 (정산 팀이면 팀별)
   let tin = st.some(g => g.teams && g.hasTeams); // ‘팀 안에서도 나누기’는 첫 팀별 내역 위에 한 번
   st.forEach(g => {
     if (!units.length || (g.cur !== '원' && !g.count) || !g.total) return;
-    const what = g.teams && g.hasTeams ? '팀별' : g.teams ? '사람별' : '단위별';
-    html += `<h3 class="section-title"><b>${g.conv ? `${what} 내역` : g.cur === '원' ? `원화 ${what}` : `${curName(g.cur)} ${what}`}</b><span class="r num">총 ${money(g.total, g.cur)}</span></h3>
+    html += `<h3 class="section-title"><b>누가 얼마 냈나${gName(g) ? ` (${esc(gName(g))})` : ''}</b><span class="r num">총 ${money(g.total, g.cur)}</span></h3>
       ${tin ? insideToggleHTML() : ''}
       <section class="card flush" data-key="per-${esc(g.cur)}">${unitRowsHTML(g, g.cur, true)}
       ${g.excluded.length ? `<div class="note">${icon('alert')}<span>낸 사람이 정해지지 않은 결제 ${g.excluded.length}건(${money(sum(g.excluded.map(c => num(c.금액))), g.conv ? '원' : g.cur)})은 정산에서 뺐어요.</span></div>` : ''}
@@ -5579,7 +5669,6 @@ function viewMoney(trip) {
       ${note ? `<span class="d">${esc(note)}</span>` : rate ? '' : `<span class="d">${auto ? '받으면' : '입력하면'} ${esc(fxN)} 금액 옆에 원화 환산액을 보여줘요.</span>`}</span>${icon('chev', 'chev')}</button>
       ${auto ? `<p class="fx-meta">${fxSrcHTML()}</p>` : ''}</section>`;
   // 내역: 원 · 모임 외화 · (외화를 바꾸기 전에 적은) 다른 외화
-  const costs = rowsOf('비용');
   const won = costs.filter(c => c.통화 === '원').sort((a, b) => (a.지불 === b.지불 ? 0 : a.지불 === '예정' ? 1 : -1));
   const fxSort = (a, b) => (a.지불 === b.지불 ? 0 : a.지불 === '예정' ? -1 : 1);
   const curs = [fx].concat([...new Set(costs.map(c => c.통화).filter(c => c !== '원' && c !== fx))]);
@@ -5593,20 +5682,18 @@ function viewMoney(trip) {
       <span class="amt num">${money(num(c.금액), c.통화)}${c.지불 === '예정' ? '<small>낼 예정</small>' : ''}${c.통화 === fx && rate ? `<small>약 ${fmt(num(c.금액) * rate)}원</small>` : ''}</span></button>`;
   };
   // 가격은 있는데 정산에 없는 예약 (정산을 나중에 켰을 때 등): 조용한 제안 줄
-  const unl = bkUnlinked(trip);
-  if (unl.length) html += `<div class="tbar-line bk-unl" data-key="bk-unl">${icon('ticket', 'sm')}<span class="body"><span class="t">예약 가격 ${unl.length}건이 정산에 없어요</span><span class="d">${esc(unl.slice(0, 3).map(x => bookTitle(x.t, x.r)).join(', '))}${unl.length > 3 ? ` 외 ${unl.length - 3}건` : ''}</span></span>
-      <button class="btn text sm" data-action="link-bookings">정산에 넣기</button></div>`;
-  html += `<h3 class="section-title"><b>원화 결제</b><span>선결제, 예약금</span><span class="r num">${money(sum(won.filter(c => c.지불 === '완료').map(c => num(c.금액))), '원')}</span></h3>
-    <section class="card flush">${won.length ? `<div class="list">${won.map(costRow).join('')}</div>` : '<div class="empty sm">원화 결제 내역이 없어요</div>'}
+  html += bkUnlHTML(bkUnlinked(trip));
+  if (won.length) html += `<h3 class="section-title"><b>원으로 낸 돈</b><span class="r num">${money(sum(won.filter(c => c.지불 === '완료').map(c => num(c.금액))), '원')}</span></h3>
+    <section class="card flush" data-key="won-list"><div class="list">${won.map(costRow).join('')}</div>
     ${won.some(c => c.지불 === '예정') ? `<div class="group-total"><span>낼 예정</span><b class="num">${money(sum(won.filter(c => c.지불 === '예정').map(c => num(c.금액))), '원')}</b></div>` : ''}</section>`;
   curs.forEach(cur => {
     const list = costs.filter(c => c.통화 === cur).sort(fxSort);
-    if (cur !== fx && !list.length) return;
+    if (!list.length) return; // 빈 묶음은 그리지 않음
     const r = cur === fx ? rate : 0, name = curName(cur);
     const planned = sum(list.filter(c => c.지불 === '예정').map(c => num(c.금액)));
     const paid = sum(list.filter(c => c.지불 === '완료').map(c => num(c.금액)));
-    html += `<h3 class="section-title"><b>현지 통화 (${esc(name)})</b><span class="r num">${money(planned + paid, cur)}</span></h3>
-    <section class="card flush" data-key="fx-list-${esc(cur)}">${list.length ? `<div class="list">${list.map(costRow).join('')}</div>` : `<div class="empty sm">${esc(name)} 결제 내역이 없어요</div>`}
+    html += `<h3 class="section-title"><b>${esc(name)}${josa(name, '으로', '로')} 낸 돈</b><span class="r num">${money(planned + paid, cur)}</span></h3>
+    <section class="card flush" data-key="fx-list-${esc(cur)}"><div class="list">${list.map(costRow).join('')}</div>
     ${list.length ? `<div class="group-total"><span>낼 예정 ${money(planned, cur)}, 낸 돈 ${money(paid, cur)}</span><b class="num">${r ? `약 ${fmt((planned + paid) * r)}원` : ''}</b></div>` : ''}
     ${cur !== fx ? `<div class="note">${icon('alert')}<span>모임의 현지 통화가 아니라서 원으로 바꾸지 않고 따로 정산해요.</span></div>` : ''}</section>`;
   });
@@ -5663,7 +5750,7 @@ function teamBarHTML(trip) {
   const row = (t, small, d) => `<section class="card tbar" data-key="tbar"><button class="tbar-b" data-action="teams"><span class="ico">${icon('users')}</span>
     <span class="body"><span class="t">${esc(t)}${small ? ` <small>${esc(small)}</small>` : ''}</span><span class="d">${esc(d)}</span></span>${icon('chev', 'chev')}</button></section>`;
   if (tm) return row('정산 팀', tm.mode === '사람' ? '사람마다 한 몫' : '팀마다 한 몫', tm.units.map(u => (u.team ? u.name : `${u.name}(혼자)`)).join(' / '));
-  if (us.length) return `<div class="tbar-line" data-key="tbar">${icon('users', 'sm')}<span class="body"><span class="t">정산 단위를 팀으로 바꿀 수 있어요</span><span class="d">지금은 ${esc(us.map(u => `${unitLabel(u)} ${u.n}명`).join(' / '))}</span></span>
+  if (us.length) return `<div class="tbar-line" data-key="tbar">${icon('users', 'sm')}<span class="body"><span class="t">정산 팀으로 바꿀 수 있어요</span><span class="d">지금은 ${esc(us.map(u => `${unitLabel(u)} ${u.n}명`).join(', '))}으로 나눠요</span></span>
       <button class="btn text sm" data-action="teams-convert">팀으로 바꾸기</button></div>`;
   return memberList(trip).length >= 3 ? row('정산 팀 만들기', '', '커플이나 가족처럼 함께 내는 사람을 한 몫으로 묶어요') : '';
 }
@@ -6244,11 +6331,12 @@ function viewRsvp(trip) {
   }
   const card = t => {
     const mine = myRsvp(t.key), st = rsvpStat(trip, t.key);
-    const lists = RSVP_ANS.concat('아직').filter(a => st[a].length).map(a => `<div class="rs-group"><b class="rs-l rs-${a}">${a} ${st[a].length}</b><span>${st[a].map(k => {
+    // 수는 버튼에만 (여기는 이름만)
+    const lists = RSVP_ANS.concat('아직').filter(a => st[a].length).map(a => `<div class="rs-group"><b class="rs-l rs-${a}">${a === '아직' ? '응답 전' : a}</b><span>${st[a].map(k => {
       const r = rsvpsOf(t.key).find(x => rsvpKey(x) === k);
       return `<span class="rs-name">${esc(keyName(trip, k))}${r && r.메모 ? `<small>${esc(r.메모)}</small>` : ''}</span>`;
     }).join('')}</span></div>`).join('');
-    return `<section class="card rs-card" data-key="rc-${esc(t.key)}">${eventCardHTML(t)}${rsvpStripHTML(trip, t.key)}
+    return `<section class="card rs-card" data-key="rc-${esc(t.key)}">${eventCardHTML(t)}${rsvpStripHTML(trip, t.key, { who: false })}
       ${mine ? `<form class="quick rs-memo" data-form="rsvp-memo" data-ev="${esc(t.key)}" autocomplete="off"><input name="memo" autocomplete="off" maxlength="60" value="${esc(mine.메모 || '')}" placeholder="예: 조금 늦어요" enterkeyhint="done" aria-label="참석 한마디"><button type="submit">저장</button></form>` : ''}
       <div class="rs-lists">${lists}</div></section>`;
   };
@@ -6265,7 +6353,7 @@ function openRsvpList(ev) {
     if (!t) return '<p class="cm-empty">지워진 일정이에요.</p>';
     const st = rsvpStat(trip, ev);
     return `<p class="confirm-msg rs-ev"><b>${esc(t.title || '(제목 없음)')}</b><span>${esc(md(t.date))}${t.time ? ` ${esc(t.time)}` : ''}</span></p>${rsvpStripHTML(trip, ev).replace(/data-action="rsvp-list"[^>]*>/, 'data-x="none" tabindex="-1" hidden>')}
-      ${RSVP_ANS.concat('아직').map(a => `<h5 class="sub-h">${a} <b class="num">${st[a].length}</b></h5><div class="who-list${a === '아직' ? ' dim' : ''}">${st[a].map(k => { const r = rsvpsOf(ev).find(x => rsvpKey(x) === k); return `<div class="who-row">${faceHTML(keyName(trip, k), keyPhoto(trip, k), 'sm')}<span class="t">${esc(keyName(trip, k))}</span><small>${r && r.메모 ? esc(r.메모) : ''}</small></div>`; }).join('') || '<p class="cm-empty sm">없어요</p>'}</div>`).join('')}`;
+      ${RSVP_ANS.concat('아직').map(a => `<h5 class="sub-h">${a === '아직' ? '응답 전' : a}</h5><div class="who-list${a === '아직' ? ' dim' : ''}">${st[a].map(k => { const r = rsvpsOf(ev).find(x => rsvpKey(x) === k); return `<div class="who-row">${faceHTML(keyName(trip, k), keyPhoto(trip, k), 'sm')}<span class="t">${esc(keyName(trip, k))}</span><small>${r && r.메모 ? esc(r.메모) : ''}</small></div>`; }).join('') || '<p class="cm-empty sm">없어요</p>'}</div>`).join('')}`;
   };
   const ov = openOverlay(sheetShell('참석', `<div data-rs>${html()}</div>`), { label: '참석', onClose: () => liveViews.delete(update) });
   const box = ov.querySelector('[data-rs]');
@@ -6416,6 +6504,7 @@ function syncInert() {
     if (el.tagName === 'SCRIPT' || el.id === 'toasts' || el.id === 'swbar') continue;
     const off = !!top && el !== top;
     if (el.inert !== off) el.inert = off;
+    if (el.classList.contains('ov')) el.classList.toggle('under', off); // 아래에 깔린 창: 손잡이를 숨겨 두 개가 겹쳐 보이지 않게
   }
 }
 /* 창 안에서 Tab 이 맨 끝·맨 앞을 넘으면 반대쪽으로 */
@@ -6703,6 +6792,21 @@ function togglePick(form, ref) {
   clearInvalid(input.closest('.field'));
 }
 
+/** 일정 화면에서 지금 보고 있는 날 (화면 위쪽에 걸친 날짜 칸). 일정 화면이 아니면 '' */
+function viewedDay() {
+  if (S.tab !== 'plan') return '';
+  const top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-h')) || 0) + 8;
+  const sec = $$('#view section.day[id^="day-"]').find(el => el.getBoundingClientRect().bottom > top + 40);
+  const d = sec ? sec.id.slice(4) : '';
+  return pd(d) ? d : '';
+}
+/** 새 일정의 날짜: 보던 날 → 여행 중이면 오늘 → 여행 첫날 → 오늘 */
+function planDayDefault(trip) {
+  const days = tripDays(trip), seen = viewedDay();
+  if (seen) return seen;
+  if (days.includes(TODAY)) return TODAY;
+  return days[0] || TODAY;
+}
 /** 새 항목 기본값. 날짜는 오늘(기기 현지 날짜, ?today= 테스트 값 따름). 특정 날짜에서 연 폼(preset)은 그 날짜 유지 */
 function defaults(sheet, preset = {}) {
   const trip = curTrip() || {};
@@ -6713,8 +6817,10 @@ function defaults(sheet, preset = {}) {
     if ((f.type === 'date' || f.type === 'tripdate') && !f.noToday) rec[f.k] = TODAY;
   }
   if (sheet === '숙소') rec.체크아웃 = addDays(preset.체크인 || rec.체크인, 1); // 쌍인 날짜: 끝이 시작보다 앞서지 않게
-  if (sheet === '여행' && ctx.kind === 'trip') { rec.종료일 = preset.시작일 || rec.시작일; rec.인원 = 2; rec.환율자동 = true; } // 새 여행: 외화 달러(def) · 환율 자동
-  if (sheet === '투어') rec.인원 = num(trip.인원) || '';
+  if (sheet === '여행' && ctx.kind === 'trip') { rec.종료일 = preset.시작일 || ''; rec.환율자동 = true; } // 새 여행: 날짜는 비워 둠(고르면 짝을 맞춤) · 외화 달러(def) · 환율 자동
+  if (sheet === '투어') rec.인원 = headCount(trip) || '';
+  if (sheet === '비용') rec.결제자 = myPayer(trip); // 낸 사람: 나 (미정이면 정산에서 조용히 빠져서)
+  if (sheet === '일정' && !isMeet(trip)) rec.날짜 = planDayDefault(trip); // 보던 날 → (여행 중이면 오늘) → 여행 첫날 → 오늘
   // 간단 모임의 새 일정: 모임 날짜가 아직 오지 않았으면 그 날짜
   if (sheet === '일정' && isMeet(trip) && pd(trip.시작일) && trip.시작일 >= TODAY) rec.날짜 = trip.시작일;
   return { ...rec, ...preset };
@@ -6735,12 +6841,13 @@ function openForm(sheet, id, preset) {
   // 예약에서 나온 비용: 잠긴 칸은 예약에서 (예약이 지워지고 남은 비용이면 보통 비용처럼)
   const link = sheet === '비용' && !isNew && costBooking(cur) ? { tab: cur.예약탭, b: costBooking(cur) } : null;
   // 예전 칸(old)은 값(0 아님)이 있는 행에만 · 예약에서 나온 비용은 잠긴 칸(BK_LOCK) 빼고
-  const fields = fieldsFor(sheet, ctx).filter(f => (!f.old || num(cur[f.k]) !== 0) && (!link || !BK_LOCK.includes(f.k)));
+  // keep: 새로 만들 때는 없고, 값이 있는 행을 고칠 때만 (여행의 인원 · 계정 없는 사람 · 예전 정산 단위)
+  const fields = fieldsFor(sheet, ctx).filter(f => (!f.old || num(cur[f.k]) !== 0) && (!f.keep || (!isNew && String(cur[f.k] ?? '').trim() !== '' && cur[f.k] !== 0)) && (!f.noNew || !isNew) && (!link || !BK_LOCK.includes(f.k)));
   const title = sheet === '여행' ? (isNew ? KINDS[kind].newTitle || `새 ${word}` : `${word} 정보`) : ro ? LABEL[sheet] : FORM_TITLE[sheet] ? FORM_TITLE[sheet][isNew ? 0 : 1] : `${LABEL[sheet]} ${isNew ? '추가' : '수정'}`;
   const note = tpl ? `<p class="form-note">${icon('grid', 'sm')}<span><b>${esc(tpl.name)}</b> 템플릿으로 만들어요. 기능 ${tpl.modules.length}개${tplCount(tpl) ? `, ${esc(tplCount(tpl))}` : ''}</span></p>`
     : sheet === '비용' && isNew && window.AI && typeof AI.receipt === 'function' && AI.isReady() ? `<div class="form-acts"><button type="button" class="mapb" data-receipt><span>${icon('camera', 'sm')}영수증 사진으로 채우기</span></button></div>`
     : link ? bkLockHTML(cur, link)
-    : sheet === '일정' && !isNew ? `<div class="form-acts">${pd(cur.날짜) && !isHeld(cur) ? `<button type="button" class="mapb" data-ics-one><span>${icon('calendar', 'sm')}캘린더에 넣기</span></button>` : ''}${String(cur.장소 || '').trim() ? mapsHTML(String(cur.장소).trim(), 'in-form') : ''}</div>` : '';
+    : sheet === '일정' && !isNew ? `<div class="form-acts">${pd(cur.날짜) && !isHeld(cur) ? `<button type="button" class="mapb" data-ics-one><span>${icon('calendar', 'sm')}캘린더에 넣기</span></button>` : ''}${String(cur.장소 || '').trim() ? mapOneHTML(String(cur.장소).trim(), placeApp(cur), 'in-form') : ''}</div>` : '';
   const inner = `${note}${fields.map(f => fieldHTML(f, cur[f.k] ?? '', cur)).join('')}`;
   const body = `<form data-form="edit" novalidate autocomplete="off">${ro ? `<fieldset class="ro-f" disabled><p class="mem-note">${icon('lock')}<span>${esc(denyMsg(roG, sheet === '여행' ? 'info' : TAB_MOD[sheet]))}</span></p>${inner}</fieldset>` : inner}<button type="submit" hidden></button></form>`;
   const wholeTrip = MODE === 'live' && sheet === '여행'; // 로그인 모드에서 모임을 지우면 안의 내용까지 모두 지움 (주인만)
@@ -6751,6 +6858,7 @@ function openForm(sheet, id, preset) {
   const anyHint = fields.some(f => f.hint || f.type === 'split') || sheet === '공유';
   const ov = openOverlay(sheetShell(title, body, foot, anyHint ? formHelp(`form-${sheet}`, title, sheet === '공유' ? [['users', '공유함은 이 모임 사람 모두가 볼 수 있어요.']] : []) : ''), { label: title });
   const form = ov.querySelector('form');
+  if (ro) $$('[placeholder]', form).forEach(el => el.removeAttribute('placeholder')); // 읽기만: 빈 칸의 예시 글이 값처럼 보이지 않게
   bindFormUI(form, { follow: isNew });
   if (sheet === '여행' && kind === 'trip') bindFxForm(form, isNew ? null : cur);
   const one = ov.querySelector('[data-ics-one]');
@@ -6764,6 +6872,7 @@ function openForm(sheet, id, preset) {
     if (!rec) return;
     if (sheet === '여행') {
       if (rec.시작일 && rec.종료일 && rec.종료일 < rec.시작일) { markInvalid(form, '종료일', '귀국일이 출발일보다 빨라요.'); return; }
+      if (kind === 'trip' && !!rec.시작일 !== !!rec.종료일) { rec.시작일 = rec.시작일 || rec.종료일; rec.종료일 = rec.시작일; } // 하나만 골랐으면 같은 날로
     }
     if (sheet === '여행' && kind === 'trip' && !fxFormRec(form, rec, isNew ? null : cur)) return; // 통화 · 환율
     if (sheet === '여행' && kind === 'meetup') rec.종료일 = rec.시작일; // 간단 모임은 하루 (날짜 하나)
@@ -6881,7 +6990,7 @@ function bindDatePairs(form, follow) {
     const gap = pd(A.value) && pd(B.value) ? Math.max(0, diffDays(A.value, B.value)) : defGap;
     let touched = false;
     const syncMin = () => { if (pd(A.value)) B.min = A.value; else B.removeAttribute('min'); };
-    const onB = () => { touched = true; if (pd(A.value) && pd(B.value) && B.value < A.value) { B.value = A.value; } };
+    const onB = () => { touched = true; if (pd(B.value) && !pd(A.value)) { A.value = B.value; syncMin(); clearInvalid(A.closest('.field')); } if (pd(A.value) && pd(B.value) && B.value < A.value) { B.value = A.value; } };
     const onA = () => {
       syncMin();
       if (!pd(A.value)) return;
@@ -7305,6 +7414,8 @@ function viewFeed(trip) {
     </div>`;
   const nPhotos = sum(all.map(r => photosOf(r).length));
   const modeSeg = `<div class="seg fseg" role="tablist" aria-label="피드 보기" data-key="f-seg"><button role="tab" aria-selected="${FEED_MODE !== 'album'}" data-action="feed-mode" data-m="posts">${icon('comment', 'sm')}글<small>${all.length}</small></button><button role="tab" aria-selected="${FEED_MODE === 'album'}" data-action="feed-mode" data-m="album">${icon('grid', 'sm')}앨범<small>${nPhotos}</small></button></div>`;
+  // 글이 하나도 없으면: 보기 바꾸기 · 토픽 줄 · 글쓰기 칸 없이 한 줄 안내만 (글쓰기 입구는 추가 버튼 하나)
+  if (!all.length && !ups.length) return `<div class="card" data-key="feed-empty">${emptyBox('아직 올라온 글이 없어요', '사진과 이야기를 남겨 함께 봐요.')}</div>`;
   if (FEED_MODE === 'album') return modeSeg + viewAlbum(trip);
   const shownUps = sel.length ? ups.filter(u => sel.includes(u.topic || '')) : ups;
   let list;
@@ -7977,15 +8088,15 @@ function openSettings() {
         live && canInvite(trip) && ['link', '<b>친구 초대</b>링크를 보내거나 친구 목록에서 골라 초대해요.'],
         live && ['lock', '<b>권한</b>새로 들어오는 사람과 기능마다 누가 고칠 수 있는지 정해요. 주인과 관리자가 바꿔요.'],
         live && ['eye', `<b>친구에게 보이기</b>내 친구가 친구의 모임에서 이 ${word}을 보고 들어오게 해요.`]])}
-      ${row('trip', KINDS[kind].icon, `${trip.이름}${String(trip.이름).endsWith(word) ? '' : ` ${word}`} 정보`, '')}
-      ${row('modules', 'grid', '기능 켜고 끄기', `${modulesOf(trip).length}개 켜짐`)}
-      ${money ? row('teams', 'users', '정산 팀', (() => { const tm = teamUnits(trip); return tm ? `${tm.units.map(u => u.name).join(', ')} (${tm.mode === '사람' ? '사람마다 한 몫' : '팀마다 한 몫'})` : parseUnits(trip.정산단위).length ? '팀으로 바꿀 수 있어요' : ''; })()) : ''}
-      ${row('history', 'clock', '최근 변경', '')}
-      ${row('save-tpl', 'box', '템플릿으로 저장', '')}
+      ${row('trip', KINDS[kind].icon, `${trip.이름}${String(trip.이름).endsWith(word) ? '' : ` ${word}`} 정보`, '').replace('class="set-row"', 'class="set-row set-name"')}
       ${live ? (canInvite(trip) ? row('invite', 'link', '친구 초대', '') : '')
         + row('members', 'users', `함께하는 사람 ${(trip.memberUids || []).length}명`, names.join(', '))
         + row('perms', 'lock', '권한', permSummary(trip))
-        + row('joinmode', 'eye', '친구에게 보이기', joinModeLine(trip)).replace('친구에게 보이기</span>', `친구에게 보이기${FR.pending[trip.id] ? ` <span class="count-dot" aria-label="참여 요청 ${FR.pending[trip.id]}개">${FR.pending[trip.id]}</span>` : ''}</span>`) : ''}</div>`;
+        + row('joinmode', 'eye', '친구에게 보이기', joinModeLine(trip)).replace('친구에게 보이기</span>', `친구에게 보이기${FR.pending[trip.id] ? ` <span class="count-dot" aria-label="참여 요청 ${FR.pending[trip.id]}개">${FR.pending[trip.id]}</span>` : ''}</span>`) : ''}
+      ${row('modules', 'grid', '기능 켜고 끄기', `${modulesOf(trip).length}개 켜짐`)}
+      ${money ? row('teams', 'users', '정산 팀', (() => { const tm = teamUnits(trip); return tm ? `${tm.units.map(u => u.name).join(', ')} (${tm.mode === '사람' ? '사람마다 한 몫' : '팀마다 한 몫'})` : parseUnits(trip.정산단위).length ? '팀으로 바꿀 수 있어요' : ''; })()) : ''}
+      ${row('history', 'clock', '최근 변경', '')}
+      ${row('save-tpl', 'box', '템플릿으로 저장', '')}</div>`;
   }
   const dataGroup = live
     ? `<div class="set-row"><span class="ico">${icon('cloud')}</span><span class="body"><span class="t">실시간으로 함께 써요</span></span></div>`
@@ -7995,8 +8106,8 @@ function openSettings() {
     !live && ['refresh', '<b>이 기기 데이터 지우기</b>데모 모드에서 이 기기에 저장한 모임을 모두 지워요.'],
     ['shield', '<b>개인정보와 데이터 안내</b>무엇을 어디에 저장하고 누가 보는지 알려 줘요.'],
     ['home', '<b>앱처럼 쓰기</b>브라우저 메뉴의 홈 화면에 추가를 누르면 앱처럼 열려요.']];
-  const body = `${first}
-    ${tripGroup}
+  const body = `${tripGroup}
+    ${first}
     ${window.AI ? `<div class="set-group"><p class="lbl">AI</p>${AI.settingsRowHTML()}</div>` : ''}
     <div class="set-group">${lbl('데이터', 'set-data', dataHelp)}${dataGroup}
       ${row('privacy', 'shield', '개인정보와 데이터 안내', '')}</div>`;
@@ -8100,9 +8211,10 @@ function openInvite() {
     const exp = inviteExpLine(t), dead = num(t.inviteExp) > 0 && num(t.inviteExp) <= Date.now();
     return `${FB.fresh.has(id) ? `<p class="start-hint inv-wait">${icon('alert')}<span>아직 서버에 올라가지 않았어요. 인터넷에 연결되면 링크를 쓸 수 있어요.</span></p>` : ''}
       ${dead ? `<p class="start-hint inv-wait" data-key="inv-dead">${icon('alert')}<span>초대 링크 기한이 지났어요.${canManage(t) ? ' 기한을 다시 정하면 쓸 수 있어요.' : ' 주인이나 관리자에게 알려 주세요.'}</span></p>` : ''}
-      <div class="inv-link">${esc(inviteURL(t))}</div>
-      <div class="inv-btns"><button class="btn primary" data-inv="copy">${icon('copy', 'sm')}링크 복사</button>${canShare ? `<button class="btn ghost" data-inv="share">${icon('share', 'sm')}공유</button>` : ''}</div>
-      <div class="set-group"><button class="set-row" data-inv="friends"><span class="ico">${icon('user-plus')}</span><span class="body"><span class="t">친구 초대</span></span>${icon('chev', 'chev')}</button>
+      <p class="inv-link" title="${esc(readableURL(inviteURL(t)))}">${esc(readableURL(inviteURL(t)))}</p>
+      <div class="inv-btns">${canShare ? `<button class="btn primary" data-inv="share">${icon('share', 'sm')}공유</button><button class="btn ghost" data-inv="copy">${icon('copy', 'sm')}링크 복사</button>`
+        : `<button class="btn primary" data-inv="copy">${icon('copy', 'sm')}링크 복사</button>`}</div>
+      <div class="set-group"><button class="set-row" data-inv="friends"><span class="ico">${icon('user-plus')}</span><span class="body"><span class="t">친구 목록에서 고르기</span></span>${icon('chev', 'chev')}</button>
       ${canManage(t) ? `<button class="set-row" data-inv="renew"><span class="ico">${icon('refresh')}</span><span class="body"><span class="t">초대 링크 새로 만들기</span></span></button>` : ''}</div>
       ${canManage(t) ? `<div class="pm-row" data-key="inv-exp"><span class="ico">${icon('clock')}</span><span class="body"><span class="t">링크 기한</span>${exp ? `<span class="d">${esc(exp)}</span>` : ''}</span>${inviteExpOpts(t, true)}</div>`
         : exp ? `<p class="mem-note" data-key="inv-exp">${icon('clock')}<span>링크 기한: ${esc(exp)}</span></p>` : ''}`;
@@ -8110,7 +8222,7 @@ function openInvite() {
   const ov = openOverlay(sheetShell('친구 초대', html(), '', helpBtn('invite', '친구 초대', () => {
     const t = get() || t0, w = gWord(t);
     return [['link', `<b>초대 링크</b>링크를 받은 사람이 Google로 로그인하면 <b>${esc(t.이름 || w)}</b> ${w}을 함께 보고 고쳐요. 함께할 사람에게만 보내 주세요.`],
-      ['user-plus', '<b>친구 초대</b>고른 친구의 받은 초대에 바로 들어가요.'],
+      ['user-plus', '<b>친구 목록에서 고르기</b>고른 친구의 받은 초대에 바로 들어가요.'],
       canManage(t) && ['refresh', '<b>초대 링크 새로 만들기</b>지금까지 보낸 링크는 더 쓸 수 없어요. 이미 들어온 사람은 그대로 함께해요.'],
       canManage(t) && ['clock', `<b>링크 기한</b>${INVITE_DAYS}일로 두면 ${INVITE_DAYS}일 뒤에는 이 링크로 들어올 수 없어요. 친구 초대도 같은 기한이에요.`],
       t.joinRole === 'viewer' && ['eye', '이 링크로 들어온 사람은 처음에 보기만 해요. 설정의 권한에서 바꿔요.']];
@@ -8150,7 +8262,7 @@ function openMembers() {
     const rank = x => (x === t.owner ? 0 : admins.includes(x) ? 1 : viewers.includes(x) ? 3 : 2);
     const uids = (t.memberUids || []).slice().sort((a, b) => rank(a) - rank(b) || (b === me) - (a === me));
     const alone = (t.memberUids || []).length <= 1;
-    return `<div>${uids.map(x => {
+    return `${canInvite(t) ? `<div class="set-rows mem-inv" data-key="mem-inv"><button class="set-row" data-mem-inv><span class="ico">${icon('user-plus')}</span><span class="body"><span class="t">초대하기</span></span>${icon('chev', 'chev')}</button></div>` : ''}<div>${uids.map(x => {
         const p = people[x] || {}, name = p.name || '이름 없음';
         const tags = [x === t.owner ? `<span class="tag own">${icon('crown', 'sm')}주인</span>` : admins.includes(x) ? '<span class="tag adm">관리자</span>' : viewers.includes(x) ? '<span class="tag vw">보기만</span>' : '', x === me ? '<span class="tag">나</span>' : ''].join('');
         const menu = x === me ? adm && !boss : boss || (adm && x !== t.owner && !admins.includes(x));
@@ -8211,6 +8323,7 @@ function openMembers() {
     else toast(`${name}님에게 주인을 넘겼어요. 나가기는 다시 눌러 주세요.`, { type: 'error', ms: 5000 });
   };
   ov.addEventListener('click', async e => {
+    if (e.target.closest('[data-mem-inv]')) { closeOverlay(); setTimeout(openInvite, 340); return; }
     const fa = e.target.closest('[data-fr-add]');
     if (fa) { const t = get(), who = fa.dataset.frAdd, p = ((t && t.people) || {})[who] || {}; sendFriendRequest(who, { name: p.name || '', photo: p.photo || '' }, { undo: true }).then(update); return; }
     const fc = e.target.closest('[data-fr-accept]');
@@ -10080,7 +10193,17 @@ function openIcsSheet(fname, text, n) {
 }
 /** 지도 앱 주소: 공식 문서로 확인한 모양만 (카카오 map.kakao.com/link/search · 구글 maps/search/?api=1) */
 const mapURL = { kakao: q => `https://map.kakao.com/link/search/${encodeURIComponent(q)}`, google: q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` };
-const mapsHTML = (q, cls = '') => `<div class="maps ${cls}"><a class="mapb" href="${esc(mapURL.kakao(q))}" target="_blank" rel="noopener noreferrer" aria-label="카카오맵에서 ${esc(q)} 찾기"><span>${icon('pin', 'sm')}카카오맵</span></a><a class="mapb" href="${esc(mapURL.google(q))}" target="_blank" rel="noopener noreferrer" aria-label="구글 지도에서 ${esc(q)} 찾기"><span>${icon('pin', 'sm')}구글 지도</span></a></div>`;
+/** 장소 글자로 찾을 지도 앱 하나: 위치가 있으면 그 위치(국내 = 카카오맵, 해외 = 구글 지도), 없으면 이 모임에서 고른 위치들로 짐작,
+ *  그것도 없으면 간단 모임 · 행사는 카카오맵, 여행은 구글 지도 (해외 장소에 카카오맵 링크가 붙지 않게) */
+function placeApp(r, g = curTrip()) {
+  const geo = geoOf(r);
+  if (geo) return inKorea(geo) ? 'kakao' : 'google';
+  const geos = ['일정', '숙소', '투어'].flatMap(t => rowsOf(t).map(geoOf)).filter(Boolean);
+  if (geos.length) return geos.filter(inKorea).length * 2 >= geos.length ? 'kakao' : 'google';
+  return g && isMeet(g) ? 'kakao' : 'google';
+}
+const MAP_APP = { kakao: '카카오맵', google: '구글 지도' };
+const mapOneHTML = (q, app, cls = '') => `<div class="maps ${cls}"><a class="mapb" href="${esc(mapURL[app](q))}" target="_blank" rel="noopener noreferrer" aria-label="${MAP_APP[app]}에서 ${esc(q)} 찾기"><span>${icon('pin', 'sm')}${MAP_APP[app]}</span></a></div>`;
 /** 일정 목록의 한 줄: 장소가 있으면 아래에 지도 버튼 */
 /** 일정 한 줄(+ 장소가 있으면 지도 버튼). grip: 그날 일정이 둘 이상이면 순서 바꾸기 손잡이 */
 const planItem = (r, grip = false) => {
@@ -10088,7 +10211,7 @@ const planItem = (r, grip = false) => {
   const place = String(r.장소 || '').trim();
   const h = grip ? `<button type="button" class="tl-grip" data-action="plan-grip" data-id="${esc(r.id)}" aria-label="${esc(r.제목 || '(제목 없음)')} 순서 바꾸기" aria-describedby="dnd-help">${icon('grip')}</button>` : '';
   const inBtn = isHeld(r) ? `<button type="button" class="btn text sm held-in" data-action="unhold" data-id="${esc(r.id)}" aria-label="${esc(r.제목 || '(제목 없음)')} 일정에 넣기">${icon('calendar', 'sm')}일정에 넣기</button>` : '';
-  return `<div class="tl-w${grip ? ' dnd' : ''}${isHeld(r) ? ' held-w' : ''}" data-key="tw-${esc(r.id)}" data-pid="${esc(r.id)}">${tlItem(r)}${h}${place ? mapsHTML(place, 'tl-maps') : ''}${inBtn}</div>`;
+  return `<div class="tl-w${grip ? ' dnd' : ''}${isHeld(r) ? ' held-w' : ''}" data-key="tw-${esc(r.id)}" data-pid="${esc(r.id)}">${tlItem(r)}${h}${place ? mapOneHTML(place, placeApp(r), 'tl-maps') : ''}${inBtn}</div>`;
 };
 
 /* ═══════════════════════════ 지도: 일정 장소 고르기 · 하루 경로 ═══════════════════════════
@@ -10192,7 +10315,12 @@ function gmAuthFailed() {
   GM.failed = true;
   overlays.forEach(o => { const mv = o.el._mv; if (mv && mv.kind === 'google' && mv.remount) mv.remount('none'); });
 }
-function mapFailed(box, msg = MAP_FAIL) { const st = box.querySelector('.map-st'); box.classList.add('failed'); st.textContent = msg; st.hidden = false; }
+/** 지도 자리에 한 줄 안내 + ‘다시 시도’ (구글 키가 거절된 기기는 다시 해도 같아서 버튼 없음) */
+function mapFailed(box, msg = MAP_FAIL) {
+  const st = box.querySelector('.map-st'); box.classList.add('failed');
+  st.innerHTML = `<span>${esc(msg)}</span>${GM.failed && msg === MAP_FAIL && gmKey() ? '' : '<button type="button" class="btn text sm map-retry" data-map-retry>다시 시도</button>'}`;
+  st.hidden = false;
+}
 function gmBoot() {
   if (!GM.booted) { GM.booted = true; window.gm_authFailure = gmAuthFailed; }
   if (window.google && google.maps && google.maps.importLibrary) return;
@@ -10360,7 +10488,7 @@ const mapBoxHTML = (cls = '') => `<div class="map-box ${cls}" data-map><div clas
 /** MapLibre 지도 만들기: box(.map-box) 안에. 실패하면 한 줄 안내 + null. view = { center:{lat,lng}, zoom } | { pts:[…] } */
 async function makeMap(box, view) {
   const st = box.querySelector('.map-st');
-  const fail = () => { box.classList.add('failed'); st.textContent = MAP_FAIL; st.hidden = false; };
+  const fail = () => mapFailed(box);
   if (navigator.onLine === false) { fail(); return null; }
   let gl;
   try { gl = await loadMapLib(); } catch (e) { fail(); return null; }
@@ -10443,6 +10571,7 @@ function mountMap(ov, view, ready, want = worldEngine()) {
     go(eng);
   };
   mv.want = want;
+  box.addEventListener('click', e => { if (e.target.closest('[data-map-retry]')) mv.remount(mv.want); });
   requestAnimationFrame(() => go(want));
 }
 /** 핀 하나. click 이 있으면 누를 수 있음 */
@@ -11268,6 +11397,7 @@ document.addEventListener('click', e => {
     case 'teams-convert': convertUnits(); break;
     case 'link-bookings': linkBookings(); break;
     case 'team-inside': TEAM_INSIDE = !TEAM_INSIDE; render(); break;
+    case 'xf-others': XF_OTHERS = !XF_OTHERS; render(); break;
     case 'ics-all': exportIcs('all'); break;
     case 'route': openRoute(d.date); break;
     case 'plan-grip': openPlanMove(d.id); break;

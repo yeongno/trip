@@ -61,9 +61,12 @@ export async function currencyFlow(h) {
   await F.type('.ov.open input[name="이름"]', '달러 여행');
   await setVal(F, '.ov.open input[name="시작일"]', d0);
   await setVal(F, '.ov.open input[name="종료일"]', d2);
-  await F.type('.ov.open input[name="멤버"]', 'Fern, Gus');
   await tap(F, '.ov.open [data-save]');
   const gid = await F.waitForFunction(() => !S.hub && curTrip() && curTrip().이름 === '달러 여행' && curTrip().id).then(x => x.jsonValue());
+  await settled(F);
+  // 새 여행 폼에는 멤버 칸이 없음: 내 이름이 저절로 들어간 뒤(fixMe) 여행 정보에서 계정 없는 사람(Gus)을 더함
+  await F.waitForFunction(() => members(curTrip()).includes('Fern'), { timeout: 20000 });
+  await F.evaluate(() => updateRow('여행', curTrip().id, { 멤버: 'Fern, Gus' }));
   await settled(F);
   const g1 = await until(async () => { const r = await restGet(`groups/${gid}`); const f = r.status === 200 ? fields(r.doc) : null; return f && f.환율 ? f : null; }, '자동 환율 저장');
   check(g1.외화 === 'USD' && g1.환율자동 === true && g1.환율 === 1322.24 && g1.환율시각 === FX_TIME * 1000, 'Firestore: 새 여행은 외화 USD · 환율자동 true, 받은 환율 1322.24 · 제공처 갱신 시각', g1);
@@ -91,7 +94,7 @@ export async function currencyFlow(h) {
   await F.waitForSelector('#view .fx-card');
   const t1 = await viewText(F);
   // 12.5 × 1322.24 = 16,528원 → 둘이 8,264원씩 → Gus → Fern 8,264원
-  check(t1.includes('달러를 원화로 환산') && t1.includes('8,264') && t1.includes('1달러 1,322.24원') && t1.includes('기준') && t1.includes('12.50달러') && t1.includes('약 16,528원'),
+  check(t1.includes('달러는 원으로 바꿔서 계산했어요') && t1.includes('8,264') && t1.includes('1달러 1,322.24원') && t1.includes('기준') && t1.includes('12.50달러') && t1.includes('약 16,528원'),
     '정산: 달러를 원으로 바꿔 합침(8,264원씩) · 쓰인 환율 한 줄과 기준 날짜 · 달러 비용 옆 원화 환산', t1.slice(0, 600));
   check(await F.evaluate(() => !!document.querySelector('#view .fx-card a.fx-src[href="https://www.exchangerate-api.com"][target="_blank"][rel="noopener noreferrer"]')), '정산 화면의 환율 줄 아래 출처 링크(Rates By Exchange Rate API)');
   await clearToasts(F);
@@ -188,7 +191,7 @@ export async function currencyFlow(h) {
   await goTab(F, 'money');
   await F.waitForSelector('#view .fx-card');
   const t3 = await viewText(F);
-  check(t3.includes('페소를 원화로 환산') && t3.includes('1페소 24.5원') && t3.includes('1,000페소') && t3.includes('12,250'), '예전 여행: 페소 그대로(1,000페소 × 24.5 = 24,500원, 12,250원씩)', t3.slice(0, 500));
+  check(t3.includes('페소는 원으로 바꿔서 계산했어요') && t3.includes('1페소 24.5원') && t3.includes('1,000페소') && t3.includes('12,250'), '예전 여행: 페소 그대로(1,000페소 × 24.5 = 24,500원, 12,250원씩)', t3.slice(0, 500));
   await sleep(800);
   const old = fields((await restGet(`groups/${oid}`)).doc), oldCost = fields((await restGet(`groups/${oid}/rows/cost-old-peso`)).doc);
   check(mode.log.length === nOld && !('외화' in old) && !('환율자동' in old) && oldCost.통화 === '페소', '예전 여행: 직접 넣은 환율이라 받지 않음, 외화 · 자동 칸과 비용의 ‘페소’ 값을 몰래 바꾸지 않음', { old, oldCost });
