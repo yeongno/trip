@@ -226,7 +226,8 @@ try {
   section('키 없는 상태');
   await page.goto(URL0, { waitUntil: 'load' });
   await page.waitForFunction(() => window.AI && typeof AI.open === 'function', { timeout: T });
-  check('window.AI 가 open · openSettings · settingsRowHTML · isReady · draft · receipt 를 내놓음 (바꿀 수 없음)', await page.evaluate(() => ['open', 'openSettings', 'settingsRowHTML', 'isReady', 'draft', 'receipt'].every(k => typeof AI[k] === 'function') && Object.keys(AI).length === 6 && Object.isFrozen(AI)));
+  check('window.AI 가 open · openSettings · settingsRowHTML · isReady · draft · receipt · proposeTabs 를 내놓음 (바꿀 수 없음)', await page.evaluate(() => ['open', 'openSettings', 'settingsRowHTML', 'isReady', 'draft', 'receipt', 'proposeTabs'].every(k => typeof AI[k] === 'function') && Object.keys(AI).length === 7 && Object.isFrozen(AI)));
+  check('데모(권한 없음): AI 가 제안할 수 있는 표에 일정 · 준비 · 모임 정보(여행)', await page.evaluate(() => { const t = AI.proposeTabs(); return t.includes('일정') && t.includes('준비') && t.includes('여행'); }));
   // 테스트 예시는 모임이 둘(세부 여행 + 간단 모임)이라 ‘내 모임’에서 시작: AI 버튼은 모임 안에서만
   check('내 모임 화면에서는 AI 버튼이 숨겨짐', await page.evaluate(() => S.hub && document.querySelector('[data-action="ai-open"]').hidden));
   await openCebu(page);

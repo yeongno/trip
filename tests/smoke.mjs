@@ -22,6 +22,7 @@ import { orderFlow } from './smoke.order.mjs';
 import { plan2Flow } from './smoke.plan2.mjs';
 import { bookCostFlow } from './smoke.bookcost.mjs';
 import { currencyFlow } from './smoke.currency.mjs';
+import { permsFlow } from './smoke.perms.mjs';
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/';
 const SHOTS = join(dirname(fileURLToPath(import.meta.url)), 'shots');
@@ -359,7 +360,7 @@ guardBrowser(browser);
 let failed = null;
 try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
-  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
+  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = process.env.SMOKE_ONLY || '';
   if (!ONLY) {
 
@@ -689,13 +690,13 @@ try {
   await tap(A, '.ov.open [data-act="members"]');
   await sheetReady(A, '.ov.open .mem-row [data-mm]');
   const memA = await text(A, '.ov.open .sheet-b');
-  check(await A.$$eval('.ov.open .mem-row', els => els.length) === 2 && memA.includes('주인') && (await helpText(A)).includes('주인은 바로 나갈 수 없어요') && !(await A.$('.ov.open [data-leave]')),
-    'A(주인): 함께하는 사람 2명 · 주인 표시 · B 옆에 관리(⋯) · 나가기 대신 ‘먼저 주인을 넘겨요’ 안내');
+  check(await A.$$eval('.ov.open .mem-row', els => els.length) === 2 && memA.includes('주인') && (await helpText(A)).includes('먼저 새 주인을 골라') && !!(await A.$('.ov.open [data-leave]')),
+    'A(주인): 함께하는 사람 2명 · 주인 표시 · B 옆에 관리(⋯) · 나가기는 새 주인을 고른 뒤 (? 도움말)');
   await noSideScroll(A, '함께하는 사람');
   await shots(A, 'members');
   await tap(A, '.ov.open .mem-row [data-mm]');
   await sheetReady(A, '.ov.open [data-m="out"]');
-  check((await topText(A)).includes('관리자로 정하기') && (await topText(A)).includes('주인 넘기기'), 'A: 멤버 관리 — 관리자로 정하기 · 주인 넘기기 · 내보내기');
+  check((await topText(A)).includes('관리자로 정하기') && (await topText(A)).includes('주인 넘기기') && (await topText(A)).includes('보기만 하기'), 'A: 멤버 관리 — 보기만 하기 · 관리자로 정하기 · 주인 넘기기 · 내보내기');
   await tap(A, '.ov.open [data-m="out"]');
   await sheetReady(A, '.ov.open .confirm-msg');
   await tap(A, '.ov.open [data-ok]');
@@ -1127,10 +1128,13 @@ try {
   await closeSheets(P);
   await tap(P, '[data-action="settings"]');
   await tap(P, '.ov.open [data-act="members"]');
-  await sheetReady(P, `.ov.open [data-out="${quinnUid}"]`);
-  check(await P.evaluate(o => !document.querySelector(`.ov.open [data-out="${o}"]`) && !document.querySelector('.ov.open [data-mm]') && !!document.querySelector('.ov.open [data-leave]'), oliveUid),
-    'P(관리자): 일반 멤버 옆에만 내보내기 (주인은 못 내보냄 · 관리자 지정·주인 넘기기 메뉴 없음) · 나가기 가능');
-  await tap(P, `.ov.open [data-out="${quinnUid}"]`);
+  await sheetReady(P, `.ov.open [data-mm="${quinnUid}"]`);
+  check(await P.evaluate((o, p) => !document.querySelector(`.ov.open [data-mm="${o}"]`) && !!document.querySelector(`.ov.open [data-mm="${p}"]`) && !!document.querySelector('.ov.open [data-leave]'), oliveUid, peteUid),
+    'P(관리자): 일반 멤버 옆에만 관리(⋯) (주인은 없음) · 내 줄에는 관리자 그만두기 메뉴 · 나가기 가능');
+  await tap(P, `.ov.open [data-mm="${quinnUid}"]`);
+  await sheetReady(P, '.ov.open [data-m="out"]');
+  check(!(await topText(P)).includes('관리자로 정하기') && !(await topText(P)).includes('주인 넘기기') && (await topText(P)).includes('보기만 하기'), 'P(관리자)의 사람 메뉴: 보기만 하기 · 내보내기 (관리자 지정 · 주인 넘기기 없음)');
+  await tap(P, '.ov.open [data-m="out"]');
   await sheetReady(P, '.ov.open [data-ok]');
   await tap(P, '.ov.open [data-ok]');
   await hasToast(P, '내보냈어요');
@@ -1160,7 +1164,7 @@ try {
   await tap(O, '[data-action="settings"]');
   await tap(O, '.ov.open [data-act="members"]');
   await sheetReady(O, `.ov.open [data-mm="${peteUid}"]`);
-  check(!(await O.$('.ov.open [data-leave]')) && (await helpText(O)).includes('주인은 바로 나갈 수 없어요'), 'O(주인): 나가기 버튼 대신 ‘먼저 주인을 넘겨요’ 안내(? 도움말)');
+  check(!!(await O.$('.ov.open [data-leave]')) && (await helpText(O)).includes('먼저 새 주인을 골라'), 'O(주인): 나가기는 새 주인을 고른 뒤 (? 도움말)');
   await tap(O, `.ov.open [data-mm="${peteUid}"]`);
   await sheetReady(O, '.ov.open [data-m="owner"]');
   await tap(O, '.ov.open [data-m="owner"]');
@@ -1171,7 +1175,7 @@ try {
   await P.waitForFunction(() => isOwner(curTrip()) && !isAdmin(curTrip()));
   const tDoc = fields((await restGet(`groups/${gMeet}`)).doc);
   check(tDoc.owner === peteUid && tDoc.admins.join() === oliveUid, '주인 넘기기: owner = P, 예전 주인 O는 관리자 (Firestore)', tDoc);
-  check(await O.evaluate(() => !document.querySelector('.ov.open [data-mm]') && document.querySelector('.ov.open .sheet-b').textContent.includes('관리자')), 'O(이제 관리자): 관리 메뉴는 없고 나가기 버튼이 생김');
+  check(await O.evaluate((p, o) => !document.querySelector(`.ov.open [data-mm="${p}"]`) && !!document.querySelector(`.ov.open [data-mm="${o}"]`) && document.querySelector('.ov.open .sheet-b').textContent.includes('관리자'), peteUid, oliveUid), 'O(이제 관리자): 주인(P)의 관리 메뉴는 없고 내 줄에 관리자 그만두기 메뉴 · 나가기 버튼');
   await shots(O, 'group-members-after');
   await closeSheets(O);
   await tap(O, '[data-action="settings"]');
@@ -1356,6 +1360,8 @@ try {
   if (!ONLY || ONLY === 'bookcost') await bookCostFlow(helpers);
   /* ══════════════════ 현지 통화 · 환율 자동으로 받기 (tests/smoke.currency.mjs) ══════════════════ */
   if (!ONLY || ONLY === 'currency') await currencyFlow(helpers);
+  /* ══════════════════ 권한 · 참여 · 보안: 보기 전용 · 기능마다 관리자만 · 내보내며 막기 · 초대 기한 (tests/smoke.perms.mjs) ══════════════════ */
+  if (!ONLY || ONLY === 'perms') await permsFlow(helpers);
 
   check(problems.length === 0, `콘솔 오류 없음${problems.length ? `\n  ${problems.join('\n  ')}` : ''}`);
   check(!realHits.length, `${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);

@@ -1052,6 +1052,32 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .mem-row .mm{color:var(--ink)}
 .mem-note{display:flex;gap:var(--s2);margin-top:var(--s4);color:var(--muted);font-size:var(--fs-14);line-height:1.5}
 .mem-note .i{width:18px;height:18px;margin-top:2px;flex:none}
+.tag.vw{background:var(--chip);color:var(--muted)}
+
+/* 권한: 보기 전용 상태 줄 · 권한 창 · 읽기만 하는 폼 */
+.ro-bar{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s3);padding:var(--s2) var(--s3);border-radius:var(--r-ctl);background:var(--chip);color:var(--ink);font-size:var(--fs-14);font-weight:600;line-height:1.5}
+.ro-bar .i{width:18px;height:18px;flex:none;color:var(--muted)}
+.pm-row{display:flex;align-items:center;gap:var(--s3);min-height:60px;padding:6px 0;border-top:1.5px solid var(--line)}
+.fr-lbl + .pm-row{border-top:0}
+.pm-row .ico{width:40px;height:40px;border-radius:var(--r-ctl);display:grid;place-items:center;background:var(--chip);color:var(--ink);flex:none}
+.pm-row .body{flex:1;min-width:0}
+.pm-row .t{display:block;font-weight:600}
+.pm-row .d{display:block;font-size:var(--fs-13);color:var(--muted);line-height:1.5}
+.pm-row .opts{flex:none;flex-wrap:nowrap;gap:6px}
+.pm-row .opt{padding:0 var(--s3)}
+.pm-row .opt:disabled{opacity:1}
+.pm-row .opt:disabled:not([aria-pressed="true"]){color:var(--muted)}
+fieldset.ro-f{border:0;margin:0;padding:0;min-width:0}
+.ro-f .mem-note{margin:0 0 var(--s2)}
+
+/* 권한: 고칠 수 없는 기능의 추가 · 편집 버튼은 숨김 (body[data-ro] = 막힌 기능, paint 가 정함). 화면의 편의일 뿐, 규칙이 진짜 방어선 */
+body[data-ro~="plan"] [data-action="add"][data-sheet="일정"],body[data-ro~="plan"] [data-action="unhold"],
+body[data-ro~="book"] [data-action="add"][data-sheet="숙소"],body[data-ro~="book"] [data-action="add"][data-sheet="항공"],body[data-ro~="book"] [data-action="add"][data-sheet="투어"],
+body[data-ro~="money"] [data-action="add"][data-sheet="비용"],body[data-ro~="money"] [data-action="teams-convert"],body[data-ro~="money"] [data-action="link-bookings"],
+body[data-ro~="prep"] [data-action="add"][data-sheet="준비"],body[data-ro~="prep"] form[data-form="quick"],body[data-ro~="prep"] form[data-form="grp-add"],
+body[data-ro~="feed"] [data-action="compose"],body[data-ro~="feed"] [data-action="topic-manage"],
+body[data-ro~="poll"] [data-action="new-poll"],body[data-ro~="poll"] [data-action="poll-decide"],
+body[data-ro~="info"] [data-action="edit-trip"],body[data-ro~="dues"] [data-action="add"][data-sheet="회비"],body[data-ro~="invite"] [data-action="invite"]{display:none!important}
 
 /* 개인정보·데이터 안내 */
 .doc h4{display:flex;align-items:center;gap:var(--s2);margin:var(--s5) 0 6px;font-size:var(--fs-16);font-weight:700}
@@ -1736,7 +1762,7 @@ const LABEL = { 여행: '여행', 일정: '일정', 숙소: '숙소', 항공: '�
 const TITLE_KEY = { 여행: '이름', 일정: '제목', 숙소: '숙소명', 항공: '구간', 투어: '투어명', 비용: '항목', 준비: '할일', 공지: '제목', 투표: '질문', 공유: '제목', 회비: '항목' };
 // 폼 제목이 ‘○○ 추가/수정’과 다른 표
 const FORM_TITLE = { 공지: ['공지 쓰기', '공지 수정'], 공유: ['공유함에 추가', '공유 항목 수정'], 회비: ['회비 기록', '회비 기록 수정'] };
-const NUM_KEYS = ['인원', '환율', '환율시각', '순서', '금액', '인당 선결제(원)', '인당 현장(페소)', '마감', '수정시각'];
+const NUM_KEYS = ['인원', '환율', '환율시각', '순서', '금액', '인당 선결제(원)', '인당 현장(페소)', '마감', '수정시각', 'inviteExp', 'photoCount'];
 const DATE_KEYS = ['시작일', '종료일', '날짜', '체크인', '체크아웃', '기한'];
 const TIME_KEYS = ['시간', '출발시각', '도착시각'];
 const PLAN_CATS = ['이동', '투어', '숙소', '식사', '자유', '기타'];
@@ -2124,11 +2150,13 @@ function normStatus(v) {
   if (s === '+' || s === 'o' || s === 'v' || s === '✓' || s === '✔' || s === 'done' || s === 'y' || /완료|완/.test(s)) return '완료';
   return '미완';
 }
-const RAW_KEYS = ['memberUids', 'people', '좋아요uids', 'modules', 'admins', '표', '읽음', '선택지', 'next', 'joinMode', 'activity', 'bar', 'teams', '대상', '위치', '환율자동']; // 배열·맵 값 (글자로 바꾸지 않음)
+const RAW_KEYS = ['memberUids', 'people', '좋아요uids', 'modules', 'admins', '표', '읽음', '선택지', 'next', 'joinMode', 'activity', 'bar', 'teams', '대상', '위치', '환율자동', 'viewers', 'perms', 'banned', 'pn']; // 배열·맵 값 (글자로 바꾸지 않음)
 // 일반 저장(commit)으로는 쓰지 않는 칸: 멤버·권한·초대·들어오는 방법은 전용 함수(규칙이 따로 확인)로만. 종류(kind)는 만든 뒤 바뀌지 않음.
 // 투표의 표 · 공지의 읽음은 사람마다 자기 키만(setMyKey), 다음 일정 요약(next)은 일정이 바뀔 때 nextWrites 로만, 새 소식 요약(activity)은 activityWrites 로만
 // 정산 팀을 고친 사람·시각(teamsBy · teamsAt)은 teams · 정산방식을 쓸 때 opWrites 가 붙임
-const NO_WRITE = ['memberUids', 'people', '좋아요uids', 'admins', 'owner', 'inviteCode', 'kind', '표', '읽음', 'next', 'joinMode', 'passHash', 'activity', 'bar', 'teamsBy', 'teamsAt'];
+// 권한 칸(viewers · perms · joinRole · banned · inviteExp) · 비밀번호 해시 방식(passV) · 사진 장수(photoCount · photoLast) · 이름 찾기표(pn)도 전용 함수로만
+const NO_WRITE = ['memberUids', 'people', '좋아요uids', 'admins', 'owner', 'inviteCode', 'kind', '표', '읽음', 'next', 'joinMode', 'passHash', 'activity', 'bar', 'teamsBy', 'teamsAt',
+  'viewers', 'perms', 'joinRole', 'banned', 'inviteExp', 'passV', 'photoCount', 'photoLast', 'pn'];
 function normRow(tab, r) {
   const o = { ...r };
   // 고친 시각: 서버 시각(Timestamp) → 밀리초. 예전 글·공지·공유의 ‘수정됨’ 표시(고친 날짜 글자)는 수정됨 = '예' 로
@@ -2375,6 +2403,55 @@ const isOwner = trip => !!(trip && FB.user && trip.owner === FB.user.uid);
 const isAdmin = trip => !!(trip && FB.user && (trip.admins || []).includes(FB.user.uid));
 /** 모임 관리(정보·기능·초대 링크·멤버 내보내기·글 정리): 주인과 공동 관리자. 데모는 역할이 없어서 누구나 */
 const canManage = trip => MODE !== 'live' || isOwner(trip) || isAdmin(trip);
+/* ── 권한 설정 (모임 문서의 선택 칸, 없으면 예전과 같음 · 규칙 firestore.rules 가 진짜 방어선, 화면은 따라감) ──
+ * viewers[] 보기 전용 멤버 · perms{기능: all|admin} · joinRole member|viewer(새로 들어오는 사람) · banned[] 다시 못 들어오게 · inviteExp 초대 링크 기한(밀리초)
+ * 화면의 판단은 canEdit(g, 기능) 하나로: 추가 버튼 · 편집 · 폼 저장 · 되돌리기 · 일정 끌기 · 홈의 빠른 추가 · AI 제안 적용 · 저장 길(commit)의 마지막 확인 */
+const PERM_KEYS = ['plan', 'book', 'money', 'prep', 'feed', 'share', 'poll', 'info', 'invite'];
+const isViewer = g => MODE === 'live' && !!g && !!FB.user && (g.viewers || []).includes(FB.user.uid);
+const permOf = (g, k) => (((g && g.perms) || {})[k] === 'admin' ? 'admin' : 'all');
+/** 이 기능(또는 info = 모임 정보 · invite = 초대 링크)을 내가 고칠 수 있는지. 공지 · 회비는 주인 · 관리자만, 참석은 늘 모두 */
+function canEdit(g, mod) {
+  if (MODE !== 'live' || !g) return true;
+  if (isOwner(g) || isAdmin(g)) return true;
+  if (!(g.memberUids || []).includes(myUid())) return false;
+  if (mod === 'notice' || mod === 'dues') return false;
+  if (mod === 'rsvp') return true;
+  if (isViewer(g)) return false;
+  return permOf(g, mod) !== 'admin';
+}
+/** 표(tab) 단위: 참석 · 송금 표시는 사람마다 누르는 것이라 늘 (송금은 규칙이 당사자인지 봄) */
+const canEditTab = (g, tab) => ['참석', '송금'].includes(tab) || canEdit(g, TAB_MOD[tab] || 'info');
+const canInvite = g => canEdit(g, 'invite');
+/** 모임 문서의 칸 → 그 칸을 고치는 권한 (규칙 memberRest 와 같은 나눔) */
+const GROUP_MONEY_KEYS = ['teams', '정산방식', '외화', '환율', '환율자동', '환율시각'];
+const groupKeyMod = k => (GROUP_MONEY_KEYS.includes(k) ? 'money' : k === 'next' ? 'plan' : k === '토픽' ? 'feed' : 'info');
+/** 막힌 이유 한 줄 (알림) */
+function denyMsg(g, mod) {
+  if (isViewer(g)) return '보기만 할 수 있어요.';
+  if (mod === 'invite') return '초대는 주인과 관리자만 할 수 있어요.';
+  if (mod === 'info') return '모임 정보는 주인과 관리자만 고칠 수 있어요.';
+  return `${MODULES[mod] ? modLabel(mod, g) : '이 기능'}${josa(MODULES[mod] ? modLabel(mod, g) : '이 기능', '은', '는')} 주인과 관리자만 고칠 수 있어요.`;
+}
+/** 저장 길에 들어온 작업 하나를 내가 할 수 있는지 (화면에서 숨겼어도 한 번 더: 오래된 화면 · 다른 길) */
+function opAllowed(op) {
+  if (MODE !== 'live') return true;
+  if (op.sheet === '여행') {
+    if (op.action !== 'update') return true; // 새 모임은 내가 주인
+    const g = groupById(op.id); if (!g) return true;
+    return Object.keys(op.record || {}).filter(k => !NO_WRITE.includes(k) && !STAMP_KEYS.includes(k) && k !== 'id' && k !== '여행').every(k => canEdit(g, groupKeyMod(k)));
+  }
+  if (op.nostamp) return true; // 표 · 읽음 · 좋아요
+  const g = groupOfKey(opTrip(op)); if (!g) return true;
+  if (op.action === 'delete' && AUTHORED.includes(op.sheet)) { const r = S.data[op.sheet].find(x => x.id === op.id); if (r && r.uid === myUid()) return true; } // 내가 쓴 것은 지움
+  return canEditTab(g, op.sheet);
+}
+/** 막힌 작업의 알림 */
+function opDenyMsg(ops) {
+  const op = ops.find(o => !opAllowed(o)); if (!op) return '';
+  const g = op.sheet === '여행' ? groupById(op.id) : groupOfKey(opTrip(op));
+  const mod = op.sheet === '여행' ? groupKeyMod(Object.keys(op.record || {}).find(k => !canEdit(g, groupKeyMod(k))) || 'info') : TAB_MOD[op.sheet] || 'info';
+  return denyMsg(g, mod);
+}
 
 function fbMsg(e) {
   const code = String((e && e.code) || '');
@@ -2885,6 +2962,26 @@ function resync() {
 }
 
 /* ── 내 이름 맞추기 · 초대 링크로 들어오기 ── */
+/** 이 모임에서 쓸 내 이름: 다른 사람(멤버의 이름 · 이름 찾기표 pn)과 겹치면 뒤에 숫자를 붙임 (규칙 pnOk: 남의 이름은 pn 에 못 넣음 → 송금 표시에서 남인 척 못 함).
+ *  지금 쓰는 이름이 닉네임 그대로거나 닉네임 + 숫자면 그대로 둠 */
+function nameIn(t, nick) {
+  const me = myUid(), taken = new Set(), cur = (((t && t.people) || {})[me] || {}).name || '';
+  for (const u of (t && t.memberUids) || []) if (u !== me) { const p = (t.people || {})[u]; if (p && p.name) taken.add(p.name); }
+  for (const [u, n] of Object.entries((t && t.pn) || {})) if (u !== me && n) taken.add(n);
+  const ok = n => !taken.has(n);
+  if (ok(nick)) return nick;
+  const m = /^(.+) (\d+)$/.exec(cur); // 예전에 붙인 숫자 이름(닉네임 + 숫자)은 그대로
+  if (m && nick.startsWith(m[1]) && ok(cur)) return cur;
+  for (let i = 2; i < 100; i++) { const tail = ` ${i}`, n = `${nick.slice(0, 20 - tail.length)}${tail}`; if (ok(n)) return n; }
+  return nick;
+}
+/** 내 이름을 쓰는 칸들 (people.<나> · pn.<나>) — 바뀐 것만 */
+function myNameArgs(t, name, photo) {
+  const { F } = FB, me = myUid(), p = (t.people || {})[me], args = [];
+  if (!p || p.name !== name || (p.photo || '') !== photo) args.push(new F.FieldPath('people', me), { name, photo });
+  if ((t.pn || {})[me] !== name) args.push(new F.FieldPath('pn', me), name);
+  return args;
+}
 /** 지금 보는 여행에 내 닉네임·사진이 없거나 예전 것이면 조용히 맞춤 (멤버 이름 목록에도 한 번 넣음) */
 function fixMe() {
   if (FB.welcome || FB.checking) return; // 새 계정인지 확인 중이거나 처음 가입에서 이름을 정하는 중: 정한 뒤에 맞춤
@@ -2892,17 +2989,15 @@ function fixMe() {
   if (!t || !u || !FB.nick || !FB.F || FB.fresh.has(t.id) || !(t.memberUids || []).includes(u.uid)) return;
   const doc = FB.tripDocs.find(d => d.id === t.id);
   if (!doc || doc.pending) return;
-  const want = { name: FB.nick, photo: u.photoURL || '' };
-  const sig = `${want.name}\u0001${want.photo}`;
+  const want = { name: nameIn(t, FB.nick), photo: u.photoURL || '' };
+  const sig = `${want.name}\u0001${want.photo}\u0001${(t.pn || {})[u.uid] || ''}`;
   if (FB.fixed.get(t.id) === sig) return;
   FB.fixed.set(t.id, sig); // 거절돼도 같은 걸 되풀이해서 보내지 않게
-  const args = [];
-  const p = (t.people || {})[u.uid];
-  if (!p || p.name !== want.name || (p.photo || '') !== want.photo) args.push(new FB.F.FieldPath('people', u.uid), want);
-  // 멤버 이름은 기기마다 한 번만 넣음 (일부러 지운 이름을 다시 넣지 않게)
-  const key = `${t.id}|${FB.nick}`, seen = loadLS('joined', []);
-  if (!seen.includes(key)) {
-    if (!members(t).includes(FB.nick)) args.push(new FB.F.FieldPath('멤버'), members(t).concat(FB.nick).join(', '));
+  const args = myNameArgs(t, want.name, want.photo);
+  // 멤버 이름은 기기마다 한 번만 넣음 (일부러 지운 이름을 다시 넣지 않게) · 모임 정보를 고칠 수 있을 때만 (권한: 보기 전용 · 정보 관리자만이면 거부됨)
+  const key = `${t.id}|${want.name}`, seen = loadLS('joined', []);
+  if (!seen.includes(key) && canEdit(t, 'info')) {
+    if (!members(t).includes(want.name)) args.push(new FB.F.FieldPath('멤버'), members(t).concat(want.name).join(', '));
     saveLS('joined', seen.concat(key).slice(-60));
   }
   if (args.length) FB.F.updateDoc(tripRef(t.id), ...args).catch(() => { });
@@ -2950,11 +3045,14 @@ async function maybeJoin() {
   FB.joining = true;
   const { F, db } = FB, uid = FB.user.uid;
   try {
-    // 초대 코드와 멤버 추가를 한 번에: 규칙이 같은 batch 의 코드를 확인함
-    const b = F.writeBatch(db);
-    b.set(joinRef(id, uid), { code, at: isoLocal() }, { merge: true }); // merge: 비밀번호 시도 기록(pass · passAt)은 그대로 (규칙)
-    b.update(tripRef(id), { memberUids: F.arrayUnion(uid) });
-    await b.commit();
+    // 초대 코드와 멤버 추가를 한 번에: 규칙이 같은 batch 의 코드를 확인함.
+    // 들어오기 전에는 모임 문서(새로 들어오는 사람의 역할 joinRole)를 못 읽음 → 함께 고치기로 해 보고, 거절되면 보기만으로 한 번 더 (규칙: 역할이 맞아야 들어옴)
+    await joinTry(viewer => {
+      const b = F.writeBatch(db);
+      b.set(joinRef(id, uid), { code, at: isoLocal() }, { merge: true }); // merge: 비밀번호 시도 기록(pass · passAt)은 그대로 (규칙)
+      b.update(tripRef(id), viewer ? { memberUids: F.arrayUnion(uid), viewers: F.arrayUnion(uid) } : { memberUids: F.arrayUnion(uid) });
+      return b.commit();
+    });
     setPendingJoin('');
     FB.joinTo = id;
     inboxDone(id);
@@ -2965,6 +3063,14 @@ async function maybeJoin() {
   } finally { FB.joining = false; }
 }
 
+/** 들어오기 쓰기: 함께 고치기로 → 거절(permission-denied)이면 보기만으로 한 번 더. 둘 다 거절이면 처음 오류 */
+async function joinTry(write) {
+  try { return await write(false); }
+  catch (e) {
+    if (!e || e.code !== 'permission-denied') throw e;
+    try { return await write(true); } catch (e2) { throw e; }
+  }
+}
 /* ── 초대 · 멤버 · 역할 · 모임 만들기/지우기 ── */
 function newInviteCode() {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/\+/g, '-').replace(/\//g, '_');
@@ -3015,24 +3121,43 @@ async function fbDo(job, fail) {
   finally { S.pending--; renderSync(); }
 }
 const groupById = id => S.data.여행.find(t => t.id === id) || null;
+/** 행의 여행 칸(모임 키, 로그인 모드는 모임 id)으로 모임 */
+const groupOfKey = k => S.data.여행.find(t => t.id === k || t.여행 === k) || null;
 const renewInvite = id => fbDo(() => FB.F.updateDoc(tripRef(id), { inviteCode: newInviteCode() }), '초대 링크를 새로 만들지 못했어요');
 /** 멤버 내보내기 (주인·공동 관리자. 관리자는 주인·다른 관리자를 내보낼 수 없음 — 규칙이 막음).
- *  가지고 있던 초대 링크로 다시 들어오지 못하게 초대 링크도 새로 만듦 */
-function removeMember(id, who) {
-  const t = groupById(id);
+ *  가지고 있던 초대 링크로 다시 들어오지 못하게 초대 링크도 새로 만듦. ban: 다시 못 들어오게(banned, 50명까지) — 글과 비용은 그대로 둠 */
+function removeMember(id, who, { ban = false } = {}) {
+  const t = groupById(id), { F } = FB;
+  if (ban && ((t && t.banned) || []).length >= 50 && !((t && t.banned) || []).includes(who)) { toast('다시 못 들어오게 한 사람이 50명이라 더 넣을 수 없어요. 설정의 권한에서 풀어 주세요.', { type: 'error', ms: 6000 }); return Promise.resolve(false); }
   return fbDo(() => {
-    const b = FB.F.writeBatch(FB.db);
-    const ch = { memberUids: FB.F.arrayRemove(who), inviteCode: newInviteCode() };
-    if (t && (t.admins || []).includes(who)) ch.admins = FB.F.arrayRemove(who); // 관리자였으면 관리자에서도 (주인만 가능)
-    b.update(tripRef(id), ch);
+    const b = F.writeBatch(FB.db);
+    const args = [new F.FieldPath('memberUids'), F.arrayRemove(who), new F.FieldPath('inviteCode'), newInviteCode(),
+      new F.FieldPath('viewers'), F.arrayRemove(who), new F.FieldPath('pn', who), F.deleteField()]; // 보기 전용 목록 · 이름 찾기표에서도 (규칙: 보기 전용은 멤버 안에서만)
+    if (t && (t.admins || []).includes(who)) args.push(new F.FieldPath('admins'), F.arrayRemove(who)); // 관리자였으면 관리자에서도 (주인만 가능)
+    if (ban) args.push(new F.FieldPath('banned'), F.arrayUnion(who));
+    b.update(tripRef(id), ...args);
     b.delete(joinRef(id, who));
     return b.commit();
   }, '멤버를 내보내지 못했어요');
 }
+/** 다시 들어올 수 있게 (내보낸 사람 목록에서 빼기, 주인 · 관리자) */
+const unbanMember = (id, who) => fbDo(() => FB.F.updateDoc(tripRef(id), { banned: FB.F.arrayRemove(who) }), '풀지 못했어요');
+/** 보기 전용으로 · 고칠 수 있게 (주인 · 관리자, 주인 · 관리자는 보기 전용이 될 수 없음 — 규칙) */
+const setViewer = (id, who, on) => fbDo(() => FB.F.updateDoc(tripRef(id), { viewers: on ? FB.F.arrayUnion(who) : FB.F.arrayRemove(who) }), on ? '보기 전용으로 바꾸지 못했어요' : '고칠 수 있게 바꾸지 못했어요');
+/** 관리자 그만두기 (관리자 목록에서 나만 빠짐) */
+const resignAdmin = id => fbDo(() => FB.F.updateDoc(tripRef(id), { admins: FB.F.arrayRemove(myUid()) }), '관리자를 그만두지 못했어요');
+/** 권한 칸 하나 쓰기 (주인 · 관리자): perms.<k> = all(칸 지움) | admin · joinRole · inviteExp. 바로 화면에 반영, 거절되면 되돌림 */
+function setGroupField(id, path, value, { label = '권한 설정을 저장' } = {}) {
+  const t = groupById(id); if (!t) return;
+  const { F } = FB, prev = clone(t);
+  const put = g => { const n = clone(g); let o = n; path.slice(0, -1).forEach(k => { o[k] = o[k] && typeof o[k] === 'object' ? o[k] : {}; o = o[k]; }); if (value === null) delete o[path[path.length - 1]]; else o[path[path.length - 1]] = value; return n; };
+  S.data.여행 = S.data.여행.map(x => (x.id === id ? put(x) : x)); persist(); render();
+  fbTrack(F.updateDoc(tripRef(id), new F.FieldPath(...path), value === null ? F.deleteField() : value), { label, rollback: () => { S.data.여행 = S.data.여행.map(x => (x.id === id ? prev : x)); persist(); } });
+}
 /** 나가기 한 batch: memberUids(+ 관리자였으면 admins)에서 나를 빼고 초대 기록을 지움. people: 내 칸에 넣을 값(null 이면 지움, 없으면 그대로) */
 function leaveWrites(id, { people, admins } = {}) {
   const t = groupById(id), me = myUid(), { F } = FB;
-  const args = [new F.FieldPath('memberUids'), F.arrayRemove(me)];
+  const args = [new F.FieldPath('memberUids'), F.arrayRemove(me), new F.FieldPath('viewers'), F.arrayRemove(me), new F.FieldPath('pn', me), F.deleteField()]; // 보기 전용 · 이름 찾기표에서도
   if ((admins || (t && t.admins) || []).includes(me)) args.push(new F.FieldPath('admins'), F.arrayRemove(me));
   if (people !== undefined) args.push(new F.FieldPath('people', me), people === null ? F.deleteField() : people);
   const b = F.writeBatch(FB.db);
@@ -3048,12 +3173,12 @@ async function leaveTrip(id) {
   return ok;
 }
 /** 공동 관리자 지정·해제 (주인만) */
-const setAdmin = (id, who, on) => fbDo(() => FB.F.updateDoc(tripRef(id), { admins: on ? FB.F.arrayUnion(who) : FB.F.arrayRemove(who) }), on ? '관리자로 지정하지 못했어요' : '관리자를 해제하지 못했어요');
+const setAdmin = (id, who, on) => fbDo(() => FB.F.updateDoc(tripRef(id), on ? { admins: FB.F.arrayUnion(who), viewers: FB.F.arrayRemove(who) } : { admins: FB.F.arrayRemove(who) }), on ? '관리자로 지정하지 못했어요' : '관리자를 해제하지 못했어요'); // 관리자는 보기 전용이 아님 (규칙)
 /** 주인 넘기기 (주인만): 받는 사람은 멤버여야 하고, 넘긴 사람은 공동 관리자가 됨 */
 function transferOwner(id, who) {
   const t = groupById(id), me = myUid();
   const admins = [...new Set(((t && t.admins) || []).filter(x => x !== who).concat(me))];
-  return fbDo(() => FB.F.updateDoc(tripRef(id), { owner: who, admins }), '주인을 넘기지 못했어요');
+  return fbDo(() => FB.F.updateDoc(tripRef(id), { owner: who, admins, viewers: FB.F.arrayRemove(who) }), '주인을 넘기지 못했어요'); // 받는 사람이 보기 전용이었으면 빠짐
 }
 /** 문서 여러 개를 10개씩 묶어 지움 (규칙의 조회 한도) */
 async function wipeRefs(refs) {
@@ -3347,7 +3472,7 @@ const nextSig = n => (n && n.date ? `${n.date}|${n.time || ''}|${n.title || ''}`
 function nextWrites(tripId) {
   if (MODE !== 'live') return [];
   const g = S.data.여행.find(t => t.id === tripId);
-  if (!g || !isMeet(g) || !FB.loaded.has(tripId)) return [];
+  if (!g || !isMeet(g) || !FB.loaded.has(tripId) || !canEdit(g, 'plan')) return []; // 일정을 고칠 수 있는 사람만 (규칙)
   const want = computeNext(g.여행);
   if (nextSig(want) === nextSig(g.next)) return [];
   S.data.여행 = S.data.여행.map(t => (t.id === tripId ? { ...t, next: want } : t));
@@ -3377,6 +3502,7 @@ function fbTrack(promise, { label = '저장', rollback, fresh } = {}) {
 
 /** op = { action, sheet, id, record, apply(), rollback(), done(rec), nostamp } */
 async function commit(op) {
+  if (!opAllowed(op)) { toast(opDenyMsg([op]), { type: 'error' }); return false; } // 권한: 화면에서 숨겼어도 한 번 더
   const before = op.undo ? undoBefore([op]) : null; // 되돌리기: 바꾸기 전의 행
   if (MODE === 'live') {
     if (!FB.user) return false;
@@ -3418,6 +3544,7 @@ async function commit(op) {
  */
 async function commitBatch({ ops, apply, rollback, done, label = '저장', undo = null }) {
   if (!ops.length) return true;
+  if (!ops.every(opAllowed)) { toast(opDenyMsg(ops), { type: 'error' }); return false; }
   const before = undo ? undoBefore(ops) : null; // 되돌리기: 바꾸기 전의 행
   if (MODE === 'live') {
     if (!FB.user) return false;
@@ -3544,7 +3671,7 @@ function inverseOps(ops, before) {
 /** 저장한 뒤 알림: ‘되돌리기’를 8초 동안 */
 function offerUndo(ops, before, { msg = '저장했어요.' } = {}) {
   const { inv } = inverseOps(ops, before);
-  if (!inv.length) { toast(msg); return; }
+  if (!inv.length || !inv.every(opAllowed)) { toast(msg); return; }
   const after = undoBefore(ops), trip = S.trip;
   toast(msg, { action: { label: '되돌리기', fn: () => runUndo(ops, before, after, trip) }, ms: 8000 });
 }
@@ -4296,10 +4423,16 @@ function notLoaded(trip) {
   if (MODE !== 'live') return false;
   return trip ? !FB.loaded.has(trip.id) : !FB.tripsLoaded && !S.data.여행.length; // 내 모임: 사본이 있으면 먼저 보여 줌
 }
+/** 보기 전용 멤버의 맨 위 상태 줄 */
+const roBarHTML = () => `<p class="ro-bar" data-key="ro-bar" role="status">${icon('eye')}<span>보기만 할 수 있어요</span></p>`;
+/** 지금 모임에서 내가 고칠 수 없는 기능들 (+ info = 모임 정보) → body[data-ro] (추가 · 편집 버튼을 CSS 로 숨김) */
+const roMods = g => (MODE === 'live' && g ? Object.keys(MODULES).concat('info', 'invite').filter(k => !canEdit(g, k)) : []);
 function paint() {
   ensureTrip();
   if (MODE === 'live') watchRows();
   const trip = curTrip();
+  const ro = roMods(trip).join(' ');
+  if ((document.body.dataset.ro || '') !== ro) { if (ro) document.body.dataset.ro = ro; else delete document.body.dataset.ro; }
   if (trip && S.tab !== 'home' && !hasMod(trip, S.tab)) S.tab = 'home'; // 꺼진 기능을 보던 중이면 홈으로
   renderHeader();
   renderTabbar();
@@ -4316,6 +4449,7 @@ function paint() {
     else if (!trip) html = viewHub();
     else if (MODULES[S.tab]) html = MODULES[S.tab].view(trip);
     else html = viewHome(trip);
+    if (trip && !wait && isViewer(trip)) html = roBarHTML() + html; // 보기 전용: 맨 위 상태 한 줄
     const view = $('#view');
     if (key !== lastView.key || !view.firstElementChild) {
       // 섹션·여행이 바뀐 경우만 통째로 새로 그림
@@ -4467,7 +4601,7 @@ function openMoreTabs() {
 /** 추가 버튼: 지금 탭의 기능이 정함 (MODULES[…].fab) */
 function fabTarget() {
   const g = curTrip();
-  if (!g || notLoaded(g) || !MODULES[S.tab] || !hasMod(g, S.tab)) return null;
+  if (!g || notLoaded(g) || !MODULES[S.tab] || !hasMod(g, S.tab) || !canEdit(g, S.tab)) return null; // 권한: 고칠 수 없는 기능은 추가 버튼 없음
   return MODULES[S.tab].fab(g) || null;
 }
 function renderFab() {
@@ -5263,7 +5397,7 @@ function fxGet(cur) {
 /** 지금 그리는 모임의 환율을 (필요하면) 받아서, 달라졌으면 모임 문서에 씀 */
 function fxMaybe(g) {
   if (!fxDue(g)) return;
-  if (MODE === 'live' && (!FB.user || !(g.memberUids || []).includes(myUid()))) return;
+  if (MODE === 'live' && (!FB.user || !(g.memberUids || []).includes(myUid()) || !canEdit(g, 'money'))) return; // 환율은 정산을 고칠 수 있는 사람의 기기가 받아 씀
   const cur = fxOf(g), key = `${g.id}:${cur}:${num(g.환율)}:${num(g.환율시각)}:${g.환율자동}`, now = Date.now();
   if (now - (FX_NET.checked.get(key) || 0) < 60e3) return; // 그릴 때마다 묻지 않게 (모임의 통화 · 환율이 바뀌면 다시 봄)
   FX_NET.checked.set(key, now);
@@ -6593,21 +6727,27 @@ function openForm(sheet, id, preset) {
   const ctx = sheet === '여행' ? (isNew ? { kind: (preset && preset.kind) || 'trip' } : cur) : curTrip();
   const kind = kindOf(ctx), word = KINDS[kind].noun;
   const tpl = sheet === '여행' && isNew && preset && preset.tpl ? (TPL.list || []).find(t => t.id === preset.tpl) || null : null; // 내 템플릿으로 만들기
+  // 권한: 고칠 수 없으면 새로 만들기는 알림만, 있는 행은 읽기만으로 엶 (보기 전용 · 기능이 관리자만)
+  const roG = sheet === '여행' ? (isNew ? null : cur) : curTrip();
+  const ro = MODE === 'live' && !!roG && !(sheet === '여행' ? canEdit(roG, 'info') : canEditTab(roG, sheet));
+  if (ro && isNew) { toast(denyMsg(roG, sheet === '여행' ? 'info' : TAB_MOD[sheet])); return; }
+  const roMine = ro && AUTHORED.includes(sheet) && cur.uid === myUid(); // 내가 쓴 것은 지울 수는 있음
   // 예약에서 나온 비용: 잠긴 칸은 예약에서 (예약이 지워지고 남은 비용이면 보통 비용처럼)
   const link = sheet === '비용' && !isNew && costBooking(cur) ? { tab: cur.예약탭, b: costBooking(cur) } : null;
   // 예전 칸(old)은 값(0 아님)이 있는 행에만 · 예약에서 나온 비용은 잠긴 칸(BK_LOCK) 빼고
   const fields = fieldsFor(sheet, ctx).filter(f => (!f.old || num(cur[f.k]) !== 0) && (!link || !BK_LOCK.includes(f.k)));
-  const title = sheet === '여행' ? (isNew ? KINDS[kind].newTitle || `새 ${word}` : `${word} 정보`) : FORM_TITLE[sheet] ? FORM_TITLE[sheet][isNew ? 0 : 1] : `${LABEL[sheet]} ${isNew ? '추가' : '수정'}`;
+  const title = sheet === '여행' ? (isNew ? KINDS[kind].newTitle || `새 ${word}` : `${word} 정보`) : ro ? LABEL[sheet] : FORM_TITLE[sheet] ? FORM_TITLE[sheet][isNew ? 0 : 1] : `${LABEL[sheet]} ${isNew ? '추가' : '수정'}`;
   const note = tpl ? `<p class="form-note">${icon('grid', 'sm')}<span><b>${esc(tpl.name)}</b> 템플릿으로 만들어요. 기능 ${tpl.modules.length}개${tplCount(tpl) ? `, ${esc(tplCount(tpl))}` : ''}</span></p>`
     : sheet === '비용' && isNew && window.AI && typeof AI.receipt === 'function' && AI.isReady() ? `<div class="form-acts"><button type="button" class="mapb" data-receipt><span>${icon('camera', 'sm')}영수증 사진으로 채우기</span></button></div>`
     : link ? bkLockHTML(cur, link)
     : sheet === '일정' && !isNew ? `<div class="form-acts">${pd(cur.날짜) && !isHeld(cur) ? `<button type="button" class="mapb" data-ics-one><span>${icon('calendar', 'sm')}캘린더에 넣기</span></button>` : ''}${String(cur.장소 || '').trim() ? mapsHTML(String(cur.장소).trim(), 'in-form') : ''}</div>` : '';
-  const body = `<form data-form="edit" novalidate autocomplete="off">${note}${fields.map(f => fieldHTML(f, cur[f.k] ?? '', cur)).join('')}<button type="submit" hidden></button></form>`;
+  const inner = `${note}${fields.map(f => fieldHTML(f, cur[f.k] ?? '', cur)).join('')}`;
+  const body = `<form data-form="edit" novalidate autocomplete="off">${ro ? `<fieldset class="ro-f" disabled><p class="mem-note">${icon('lock')}<span>${esc(denyMsg(roG, sheet === '여행' ? 'info' : TAB_MOD[sheet]))}</span></p>${inner}</fieldset>` : inner}<button type="submit" hidden></button></form>`;
   const wholeTrip = MODE === 'live' && sheet === '여행'; // 로그인 모드에서 모임을 지우면 안의 내용까지 모두 지움 (주인만)
-  const canDel = !isNew && (!wholeTrip || isOwner(cur));
+  const canDel = !isNew && (!wholeTrip || isOwner(cur)) && (!ro || roMine);
   // 이 표의 행을 만들 때 붙는 값: 쓴 사람 · 쓴 시각 (규칙이 uid 를 확인)
   const stamp = () => (AUTHORED.includes(sheet) || sheet === '공지' ? { 작성자: getMe(), 작성시각: isoLocal(), ...(MODE === 'live' ? { uid: myUid() } : {}) } : {});
-  const foot = `${canDel ? `<button class="btn danger" data-del aria-label="삭제">${icon('trash')}</button>` : ''}<button class="btn primary" data-save>${isNew ? '추가하기' : '저장'}</button>`;
+  const foot = `${canDel ? `<button class="btn danger" data-del aria-label="삭제">${icon('trash')}</button>` : ''}${ro ? '<button class="btn primary" data-close>닫기</button>' : `<button class="btn primary" data-save>${isNew ? '추가하기' : '저장'}</button>`}`;
   const anyHint = fields.some(f => f.hint || f.type === 'split') || sheet === '공유';
   const ov = openOverlay(sheetShell(title, body, foot, anyHint ? formHelp(`form-${sheet}`, title, sheet === '공유' ? [['users', '공유함은 이 모임 사람 모두가 볼 수 있어요.']] : []) : ''), { label: title });
   const form = ov.querySelector('form');
@@ -6666,8 +6806,8 @@ function openForm(sheet, id, preset) {
       updateRow(sheet, cur.id, changes, { undo: { msg: '저장했어요.' } });
     }
   };
-  ov.querySelector('[data-save]').addEventListener('click', save);
-  form.addEventListener('submit', e => { e.preventDefault(); save(); });
+  if (!ro) ov.querySelector('[data-save]').addEventListener('click', save);
+  form.addEventListener('submit', e => { e.preventDefault(); if (!ro) save(); });
   const del = ov.querySelector('[data-del]');
   if (del) del.addEventListener('click', async () => {
     const name = cur[TITLE_KEY[sheet]] || LABEL[sheet];
@@ -7324,9 +7464,9 @@ function setNick(name, { quiet = false } = {}) {
     // 내 여행 전부에서 보이는 이름을 바꾸고, 지금 여행의 멤버 이름 목록에도 넣음
     for (const t of S.data.여행) {
       if (!(t.memberUids || []).includes(u.uid)) continue;
-      const args = [new F.FieldPath('people', u.uid), me];
-      if (cur && t.id === cur.id && !members(t).includes(name)) args.push(new F.FieldPath('멤버'), members(t).concat(name).join(', '));
-      F.updateDoc(tripRef(t.id), ...args).catch(() => { });
+      const nm = nameIn(t, name), args = myNameArgs(t, nm, me.photo);
+      if (cur && t.id === cur.id && !members(t).includes(nm) && canEdit(t, 'info')) args.push(new F.FieldPath('멤버'), members(t).concat(nm).join(', '));
+      if (args.length) F.updateDoc(tripRef(t.id), ...args).catch(() => { });
     }
   } else saveLS('me', name);
   if (name !== prev) { render(); if (!quiet) toast(`이제 ${name}${josa(name, '으로', '로')} 남겨요.`); }
@@ -7497,21 +7637,41 @@ async function openCompose(editId) {
 
 /* ── 올리기 (사진 한 장씩 문서로 → 마지막에 글) ── */
 const within = (promise, ms, msg) => Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
-/** 사진 한 장을 문서로 올림. 보낸 요청은 기억해 둬서 다시 시도해도 같은 사진을 두 번 보내지 않음 */
+/** 사진 한 장을 문서로 올림. 보낸 요청은 기억해 둬서 다시 시도해도 같은 사진을 두 번 보내지 않음.
+ *  같은 batch 에서 모임 문서의 사진 장수(photoCount +1 · photoLast = 이 사진)를 올림 — 규칙이 모임마다 300장까지 봄 (한 batch 에 한 장) */
+const PHOTO_MAX = 300;
 function putPhoto(u, p) {
   if (!p.job) {
     p.sent = true;
-    p.job = p.blob.arrayBuffer().then(buf => FB.F.setDoc(photoRef(u.trip, p.id), {
-      data: FB.F.Bytes.fromUint8Array(new Uint8Array(buf)), bytes: buf.byteLength, mime: 'image/jpeg', w: p.w, h: p.h, post: u.id, uid: myUid(), at: isoLocal(),
-    }));
+    p.job = p.blob.arrayBuffer().then(buf => {
+      const { F } = FB, b = F.writeBatch(FB.db);
+      b.set(photoRef(u.trip, p.id), { data: F.Bytes.fromUint8Array(new Uint8Array(buf)), bytes: buf.byteLength, mime: 'image/jpeg', w: p.w, h: p.h, post: u.id, uid: myUid(), at: isoLocal() });
+      b.update(tripRef(u.trip), { photoCount: F.increment(1), photoLast: p.id });
+      return b.commit();
+    });
     p.job.catch(() => { p.job = null; });
   }
   return within(p.job, 45000, '연결이 느려서 아직 올리지 못했어요. 다시 시도하면 이어서 올려요.');
 }
+/** 사진 문서 지우기 + 모임의 사진 장수 1 내리기 (한 장씩 따로: 규칙이 지운 사진 하나에 1씩 봄).
+ *  장수를 못 내리면(칸이 없던 예전 모임 · 이미 0) 지우기만 */
+async function dropPhotos(gid, ids) {
+  const { F, db } = FB;
+  for (const id of ids) {
+    const g = groupById(gid);
+    if (g && num(g.photoCount) > 0) {
+      const b = F.writeBatch(db);
+      b.delete(photoRef(gid, id));
+      b.update(tripRef(gid), { photoCount: F.increment(-1), photoLast: id });
+      try { await b.commit(); continue; } catch (e) { if (!e || e.code !== 'permission-denied') throw e; }
+    }
+    await F.deleteDoc(photoRef(gid, id));
+  }
+}
 /** 올려 둔 사진 문서 지우기 (올리다 그만둔 사진 정리). 실패해도 조용히 넘어감 */
 function dropPhotoDocs(trip, ids) {
   if (MODE !== 'live' || !FB.user || !ids.length) return;
-  fbSend(ids.map(id => ({ k: 'delete', ref: photoRef(trip, id) }))).catch(() => { });
+  dropPhotos(trip, ids).catch(() => { });
 }
 async function runUpload(u) {
   if (!u || u.running) return;
@@ -7521,6 +7681,11 @@ async function runUpload(u) {
   try {
     if (live && !FB.user) throw new Error('다시 로그인한 뒤에 올려 주세요.');
     if (live && !navigator.onLine) throw new Error('인터넷 연결을 확인해 주세요.');
+    if (live) {
+      const g = groupById(u.trip), left = u.photos.filter(p => !p.done).length;
+      if (g && !canEdit(g, 'feed')) throw new Error(denyMsg(g, 'feed'));
+      if (g && left && num(g.photoCount) + left > PHOTO_MAX) throw new Error(`사진은 ${gWord(g)}마다 ${PHOTO_MAX}장까지 올릴 수 있어요. 지금 ${num(g.photoCount)}장이 있어요.`);
+    }
     for (const p of u.photos) {
       if (p.done) continue;
       if (live) await putPhoto(u, p); else await sleep(380);
@@ -7689,10 +7854,10 @@ async function deletePost(id) {
   if (MODE === 'live') {
     // 글 → 댓글 → 사진 문서 순으로 지움. 글 삭제가 첫 묶음에 들어가야 남의 댓글·사진도 같이 지울 수 있음
     const trip = post.여행 || S.trip;
-    const writes = [{ k: 'delete', ref: rowRef(trip, id) }]
-      .concat(cms.map(c => ({ k: 'delete', ref: rowRef(trip, c.id) })), ids.map(p => ({ k: 'delete', ref: photoRef(trip, p) })));
+    const writes = [{ k: 'delete', ref: rowRef(trip, id) }].concat(cms.map(c => ({ k: 'delete', ref: rowRef(trip, c.id) })));
     apply(); persist(); render();
-    fbTrack(fbSend(writes), { label: '글을 삭제', rollback });
+    // 글이 지워진 뒤에 사진: 한 장씩 사진 장수를 내리며 (글이 없는 사진은 누구나 지울 수 있음 — 규칙)
+    fbTrack(fbSend(writes).then(() => dropPhotos(trip, ids)), { label: '글을 삭제', rollback });
     done();
     return;
   }
@@ -7715,7 +7880,7 @@ function openComments(postId) {
   };
   const update = () => { const box = ov.querySelector('.cm-list'); if (box) box.innerHTML = listHTML(); };
   const ov = openOverlay(sheetShell(`댓글${commentsOf(postId).length ? ` ${commentsOf(postId).length}` : ''}`, `<div class="cm-list">${listHTML()}</div>`,
-    `<form class="cm-form" autocomplete="off"><textarea name="comment" autocomplete="off" rows="1" maxlength="1000" placeholder="${me0 ? `${esc(me0)}${josa(me0, '으로', '로')} 댓글 달기` : '댓글 달기'}" aria-label="댓글 입력" enterkeyhint="send"></textarea><button class="cm-send" type="submit" aria-label="댓글 보내기" disabled>${icon('send')}</button></form>`),
+    `<form class="cm-form" autocomplete="off"><textarea name="comment" autocomplete="off" rows="1" maxlength="1000" placeholder="${!canEdit(curTrip(), 'feed') ? esc(denyMsg(curTrip(), 'feed')) : me0 ? `${esc(me0)}${josa(me0, '으로', '로')} 댓글 달기` : '댓글 달기'}" aria-label="댓글 입력" enterkeyhint="send"${canEdit(curTrip(), 'feed') ? '' : ' disabled'}></textarea><button class="cm-send" type="submit" aria-label="댓글 보내기" disabled>${icon('send')}</button></form>`),
     { label: '댓글', onClose: () => liveViews.delete(update) });
   liveViews.add(update);
   const form = ov.querySelector('.cm-form'), ta = form.querySelector('textarea'), send = form.querySelector('.cm-send');
@@ -7809,15 +7974,17 @@ function openSettings() {
         money && ['users', '<b>정산 팀</b>함께 내는 사람을 한 몫으로 묶어요. 송금도 팀끼리 해요.'],
         ['clock', '<b>최근 변경</b>누가 무엇을 바꿨는지 봐요.'],
         ['box', `<b>템플릿으로 저장</b>기능과 할 일, 일정 틀을 다음 ${word}에 다시 써요. 날짜와 사람, 돈은 넣지 않아요.`],
-        live && ['link', '<b>친구 초대</b>링크를 보내거나 친구 목록에서 골라 초대해요.'],
+        live && canInvite(trip) && ['link', '<b>친구 초대</b>링크를 보내거나 친구 목록에서 골라 초대해요.'],
+        live && ['lock', '<b>권한</b>새로 들어오는 사람과 기능마다 누가 고칠 수 있는지 정해요. 주인과 관리자가 바꿔요.'],
         live && ['eye', `<b>친구에게 보이기</b>내 친구가 친구의 모임에서 이 ${word}을 보고 들어오게 해요.`]])}
       ${row('trip', KINDS[kind].icon, `${trip.이름}${String(trip.이름).endsWith(word) ? '' : ` ${word}`} 정보`, '')}
       ${row('modules', 'grid', '기능 켜고 끄기', `${modulesOf(trip).length}개 켜짐`)}
       ${money ? row('teams', 'users', '정산 팀', (() => { const tm = teamUnits(trip); return tm ? `${tm.units.map(u => u.name).join(', ')} (${tm.mode === '사람' ? '사람마다 한 몫' : '팀마다 한 몫'})` : parseUnits(trip.정산단위).length ? '팀으로 바꿀 수 있어요' : ''; })()) : ''}
       ${row('history', 'clock', '최근 변경', '')}
       ${row('save-tpl', 'box', '템플릿으로 저장', '')}
-      ${live ? row('invite', 'link', '친구 초대', '')
+      ${live ? (canInvite(trip) ? row('invite', 'link', '친구 초대', '') : '')
         + row('members', 'users', `함께하는 사람 ${(trip.memberUids || []).length}명`, names.join(', '))
+        + row('perms', 'lock', '권한', permSummary(trip))
         + row('joinmode', 'eye', '친구에게 보이기', joinModeLine(trip)).replace('친구에게 보이기</span>', `친구에게 보이기${FR.pending[trip.id] ? ` <span class="count-dot" aria-label="참여 요청 ${FR.pending[trip.id]}개">${FR.pending[trip.id]}</span>` : ''}</span>`) : ''}</div>`;
   }
   const dataGroup = live
@@ -7859,6 +8026,7 @@ function openSettings() {
     if (act === 'teams') go(() => (!teamUnits(trip) && parseUnits(trip.정산단위).length ? convertUnits() : openTeams()));
     if (act === 'invite') go(openInvite);
     if (act === 'members') go(openMembers);
+    if (act === 'perms') go(() => openPerms(trip.id));
     if (act === 'joinmode') go(() => openJoinMode(trip.id));
     if (act === 'history') go(openHistory);
     if (act === 'save-tpl') go(openSaveTemplate);
@@ -7928,24 +8096,33 @@ function openInvite() {
     const t = get();
     if (!t) return TRIP_GONE();
     const w = gWord(t);
+    if (!canInvite(t)) return `<p class="mem-note">${icon('lock')}<span>${esc(denyMsg(t, 'invite'))}</span></p>`;
+    const exp = inviteExpLine(t), dead = num(t.inviteExp) > 0 && num(t.inviteExp) <= Date.now();
     return `${FB.fresh.has(id) ? `<p class="start-hint inv-wait">${icon('alert')}<span>아직 서버에 올라가지 않았어요. 인터넷에 연결되면 링크를 쓸 수 있어요.</span></p>` : ''}
+      ${dead ? `<p class="start-hint inv-wait" data-key="inv-dead">${icon('alert')}<span>초대 링크 기한이 지났어요.${canManage(t) ? ' 기한을 다시 정하면 쓸 수 있어요.' : ' 주인이나 관리자에게 알려 주세요.'}</span></p>` : ''}
       <div class="inv-link">${esc(inviteURL(t))}</div>
       <div class="inv-btns"><button class="btn primary" data-inv="copy">${icon('copy', 'sm')}링크 복사</button>${canShare ? `<button class="btn ghost" data-inv="share">${icon('share', 'sm')}공유</button>` : ''}</div>
       <div class="set-group"><button class="set-row" data-inv="friends"><span class="ico">${icon('user-plus')}</span><span class="body"><span class="t">친구 초대</span></span>${icon('chev', 'chev')}</button>
-      ${canManage(t) ? `<button class="set-row" data-inv="renew"><span class="ico">${icon('refresh')}</span><span class="body"><span class="t">초대 링크 새로 만들기</span></span></button>` : ''}</div>`;
+      ${canManage(t) ? `<button class="set-row" data-inv="renew"><span class="ico">${icon('refresh')}</span><span class="body"><span class="t">초대 링크 새로 만들기</span></span></button>` : ''}</div>
+      ${canManage(t) ? `<div class="pm-row" data-key="inv-exp"><span class="ico">${icon('clock')}</span><span class="body"><span class="t">링크 기한</span>${exp ? `<span class="d">${esc(exp)}</span>` : ''}</span>${inviteExpOpts(t, true)}</div>`
+        : exp ? `<p class="mem-note" data-key="inv-exp">${icon('clock')}<span>링크 기한: ${esc(exp)}</span></p>` : ''}`;
   };
   const ov = openOverlay(sheetShell('친구 초대', html(), '', helpBtn('invite', '친구 초대', () => {
     const t = get() || t0, w = gWord(t);
     return [['link', `<b>초대 링크</b>링크를 받은 사람이 Google로 로그인하면 <b>${esc(t.이름 || w)}</b> ${w}을 함께 보고 고쳐요. 함께할 사람에게만 보내 주세요.`],
       ['user-plus', '<b>친구 초대</b>고른 친구의 받은 초대에 바로 들어가요.'],
-      canManage(t) && ['refresh', '<b>초대 링크 새로 만들기</b>지금까지 보낸 링크는 더 쓸 수 없어요. 이미 들어온 사람은 그대로 함께해요.']];
+      canManage(t) && ['refresh', '<b>초대 링크 새로 만들기</b>지금까지 보낸 링크는 더 쓸 수 없어요. 이미 들어온 사람은 그대로 함께해요.'],
+      canManage(t) && ['clock', `<b>링크 기한</b>${INVITE_DAYS}일로 두면 ${INVITE_DAYS}일 뒤에는 이 링크로 들어올 수 없어요. 친구 초대도 같은 기한이에요.`],
+      t.joinRole === 'viewer' && ['eye', '이 링크로 들어온 사람은 처음에 보기만 해요. 설정의 권한에서 바꿔요.']];
   })), { label: '친구 초대', onClose: () => liveViews.delete(update) });
   const box = ov.querySelector('.sheet-b');
   const update = () => morphInner(box, html());
   liveViews.add(update);
   ov.addEventListener('click', async e => {
+    const xb = e.target.closest('[data-exp]');
+    if (xb && !xb.disabled && xb.getAttribute('aria-pressed') !== 'true') { const t = get(); if (t && canManage(t)) setInviteExp(id, num(xb.dataset.exp)); return; }
     const b = e.target.closest('[data-inv]'); if (!b) return;
-    const t = get(); if (!t) return;
+    const t = get(); if (!t || !canInvite(t)) return;
     const url = inviteURL(t), copied = '초대 링크를 복사했어요.', w = gWord(t);
     if (b.dataset.inv === 'friends') { openFriendPicker(id); return; }
     if (b.dataset.inv === 'copy') copyPlain(url, copied);
@@ -7959,7 +8136,9 @@ function openInvite() {
     }
   });
 }
-/** 함께하는 사람: 주인 · 관리자 · 나 표시. 주인은 관리자 지정/해제 · 주인 넘기기 · 내보내기, 관리자는 일반 멤버 내보내기 */
+/** 함께하는 사람: 주인 · 관리자 · 보기만 · 나 표시.
+ *  사람 메뉴(⋯): 주인은 누구에게나(보기만 하기 · 관리자 지정/해제 · 주인 넘기기 · 내보내기), 관리자는 일반 멤버에게(보기만 하기 · 내보내기), 관리자 자신은 ‘관리자 그만두기’.
+ *  나가기: 주인이면 새 주인을 고른 뒤 넘기고(쓰기 1) 나감(쓰기 2) */
 function openMembers() {
   const t0 = curTrip(); if (!t0 || MODE !== 'live') return;
   const id = t0.id, me = myUid();
@@ -7967,26 +8146,27 @@ function openMembers() {
   const html = () => {
     const t = get();
     if (!t) return TRIP_GONE();
-    const w = gWord(t), people = t.people || {}, boss = isOwner(t), adm = isAdmin(t), admins = t.admins || [];
-    const rank = x => (x === t.owner ? 0 : admins.includes(x) ? 1 : 2);
+    const w = gWord(t), people = t.people || {}, boss = isOwner(t), adm = isAdmin(t), admins = t.admins || [], viewers = t.viewers || [];
+    const rank = x => (x === t.owner ? 0 : admins.includes(x) ? 1 : viewers.includes(x) ? 3 : 2);
     const uids = (t.memberUids || []).slice().sort((a, b) => rank(a) - rank(b) || (b === me) - (a === me));
     const alone = (t.memberUids || []).length <= 1;
     return `<div>${uids.map(x => {
         const p = people[x] || {}, name = p.name || '이름 없음';
-        const tags = [x === t.owner ? `<span class="tag own">${icon('crown', 'sm')}주인</span>` : admins.includes(x) ? '<span class="tag adm">관리자</span>' : '', x === me ? '<span class="tag">나</span>' : ''].join('');
-        const act = boss && x !== me ? `<button class="mm" data-mm="${esc(x)}" aria-label="${esc(name)} 관리">${icon('more')}</button>`
-          : adm && x !== me && x !== t.owner && !admins.includes(x) ? `<button class="out" data-out="${esc(x)}" aria-label="${esc(name)} 내보내기">내보내기</button>` : '';
+        const tags = [x === t.owner ? `<span class="tag own">${icon('crown', 'sm')}주인</span>` : admins.includes(x) ? '<span class="tag adm">관리자</span>' : viewers.includes(x) ? '<span class="tag vw">보기만</span>' : '', x === me ? '<span class="tag">나</span>' : ''].join('');
+        const menu = x === me ? adm && !boss : boss || (adm && x !== t.owner && !admins.includes(x));
+        const act = menu ? `<button class="mm" data-mm="${esc(x)}" aria-label="${esc(name)} 관리">${icon('more')}</button>` : '';
         return `<div class="mem-row" data-key="mem-${esc(x)}">${faceHTML(name, p.photo)}<span class="t">${esc(name)}${tags ? `<span class="tags">${tags}</span>` : ''}</span>${x !== me ? memberFriendHTML(x, name) : ''}${act}</div>`;
       }).join('')}</div>
-      ${boss ? '' : `<button class="btn danger block" data-leave>${icon('logout', 'sm')}이 ${w}에서 나가기</button>`}`;
+      ${boss && alone ? '' : `<button class="btn danger block" data-leave>${icon('logout', 'sm')}이 ${w}에서 나가기</button>`}`;
   };
   const ov = openOverlay(sheetShell('함께하는 사람', html(), '', helpBtn('members', '함께하는 사람', () => {
     const t = get() || t0, w = gWord(t), alone = (t.memberUids || []).length <= 1;
     return [['users', `이 ${w}을 함께 보고 고치는 사람이에요.`],
       ['crown', `<b>주인</b>${w} 지우기, 주인 넘기기, 관리자 정하기는 주인만 해요.`],
-      ['user-check', '<b>관리자</b>정보와 기능 바꾸기, 멤버 내보내기, 초대 링크 새로 만들기, 글 정리를 해요.'],
+      ['user-check', '<b>관리자</b>정보와 기능 바꾸기, 권한 정하기, 멤버 내보내기, 초대 링크 새로 만들기, 글 정리를 해요. 관리자는 메뉴에서 스스로 그만둘 수 있어요.'],
+      ['eye', '<b>보기만</b>내용을 보기만 하고 고치지는 못해요. 투표하기, 참석, 좋아요, 내 송금 표시는 할 수 있어요.'],
       ['user-plus', '<b>친구 추가</b>같은 모임 사람에게 바로 친구 요청을 보내요.'],
-      isOwner(t) ? ['logout', alone ? `혼자 있는 ${w}은 ${w} 정보 맨 아래에서 지울 수 있어요.` : '주인은 바로 나갈 수 없어요. 먼저 다른 멤버에게 주인을 넘겨 주세요.']
+      isOwner(t) ? ['logout', alone ? `혼자 있는 ${w}은 ${w} 정보 맨 아래에서 지울 수 있어요.` : '주인이 나가려면 먼저 새 주인을 골라 넘겨요.']
         : ['logout', `나가면 이 ${w}을 더는 볼 수 없어요.`]];
   })), { label: '함께하는 사람', onClose: () => liveViews.delete(update) });
 
@@ -7995,34 +8175,70 @@ function openMembers() {
   liveViews.add(update);
   if (!FR.friends) loadFriends().then(() => { if (liveViews.has(update)) update(); }); // ‘친구 추가’ 버튼을 그리려면 내 친구 목록이 필요
   const nameOf = (t, who) => ((t.people || {})[who] || {}).name || '이 사람';
+  /** 바닥 창 하나에 고를 줄(set-row)들 → 고른 data-m 값 (닫으면 '') */
+  const pick = (title, rows) => new Promise(resolve => {
+    let r = '';
+    const m = openOverlay(sheetShell(title, rows), { label: title, onClose: () => resolve(r) });
+    m.addEventListener('click', ev => { const b = ev.target.closest('[data-m]'); if (!b) return; r = b.dataset.m; closeOverlay(); });
+  });
+  const mrow = (m, ic, t, d, danger = false) => `<button class="set-row" data-m="${m}"><span class="ico${danger ? ' danger' : ''}">${icon(ic)}</span><span class="body"><span class="t${danger ? ' danger' : ''}">${esc(t)}</span>${d ? `<span class="d">${esc(d)}</span>` : ''}</span></button>`;
+  /** 내보내기: ‘다시 못 들어오게’ 를 고를 수 있음 (글과 비용은 그대로) */
   const kick = async who => {
     const t = get(); if (!t) return;
     const name = nameOf(t, who), w = gWord(t);
-    const ok = await confirmDialog({ title: `${name}님을 내보낼까요?`, message: `이 ${w}을 더는 볼 수 없게 되고 초대 링크도 새로 만들어요. 올린 글과 사진은 남아요.`, ok: '내보내기', danger: true });
-    if (ok && await removeMember(id, who)) toast(`${name}님을 내보냈어요.`);
+    const res = await new Promise(resolve => {
+      let r = null;
+      const m = openOverlay(sheetShell(`${name}님을 내보낼까요?`, `<p class="confirm-msg">이 ${esc(w)}을 더는 볼 수 없게 되고 초대 링크도 새로 만들어요. 올린 글과 사진, 적은 비용은 남아요.</p>
+        <label class="chk"><input type="checkbox" name="ban"><span>다시 못 들어오게<small>초대 링크, 비밀번호, 승인 요청으로도 들어오지 못해요. 권한에서 풀 수 있어요.</small></span></label>`,
+      `<button class="btn ghost" data-close>취소</button><button class="btn danger solid" data-ok>내보내기</button>`), { label: '내보내기', onClose: () => resolve(r) });
+      m.querySelector('[data-ok]').addEventListener('click', () => { r = { ban: !!m.querySelector('input[name="ban"]').checked }; closeOverlay(); });
+    });
+    if (!res) return;
+    if (await removeMember(id, who, res)) toast(res.ban ? `${name}님을 내보냈어요. 다시 들어오지 못해요.` : `${name}님을 내보냈어요.`);
+  };
+  /** 주인이 나가기: 새 주인 고르기 → 넘기기(쓰기 1) → 나가기(쓰기 2) */
+  const ownerLeave = async () => {
+    const t = get(); if (!t) return;
+    const w = gWord(t), others = (t.memberUids || []).filter(x => x !== me);
+    const to = await pick('새 주인 고르기', `<p class="confirm-msg">나가기 전에 이 ${esc(w)}을 맡을 사람을 골라 주세요.</p>${others.map(x => { const p = (t.people || {})[x] || {}; const n = p.name || '이름 없음';
+      return `<button class="set-row" data-m="${esc(x)}">${faceHTML(n, p.photo, 'sm')}<span class="body"><span class="t">${esc(n)}</span>${(t.admins || []).includes(x) ? '<span class="d">관리자</span>' : (t.viewers || []).includes(x) ? '<span class="d">보기만</span>' : ''}</span>${icon('chev', 'chev')}</button>`; }).join('')}`);
+    if (!to) return;
+    await sleep(340);
+    const name = nameOf(get() || t, to);
+    const ok = await confirmDialog({ title: `${name}님에게 넘기고 나갈까요?`, message: `${name}님이 주인이 되고 나는 이 ${w}에서 나가요. 올린 글과 사진은 남아요.`, ok: '넘기고 나가기', danger: true });
+    if (!ok || !await transferOwner(id, to)) return;
+    if (await leaveTrip(id)) { if (overlays.length && overlays[overlays.length - 1].el === ov) closeOverlay(); toast(`${name}님에게 주인을 넘기고 나갔어요.`, { ms: 4000 }); }
+    else toast(`${name}님에게 주인을 넘겼어요. 나가기는 다시 눌러 주세요.`, { type: 'error', ms: 5000 });
   };
   ov.addEventListener('click', async e => {
     const fa = e.target.closest('[data-fr-add]');
     if (fa) { const t = get(), who = fa.dataset.frAdd, p = ((t && t.people) || {})[who] || {}; sendFriendRequest(who, { name: p.name || '', photo: p.photo || '' }, { undo: true }).then(update); return; }
     const fc = e.target.closest('[data-fr-accept]');
     if (fc) { const r = FR.reqs.find(x => x.uid === fc.dataset.frAccept); if (r) acceptFriend(r).then(update); return; }
-    const out = e.target.closest('[data-out]');
-    if (out) { kick(out.dataset.out); return; }
     const mm = e.target.closest('[data-mm]');
     if (mm) {
       const t = get(); if (!t) return;
-      const who = mm.dataset.mm, name = nameOf(t, who), w = gWord(t), adm = (t.admins || []).includes(who);
-      const act = await new Promise(resolve => {
-        let r = '';
-        const m = openOverlay(sheetShell(name, `
-          <button class="set-row" data-m="admin"><span class="ico">${icon('users')}</span><span class="body"><span class="t">${adm ? '관리자에서 해제' : '관리자로 정하기'}</span><span class="d">${adm ? '일반 멤버로 돌아가요' : '모임 관리를 함께 맡아요'}</span></span></button>
-          <button class="set-row" data-m="owner"><span class="ico">${icon('crown')}</span><span class="body"><span class="t">주인 넘기기</span><span class="d">${esc(name)}님이 주인이 되고 나는 관리자가 돼요</span></span></button>
-          <button class="set-row" data-m="out"><span class="ico danger">${icon('user-x')}</span><span class="body"><span class="t danger">내보내기</span><span class="d">이 ${w}을 더는 볼 수 없게 돼요</span></span></button>`), { label: `${name} 관리`, onClose: () => resolve(r) });
-        m.addEventListener('click', ev => { const b = ev.target.closest('[data-m]'); if (!b) return; r = b.dataset.m; closeOverlay(); });
-      });
+      const who = mm.dataset.mm, name = nameOf(t, who), w = gWord(t), adm = (t.admins || []).includes(who), boss = isOwner(t), vw = (t.viewers || []).includes(who);
+      if (who === me) { // 관리자 자신
+        const act = await pick('내 역할', mrow('resign', 'user-x', '관리자 그만두기', '일반 멤버로 돌아가요'));
+        if (act !== 'resign') return;
+        await sleep(340);
+        const ok = await confirmDialog({ title: '관리자를 그만둘까요?', message: '다시 관리자가 되려면 주인이 정해 줘야 해요.', ok: '그만두기' });
+        if (ok && await resignAdmin(id)) toast('관리자를 그만뒀어요.');
+        return;
+      }
+      const act = await pick(name, [
+        !adm && mrow('viewer', vw ? 'edit' : 'eye', vw ? '고칠 수 있게' : '보기만 하기', vw ? '다시 함께 고쳐요' : '내용을 고치지 못하고 보기만 해요'),
+        boss && mrow('admin', 'users', adm ? '관리자에서 해제' : '관리자로 정하기', adm ? '일반 멤버로 돌아가요' : '모임 관리를 함께 맡아요'),
+        boss && mrow('owner', 'crown', '주인 넘기기', `${name}님이 주인이 되고 나는 관리자가 돼요`),
+        mrow('out', 'user-x', '내보내기', `이 ${w}을 더는 볼 수 없게 돼요`, true)].filter(Boolean).join(''));
       if (!act) return;
       await sleep(340);
       if (act === 'out') { kick(who); return; }
+      if (act === 'viewer') {
+        if (await setViewer(id, who, !vw)) toast(vw ? `${name}님이 이제 함께 고쳐요.` : `${name}님은 이제 보기만 해요.`);
+        return;
+      }
       if (act === 'admin') {
         if (await setAdmin(id, who, !adm)) toast(adm ? `${name}님을 관리자에서 해제했어요.` : `${name}님을 관리자로 정했어요.`);
         return;
@@ -8035,10 +8251,96 @@ function openMembers() {
     }
     if (e.target.closest('[data-leave]')) {
       const t = get(); if (!t) return;
+      if (isOwner(t)) { ownerLeave(); return; }
       const w = gWord(t);
       const ok = await confirmDialog({ title: `이 ${w}에서 나갈까요?`, message: `${w}이 내 목록에서 사라져요. 다시 함께하려면 초대 링크로 들어와야 해요. 올린 글과 사진은 남아요.`, ok: '나가기', danger: true });
       if (ok && await leaveTrip(id)) { if (overlays.length && overlays[overlays.length - 1].el === ov) closeOverlay(); toast(`${w}에서 나갔어요.`); }
     }
+  });
+}
+
+/* ── 권한 (모임 설정 · 주인 · 관리자가 고치고 멤버는 보기만) ──
+ * 새로 들어오는 사람(joinRole) · 기능마다 모두 | 관리자만(perms) · 초대 링크 보기(perms.invite) · 초대 링크 기한(inviteExp) · 내보낸 사람(banned) 풀기.
+ * 바꿀 때마다 바로 저장(칸 하나씩), 거절되면 되돌림. 보기 전용 멤버는 함께하는 사람의 사람 메뉴에서 */
+const PERM_ROWS = ['plan', 'book', 'money', 'prep', 'feed', 'share', 'poll'];
+/** 설정의 권한 줄 요약 */
+function permSummary(g) {
+  const adm = PERM_ROWS.filter(k => hasMod(g, k) && permOf(g, k) === 'admin').length + (permOf(g, 'info') === 'admin' ? 1 : 0);
+  const v = (g.viewers || []).filter(u => (g.memberUids || []).includes(u)).length;
+  const parts = [g.joinRole === 'viewer' && '새로 오면 보기만', adm && `관리자만 고치는 것 ${adm}개`, permOf(g, 'invite') === 'admin' && '초대는 관리자만', v && `보기만 ${v}명`].filter(Boolean);
+  return parts.length ? parts.join(', ') : '모두 함께 고쳐요';
+}
+/** 초대 링크 기한 한 줄 (없으면 '') */
+function inviteExpLine(g) {
+  const exp = num(g && g.inviteExp); if (!exp) return '';
+  const left = exp - Date.now();
+  return left <= 0 ? '기한이 지났어요' : `${Math.max(1, Math.ceil(left / 864e5))}일 남았어요`;
+}
+const INVITE_DAYS = 7;
+/** 계속 | 7일 고르기 (초대 창 · 권한 창이 같이 씀) */
+function inviteExpOpts(g, can) {
+  const exp = num(g.inviteExp);
+  return `<div class="opts" role="group" aria-label="초대 링크 기한">${[['0', '계속'], [String(INVITE_DAYS), `${INVITE_DAYS}일`]].map(([v, l]) => `<button type="button" class="opt" data-exp="${v}" aria-pressed="${(v === '0') === !exp}"${can ? '' : ' disabled'}>${l}</button>`).join('')}</div>`;
+}
+function setInviteExp(id, days) {
+  setGroupField(id, ['inviteExp'], days ? Date.now() + days * 864e5 : null, { label: '초대 링크 기한을 저장' });
+  toast(days ? `초대 링크를 ${days}일 동안 쓸 수 있어요.` : '초대 링크를 기한 없이 써요.');
+}
+function openPerms(gid) {
+  const t0 = groupById(gid); if (!t0 || MODE !== 'live') return;
+  const get = () => groupById(gid);
+  const two = (attr, k, cur, can, label, a, b) => `<div class="opts" role="group" aria-label="${esc(label)}">${[a, b].map(([v, l]) => `<button type="button" class="opt" ${attr}="${k}" data-v="${v}" aria-pressed="${cur === v}"${can ? '' : ' disabled'}>${l}</button>`).join('')}</div>`;
+  const html = () => {
+    const t = get(); if (!t) return TRIP_GONE();
+    const can = canManage(t), w = gWord(t), jr = t.joinRole === 'viewer' ? 'viewer' : 'member';
+    const row = (k, ic, label) => `<div class="pm-row" data-key="pm-${k}"><span class="ico">${icon(ic)}</span><span class="body"><span class="t">${esc(label)}</span></span>${two('data-pm', k, permOf(t, k), can, `${label} 고칠 수 있는 사람`, ['all', '모두'], ['admin', '관리자만'])}</div>`;
+    const exp = inviteExpLine(t), banned = t.banned || [];
+    return `<p class="fr-lbl">새로 들어오는 사람</p>
+      <div class="pm-row" data-key="pm-join"><span class="ico">${icon('user-plus')}</span><span class="body"><span class="t">처음 역할</span></span>${two('data-jr', 'join', jr, can, '새로 들어오는 사람', ['member', '함께 고치기'], ['viewer', '보기만'])}</div>
+      <p class="fr-lbl">고칠 수 있는 사람</p>
+      ${row('info', KINDS[kindOf(t)].icon, `${w} 정보`)}
+      ${PERM_ROWS.filter(k => hasMod(t, k)).map(k => row(k, MODULES[k].icon, modLabel(k, t))).join('')}
+      <p class="fr-lbl">초대 링크</p>
+      ${row('invite', 'link', '링크 보기')}
+      <div class="pm-row" data-key="pm-exp"><span class="ico">${icon('clock')}</span><span class="body"><span class="t">기한</span>${exp ? `<span class="d">${esc(exp)}</span>` : ''}</span>${inviteExpOpts(t, can)}</div>
+      ${banned.length ? `<p class="fr-lbl">내보낸 사람 <span class="count-dot">${banned.length}</span></p>${banned.map(u => { const p = (t.people || {})[u] || {}, n = p.name || '이름 없음';
+        return `<div class="mem-row" data-key="bn-${esc(u)}">${faceHTML(n, p.photo)}<span class="t">${esc(n)}</span>${can ? `<button class="sbtn" data-unban="${esc(u)}" aria-label="${esc(n)}님 다시 들어올 수 있게">풀기</button>` : ''}</div>`; }).join('')}` : ''}
+      ${can ? '' : `<p class="mem-note">${icon('lock')}<span>주인과 관리자만 바꿀 수 있어요.</span></p>`}`;
+  };
+  const ov = openOverlay(sheetShell('권한', `<div data-pmb>${html()}</div>`, '', helpBtn('perms', '권한', () => {
+    const w = gWord(get() || t0);
+    return [['user-plus', '<b>처음 역할</b>초대 링크나 비밀번호로 들어온 사람이 함께 고칠지 보기만 할지 정해요. 승인 요청은 수락할 때 골라요.'],
+      ['lock', `<b>고칠 수 있는 사람</b>관리자만으로 두면 다른 멤버는 그 기능을 보기만 해요. 공지와 회비는 늘 관리자만, 참석은 늘 누구나 해요.`],
+      ['vote', '<b>사람마다 누르는 것</b>투표하기, 참석, 좋아요, 내 송금 표시는 권한과 상관없이 누구나 해요.'],
+      ['link', '<b>링크 보기</b>관리자만으로 두면 멤버에게는 초대 링크와 친구 초대가 보이지 않아요.'],
+      ['clock', `<b>기한</b>${INVITE_DAYS}일로 두면 ${INVITE_DAYS}일 뒤에는 지금 링크로 이 ${w}에 들어올 수 없어요.`],
+      ['user-x', '<b>내보낸 사람</b>다시 못 들어오게 한 사람이에요. 풀면 초대를 받아 다시 들어올 수 있어요.'],
+      ['eye', '<b>보기만 하는 멤버</b>함께하는 사람에서 사람마다 바꿔요.']];
+  })), { label: '권한', onClose: () => liveViews.delete(update) });
+  const box = ov.querySelector('[data-pmb]');
+  const update = () => { if (box.isConnected) morphInner(box, html()); };
+  liveViews.add(update);
+  ov.addEventListener('click', async e => {
+    const b = e.target.closest('[data-pm],[data-jr],[data-exp],[data-unban]'); if (!b || b.disabled) return;
+    const t = get(); if (!t || !canManage(t)) return;
+    if (b.dataset.unban) {
+      const u = b.dataset.unban, n = ((t.people || {})[u] || {}).name || '이 사람';
+      b.disabled = true;
+      if (await unbanMember(gid, u)) toast(`${n}님이 다시 들어올 수 있어요.`);
+      update();
+      return;
+    }
+    if (b.getAttribute('aria-pressed') === 'true') return;
+    if (b.dataset.exp !== undefined) { setInviteExp(gid, num(b.dataset.exp)); return; }
+    if (b.dataset.jr) {
+      setGroupField(gid, ['joinRole'], b.dataset.v === 'viewer' ? 'viewer' : null);
+      toast(b.dataset.v === 'viewer' ? '새로 들어오는 사람은 보기만 해요.' : '새로 들어오는 사람도 함께 고쳐요.');
+      return;
+    }
+    const k = b.dataset.pm, admin = b.dataset.v === 'admin';
+    const label = k === 'info' ? `${gWord(t)} 정보` : k === 'invite' ? '초대 링크' : modLabel(k, t);
+    setGroupField(gid, ['perms', k], admin ? 'admin' : null);
+    toast(k === 'invite' ? (admin ? '초대 링크는 이제 주인과 관리자만 봐요.' : '멤버도 초대 링크를 봐요.') : admin ? `${label}${josa(label, '은', '는')} 이제 주인과 관리자만 고쳐요.` : `${label}${josa(label, '을', '를')} 모두 고칠 수 있어요.`);
   });
 }
 
@@ -8569,11 +8871,11 @@ async function openFriendByCode(code) {
  * 모임 문서(이름 · 날짜 · next · 멤버 수 · joinMode)가 바뀌면 주인 기기의 모임 목록 스냅샷에서 다시 만들어 비교.
  * 관리자가 바꾼 이름·날짜는 주인의 앱이 다음에 열릴 때(아무 화면이나) 카드에 반영됨. */
 const cardRef = gid => FB.F.doc(FB.db, 'users', myUid(), 'cards', gid);
-const cardSig = c => JSON.stringify([c.name, c.kind, c.date || '', c.next && c.next.date ? [c.next.date, c.next.time || '', c.next.title || ''] : null, c.memberCount, c.mode]);
+const cardSig = c => JSON.stringify([c.name, c.kind, c.date || '', c.next && c.next.date ? [c.next.date, c.next.time || '', c.next.title || ''] : null, c.memberCount, c.mode, c.pv || 1]);
 function cardOf(g) {
   const nx = g.next && typeof g.next === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(g.next.date || '')
     ? { date: g.next.date, time: /^\d{2}:\d{2}$/.test(g.next.time || '') ? g.next.time : '', title: clip(g.next.title, 80) } : null;
-  return { name: clip(g.이름 || gWord(g), 80) || gWord(g), kind: kindOf(g), date: pd(g.시작일) ? g.시작일 : '', next: isMeet(g) ? nx : null, memberCount: Math.max(1, Math.min(30, (g.memberUids || []).length)), mode: jm(g) };
+  return { name: clip(g.이름 || gWord(g), 80) || gWord(g), kind: kindOf(g), date: pd(g.시작일) ? g.시작일 : '', next: isMeet(g) ? nx : null, memberCount: Math.max(1, Math.min(30, (g.memberUids || []).length)), mode: jm(g), ...(num(g.passV) === 2 && jm(g) === 'password' ? { pv: 2 } : {}) }; // pv: 비밀번호 해시 방식 (해시 자체는 넣지 않음)
 }
 let cardTimer = 0;
 function syncCardsSoon() { clearTimeout(cardTimer); cardTimer = setTimeout(syncCards, 1200); }
@@ -8629,7 +8931,7 @@ function loadFriendCards({ force = false } = {}) {
     await Promise.all(fr.map(f => F.getDocs(F.collection(db, 'users', f.uid, 'cards')).then(s => s.docs.forEach(d => {
       const x = d.data();
       out.push({ gid: d.id, owner: f.uid, ownerName: f.name, ownerPhoto: f.photo, name: clip(x.name, 80) || '모임', kind: KINDS[x.kind] ? x.kind : 'trip', date: pd(x.date) ? x.date : '',
-        next: x.next && pd(x.next.date) ? { date: x.next.date, time: String(x.next.time || ''), title: clip(x.next.title, 80) } : null, memberCount: Math.max(1, num(x.memberCount)), mode: x.mode === 'password' ? 'password' : 'approval' });
+        next: x.next && pd(x.next.date) ? { date: x.next.date, time: String(x.next.time || ''), title: clip(x.next.title, 80) } : null, memberCount: Math.max(1, num(x.memberCount)), mode: x.mode === 'password' ? 'password' : 'approval', pv: num(x.pv) === 2 ? 2 : 1 });
     })).catch(() => { })));
     if (myUid() !== me) return;
     const when = c => (c.next && c.next.date >= TODAY ? c.next.date : c.date >= TODAY ? c.date : '9999');
@@ -8921,10 +9223,16 @@ function joinModeLine(g) {
   const m = jm(g), n = FR.pending[g.id] || 0;
   return m === 'off' ? '꺼짐, 초대 링크로만 들어와요' : m === 'password' ? '켜짐, 친구가 비밀번호로 들어와요' : `켜짐, 승인하면 들어와요${n ? ` (요청 ${n}개)` : ''}`;
 }
-/** 비밀번호 해시: SHA-256(모임id + ':' + 비밀번호) 16진수 — 같은 비밀번호라도 모임마다 다른 값 */
-async function passHashOf(gid, pw) {
-  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${gid}:${pw}`));
-  return Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
+/** 비밀번호 해시 (16진수 64자, 같은 비밀번호라도 모임마다 다른 값). 멤버는 모임 문서의 해시를 읽을 수 있어서 기기에서 맞혀 보기 어렵게:
+ *  v = 2(새로 정하는 비밀번호): PBKDF2-SHA256 310,000번 · 소금 uritrip:<모임id> (WebCrypto) · v = 1(예전): SHA-256(모임id:비밀번호).
+ *  모임 문서의 passV · 친구 카드의 pv 가 어느 쪽인지 알려 줌 (규칙 passMatch) */
+const PASS_ITER = 310000;
+const hex = buf => Array.from(new Uint8Array(buf), x => x.toString(16).padStart(2, '0')).join('');
+async function passHashOf(gid, pw, v = 2) {
+  const enc = new TextEncoder();
+  if (v !== 2) return hex(await crypto.subtle.digest('SHA-256', enc.encode(`${gid}:${pw}`)));
+  const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(`uritrip:${gid}`), iterations: PASS_ITER }, key, 256));
 }
 const cleanPass = v => String(v || '').normalize('NFC').trim();
 /** 비밀번호 세기: 1 = 짧음(6자 미만) · 2 = 보통 · 3 = 좋음(10자 이상 또는 8자 이상에 글자·숫자·기호 중 둘 이상) */
@@ -9012,8 +9320,20 @@ function openJoinMode(gid) {
     const ok = e.target.closest('[data-jr-ok]'), no = e.target.closest('[data-jr-no]');
     if (ok || no) {
       const uid = (ok || no).dataset[ok ? 'jrOk' : 'jrNo'], r = (reqs || []).find(x => x.uid === uid); if (!r) return;
+      let role = '';
+      if (ok) { // 수락하는 사람이 역할을 고름 (모임의 처음 역할이 먼저)
+        const tt = groupById(gid), first = tt && tt.joinRole === 'viewer' ? 'viewer' : 'member';
+        const opt = (v, ic, t, d) => `<button class="set-row" data-ar="${v}"><span class="ico">${icon(ic)}</span><span class="body"><span class="t">${t}</span><span class="d">${d}</span></span></button>`;
+        role = await new Promise(resolve => {
+          let x = '';
+          const m = openOverlay(sheetShell(`${r.name}님 수락`, [opt('member', 'edit', '함께 고치기로 수락', '내용을 같이 고쳐요'), opt('viewer', 'eye', '보기만으로 수락', '보기만 하고 고치지는 못해요')][first === 'viewer' ? 'reverse' : 'slice']().join('')), { label: '수락', onClose: () => resolve(x) });
+          m.addEventListener('click', ev => { const b = ev.target.closest('[data-ar]'); if (!b) return; x = b.dataset.ar; closeOverlay(); });
+        });
+        if (!role) return;
+        await sleep(340);
+      }
       (ok || no).disabled = true;
-      const done = ok ? await approveJoin(gid, r) : await declineJoin(gid, r);
+      const done = ok ? await approveJoin(gid, r, { viewer: role === 'viewer' }) : await declineJoin(gid, r);
       if (done) { reqs = reqs.filter(x => x.uid !== uid); const n = reqs.length; FR.pending = { ...FR.pending }; if (n) FR.pending[gid] = n; else delete FR.pending[gid]; render(); }
       update();
       return;
@@ -9027,8 +9347,8 @@ function openJoinMode(gid) {
     if (sel === cur && !(sel === 'password' && pw)) { closeOverlay(); return; }
     const { F } = FB;
     const ch = { joinMode: { friends: sel } };
-    if (sel === 'password' && pw) ch.passHash = await passHashOf(gid, pw);
-    if (sel !== 'password') ch.passHash = F.deleteField();
+    if (sel === 'password' && pw) { ch.passHash = await passHashOf(gid, pw, 2); ch.passV = 2; }
+    if (sel !== 'password') { ch.passHash = F.deleteField(); ch.passV = F.deleteField(); }
     const btn = ov.querySelector('[data-jm-save]'); if (btn) btn.disabled = true;
     const done = await fbDo(() => F.updateDoc(tripRef(gid), ch), '친구 공개 설정을 저장하지 못했어요');
     if (btn) btn.disabled = false;
@@ -9044,14 +9364,14 @@ function openJoinMode(gid) {
   }
 }
 /** 승인: 한 batch (멤버 끝에 그 사람 + 요청 지우기) — 규칙: 요청이 있는 사람만 */
-async function approveJoin(gid, r) {
+async function approveJoin(gid, r, { viewer = false } = {}) {
   const { F, db } = FB;
   return fbDo(() => {
     const b = F.writeBatch(db);
-    b.update(tripRef(gid), { memberUids: F.arrayUnion(r.uid) });
+    b.update(tripRef(gid), viewer ? { memberUids: F.arrayUnion(r.uid), viewers: F.arrayUnion(r.uid) } : { memberUids: F.arrayUnion(r.uid) });
     b.delete(F.doc(db, GROUPS, gid, 'requests', r.uid));
     return b.commit();
-  }, `${r.name}님을 들어오게 하지 못했어요`).then(ok => { if (ok) toast(`${r.name}님이 들어왔어요.`); return ok; });
+  }, `${r.name}님을 들어오게 하지 못했어요`).then(ok => { if (ok) toast(viewer ? `${r.name}님이 보기만 하는 멤버로 들어왔어요.` : `${r.name}님이 들어왔어요.`); return ok; });
 }
 async function declineJoin(gid, r) {
   return fbDo(() => FB.F.deleteDoc(FB.F.doc(FB.db, GROUPS, gid, 'requests', r.uid)), '요청을 거절하지 못했어요').then(ok => { if (ok) toast(`${r.name}님의 요청을 거절했어요.`); return ok; });
@@ -9117,12 +9437,14 @@ function openPassJoin(c) {
  *  어느 쪽이 거절돼도 모임이 있는지 · 왜인지는 알리지 않음 (카드에 보이는 것 말고는) */
 async function passJoin(c, pw) {
   const { F } = FB, me = myUid(), gid = c.gid;
-  const hash = await passHashOf(gid, pw);
-  try { await F.setDoc(joinRef(gid, me), { pass: hash, passAt: F.serverTimestamp() }, { merge: true }); }
+  // 해시 방식: 카드가 2 라고 하면 PBKDF2 만, 아니면(예전 모임이거나 카드가 아직 안 바뀜) 예전 해시도 pass1 로 같이 (규칙이 모임의 passV 로 고름)
+  const att = { pass: await passHashOf(gid, pw, 2), passAt: F.serverTimestamp() };
+  att.pass1 = c.pv === 2 ? F.deleteField() : await passHashOf(gid, pw, 1);
+  try { await F.setDoc(joinRef(gid, me), att, { merge: true }); }
   catch (e) { FR.tries.set(gid, Date.now()); return e && e.code === 'unavailable' ? '서버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.' : 'wait'; }
   FR.tries.set(gid, Date.now());
   FB.joinTo = gid; // 들어가면 목록 스냅샷이 그 모임을 열고 ‘참여했어요’
-  try { await F.updateDoc(tripRef(gid), { memberUids: F.arrayUnion(me) }); return 'ok'; }
+  try { await joinTry(viewer => F.updateDoc(tripRef(gid), viewer ? { memberUids: F.arrayUnion(me), viewers: F.arrayUnion(me) } : { memberUids: F.arrayUnion(me) })); return 'ok'; }
   catch (e) { if (FB.joinTo === gid) FB.joinTo = ''; return 'wrong'; }
 }
 function openAskJoin(c) {
@@ -9249,7 +9571,8 @@ async function buildExport() {
     const info = { ...g };
     delete info.inviteCode;
     delete info.passHash; // 모임 비밀번호 해시
-    groups.push({ id: d.id, 내역할: g.owner === u.uid ? '주인' : (g.admins || []).includes(u.uid) ? '관리자' : '멤버', 정보: info, 행: list, 사진id: photoIds });
+    delete info.passV; delete info.banned; delete info.photoLast; // 비공개 설정 · 내보낸 사람 목록
+    groups.push({ id: d.id, 내역할: g.owner === u.uid ? '주인' : (g.admins || []).includes(u.uid) ? '관리자' : (g.viewers || []).includes(u.uid) ? '보기만' : '멤버', 정보: info, 행: list, 사진id: photoIds });
   }
   const friends = await F.getDocsFromServer(F.collection(db, 'users', u.uid, 'friends'));
   const tpls = await F.getDocsFromServer(F.collection(db, 'users', u.uid, 'templates'));
@@ -9429,18 +9752,20 @@ async function deleteMyContent(gid) {
   const rows = (await F.getDocsFromServer(F.collection(db, GROUPS, gid, 'rows'))).docs.map(d => ({ ref: d.ref, id: d.id, ...d.data() }));
   const posts = rows.filter(r => r.tab === '피드' && r.uid === me);
   const refs = [];
+  const pics = [];
   for (const p of posts) {
     refs.push(p.ref);
     rows.filter(c => c.tab === '댓글' && c.글id === p.id).forEach(c => refs.push(c.ref));
-    photosOf(p).forEach(ph => refs.push(photoRef(gid, ph.id)));
+    photosOf(p).forEach(ph => pics.push(ph.id));
   }
   const postIds = new Set(posts.map(p => p.id));
   rows.filter(c => c.tab === '댓글' && c.uid === me && !postIds.has(c.글id)).forEach(c => refs.push(c.ref));
   rows.filter(c => ['공유', '참석'].includes(c.tab) && c.uid === me).forEach(c => refs.push(c.ref)); // 내가 올린 공유함 항목 · 내 참석 응답
   await wipeRefs(refs);
+  await dropPhotos(gid, pics); // 글이 지워진 뒤에 그 글의 사진 (한 장씩 사진 장수를 내리며)
   // 글에 붙지 않은 내 사진 (올리다 만 것 등)
   const left = await F.getDocsFromServer(F.query(F.collection(db, GROUPS, gid, 'photos'), F.where('uid', '==', me)));
-  await wipeRefs(left.docs.map(d => d.ref));
+  await dropPhotos(gid, left.docs.map(d => d.id));
 }
 /** 다시 로그인했는데 탈퇴가 끝나지 않았으면: 이어서 할지 그만둘지 */
 async function resumeWipe(w) {
@@ -9759,6 +10084,7 @@ const mapsHTML = (q, cls = '') => `<div class="maps ${cls}"><a class="mapb" href
 /** 일정 목록의 한 줄: 장소가 있으면 아래에 지도 버튼 */
 /** 일정 한 줄(+ 장소가 있으면 지도 버튼). grip: 그날 일정이 둘 이상이면 순서 바꾸기 손잡이 */
 const planItem = (r, grip = false) => {
+  grip = grip && canEdit(curTrip(), 'plan'); // 권한: 일정을 고칠 수 없으면 손잡이 없음
   const place = String(r.장소 || '').trim();
   const h = grip ? `<button type="button" class="tl-grip" data-action="plan-grip" data-id="${esc(r.id)}" aria-label="${esc(r.제목 || '(제목 없음)')} 순서 바꾸기" aria-describedby="dnd-help">${icon('grip')}</button>` : '';
   const inBtn = isHeld(r) ? `<button type="button" class="btn text sm held-in" data-action="unhold" data-id="${esc(r.id)}" aria-label="${esc(r.제목 || '(제목 없음)')} 일정에 넣기">${icon('calendar', 'sm')}일정에 넣기</button>` : '';
@@ -10862,10 +11188,14 @@ function applyTheme() {
 }
 
 /* ═══════════════════════════ 이벤트 ═══════════════════════════ */
+/** 누르면 그 기능을 고치게 되는 버튼 → 필요한 권한 (편집 진입 edit · edit-trip 은 폼이 읽기만으로 열림) */
+const ACT_MOD = { invite: 'invite', compose: 'feed', 'topic-manage': 'feed', 'new-poll': 'poll', 'poll-decide': 'poll', unhold: 'plan', 'plan-grip': 'plan', toggle: 'prep', teams: 'money', 'teams-convert': 'money', 'link-bookings': 'money' };
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-action]');
   if (!a || a.closest('.ov')) return;
   const d = a.dataset;
+  const need = d.action === 'add' ? TAB_MOD[d.sheet] : ACT_MOD[d.action], g0 = curTrip();
+  if (need && g0 && !canEdit(g0, need)) { toast(denyMsg(g0, need)); return; }
   switch (d.action) {
     case 'tab': setTab(d.tab); break;
     case 'goto': if (d.seg) S.seg = d.seg; setTab(d.tab); break;
@@ -10962,6 +11292,7 @@ document.addEventListener('submit', e => {
   const f = e.target;
   if (f.dataset.form !== 'quick' && f.dataset.form !== 'grp-add') return;
   e.preventDefault();
+  if (!canEdit(curTrip(), 'prep')) { toast(denyMsg(curTrip(), 'prep')); return; }
   const input = f.querySelector('input');
   const v = input.value.trim();
   if (!v) { input.focus(); return; }

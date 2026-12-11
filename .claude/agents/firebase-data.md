@@ -12,7 +12,10 @@ description: 우리 모임 앱의 Firebase 영역 전담 — Firestore 데이터
 - 무료(Spark) 요금제 안에서만: Cloud Functions·Storage·유료 확장 금지. 서버가 하던 일(연쇄 삭제·탈퇴 정리)은 클라이언트 batch + 보안 규칙으로.
 - Firebase SDK API는 쓰기 전에 context7(`/websites/firebase_google`)로 확인한다. SDK는 gstatic CDN ESM, `index.html`에 적힌 버전 그대로.
 - 권한은 `firestore.rules`가 막는다. 화면에서 버튼을 숨기는 것은 편의일 뿐이다. 규칙을 바꾸면 허용·거부 테스트를 같이 고치고 에뮬레이터에서 통과시킨다.
-- 역할: 주인(owner) · 공동 관리자(admins[], 멤버 중에서, 주인 제외) · 멤버. 관리자는 정보·기능·초대 코드·친구 공개(joinMode·passHash)·승인·일반 멤버 내보내기·글 정리까지, 모임 지우기·주인 넘기기·관리자 바꾸기는 주인만. 주인은 나가지 못하고 먼저 넘긴다(넘긴 사람은 관리자). `kind`는 만든 뒤 바뀌지 않는다. 멤버가 늘어나는 길은 셋뿐: 초대 코드(같은 batch 의 joins.code) · 비밀번호(먼저 따로 쓴 joins.pass == passHash) · 승인(requests/{uid} 가 있는 사람을 주인·관리자가 더함) — 셋 다 "끝에 한 명"만.
+- 역할: 주인(owner) · 공동 관리자(admins[], 멤버 중에서, 주인 제외) · 멤버 · 보기 전용(viewers[], 멤버 중에서, 주인·관리자 아님). 관리자는 정보·기능·초대 코드·친구 공개(joinMode·passHash)·권한 칸(viewers·perms·joinRole·banned·inviteExp)·승인·일반 멤버 내보내기·글 정리까지, 모임 지우기·주인 넘기기·관리자 바꾸기는 주인만, 관리자 그만두기(admins 에서 나만)는 스스로. 주인은 바로 나가지 못하고 넘긴 뒤(쓰기 1) 나간다(쓰기 2). `kind`는 만든 뒤 바뀌지 않는다. 멤버가 늘어나는 길은 셋뿐: 초대 코드(같은 batch 의 joins.code, inviteExp 전) · 비밀번호(batch 전 상태 get 으로 본 joins.pass == passHash — 같은 batch 의 시도는 안 됨) · 승인(requests/{uid} 가 있는 사람을 주인·관리자가 더함) — 셋 다 "끝에 한 명"만, banned 는 거부, viewers 는 joinRole(승인은 수락하는 사람)대로.
+- 권한 칸은 모두 선택(없으면 예전과 같음). 내용 쓰기 권한은 규칙 `editOk(groupId, permKey(tab))`(같은 모임 문서라 조회 추가 없음), 화면은 `canEdit(g, 기능)` 하나로(사람마다 누르는 것 · 참석 · 송금 · 내가 쓴 것 지우기는 늘). 새 기능을 더하면 `permKey` · `PERM_KEYS` · 규칙의 perms 키 목록 · 권한 창 `PERM_ROWS` 를 같이.
+- 규칙의 모임 문서 update 는 `updateOk(d, b, 바뀐 칸)` 한 곳: 바뀐 칸은 한 번만 구해 인자로, 칸 모양은 그 칸이 바뀔 때만(gatesOk), 역할 길은 누가 무엇을만. 멤버를 차례로 보는 검사(30명 반복)는 식 수 한도를 넘으므로 쓰지 않는다 — 목록 연산 하나(`in values()` · `hasAny` · 집합)로(예: 이름 겹침 = 이름 찾기표 `pn` 의 값). 거절되는 쓰기는 에뮬레이터가 늘 ‘식 1000개’ 오류로 보고하니 허용 쓰기의 여유는 `tests/rules.probe.mjs`(burn 측정)이나 꽉 찬 문서 테스트로 잰다.
+- 사진: 사진 만들기는 같은 batch 에서 모임 문서 `photoCount` +1 · `photoLast` = 그 사진(한 batch 에 한 장, 300장까지), 지울 때 한 장씩 -1(예전 모임은 지우기만). 비밀번호 해시는 새로 정하면 PBKDF2(`passV: 2`, 친구 카드 `pv`), 들어오는 쪽은 카드가 2 가 아니면 예전 해시도 `pass1` 로.
 - 친구 원칙: "B 가 A 의 것에 X" 는 늘 `exists(/users/A/friends/B)` (A 만 고치는 목록). 남의 목록에 나를 넣는 건 그 사람이 나에게 보낸 요청이 있을 때만(수락 batch, `exists` 는 batch 전 상태). 프로필·코드는 `get` 만(목록 금지), 이메일로 찾는 길은 만들지 않는다.
 - 비율 제한처럼 "실패해도 남아야 하는 기록"은 batch 에 넣지 않는다(batch 가 실패하면 같이 되돌려짐) — 따로 쓰고, 규칙이 `request.time > 마지막 + duration` 과 "지우기·덮어쓰기로 되돌리기 금지"를 같이 확인.
 - 규칙 안에서 한국어 칸은 점(`.선택지`)이 아니라 `d['선택지']`·`d.get('선택지', 기본값)`으로 쓴다(점은 컴파일 오류). 시각 검사는 `request.time`(읽음 = 서버 시각, 마감 = 밀리초와 `request.time.toMillis()`).
@@ -42,6 +45,7 @@ description: 우리 모임 앱의 Firebase 영역 전담 — Firestore 데이터
 - [ ] 규칙 테스트 통과(`firebase emulators:exec --only firestore --project demo-uritrip "npm --prefix tests test"`, 정산 계산 단위 테스트 `settle.test.mjs` 포함) — 에뮬레이터는 Java 21 이상, 처음 한 번 `npm --prefix tests install`
 - [ ] 화면 스모크 테스트 통과(`firebase emulators:exec --only auth,firestore,hosting --project demo-uritrip "node tests/smoke.mjs"`, 친구는 `tests/smoke.friends.mjs` · 다듬기(새 소식·되돌리기·템플릿·.ics·서비스 워커·송금·앨범)는 `tests/smoke.polish.mjs` · 개발 중엔 `SMOKE_ONLY=friends|polish`) — 설치된 Chrome과 인터넷(SDK CDN) 필요, 화면 캡처는 `tests/shots/`에 남으니 눈으로도 확인(라이트/다크, 내 모임·템플릿·친구 창·비밀번호 입력은 360×640도). 시간에 걸린 확인은 한 번 `evaluate` 말고 `waitForFunction`/REST 다시 보기로
 - [ ] 새 규칙 경로마다 허용·거부 테스트, 규칙 조회 수(쓰기 하나 2개 이하)를 규칙 주석에 적어 둠
+- [ ] 권한(`tests/smoke.perms.mjs`, `SMOKE_ONLY=perms`): 기능마다 관리자만 → 추가 버튼 · 손잡이 숨김 · 읽기만 폼 · 화면을 속인 저장은 규칙 거절 → 되돌림 · 보기 전용 상태 줄 · 처음 역할 보기만 · 내보내며 막기 → 재참여 거부 → 풀기 · 지난 초대 기한 · 관리자 그만두기 · 주인 넘기고 나가기. 규칙은 새 칸마다 허용 · 거부 + 30명 꽉 찬 문서 테스트
 - [ ] 친구: 링크·코드·QR(jsQR 로 다시 읽기)·같은 모임 멤버 · 요청/수락/거절/취소/끊기 · 받은 초대 → 참여 · 비밀번호(틀림 → 30초 → 맞음) · 승인(관리자 수락) · 친구 아닌 사람에게 아무것도 안 보임 · 탈퇴 정리 · 데모 안내
 - [ ] 에뮬레이터에서 두 계정으로(`?emu&as=alice`, `?emu&as=bob`): 모임 만들기 → 초대 링크로 합류 → 서로의 변경이 새로고침 없이 보임 · 역할(관리자 지정·넘기기)이 바로 반영
 - [ ] 멤버가 아닌 계정은 모임·행·사진을 읽지도 쓰지도 못함. 관리자의 허용·거부(지우기·넘기기·관리자 바꾸기) 테스트가 있음

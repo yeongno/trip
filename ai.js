@@ -3,7 +3,7 @@
  * 각자 자기 API 키(BYOK)로, 브라우저에서 제공사 API를 직접 부른다. 서버·SDK·제3자 스크립트 없음.
  * index.html 의 인라인 스크립트 뒤에 <script src="ai.js"></script> 로 불러온다(일반 스크립트, 빌드 없음).
  *
- * 밖으로 내놓는 것: window.AI = { open(), openSettings(), settingsRowHTML(), isReady(), draft(), receipt({ before }) }
+ * 밖으로 내놓는 것: window.AI = { open(), openSettings(), settingsRowHTML(), isReady(), draft(), receipt({ before }), proposeTabs() }
  *   draft(): 대화를 열고 ‘AI로 초안 채우기’(한 줄 설명 → 켜진 기능의 첫 행들을 제안) · receipt(): 영수증 사진을 골라 비용 1건 제안
  * 페이지에서 빌려 쓰는 전역: openOverlay · closeOverlay · sheetShell · confirmDialog · toast · icon ·
  *   loadLS/saveLS · S · MODE · FIELDS · STATUS · TITLE_KEY · curTrip · trips · rowsOf · members · tripUnits · parseUnits ·
@@ -483,16 +483,21 @@ const SPEC_NOTE = {
 // 도구 정의는 모임의 종류·켜진 기능이 같으면 그대로 (한 질문 동안은 모임이 바뀌지 않음)
 let TOOLS = null, TOOLS_SIG = '';
 const writeTabs = g => WRITE_TABS.filter(t => tabEnabled(g, t));
+// 권한(보기 전용 · 기능마다 관리자만): 페이지의 canEditTab · canEdit 를 따름 (없으면 예전처럼 모두). 규칙이 진짜 방어선이고, AI 는 권한 없는 쓰기를 제안하지 않음
+const mayTab = (g, tab) => !g || (tab === '여행' ? safe(() => canEdit(g, 'info'), true) !== false : safe(() => canEditTab(g, tab), true) !== false);
+const mayField = (g, k) => !g || safe(() => canEdit(g, groupKeyMod(k)), true) !== false;
+const editTabs = g => writeTabs(g).filter(t => mayTab(g, t));
+const viewerNow = g => !!g && safe(() => isViewer(g), false) === true;
 // 거의 빈 모임: 켜진 기능의 행이 2개 이하 → 대화 첫 화면에 ‘AI로 초안 채우기’
 const contentCount = g => writeTabs(g).reduce((n, t) => n + rowsIn(t).length, 0);
 const nearlyEmpty = g => !!g && contentCount(g) <= 2;
 function toolDefs() {
   const g = curG(), kind = gKind(g), w = gNoun(g);
-  const tabs = writeTabs(g).concat('여행');
+  const tabs = editTabs(g).concat(mayTab(g, '여행') ? ['여행'] : []); // 내가 고칠 수 있는 것만 (권한)
   const sig = `${kind}|${tabs.join()}`;
   if (TOOLS && TOOLS_SIG === sig) return TOOLS;
   TOOLS_SIG = sig;
-  const canWrite = !!pageFields('일정') && typeof safe(() => commitBatch, null) === 'function';
+  const canWrite = !!pageFields('일정') && typeof safe(() => commitBatch, null) === 'function' && tabs.length > 0;
   const spec = tabs.map(t => `- ${t}: ${specLine(t)}${SPEC_NOTE[t] ? ` — ${SPEC_NOTE[t]}` : ''}`).join('\n');
   const names = tabs.filter(t => t !== '여행').map(t => (t === '준비' ? '준비(할 일)' : t === '공유' ? '공유(공유함)' : t)).join('·');
   const limited = tabs.filter(t => OPS[t] && t !== '여행');
@@ -511,11 +516,11 @@ function toolDefs() {
   if (canWrite) TOOLS.push({
     name: 'propose_changes',
     description: [
-      `지금 ${w}의 ${names}을(를) 추가(create)·수정(update)·삭제(delete)하거나${tabs.includes('투표') ? ' 투표를 마감(close)하거나' : ''} ${w} 정보를 수정(update)하자고 제안합니다.`,
+      `지금 ${w}의 ${names}을(를) 추가(create)·수정(update)·삭제(delete)하거나${tabs.includes('투표') ? ' 투표를 마감(close)하거나' : ''}${tabs.includes('여행') ? ` ${w} 정보를 수정(update)하자고` : ''} 제안합니다.`,
       '사용자가 무언가를 추가·변경·삭제해 달라고 하면 이 도구를 쓰세요. 제안은 사용자 화면에 카드로 보이고, 사용자가 ‘적용’을 눌러야 반영됩니다. 부르는 것만으로는 아무것도 바뀌지 않습니다.',
       `update·delete 는 ${w} 데이터에 붙은 이름표(예: 일정3, 비용12)를 ref 로 씁니다. ${w} 정보 수정은 tab 을 여행으로 하고 ref 는 비웁니다.`,
       'fields 에는 아래 칸 이름만 그대로 씁니다(*는 create 때 꼭 필요). 모르는 값은 지어내지 말고 빼세요. 칸을 비우려면 빈 글자("")를 넣습니다.',
-      `아래에 없는 tab(꺼진 기능)과 피드 글·댓글, ${w} 만들기·지우기, 멤버·초대는 바꿀 수 없습니다.`,
+      `아래에 없는 tab(꺼진 기능 · 이 사용자에게 권한이 없는 기능)과 피드 글·댓글, ${w} 만들기·지우기, 멤버·초대·권한은 바꿀 수 없습니다.`,
       ...(limited.length ? [`${limited.map(t => `${t}는 ${opsFor(t).join('·')}만`).join(', ')} 됩니다. 투표하기·참석 응답·공지 읽음은 사람마다 직접 해야 해서 어떤 동작으로도 대신할 수 없습니다.`] : []),
       spec,
     ].join('\n'),
@@ -748,6 +753,12 @@ function buildDigest(chat) {
   if (str(trip.메모)) info.push(`메모: ${clip(trip.메모, 600)}`);
   const off = safe(() => Object.keys(MODULES).filter(k => MODULES[k].kinds.includes(gKind(trip)) && !modulesOf(trip).includes(k)).map(k => modLabel(k, trip)), []) || [];
   if (off.length) info.push(`꺼진 기능: ${off.join(', ')} (그 내용은 보내지 않고, 그 칸으로는 제안할 수 없음)`);
+  // 권한: 이 사용자가 고칠 수 없는 것 (제안하지 않음 · 적용해도 서버가 거절)
+  if (viewerNow(trip)) info.push('권한: 이 사용자는 보기만 하는 멤버라 내용을 바꾸자는 제안을 할 수 없음 (투표하기 · 참석 응답 · 좋아요는 직접 누름)');
+  else {
+    const ro = writeTabs(trip).filter(t => !mayTab(trip, t)).map(t => tabLabel(trip, t)).concat(mayTab(trip, '여행') ? [] : [`${meet ? '모임' : '여행'} 정보`]);
+    if (ro.length) info.push(`권한: ${[...new Set(ro)].join(', ')}은(는) 주인과 관리자만 고침 (이 사용자에게는 제안하지 않음)`);
+  }
   // 최근 7일 동안 고친 행 수 (켜진 기능만 · 수만, 누가 고쳤는지는 보내지 않음) — “요즘 뭐가 바뀌었어?” 에 답할 만큼만
   const since = Date.now() - 7 * 864e5;
   const recentN = writeTabs(trip).map(t => [t, rowsIn(t).filter(r => toNum(r.수정시각) > since).length]).filter(x => x[1] > 0);
@@ -1106,6 +1117,8 @@ function validateProposal(chat, args) {
     const inKind = tab === '여행' || safe(() => kindModules(gKind(trip)).some(k => MODULES[k].tabs.includes(tab)), true) !== false;
     if (!inKind) { errors.push(`${at}: 이 ${w}(간단 모임)에는 ‘${tab}’이(가) 없어요. 쓸 수 있는 tab: ${writeTabs(trip).concat('여행').join('|')}`); return; }
     if (!tabEnabled(trip, tab)) { errors.push(`${at}: 이 ${w}에서는 ‘${tabLabel(trip, tab)}’이(가) 들어 있는 기능이 꺼져 있어서 바꿀 수 없어요. 필요하면 사용자에게 설정 → 기능 켜고 끄기에서 켜 달라고 하세요.`); return; }
+    if (!mayTab(trip, tab)) { errors.push(`${at}: 이 사용자는 ${tab === '여행' ? `${w} 정보` : `‘${tabLabel(trip, tab)}’`}을(를) 고칠 수 없어요(${viewerNow(trip) ? '보기만 하는 멤버' : '주인과 관리자만 고치는 기능'}). 제안하지 말고, 바꾸려면 주인이나 관리자에게 부탁하라고 안내하세요.`); return; }
+    if (tab === '여행' && isObj(c.fields)) { const nope = Object.keys(c.fields).filter(k => !mayField(trip, k)); if (nope.length) { errors.push(`${at}: ${nope.join(', ')}은(는) 주인과 관리자만 고칠 수 있어서 제안할 수 없어요.`); return; } }
     if (!ALL_OPS.includes(op)) { errors.push(`${at}: op 는 ${opsFor(tab).join('|')} 중 하나여야 해요.`); return; }
     if (tab === '여행' && op !== 'update') { errors.push(`${at}: ${w}을 만들거나 지울 수는 없어요. ${w} 정보는 update 만 돼요.`); return; }
     // optIf: 다른 칸이 그 값이면 비워도 되는 칸 (보류인 일정의 날짜) — 제안 값, 없으면 지금 행의 값으로 봄
@@ -1285,6 +1298,7 @@ async function applyCard(chat, card, which) {
     if (!c || c.st !== 'pending') return;
     if (!tripOk) { c.st = 'stale'; c.why = '모임이 바뀌었거나 없어져서 적용하지 않았어요.'; return; }
     if (!tabEnabled(trip, c.tab)) { c.st = 'stale'; c.why = '그사이 그 기능이 꺼져서 적용하지 않았어요.'; return; }
+    if (!mayTab(trip, c.tab) || (c.tab === '여행' && Object.keys(c.fields || {}).some(k => !mayField(trip, k)))) { c.st = 'stale'; c.why = '권한이 없어서 적용하지 않았어요. 주인이나 관리자에게 부탁해 주세요.'; return; }
     if (c.op !== 'create') {
       const row = c.tab === '여행' ? (S.data.여행.find(t => t.id === c.id) || null) : rowsIn(c.tab).find(r => r.id === c.id);
       if (!row) { c.st = 'gone'; c.why = '그사이 지워진 항목이라 적용하지 않았어요.'; return; }
@@ -1784,13 +1798,15 @@ function showVal(tab, k, v, rec) {
 }
 function cardHTML(m, ci, busy) {
   const card = m.cards[ci], many = card.changes.length > 1;
-  const pending = card.changes.filter(c => c.st === 'pending').length;
+  const allowed = c => mayTab(curG(), c.tab) && (c.tab !== '여행' || Object.keys(c.fields || {}).every(k => mayField(curG(), k))); // 권한
+  const pending = card.changes.filter(c => c.st === 'pending' && allowed(c)).length;
+  const blocked = card.changes.filter(c => c.st === 'pending' && !allowed(c)).length;
   const lock = busy || card.busy ? ' disabled' : '';
   const btn = (act, i, label, cls) => `<button type="button"${cls ? ` class="${cls}"` : ''} data-ai="card-${act}" data-m="${m.idx}" data-c="${ci}" data-i="${i}"${lock}>${label}</button>`;
   const res = c => {
     if (c.st === 'ok') return `<p class="cp-res ok">${I.check()}적용됨</p>`;
     if (c.st === 'cancelled') return '<p class="cp-res no">취소함</p>';
-    if (c.st === 'pending') return '';
+    if (c.st === 'pending') return allowed(c) ? '' : `<p class="cp-res bad">${pico('alert')}권한이 없어서 적용할 수 없어요</p>`;
     return `<p class="cp-res bad">${pico('alert')}${h(c.why || '적용하지 못했어요.')}</p>`;
   };
   const rows = card.changes.map((c, i) => {
@@ -1801,11 +1817,13 @@ function cardHTML(m, ci, busy) {
     if (c.op === 'create') dl = keys.filter(k => k !== titleKey && c.fields[k] !== '').map(k => `<dt>${h(k)}</dt><dd>${showVal(c.tab, k, c.fields[k], c.fields)}</dd>`).join('');
     else if (c.op === 'close') dl = `<dt>마감</dt><dd>더는 표를 넣거나 바꿀 수 없어요${c.cur && toNum(c.cur.마감) > 0 ? ` (원래 ${h(safe(() => deadlineText(toNum(c.cur.마감)), ''))} 마감)` : ''}</dd>`;
     else if (c.op === 'update') dl = keys.map(k => `<dt>${h(k)}</dt><dd><s>${showVal(c.tab, k, c.before[k], c.cur)}</s><span class="ar" aria-label="에서">${pico('arrow', 'sm')}</span><span class="to">${showVal(c.tab, k, c.fields[k], { ...c.cur, ...c.fields })}</span></dd>`).join('');
-    const acts = many && c.st === 'pending' ? `<div class="cp-acts">${btn('apply', i, '적용')}${btn('cancel', i, '취소', 'no')}</div>` : '';
+    const acts = many && c.st === 'pending' ? `<div class="cp-acts">${allowed(c) ? btn('apply', i, '적용') : ''}${btn('cancel', i, '취소', 'no')}</div>` : '';
     return `<li class="cp-row op-${c.op} st-${c.st}"><div class="cp-main"><div class="cp-top"><span class="cp-op">${opWord[c.op]}</span><span class="cp-tab">${h(c.tab === '여행' ? `${gNoun(curG())} 정보` : tabLabel(curG(), c.tab))}</span><span class="cp-t">${h(clip(c.title, 80))}</span></div>${dl ? `<dl>${dl}</dl>` : ''}${res(c)}</div>${acts}</li>`;
   }).join('');
   let foot;
-  if (pending) {
+  if (!pending && blocked) {
+    foot = `<p class="cp-hint">권한이 없어서 적용할 수 없어요. 주인이나 관리자에게 부탁해 주세요.</p><div class="cp-f"><button type="button" class="btn ghost" data-ai="card-cancel" data-m="${m.idx}" data-c="${ci}" data-i="all"${lock}>${many ? '모두 취소' : '취소'}</button></div>`;
+  } else if (pending) {
     foot = `<p class="cp-hint">적용을 눌러야 ${h(gNoun(curG()))}에 반영돼요.</p><div class="cp-f"><button type="button" class="btn primary" data-ai="card-apply" data-m="${m.idx}" data-c="${ci}" data-i="all"${lock}>${card.busy ? '<span class="spin"></span>적용하는 중…' : many ? `모두 적용 (${pending}건)` : '적용'}</button><button type="button" class="btn ghost" data-ai="card-cancel" data-m="${m.idx}" data-c="${ci}" data-i="all"${lock}>${many ? '모두 취소' : '취소'}</button></div>`;
   } else {
     const ok = card.changes.filter(c => c.st === 'ok').length, no = card.changes.filter(c => c.st === 'cancelled').length, bad = card.changes.length - ok - no;
@@ -2437,5 +2455,7 @@ document.addEventListener('click', e => {
 });
 setTimeout(() => { pullRemote(); }, 1500); // 로그인돼 있으면 계정에 둔 설정을 한 번 읽어 둠
 
-window.AI = Object.freeze({ open, openSettings, settingsRowHTML, isReady, draft, receipt: opt => pickReceipt(opt) });
+// proposeTabs: 지금 모임에서 AI 가 바꾸자고 제안할 수 있는 표 (켜진 기능 · 권한 반영, 제안 도구가 없으면 빈 목록)
+const proposeTabs = () => (toolDefs().some(t => t.name === 'propose_changes') ? toolDefs().find(t => t.name === 'propose_changes').schema.properties.changes.items.properties.tab.enum.slice() : []);
+window.AI = Object.freeze({ open, openSettings, settingsRowHTML, isReady, draft, receipt: opt => pickReceipt(opt), proposeTabs });
 })();

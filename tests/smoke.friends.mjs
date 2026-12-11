@@ -2,11 +2,13 @@
 // 친구 공개 모임(비밀번호 · 승인), 데모 안내, 회원 탈퇴 정리. tests/smoke.mjs 가 부름 (같은 브라우저 · 같은 도우미)
 // 세 계정: 카이(Kai, 모임 주인) · 리아(Lia, 카이의 친구 · 관리자) · 노아(Noa, 처음엔 카이의 친구 아님 → 같은 모임에서 친구 → 마지막에 탈퇴)
 // 개발 중: SMOKE_ONLY=friends 로 이 부분만
-import { createHash } from 'node:crypto';
+import { createHash, pbkdf2Sync } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const jsQR = createRequire(import.meta.url)('jsqr');
 const sha = s => createHash('sha256').update(s).digest('hex');
+// 새로 정하는 비밀번호의 해시(방식 2): PBKDF2-SHA256 310,000번 · 소금 uritrip:<모임id> (index.html 의 passHashOf)
+const pbk = (gid, pw) => pbkdf2Sync(pw, `uritrip:${gid}`, 310000, 32, 'sha256').toString('hex');
 
 export async function friendsFlow(h) {
   const { browser, BASE, open, check, ok, tap, sheetReady, helpText, text, topText, signedIn, hasToast, closeSheets, onHub, toHub, openCard,
@@ -212,9 +214,9 @@ export async function friendsFlow(h) {
   await tap(K, '.ov.open [data-jm-save]');
   await hasToast(K, '친구에게 보이게 했어요');
   const g2doc = await until(async () => { const d = await doc(`groups/${g2}`); return d && d.joinMode && d.joinMode.friends === 'password' && d; }, '모임의 joinMode');
-  check(g2doc.passHash === sha(`${g2}:moim-1234`), 'Firestore: joinMode = { friends: password } · passHash = SHA-256(모임id:비밀번호) (비밀번호 자체는 없음)', { passHash: g2doc.passHash });
+  check(g2doc.passHash === pbk(g2, 'moim-1234') && g2doc.passV === 2, 'Firestore: joinMode = { friends: password } · passHash = PBKDF2(모임id 소금, 310,000번) · passV = 2 (비밀번호 자체는 없음)', { passHash: g2doc.passHash, passV: g2doc.passV });
   const card2 = await until(() => doc(`users/${kUid}/cards/${g2}`), '카이의 카드');
-  check(card2.mode === 'password' && card2.memberCount === 1 && card2.name === '스모크 비밀 모임' && card2.kind === 'meetup' && card2.date === ymdOff(10) && !('passHash' in card2),
+  check(card2.mode === 'password' && card2.memberCount === 1 && card2.name === '스모크 비밀 모임' && card2.kind === 'meetup' && card2.date === ymdOff(10) && card2.pv === 2 && !('passHash' in card2),
     '주인 기기가 카드 users/{카이}/cards/{모임} 를 씀 (이름·종류·날짜·인원·방법, 해시 없음)', card2);
   await closeSheets(K);
 
@@ -301,7 +303,7 @@ export async function friendsFlow(h) {
     && await L.$eval('.ov.open input[name="pw"]', i => i.value === ''),
     '틀린 비밀번호: ‘비밀번호가 맞지 않아요’ + 30초 카운트다운 · 버튼 잠김 · 칸은 비움', e1);
   const j1 = await doc(`groups/${g2}/joins/${lUid}`);
-  check(j1 && j1.pass === sha(`${g2}:wrong-pass`) && !!j1.passAt && !(await doc(`groups/${g2}`)).memberUids.includes(lUid), 'Firestore: 시도 기록(joins/{리아}.pass · passAt)은 남고 멤버는 아님');
+  check(j1 && j1.pass === pbk(g2, 'wrong-pass') && !j1.pass1 && !!j1.passAt && !(await doc(`groups/${g2}`)).memberUids.includes(lUid), 'Firestore: 시도 기록(joins/{리아}.pass · passAt)은 남고 멤버는 아님');
   const left1 = await L.evaluate(g => passWait(g), g2);
   await sleep(1300);
   check(await L.evaluate((g, a) => passWait(g) < a, g2, left1), '카운트다운이 줄어듦');
@@ -317,7 +319,7 @@ export async function friendsFlow(h) {
     await tap(L, '.ov.open [data-pj-go]');
     await L.waitForFunction(() => /잠시 뒤에 다시/.test((document.querySelector('.ov.open .pj-err') || {}).textContent || ''));
   });
-  check(!(await doc(`groups/${g2}`)).memberUids.includes(lUid) && (await doc(`groups/${g2}/joins/${lUid}`)).pass === sha(`${g2}:wrong-pass`),
+  check(!(await doc(`groups/${g2}`)).memberUids.includes(lUid) && (await doc(`groups/${g2}/joins/${lUid}`)).pass === pbk(g2, 'wrong-pass'),
     '30초 안의 두 번째 시도: 서버 규칙이 거절 → ‘잠시 뒤에 다시’, 기록도 그대로');
   await L.waitForFunction(() => { const b = document.querySelector('.ov.open [data-pj-go]'); return b && !b.disabled && b.textContent.includes('들어가기'); }, { timeout: 45000 });
   await tap(L, '.ov.open [data-pj-go]');
@@ -406,6 +408,9 @@ export async function friendsFlow(h) {
   await shots(L, 'approval-requests');
   await shotsAt(L, 'approval-requests', 360, 640);
   await tap(L, `.ov.open [data-jr-ok="${nUid}"]`);
+  await sheetReady(L, '.ov.open [data-ar="member"]'); // 수락하는 사람이 역할을 고름 (함께 고치기 · 보기만)
+  check((await sheetText(L)).includes('함께 고치기로 수락') && (await sheetText(L)).includes('보기만으로 수락'), '수락 → 함께 고치기로 수락 · 보기만으로 수락 고르기');
+  await tap(L, '.ov.open [data-ar="member"]');
   await hasToast(L, 'Noa님이 들어왔어요');
   await N.waitForFunction(id => !!groupById(id), { timeout: 20000 }, g3);
   await hasToast(N, '스모크 승인 행사 모임에 들어갔어요');

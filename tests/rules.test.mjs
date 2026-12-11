@@ -2,11 +2,11 @@
 // 실행: firebase emulators:exec --only firestore --project demo-uritrip "npm --prefix tests test"
 import { test, before, after, beforeEach, describe } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, pbkdf2Sync } from 'node:crypto';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where, writeBatch,
-  arrayUnion, arrayRemove, deleteField, serverTimestamp, Bytes, FieldPath, Timestamp, getCountFromServer, setLogLevel
+  arrayUnion, arrayRemove, deleteField, serverTimestamp, Bytes, FieldPath, Timestamp, getCountFromServer, setLogLevel, increment
 } from 'firebase/firestore';
 
 setLogLevel('silent'); // 거부 테스트마다 찍히는 SDK 경고를 끈다
@@ -26,6 +26,20 @@ const join = (d, uid) => doc(d, 'groups', G, 'joins', uid);
 const asAdmin = fn => env.withSecurityRulesDisabled(async ctx => fn(ctx.firestore()));
 // 내용 쓰기(만들기 · 고치기)에 붙는 고친 사람 · 서버 시각 (규칙이 확인)
 const st = (who, d) => ({ ...d, 수정자: who, 수정시각: serverTimestamp() });
+// 사진 올리기: 사진 문서 + 같은 batch 에서 모임 문서의 photoCount +1 · photoLast = 그 사진 (규칙이 확인, 한 batch 에 한 장)
+const upPhoto = (d, id, data, gid = G) => {
+  const b = writeBatch(d);
+  b.set(doc(d, 'groups', gid, 'photos', id), data);
+  b.update(doc(d, 'groups', gid), { photoCount: increment(1), photoLast: id });
+  return b.commit();
+};
+// 사진 지우기 + 장수 내리기 (화면이 하는 것)
+const dropPhoto = (d, id, gid = G) => {
+  const b = writeBatch(d);
+  b.delete(doc(d, 'groups', gid, 'photos', id));
+  b.update(doc(d, 'groups', gid), { photoCount: increment(-1), photoLast: id });
+  return b.commit();
+};
 
 before(async () => {
   env = await initializeTestEnvironment({
@@ -42,7 +56,9 @@ beforeEach(async () => {
     await setDoc(group(d), {
       이름: '세부', kind: 'trip', modules: MODS, 멤버: 'Alice, Bob, Dave', owner: 'alice', admins: ['dave'],
       memberUids: ['alice', 'bob', 'dave'], inviteCode: CODE,
-      people: { alice: { name: 'Alice', photo: '' }, bob: { name: 'Bob', photo: '' }, dave: { name: 'Dave', photo: '' } }
+      people: { alice: { name: 'Alice', photo: '' }, bob: { name: 'Bob', photo: '' }, dave: { name: 'Dave', photo: '' } },
+      pn: { alice: 'Alice', bob: 'Bob', dave: 'Dave' }, // 이름 찾기표 (각자 앱이 채움)
+      photoCount: 4
     });
     await setDoc(join(d, 'bob'), { code: CODE, at: 'x' });
     await setDoc(join(d, 'dave'), { code: CODE, at: 'x' });
@@ -338,7 +354,7 @@ describe('groups: 공동 관리자', () => {
   });
   test('관리자는 관리자 목록 · 주인 · 종류를 못 바꾸고, 자기를 빼지도(나가기 말고) 못 한다', async () => {
     await assertFails(updateDoc(group(db('dave')), { admins: arrayUnion('bob') }));
-    await assertFails(updateDoc(group(db('dave')), { admins: arrayRemove('dave') }));
+    await assertFails(updateDoc(group(db('dave')), { admins: arrayRemove('dave'), 이름: 'x' })); // 그만두기는 관리자 목록에서 나만 빼는 쓰기로만
     await assertFails(updateDoc(group(db('dave')), { owner: 'dave' }));
     await assertFails(updateDoc(group(db('dave')), { kind: 'meetup' }));
     await assertFails(updateDoc(group(db('dave')), { memberUids: arrayUnion('carol') }));
@@ -494,22 +510,23 @@ describe('photos', () => {
       await assertFails(getDoc(photo(d, 'phA')));
       await assertFails(getDocs(collection(d, 'groups', G, 'photos')));
       await assertFails(setDoc(photo(d, 'new'), rec(who || 'x')));
+      await assertFails(upPhoto(d, 'new', rec(who || 'x')));
       await assertFails(deleteDoc(photo(d, 'phA')));
     }
   });
   test('멤버는 읽고, 자기 uid로 올린다 · 자기 사진을 uid로 찾는다', async () => {
     const d = db('bob');
     await assertSucceeds(getDoc(photo(d, 'phA')));
-    await assertSucceeds(setDoc(photo(d, 'new1'), rec('bob')));
-    await assertSucceeds(setDoc(photo(d, 'new2'), rec('bob', 300000)));
+    await assertSucceeds(upPhoto(d, 'new1', rec('bob')));
+    await assertSucceeds(upPhoto(d, 'new2', rec('bob', 300000)));
     await assertSucceeds(getDocs(query(collection(d, 'groups', G, 'photos'), where('uid', '==', 'bob'))));
   });
   test('남의 uid · 너무 큰 사진 · Bytes가 아닌 data는 거부', async () => {
     const d = db('bob');
-    await assertFails(setDoc(photo(d, 'n1'), rec('alice')));
-    await assertFails(setDoc(photo(d, 'n2'), rec('bob', 300001)));
-    await assertFails(setDoc(photo(d, 'n3'), { ...rec('bob'), data: 'base64...' }));
-    await assertFails(setDoc(photo(d, 'n4'), { ...rec('bob'), post: null }));
+    await assertFails(upPhoto(d, 'n1', rec('alice')));
+    await assertFails(upPhoto(d, 'n2', rec('bob', 300001)));
+    await assertFails(upPhoto(d, 'n3', { ...rec('bob'), data: 'base64...' }));
+    await assertFails(upPhoto(d, 'n4', { ...rec('bob'), post: null }));
   });
   test('사진은 고칠 수 없다', async () => {
     await assertFails(updateDoc(photo(db('bob'), 'phB'), { w: 2 }));
@@ -1306,6 +1323,7 @@ describe('정산 팀 송금 표시 (팀원 누구나)', () => {
     await asAdmin(d => setDoc(group(d, 'meet-1'), {
       이름: '모임', kind: 'meetup', modules: ['money'], owner: 'alice', admins: [], memberUids: ['alice', 'bob', 'dave'], inviteCode: CODE,
       people: { alice: { name: '앨리스', photo: '' }, bob: { name: '밥', photo: '' }, dave: { name: '데이브', photo: '' } },
+      pn: { alice: '앨리스', bob: '밥', dave: '데이브' },
       teams: { k1: { name: '앨리스·밥', members: ['alice', 'bob'], o: 0 } }, 정산방식: '팀',
     }));
   });
@@ -1605,10 +1623,485 @@ describe('내 템플릿 (users/{uid}/templates)', () => {
 describe('사진 크기 (bytes)', () => {
   test('새 사진 문서의 bytes 는 실제 크기와 같아야 함 (없어도 됨)', async () => {
     const rec = { post: 'postB', uid: 'bob', mime: 'image/jpeg', w: 10, h: 10, at: 'now', data: bytes(1234) };
-    await assertSucceeds(setDoc(photo(db('bob'), 'sz1'), { ...rec, bytes: 1234 }));
-    await assertFails(setDoc(photo(db('bob'), 'sz2'), { ...rec, bytes: 10 }));
-    await assertFails(setDoc(photo(db('bob'), 'sz3'), { ...rec, bytes: '1234' }));
-    await assertSucceeds(setDoc(photo(db('bob'), 'sz4'), rec));
+    await assertSucceeds(upPhoto(db('bob'), 'sz1', { ...rec, bytes: 1234 }));
+    await assertFails(upPhoto(db('bob'), 'sz2', { ...rec, bytes: 10 }));
+    await assertFails(upPhoto(db('bob'), 'sz3', { ...rec, bytes: '1234' }));
+    await assertSucceeds(upPhoto(db('bob'), 'sz4', rec));
+  });
+});
+
+/* ═══════════════════ 권한 · 참여 · 보안 (1단계) ═══════════════════ */
+// 비밀번호 해시 2(PBKDF2): 화면(passHashOf)과 같은 값 — SHA-256 · 310,000번 · 소금 uritrip:<모임 id> · 32바이트
+const pbk = (gid, pw) => pbkdf2Sync(pw.normalize('NFC'), `uritrip:${gid}`, 310000, 32, 'sha256').toString('hex');
+const nowMs = () => Date.now();
+// 규칙 없이 읽기 (asAdmin 은 값을 돌려주지 않아서)
+const aget = async refOf => { let snap = null; await asAdmin(async d => { snap = await getDoc(refOf(d)); }); return snap; };
+
+describe('비밀번호 30초 제한: 시도와 들어오기를 같은 batch 로 보내면 거부', () => {
+  const both = (who, pass) => {
+    const d = db(who);
+    const b = writeBatch(d);
+    b.set(join(d, who), { pass, passAt: serverTimestamp() }, { merge: true });
+    b.update(group(d), { memberUids: arrayUnion(who) });
+    return b.commit();
+  };
+  beforeEach(async () => {
+    await asAdmin(d => updateDoc(group(d), { joinMode: { friends: 'password' }, passHash: HASH }));
+    await listAlice('carol');
+  });
+  test('맞는 비밀번호라도 같은 batch 면 거부 (규칙은 batch 전의 시도 기록을 봄) · 따로 쓰면 허용', async () => {
+    await assertFails(both('carol', sha(`${G}:${PASS}`)));
+    const j = await aget(d => join(d, 'carol'));
+    if (j.exists()) throw new Error('거부된 batch 의 시도 기록이 남으면 안 됨');
+    await assertSucceeds(setDoc(join(db('carol'), 'carol'), { pass: sha(`${G}:${PASS}`), passAt: serverTimestamp() }, { merge: true }));
+    await assertSucceeds(updateDoc(group(db('carol')), { memberUids: arrayUnion('carol') }));
+  });
+  test('틀린 시도가 남아 있으면 30초 뒤에 맞는 시도 + 들어오기를 한 batch 로 보내도 거부', async () => {
+    await assertSucceeds(setDoc(join(db('carol'), 'carol'), { pass: sha(`${G}:wrong`), passAt: serverTimestamp() }, { merge: true }));
+    await asAdmin(d => updateDoc(join(d, 'carol'), { passAt: Timestamp.fromMillis(nowMs() - 31000) }));
+    await assertFails(both('carol', sha(`${G}:${PASS}`)));
+  });
+});
+
+describe('비밀번호 해시 방식 2 (PBKDF2) · 예전 방식과 같이', () => {
+  const H2 = pbk(G, PASS);
+  const attempt = (who, data) => setDoc(join(db(who), who), { ...data, passAt: serverTimestamp() }, { merge: true });
+  const enter = who => updateDoc(group(db(who)), { memberUids: arrayUnion(who) });
+  beforeEach(async () => { await listAlice('carol'); });
+  test('주인 · 관리자는 해시 방식(passV 1 · 2)을 정하고, 멤버 · 모르는 방식은 거부', async () => {
+    await assertSucceeds(updateDoc(group(db('alice')), { joinMode: { friends: 'password' }, passHash: H2, passV: 2 }));
+    await assertSucceeds(updateDoc(group(db('dave')), { passV: 1, passHash: HASH }));
+    await assertFails(updateDoc(group(db('bob')), { passV: 2 }));
+    await assertFails(updateDoc(group(db('alice')), { passV: 3 }));
+    await assertFails(updateDoc(group(db('alice')), { passV: '2' }));
+  });
+  test('방식 2: 시도의 pass(PBKDF2)가 맞으면 들어옴 · 예전 해시(pass1)만 맞으면 거부', async () => {
+    await asAdmin(d => updateDoc(group(d), { joinMode: { friends: 'password' }, passHash: H2, passV: 2 }));
+    await assertSucceeds(attempt('carol', { pass: sha(`${G}:wrong`), pass1: HASH }));
+    await assertFails(enter('carol'));
+    await asAdmin(d => updateDoc(join(d, 'carol'), { passAt: Timestamp.fromMillis(nowMs() - 31000) }));
+    await assertSucceeds(attempt('carol', { pass: H2, pass1: deleteField() }));
+    await assertSucceeds(enter('carol'));
+  });
+  test('예전 방식(passV 없음): 새 앱은 pass1 로, 예전 앱은 pass 로 맞추면 들어옴', async () => {
+    await asAdmin(d => updateDoc(group(d), { joinMode: { friends: 'password' }, passHash: HASH }));
+    await assertSucceeds(attempt('carol', { pass: H2, pass1: HASH }));
+    await assertSucceeds(enter('carol'));
+    await listAlice('erin');
+    await assertSucceeds(attempt('erin', { pass: HASH }));
+    await assertSucceeds(enter('erin'));
+  });
+  test('시도 모양: pass1 도 16진수 64자 · 모르는 칸은 거부', async () => {
+    await asAdmin(d => updateDoc(group(d), { joinMode: { friends: 'password' }, passHash: H2, passV: 2 }));
+    await assertFails(attempt('carol', { pass: H2, pass1: 'x' }));
+    await assertFails(attempt('carol', { pass: H2, pass2: HASH }));
+  });
+  test('친구 카드에 해시 방식(pv 1 · 2)을 적음 · 모르는 값은 거부', async () => {
+    const card = extra => setDoc(uref(db('alice'), 'alice', 'cards', G), { name: '세부', kind: 'trip', date: '', next: null, memberCount: 3, mode: 'password', at: serverTimestamp(), ...extra });
+    await assertSucceeds(card({ pv: 2 }));
+    await assertSucceeds(card({}));
+    await assertFails(card({ pv: 5 }));
+  });
+});
+
+describe('people 모양 · 이름 찾기표 pn (송금 표시에서 남인 척 막기)', () => {
+  const xf = (from, to, extra = {}) => ({ tab: '송금', 보낸쪽: from, 받는쪽: to, 금액: 1000, 통화: '원', 표시: '보냄', ...extra });
+  test('내 people 칸: name 1~20자 · photo https · 다른 칸 · 맵이 아님은 거부', async () => {
+    const me = v => updateDoc(group(db('bob')), new FieldPath('people', 'bob'), v);
+    await assertSucceeds(me({ name: 'Bob', photo: 'https://lh3.example.com/a' }));
+    await assertFails(me({ name: '', photo: '' }));
+    await assertFails(me({ name: 'x'.repeat(21), photo: '' }));
+    await assertFails(me({ name: 'Bob', photo: 'javascript:alert(1)' }));
+    await assertFails(me({ name: 'Bob', photo: '', admin: true }));
+    await assertFails(me('Bob'));
+    await assertFails(me({ photo: '' }));
+  });
+  test('pn: 내 칸만, 내 people 이름과 같고 다른 멤버의 이름이 아니어야 함', async () => {
+    await assertSucceeds(updateDoc(group(db('bob')), new FieldPath('people', 'bob'), { name: '밥', photo: '' }, new FieldPath('pn', 'bob'), '밥'));
+    await assertFails(updateDoc(group(db('bob')), new FieldPath('people', 'bob'), { name: 'Alice', photo: '' }, new FieldPath('pn', 'bob'), 'Alice')); // 남의 이름
+    await assertFails(updateDoc(group(db('bob')), new FieldPath('pn', 'bob'), '보비'));                       // people 이름과 다름
+    await assertFails(updateDoc(group(db('bob')), new FieldPath('pn', 'alice'), 'Bob2'));                     // 남의 칸
+    await assertFails(updateDoc(group(db('bob')), new FieldPath('pn', 'dave'), deleteField()));               // 지금 멤버의 칸은 못 지움
+    await assertFails(updateDoc(group(db('bob')), { pn: 'x' }));
+    await assertSucceeds(updateDoc(group(db('bob')), new FieldPath('people', 'bob'), { name: 'Robert', photo: '' })); // people 만 바꾸면 pn 은 그대로(예전 이름)
+  });
+  test('남의 이름으로 바꾼 뒤에도 그 사람의 송금을 표시하지 못함 (pn 은 그대로라서)', async () => {
+    await asAdmin(d => updateDoc(group(d), { admins: [] }));
+    await assertSucceeds(updateDoc(group(db('bob')), new FieldPath('people', 'bob'), { name: 'Alice', photo: '' }));
+    await assertFails(setDoc(row(db('bob'), 'imp1'), st('bob', xf('Alice', 'Dave'))));
+    await assertSucceeds(setDoc(row(db('alice'), 'imp2'), st('alice', xf('Alice', 'Dave'))));
+    await assertFails(updateDoc(row(db('bob'), 'imp2'), st('bob', { 표시: '받음' })));
+    await assertFails(deleteDoc(row(db('bob'), 'imp2')));
+  });
+  test('pn 이 없는 예전 모임: 이름으로는 표시 못 함 · 앱이 내 칸을 채우면 됨', async () => {
+    await asAdmin(d => updateDoc(group(d), { admins: [], pn: deleteField() }));
+    await assertFails(setDoc(row(db('bob'), 'old1'), st('bob', xf('Bob', 'Alice'))));
+    await assertSucceeds(updateDoc(group(db('bob')), new FieldPath('pn', 'bob'), 'Bob'));
+    await assertSucceeds(setDoc(row(db('bob'), 'old1'), st('bob', xf('Bob', 'Alice'))));
+  });
+  test('나간 · 내보낸 사람의 pn 칸은 누구나 지움 (이름 풀기) · 나갈 때 내 칸도 지움', async () => {
+    await assertSucceeds(updateDoc(group(db('bob')), new FieldPath('memberUids'), arrayRemove('bob'), new FieldPath('pn', 'bob'), deleteField()));
+    await asAdmin(d => updateDoc(group(d), { memberUids: ['alice', 'dave'], admins: ['dave'], 'pn.erin': 'Erin' }));
+    await assertSucceeds(updateDoc(group(db('dave')), new FieldPath('pn', 'erin'), deleteField()));
+    await assertFails(updateDoc(group(db('dave')), new FieldPath('pn', 'alice'), deleteField()));
+  });
+  test('같은 이름이 둘 있으면 뒤에 온 사람은 그 이름으로 채우지 못함 (화면이 이름 뒤에 숫자를 붙임)', async () => {
+    await asAdmin(d => updateDoc(group(d), { 'pn.dave': deleteField(), 'people.dave': { name: 'Bob', photo: '' } }));
+    await assertFails(updateDoc(group(db('dave')), new FieldPath('pn', 'dave'), 'Bob'));
+    await assertSucceeds(updateDoc(group(db('dave')), new FieldPath('people', 'dave'), { name: 'Bob 2', photo: '' }, new FieldPath('pn', 'dave'), 'Bob 2'));
+  });
+});
+
+describe('크기 제한 (행 · 모임 정보)', () => {
+  test('행: 칸 40개까지 · 메모 · 본문 5000자 · 댓글 2000자 · 제목 300자 · 글자가 아니면 거부', async () => {
+    const d = db('bob');
+    const many = n => Object.fromEntries(Array.from({ length: n }, (_, i) => [`k${i}`, 'x']));
+    await assertSucceeds(setDoc(row(d, 'z1'), st('bob', { tab: '준비', 할일: 'x', 메모: 'm'.repeat(5000) })));
+    await assertFails(setDoc(row(d, 'z2'), st('bob', { tab: '준비', 할일: 'x', 메모: 'm'.repeat(5001) })));
+    await assertFails(setDoc(row(d, 'z3'), st('bob', { tab: '일정', 제목: 't'.repeat(301) })));
+    await assertFails(setDoc(row(d, 'z4'), st('bob', { tab: '일정', 제목: 'x', 메모: 5 })));
+    await assertSucceeds(setDoc(row(d, 'z5'), st('bob', { tab: '일정', 제목: 'x', ...many(36) })));
+    await assertFails(setDoc(row(d, 'z6'), st('bob', { tab: '일정', 제목: 'x', ...many(37) })));
+    await assertFails(setDoc(row(d, 'z7'), st('bob', { tab: '댓글', uid: 'bob', 글id: 'postA', 내용: 'c'.repeat(2001) })));
+    await assertFails(setDoc(row(d, 'z8'), st('bob', { tab: '피드', uid: 'bob', 본문: 'b'.repeat(5001), 좋아요: [] })));
+    await assertFails(updateDoc(row(d, 'plan1'), st('bob', { 메모: 'm'.repeat(5001) })));
+    await assertSucceeds(updateDoc(row(d, 'plan1'), st('bob', { 메모: 'm'.repeat(10) })));
+  });
+  test('모임: 이름 100자 · 메모 5000자 · 멤버 1000자 (바뀔 때 · 만들 때)', async () => {
+    await assertSucceeds(updateDoc(group(db('bob')), { 이름: 'n'.repeat(100), 메모: 'm'.repeat(5000) }));
+    await assertFails(updateDoc(group(db('bob')), { 이름: 'n'.repeat(101) }));
+    await assertFails(updateDoc(group(db('alice')), { 메모: 'm'.repeat(5001) }));
+    await assertFails(updateDoc(group(db('bob')), { 멤버: 'a'.repeat(1001) }));
+    await assertFails(updateDoc(group(db('bob')), { 이름: 3 }));
+    const base = { 이름: '새', kind: 'meetup', modules: ['plan'], owner: 'carol', admins: [], memberUids: ['carol'], inviteCode: CODE2, people: {} };
+    await assertFails(setDoc(group(db('carol'), 'big'), { ...base, 메모: 'm'.repeat(5001) }));
+    await assertSucceeds(setDoc(group(db('carol'), 'ok1'), { ...base, people: { carol: { name: 'Carol', photo: '' } }, pn: { carol: 'Carol' } }));
+    await assertFails(setDoc(group(db('carol'), 'bad1'), { ...base, people: { alice: { name: 'A', photo: '' } } }));
+    await assertFails(setDoc(group(db('carol'), 'bad2'), { ...base, photoCount: 5 }));
+  });
+});
+
+describe('사진 장수 (photoCount · photoLast, 300장까지)', () => {
+  const rec = (uid, n = 100) => ({ post: 'postB', uid, mime: 'image/jpeg', w: 1, h: 1, data: bytes(n) });
+  test('장수를 같이 올려야 올라감 · 한 batch 에 한 장 · 사진 없이 장수만은 거부', async () => {
+    const d = db('bob');
+    await assertFails(setDoc(photo(d, 'q1'), rec('bob')));
+    await assertSucceeds(upPhoto(d, 'q1', rec('bob')));
+    const b = writeBatch(d);
+    b.set(photo(d, 'q2'), rec('bob')); b.set(photo(d, 'q3'), rec('bob'));
+    b.update(group(d), { photoCount: increment(1), photoLast: 'q3' });
+    await assertFails(b.commit());
+    const b2 = writeBatch(d);
+    b2.set(photo(d, 'q2'), rec('bob')); b2.set(photo(d, 'q3'), rec('bob'));
+    b2.update(group(d), { photoCount: increment(2), photoLast: 'q3' });
+    await assertFails(b2.commit());
+    await assertFails(updateDoc(group(d), { photoCount: increment(1), photoLast: 'nothing' }));
+    await assertFails(updateDoc(group(d), { photoCount: increment(-1), photoLast: 'phB' })); // 지우지 않고 내리기
+    const g = (await aget(x => group(x))).data();
+    if (g.photoCount !== 5 || g.photoLast !== 'q1') throw new Error(`장수 ${g.photoCount} ${g.photoLast}`);
+  });
+  test('지우면서 내림 · 지우기만 해도 됨 · 0 아래로는 안 됨', async () => {
+    await assertSucceeds(dropPhoto(db('bob'), 'phB'));
+    await assertSucceeds(deleteDoc(photo(db('alice'), 'phA')));
+    await asAdmin(d => updateDoc(group(d), { photoCount: 0 }));
+    await assertFails(dropPhoto(db('alice'), 'orphan'));
+    await assertSucceeds(deleteDoc(photo(db('alice'), 'orphan')));
+  });
+  test('300장이면 더 못 올림 · 예전 모임(칸 없음)은 0부터', async () => {
+    await asAdmin(d => updateDoc(group(d), { photoCount: 300 }));
+    await assertFails(upPhoto(db('bob'), 'full', rec('bob')));
+    await assertSucceeds(dropPhoto(db('bob'), 'phB'));
+    await assertSucceeds(upPhoto(db('bob'), 'full', rec('bob')));
+    await asAdmin(d => updateDoc(group(d), { photoCount: deleteField(), photoLast: deleteField() }));
+    await assertSucceeds(upPhoto(db('bob'), 'legacy1', rec('bob')));
+  });
+});
+
+describe('보기 전용 멤버 (viewers)', () => {
+  const xf = (from, to) => ({ tab: '송금', 보낸쪽: from, 받는쪽: to, 금액: 1000, 통화: '원', 표시: '보냄' });
+  beforeEach(async () => {
+    await asAdmin(async d => {
+      await updateDoc(group(d), { viewers: ['bob'], modules: ['plan', 'book', 'feed', 'money', 'prep', 'notice', 'poll', 'rsvp', 'share'] });
+      await setDoc(row(d, 'pollA'), { tab: '투표', uid: 'alice', 질문: 'q', 종류: '선택', 선택지: ['A', 'B'], 복수: '', 마감: '', 진행: '열림', 표: {} });
+      await setDoc(row(d, 'noticeA'), { tab: '공지', uid: 'alice', 제목: 'n', 본문: '', 읽음: {} });
+    });
+  });
+  test('주인 · 관리자가 정함 · 멤버 · 남은 못 함 · 모양 (멤버만, 주인 · 관리자 아님)', async () => {
+    await assertSucceeds(updateDoc(group(db('alice')), { viewers: [] }));
+    await assertSucceeds(updateDoc(group(db('dave')), { viewers: ['bob'] }));
+    await assertFails(updateDoc(group(db('bob')), { viewers: [] }));
+    await assertFails(updateDoc(group(db('carol')), { viewers: [] }));
+    await assertFails(updateDoc(group(db('alice')), { viewers: ['carol'] }));
+    await assertFails(updateDoc(group(db('alice')), { viewers: ['alice'] }));
+    await assertFails(updateDoc(group(db('alice')), { viewers: ['dave'] }));
+    await assertFails(updateDoc(group(db('alice')), { viewers: 'bob' }));
+    await assertFails(updateDoc(group(db('alice')), { admins: arrayUnion('bob') }));      // 관리자로 정하면 보기 전용에서 빼야 함
+    await assertSucceeds(updateDoc(group(db('alice')), { admins: arrayUnion('bob'), viewers: arrayRemove('bob') }));
+  });
+  test('내용(일정 · 예약 · 비용 · 준비 · 글 · 댓글 · 공유 · 투표 만들기)은 못 만들고 고치고 지움', async () => {
+    const d = db('bob');
+    await assertFails(setDoc(row(d, 'v1'), st('bob', { tab: '일정', 제목: 'x' })));
+    await assertFails(setDoc(row(d, 'v2'), st('bob', { tab: '숙소', 숙소명: 'x' })));
+    await assertFails(setDoc(row(d, 'v3'), st('bob', { tab: '비용', 항목: 'x', 금액: 1, 통화: '원' })));
+    await assertFails(setDoc(row(d, 'v4'), st('bob', { tab: '준비', 할일: 'x' })));
+    await assertFails(setDoc(row(d, 'v5'), st('bob', { tab: '피드', uid: 'bob', 본문: 'x', 좋아요: [] })));
+    await assertFails(setDoc(row(d, 'v6'), st('bob', { tab: '댓글', uid: 'bob', 글id: 'postA', 내용: 'x' })));
+    await assertFails(setDoc(row(d, 'v7'), st('bob', { tab: '공유', uid: 'bob', 종류: '메모', 제목: 'x' })));
+    await assertFails(setDoc(row(d, 'v8'), st('bob', { tab: '투표', uid: 'bob', 질문: 'q', 종류: '선택', 선택지: ['A'], 표: {} })));
+    await assertFails(updateDoc(row(d, 'plan1'), st('bob', { 제목: 'y' })));
+    await assertFails(deleteDoc(row(d, 'plan1')));
+    await assertFails(updateDoc(row(d, 'postA'), st('bob', { 토픽: '바다' })));
+    await assertFails(upPhoto(d, 'vp', { post: 'postB', uid: 'bob', data: bytes(5) }));
+  });
+  test('사람마다 누르는 것(투표 · 공지 읽음 · 참석 · 좋아요 · 내 송금 표시)과 내 칸 · 내가 쓴 글 지우기는 그대로', async () => {
+    const d = db('bob');
+    await assertSucceeds(updateDoc(row(d, 'pollA'), { '표.bob': ['A'] }));
+    await assertSucceeds(updateDoc(row(d, 'noticeA'), { '읽음.bob': serverTimestamp() }));
+    await assertSucceeds(setDoc(row(d, 'rsvp-g-bob'), st('bob', { tab: '참석', uid: 'bob', 일정id: 'g', 답: '참석', 메모: '' })));
+    await assertSucceeds(updateDoc(row(d, 'postA'), { 좋아요: arrayUnion('bob') }));
+    await assertSucceeds(setDoc(row(d, 'xv1'), st('bob', xf('Bob', 'Alice'))));
+    await assertSucceeds(updateDoc(group(d), new FieldPath('people', 'bob'), { name: 'Bob', photo: 'https://x.example/p' }));
+    await assertSucceeds(updateDoc(group(d), { 'activity.poll': serverTimestamp() }));
+    await assertSucceeds(deleteDoc(row(d, 'postB')));   // 보기 전용이 되기 전에 쓴 내 글
+    await assertSucceeds(deleteDoc(photo(d, 'phB')));
+  });
+  test('모임 정보 · 정산 팀 · 환율 · 다음 일정 · 토픽은 못 바꿈', async () => {
+    const d = db('bob');
+    await assertFails(updateDoc(group(d), { 이름: 'x' }));
+    await assertFails(updateDoc(group(d), { 토픽: '바다' }));
+    await assertFails(updateDoc(group(d), { 환율: 1000 }));
+    await assertFails(updateDoc(group(d), { teams: {}, 정산방식: '', teamsBy: 'bob', teamsAt: serverTimestamp() }));
+    await assertFails(updateDoc(group(d), { next: null }));
+  });
+  test('나갈 때 보기 전용 목록에서도 빠짐 · 내보낼 때도', async () => {
+    await assertFails(updateDoc(group(db('bob')), { memberUids: arrayRemove('bob') }));
+    await assertSucceeds(updateDoc(group(db('bob')), { memberUids: arrayRemove('bob'), viewers: arrayRemove('bob') }));
+    await asAdmin(d => updateDoc(group(d), { memberUids: ['alice', 'bob', 'dave'], viewers: ['bob'] }));
+    await assertFails(updateDoc(group(db('dave')), { memberUids: arrayRemove('bob') }));
+    await assertSucceeds(updateDoc(group(db('dave')), { memberUids: arrayRemove('bob'), viewers: arrayRemove('bob') }));
+  });
+  test('주인을 보기 전용 멤버에게 넘기면 그 사람은 보기 전용에서 빠짐', async () => {
+    await assertFails(updateDoc(group(db('alice')), { owner: 'bob', admins: ['dave', 'alice'] }));
+    await assertFails(updateDoc(group(db('alice')), { owner: 'bob', admins: ['dave', 'alice'], viewers: ['dave'] }));
+    await assertSucceeds(updateDoc(group(db('alice')), { owner: 'bob', admins: ['dave', 'alice'], viewers: arrayRemove('bob') }));
+  });
+});
+
+describe('기능마다 관리자만 (perms)', () => {
+  test('주인 · 관리자가 정하고 멤버는 못 바꿈 · 모양 (아는 키 · all | admin)', async () => {
+    await assertSucceeds(updateDoc(group(db('alice')), { 'perms.plan': 'admin' }));
+    await assertSucceeds(updateDoc(group(db('dave')), { 'perms.invite': 'admin', 'perms.info': 'all' }));
+    await assertFails(updateDoc(group(db('bob')), { 'perms.plan': 'all' }));
+    await assertFails(updateDoc(group(db('alice')), { 'perms.notice': 'all' }));
+    await assertFails(updateDoc(group(db('alice')), { 'perms.plan': 'nobody' }));
+    await assertFails(updateDoc(group(db('alice')), { perms: 'admin' }));
+  });
+  test('일정 관리자만: 멤버는 일정을 못 만들고 고치고 지움 · 다음 일정 요약도 · 관리자 · 주인은 됨', async () => {
+    await asAdmin(d => updateDoc(group(d), { perms: { plan: 'admin' } }));
+    await assertFails(setDoc(row(db('bob'), 'p2'), st('bob', { tab: '일정', 제목: 'x' })));
+    await assertFails(updateDoc(row(db('bob'), 'plan1'), st('bob', { 제목: 'y' })));
+    await assertFails(deleteDoc(row(db('bob'), 'plan1')));
+    await assertFails(updateDoc(group(db('bob')), { next: null }));
+    await assertSucceeds(setDoc(row(db('dave'), 'p3'), st('dave', { tab: '일정', 제목: 'x' })));
+    await assertSucceeds(updateDoc(row(db('alice'), 'plan1'), st('alice', { 제목: 'y' })));
+    await assertSucceeds(setDoc(row(db('bob'), 'c1'), st('bob', { tab: '비용', 항목: 'x', 금액: 1, 통화: '원' }))); // 다른 기능은 그대로
+  });
+  test('정산 관리자만: 비용 · 정산 팀 · 환율은 멤버가 못 바꿈, 송금 표시는 그대로', async () => {
+    await asAdmin(d => updateDoc(group(d), { perms: { money: 'admin' }, admins: [] }));
+    await assertFails(setDoc(row(db('bob'), 'c2'), st('bob', { tab: '비용', 항목: 'x', 금액: 1, 통화: '원' })));
+    await assertFails(updateDoc(group(db('bob')), { teams: {}, 정산방식: '', teamsBy: 'bob', teamsAt: serverTimestamp() }));
+    await assertFails(updateDoc(group(db('bob')), { 외화: 'EUR' }));
+    await assertSucceeds(setDoc(row(db('bob'), 'xm'), st('bob', { tab: '송금', 보낸쪽: 'Bob', 받는쪽: 'Alice', 금액: 5, 통화: '원', 표시: '보냄' })));
+    await assertSucceeds(setDoc(row(db('alice'), 'c3'), st('alice', { tab: '비용', 항목: 'x', 금액: 1, 통화: '원' })));
+  });
+  test('모임 정보 관리자만: 멤버는 이름 · 메모를 못 바꾸지만 내 이름 · 새 소식은 됨', async () => {
+    await asAdmin(d => updateDoc(group(d), { perms: { info: 'admin' } }));
+    await assertFails(updateDoc(group(db('bob')), { 이름: 'x' }));
+    await assertFails(updateDoc(group(db('bob')), { 메모: 'x' }));
+    await assertSucceeds(updateDoc(group(db('bob')), new FieldPath('people', 'bob'), { name: 'Bob', photo: 'https://x.example/b' }));
+    await assertSucceeds(updateDoc(group(db('bob')), { 'activity.plan': serverTimestamp() }));
+    await assertSucceeds(updateDoc(group(db('dave')), { 이름: 'x' }));
+  });
+  test('피드 · 투표 관리자만: 글 · 댓글 · 사진 · 토픽 · 투표 만들기는 못 함, 표 넣기 · 좋아요는 됨', async () => {
+    await asAdmin(async d => {
+      await updateDoc(group(d), { perms: { feed: 'admin', poll: 'admin' } });
+      await setDoc(row(d, 'pollB'), { tab: '투표', uid: 'bob', 질문: 'q', 종류: '선택', 선택지: ['A', 'B'], 복수: '', 마감: '', 진행: '열림', 표: {} });
+    });
+    await assertFails(setDoc(row(db('bob'), 'f1'), st('bob', { tab: '피드', uid: 'bob', 본문: 'x', 좋아요: [] })));
+    await assertFails(setDoc(row(db('bob'), 'f2'), st('bob', { tab: '댓글', uid: 'bob', 글id: 'postA', 내용: 'x' })));
+    await assertFails(upPhoto(db('bob'), 'f3', { post: 'postB', uid: 'bob', data: bytes(5) }));
+    await assertFails(updateDoc(group(db('bob')), { 토픽: '바다' }));
+    await assertFails(setDoc(row(db('bob'), 'f4'), st('bob', { tab: '투표', uid: 'bob', 질문: 'q', 종류: '선택', 선택지: ['A'], 표: {} })));
+    await assertFails(updateDoc(row(db('bob'), 'pollB'), st('bob', { 진행: '닫힘' })));                    // 내가 만든 투표도 닫기는 관리자만
+    await assertSucceeds(updateDoc(row(db('bob'), 'pollB'), { '표.bob': ['B'] }));
+    await assertSucceeds(updateDoc(row(db('bob'), 'postA'), { 좋아요: arrayUnion('bob') }));
+    await assertSucceeds(upPhoto(db('dave'), 'f5', { post: 'postB', uid: 'dave', data: bytes(5) }));
+  });
+  test('초대 관리자만: 멤버 · 보기 전용은 친구에게 초대를 못 보냄, 관리자는 됨', async () => {
+    const inv = who => ({ groupName: '세부', kind: 'trip', fromUid: who, fromName: who, code: CODE, at: serverTimestamp() });
+    await asAdmin(async d => {
+      for (const who of ['bob', 'dave']) await setDoc(uref(d, 'erin', 'friends', who), { name: who, photo: '', at: Timestamp.now() });
+    });
+    await assertSucceeds(setDoc(uref(db('bob'), 'erin', 'inbox', G), inv('bob')));
+    await asAdmin(d => updateDoc(group(d), { perms: { invite: 'admin' } }));
+    await assertFails(setDoc(uref(db('bob'), 'erin', 'inbox', G), inv('bob')));
+    await assertSucceeds(setDoc(uref(db('dave'), 'erin', 'inbox', G), inv('dave')));
+    await asAdmin(d => updateDoc(group(d), { perms: {}, viewers: ['bob'] }));
+    await assertFails(setDoc(uref(db('bob'), 'erin', 'inbox', G), inv('bob')));
+  });
+});
+
+describe('들어올 때의 역할 (joinRole) · 승인할 때 고르기', () => {
+  const joinB = (who, change) => {
+    const d = db(who);
+    const b = writeBatch(d);
+    b.set(join(d, who), { code: CODE, at: 'now' });
+    b.update(group(d), change);
+    return b.commit();
+  };
+  test('보기만이면 초대 링크로 들어올 때 viewers 에도 나를 넣어야 함', async () => {
+    await assertSucceeds(updateDoc(group(db('dave')), { joinRole: 'viewer' }));
+    await assertFails(joinB('carol', { memberUids: arrayUnion('carol') }));
+    await assertSucceeds(joinB('carol', { memberUids: arrayUnion('carol'), viewers: arrayUnion('carol') }));
+  });
+  test('함께 고치기(기본)면 viewers 에 나를 넣지 못함 · 남을 넣지 못함 · 모르는 역할은 거부', async () => {
+    await assertFails(joinB('carol', { memberUids: arrayUnion('carol'), viewers: arrayUnion('carol') }));
+    await assertFails(joinB('carol', { memberUids: arrayUnion('carol'), viewers: arrayUnion('bob') }));
+    await assertFails(updateDoc(group(db('alice')), { joinRole: 'admin' }));
+    await assertFails(updateDoc(group(db('bob')), { joinRole: 'viewer' }));
+  });
+  test('비밀번호로 들어올 때도 같음', async () => {
+    await asAdmin(d => updateDoc(group(d), { joinMode: { friends: 'password' }, passHash: HASH, joinRole: 'viewer' }));
+    await listAlice('carol');
+    await assertSucceeds(setDoc(join(db('carol'), 'carol'), { pass: HASH, passAt: serverTimestamp() }, { merge: true }));
+    await assertFails(updateDoc(group(db('carol')), { memberUids: arrayUnion('carol') }));
+    await assertSucceeds(updateDoc(group(db('carol')), { memberUids: arrayUnion('carol'), viewers: arrayUnion('carol') }));
+  });
+  test('승인: 수락하는 사람이 함께 고치기 · 보기만을 고름 (다른 사람을 보기 전용으로 바꾸지는 못함)', async () => {
+    await asAdmin(d => updateDoc(group(d), { joinMode: { friends: 'approval' } }));
+    for (const who of ['carol', 'erin']) { await listAlice(who); await assertSucceeds(setDoc(doc(db(who), 'groups', G, 'requests', who), me2(who))); }
+    const ok = (by, who, extra = {}) => { const d = db(by); const b = writeBatch(d); b.update(group(d), { memberUids: arrayUnion(who), ...extra }); b.delete(doc(d, 'groups', G, 'requests', who)); return b.commit(); };
+    await assertFails(ok('dave', 'carol', { viewers: arrayUnion('carol', 'bob') }));
+    await assertSucceeds(ok('dave', 'carol', { viewers: arrayUnion('carol') }));
+    await assertSucceeds(ok('alice', 'erin'));
+    const g = (await aget(d => group(d))).data();
+    if (g.viewers.join() !== 'carol' || !g.memberUids.includes('erin')) throw new Error(JSON.stringify(g.viewers));
+  });
+});
+
+describe('다시 못 들어오게 (banned)', () => {
+  test('주인 · 관리자는 내보내면서 막음 · 풀기 · 멤버는 못 함 · 멤버를 막지는 못함 · 50명까지', async () => {
+    await assertSucceeds(updateDoc(group(db('dave')), { memberUids: arrayRemove('bob'), banned: arrayUnion('bob') }));
+    await assertFails(updateDoc(group(db('alice')), { banned: arrayUnion('dave') }));             // 지금 멤버
+    await assertSucceeds(updateDoc(group(db('alice')), { banned: arrayRemove('bob') }));
+    await assertSucceeds(updateDoc(group(db('dave')), { banned: arrayUnion('zed') }));
+    await asAdmin(d => updateDoc(group(d), { memberUids: ['alice', 'bob', 'dave'] }));
+    await assertFails(updateDoc(group(db('bob')), { banned: [] }));
+    await assertFails(updateDoc(group(db('alice')), { banned: Array.from({ length: 51 }, (_, i) => `x${i}`) }));
+    await assertFails(updateDoc(group(db('alice')), { banned: 'zed' }));
+  });
+  test('막힌 사람은 초대 링크 · 비밀번호 · 승인 요청 · 받은 초대 어느 길로도 못 들어옴', async () => {
+    await listAlice('carol');
+    await asAdmin(async d => {
+      await updateDoc(group(d), { banned: ['carol'], joinMode: { friends: 'password' }, passHash: HASH });
+      await setDoc(uref(d, 'carol', 'friends', 'alice'), { name: 'Alice', photo: '', at: Timestamp.now() });
+    });
+    const d = db('carol');
+    const b = writeBatch(d);
+    b.set(join(d, 'carol'), { code: CODE, at: 'now' });
+    b.update(group(d), { memberUids: arrayUnion('carol') });
+    await assertFails(b.commit());
+    await assertFails(setDoc(join(d, 'carol'), { pass: HASH, passAt: serverTimestamp() }));
+    await asAdmin(x => setDoc(join(x, 'carol'), { pass: HASH, passAt: Timestamp.fromMillis(nowMs() - 60000) }));
+    await assertFails(updateDoc(group(d), { memberUids: arrayUnion('carol') }));
+    await asAdmin(x => updateDoc(group(x), { joinMode: { friends: 'approval' } }));
+    await assertFails(setDoc(doc(d, 'groups', G, 'requests', 'carol'), me2('carol')));
+    await assertFails(setDoc(uref(db('alice'), 'carol', 'inbox', G), { groupName: '세부', kind: 'trip', fromUid: 'alice', fromName: 'Alice', code: CODE, at: serverTimestamp() }));
+    await asAdmin(x => setDoc(doc(x, 'groups', G, 'requests', 'carol'), { name: 'carol', photo: '', at: Timestamp.now() }));
+    const a = db('alice');
+    const b2 = writeBatch(a);
+    b2.update(group(a), { memberUids: arrayUnion('carol') });
+    b2.delete(doc(a, 'groups', G, 'requests', 'carol'));
+    await assertFails(b2.commit());
+  });
+});
+
+describe('초대 링크 기한 (inviteExp)', () => {
+  const joinB = who => { const d = db(who); const b = writeBatch(d); b.set(join(d, who), { code: CODE, at: 'now' }); b.update(group(d), { memberUids: arrayUnion(who) }); return b.commit(); };
+  test('기한 전에는 들어오고, 지나면 거부 · 0 이면 계속', async () => {
+    await assertSucceeds(updateDoc(group(db('dave')), { inviteExp: nowMs() + 7 * 864e5 }));
+    await assertSucceeds(joinB('carol'));
+    await asAdmin(d => updateDoc(group(d), { inviteExp: nowMs() - 1000 }));
+    await assertFails(joinB('erin'));
+    await assertSucceeds(updateDoc(group(db('alice')), { inviteExp: 0 }));
+    await assertSucceeds(joinB('erin'));
+  });
+  test('기한이 지난 초대 코드로는 친구 초대도 거부 · 멤버는 기한을 못 바꿈 · 글자 · 음수는 거부', async () => {
+    await asAdmin(async d => {
+      await updateDoc(group(d), { inviteExp: nowMs() - 1000 });
+      await setDoc(uref(d, 'erin', 'friends', 'bob'), { name: 'bob', photo: '', at: Timestamp.now() });
+    });
+    await assertFails(setDoc(uref(db('bob'), 'erin', 'inbox', G), { groupName: '세부', kind: 'trip', fromUid: 'bob', fromName: 'Bob', code: CODE, at: serverTimestamp() }));
+    await assertFails(updateDoc(group(db('bob')), { inviteExp: 0 }));
+    await assertFails(updateDoc(group(db('alice')), { inviteExp: '7d' }));
+    await assertFails(updateDoc(group(db('alice')), { inviteExp: -5 }));
+  });
+});
+
+describe('관리자 그만두기 · 주인이 나가기 (넘긴 뒤)', () => {
+  test('관리자는 관리자 목록에서 자기만 빼고, 남은 못 뺌 · 멤버는 못 함', async () => {
+    await asAdmin(d => updateDoc(group(d), { admins: ['dave', 'bob'] }));
+    await assertFails(updateDoc(group(db('dave')), { admins: arrayRemove('bob') }));
+    await assertFails(updateDoc(group(db('dave')), { admins: ['bob', 'carol'] }));
+    await assertSucceeds(updateDoc(group(db('dave')), { admins: arrayRemove('dave') }));
+    await assertFails(updateDoc(group(db('dave')), { inviteCode: CODE2 }));
+    await asAdmin(d => updateDoc(group(d), { admins: [] }));
+    await assertFails(updateDoc(group(db('bob')), { admins: ['bob'] }));
+  });
+  test('주인은 먼저 넘기고(쓰기 1) 나감(쓰기 2)', async () => {
+    await assertFails(updateDoc(group(db('alice')), { memberUids: arrayRemove('alice') }));
+    await assertSucceeds(updateDoc(group(db('alice')), { owner: 'bob', admins: ['dave', 'alice'] }));
+    await assertSucceeds(updateDoc(group(db('alice')), { memberUids: arrayRemove('alice'), admins: arrayRemove('alice'), 'pn.alice': deleteField() }));
+  });
+});
+
+describe('꽉 찬 모임 문서 (30명 · 권한 칸 모두)에서도 식 개수 한도 안', () => {
+  const uids = ['alice', 'bob', 'dave', ...Array.from({ length: 27 }, (_, i) => `m${i}`)];
+  const teams = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`t${i}`, { name: `팀${i}`, members: Array.from({ length: 5 }, (_, j) => `M${i * 5 + j}`), o: i }]));
+  beforeEach(async () => {
+    await asAdmin(d => setDoc(group(d), {
+      이름: '세부', kind: 'trip', modules: MODS, 멤버: 'Alice, Bob, Dave', owner: 'alice', admins: ['dave'], memberUids: uids, inviteCode: CODE,
+      people: Object.fromEntries(uids.map(u => [u, { name: u.toUpperCase(), photo: 'https://lh3.example.com/' + u }])),
+      pn: Object.fromEntries(uids.map(u => [u, u.toUpperCase()])),
+      bar: ['money'], joinMode: { friends: 'password' }, passHash: 'a'.repeat(64), passV: 2, next: { date: '2027-01-01', time: '10:00', title: 'x' },
+      외화: 'USD', 환율: 1300, 환율자동: true, 환율시각: 1796860952000, teams, 정산방식: '팀',
+      activity: Object.fromEntries(['notice', 'poll', 'rsvp', 'plan', 'book', 'feed', 'money', 'prep', 'share', 'dues'].map(k => [k, Timestamp.fromMillis(nowMs() - 864e5)])),
+      viewers: uids.slice(10, 20), perms: { plan: 'all', book: 'all', money: 'all', prep: 'admin', feed: 'all', share: 'all', poll: 'all', info: 'all', invite: 'admin' },
+      joinRole: 'viewer', banned: Array.from({ length: 50 }, (_, i) => `x${i}`), inviteExp: nowMs() + 864e5, photoCount: 120, photoLast: 'p1',
+    }));
+  });
+  test('관리자: 팀 · 환율 · 새 소식 한 번에 · 권한 칸 · 내보내며 막기', async () => {
+    await assertSucceeds(updateDoc(group(db('dave')), { teams: { ...teams, t5: { name: '새 팀', members: ['M1'], o: 5 } }, 정산방식: '사람', teamsBy: 'dave', teamsAt: serverTimestamp(), 외화: 'EUR', 환율: 1500.5, 환율자동: false, 환율시각: '', 'activity.money': serverTimestamp() }));
+    await assertSucceeds(updateDoc(group(db('dave')), { 'perms.plan': 'admin', 'perms.money': 'admin', joinRole: 'member', inviteExp: 0, viewers: uids.slice(10, 25) }));
+    await assertSucceeds(updateDoc(group(db('dave')), new FieldPath('memberUids'), uids.filter(u => u !== 'm0'), new FieldPath('banned'), arrayRemove('x0'), new FieldPath('pn', 'm0'), deleteField()));
+    await assertSucceeds(updateDoc(group(db('dave')), new FieldPath('banned'), arrayUnion('m0')));
+  });
+  test('주인 · 멤버 · 보기 전용: 이름 바꾸기(pn) · 정보 · 사진 · 나가기', async () => {
+    await assertSucceeds(updateDoc(group(db('alice')), new FieldPath('people', 'alice'), { name: '앨리스', photo: '' }, new FieldPath('pn', 'alice'), '앨리스'));
+    await assertSucceeds(updateDoc(group(db('bob')), new FieldPath('people', 'bob'), { name: '밥', photo: '' }, new FieldPath('pn', 'bob'), '밥', new FieldPath('activity', 'plan'), serverTimestamp()));
+    await assertFails(updateDoc(group(db('bob')), new FieldPath('people', 'bob'), { name: 'M5', photo: '' }, new FieldPath('pn', 'bob'), 'M5'));
+    await assertSucceeds(updateDoc(group(db('bob')), { 이름: '세부 2', 메모: 'm', 'activity.plan': serverTimestamp() }));
+    await assertSucceeds(upPhoto(db('bob'), 'pf', { post: 'postB', uid: 'bob', data: bytes(5) }));
+    await assertSucceeds(updateDoc(group(db('m10')), new FieldPath('people', 'm10'), { name: '보기', photo: '' }, new FieldPath('pn', 'm10'), '보기'));
+    await assertSucceeds(updateDoc(group(db('m11')), { memberUids: arrayRemove('m11'), viewers: arrayRemove('m11'), 'pn.m11': deleteField() }));
+  });
+  test('행: 이름으로 송금 표시 (30명) · 팀 송금 · 보기 전용의 표 넣기 · 일정 만들기', async () => {
+    await asAdmin(d => setDoc(row(d, 'pollF'), { tab: '투표', uid: 'alice', 질문: 'q', 종류: '선택', 선택지: ['A', 'B'], 복수: '', 마감: '', 진행: '열림', 표: {} }));
+    await assertSucceeds(setDoc(row(db('bob'), 'xf30'), st('bob', { tab: '송금', 보낸쪽: 'BOB', 받는쪽: 'ALICE', 금액: 5, 통화: '원', 표시: '보냄' })));
+    await assertSucceeds(updateDoc(row(db('bob'), 'xf30'), st('bob', { 표시: '받음', 금액: 6 })));
+    await assertSucceeds(updateDoc(row(db('m10'), 'pollF'), { '표.m10': ['A'] }));
+    await assertSucceeds(setDoc(row(db('bob'), 'pl30'), st('bob', { tab: '일정', 제목: 'x', 메모: 'm'.repeat(4000), 위치: { lat: 10, lng: 120, 이름: 'x', 주소: 'y' } })));
+    await assertFails(setDoc(row(db('bob'), 'pr30'), st('bob', { tab: '준비', 할일: 'x' })));
   });
 });
 
