@@ -2,6 +2,7 @@
 // 모임 문서 update 규칙 앞에 쓸데없는 식(burn, 한 칸 ≈ 식 27개)을 붙여 가며 허용 쓰기가 거절되기 시작하는 지점을 찾음 (거절되는 쓰기는 에뮬레이터가 늘 ‘1000개’로 보고해서 그대로는 못 잼).
 // 실행: firebase emulators:start --only firestore --project demo-uritrip 을 띄워 두고 tests 폴더에서
 //   FULL=1 N=30 OPS=adminFull,name node rules.probe.mjs   (CAL=1 은 burn 만의 한도 ≈ 37칸, RULES=다른 규칙 파일)
+//   ROW=1 FULL=1 N=30 node rules.probe.mjs : 행(rows) 쓰기의 여유 — 팀 송금 표시(가장 무거운 길) · 꽉 찬 반복 일정 · 각자 체크 (burn 은 rows 의 create/update 규칙 앞에)
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, setDoc, updateDoc, deleteField, FieldPath, serverTimestamp, Timestamp, setLogLevel } from 'firebase/firestore';
@@ -44,6 +45,54 @@ const OPS = {
   kick: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), new FieldPath('memberUids'), uids.filter(u => u !== 'bob'), new FieldPath('pn', 'bob'), deleteField(), new FieldPath('banned'), ['bob']) ],
 };
 let env = null;
+if (process.env.ROW) {
+  // 행 쓰기: 여행의 팀 송금 표시(이름 키 · 팀 6개) · 꽉 찬 반복 일정 · 각자 체크
+  const RT = { t1: { name: 'ALICE·BOB', members: ['ALICE', 'BOB'], o: 0 }, t2: { name: 'DAVE·M0', members: ['DAVE', 'M0'], o: 1 },
+    ...Object.fromEntries([2, 3, 4, 5].map(i => [`t${i + 1}`, { name: `팀${i}`, members: [`사람${i}-0`, `사람${i}-1`], o: i }])) };
+  const st = (who, d) => ({ ...d, 수정자: who, 수정시각: serverTimestamp() });
+  const xf = { tab: '송금', 보낸쪽: 'DAVE·M0', 받는쪽: 'ALICE·BOB', 보낸팀: 't2', 받는팀: 't1', 금액: 30000, 통화: '원', 표시: '보냄' };
+  const R = { 주기: '월', 요일: 6, n: -1, 끝: '2027-12-31' };
+  const fullPlan = { tab: '일정', 제목: '정기 모임', 날짜: '2027-02-06', 시간: '19:00', 장소: 'x', 메모: 'm'.repeat(4000), 순서: 1, 분류: '식사', 보류: '',
+    시리즈: 'k9', 반복: R, 건너뜀: Array.from({ length: 60 }, (_, i) => `2027-03-${String(i % 28 + 1).padStart(2, '0')}`), 위치: { lat: 37.5, lng: 127, placeId: 'p'.repeat(300), at: 1 } };
+  const ROPS = {
+    xferCreate: ['create', 'bob', d => setDoc(doc(d, 'groups', 'g', 'rows', 'x1'), st('bob', xf))],
+    xferUpdate: ['update', 'dave', d => updateDoc(doc(d, 'groups', 'g', 'rows', 'x0'), st('dave', { 표시: '받음', 금액: 31000 }))],
+    planCreate: ['create', 'bob', d => setDoc(doc(d, 'groups', 'g', 'rows', 'k9'), st('bob', fullPlan))],
+    planOcc: ['create', 'bob', d => setDoc(doc(d, 'groups', 'g', 'rows', 'plan-k9-2027-03-06'), st('bob', { ...fullPlan, 날짜: '2027-03-06', 반복: '', 건너뜀: '' }))],
+    planUpdate: ['update', 'dave', d => updateDoc(doc(d, 'groups', 'g', 'rows', 'k0'), st('dave', { 메모: 'y', 건너뜀: fullPlan.건너뜀 }))],
+    eachCheck: ['update', 'bob', d => updateDoc(doc(d, 'groups', 'g', 'rows', 'e0'), new FieldPath('체크', 'bob'), true)],
+  };
+  const rowTry = async (k, opName) => {
+    const [mark, who, fn] = ROPS[opName];
+    const parts = [...Array(Math.floor(k / 25)).fill('t25()'), ...Array(Math.floor((k % 25) / 5)).fill('t5()'), ...Array(k % 5).fill('t1()')];
+    const burn = k ? `${parts.join(' && ')} && ` : '';
+    const fn5 = `function t1() { return 1 == 1 && 1 == 1 && 1 == 1 && 1 == 1 && 1 == 1; }
+        function t5() { return t1() && t1() && t1() && t1() && t1(); }
+        function t25() { return t5() && t5() && t5() && t5() && t5(); }`;
+    const head = `allow ${mark}: if isMember(groupId)`;
+    if (!base0.includes(head)) throw new Error(`mark ${head}`);
+    const rules = base0.replace(head, `${fn5}\n        allow ${mark}: if ${burn}isMember(groupId)`);
+    if (env) await env.cleanup();
+    env = await initializeTestEnvironment({ projectId: 'demo-uritrip', firestore: { rules, host: '127.0.0.1', port: 8080 } });
+    await env.clearFirestore();
+    await env.withSecurityRulesDisabled(async c => {
+      const d = c.firestore();
+      await setDoc(doc(d, 'groups', 'g'), { ...grp(), teams: RT, 정산방식: '팀', admins: [], perms: { plan: 'all', book: 'all', money: 'all', prep: 'all', feed: 'all', share: 'all', poll: 'all', info: 'all', invite: 'all' }, viewers: uids.slice(10, 20) });
+      await setDoc(doc(d, 'groups', 'g', 'rows', 'x0'), xf);
+      await setDoc(doc(d, 'groups', 'g', 'rows', 'k0'), { ...fullPlan, 시리즈: 'k0', 건너뜀: [] });
+      await setDoc(doc(d, 'groups', 'g', 'rows', 'e0'), { tab: '준비', 할일: '여권', 각자: '예', 체크: Object.fromEntries(uids.slice(0, 25).filter(u => u !== 'bob').map(u => [u, true])) });
+    });
+    try { await fn(env.authenticatedContext(who).firestore()); return true; } catch (e) { if (process.env.V) console.log(String(e.message).slice(0, 200)); return false; }
+  };
+  for (const opName of (process.env.OPS || Object.keys(ROPS).join(',')).split(',')) {
+    if (!(await rowTry(0, opName))) { console.log(`${opName}: 실패 (burn 0)`); continue; }
+    let lo = 0, hi = 200;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (await rowTry(mid, opName)) lo = mid; else hi = mid; }
+    console.log(`${opName}: 여유 burn ≈ ${lo}`);
+  }
+  if (env) await env.cleanup();
+  process.exit(0);
+}
 async function tryK(k, opName) {
   const parts = [...Array(Math.floor(k / 25)).fill('t25()'), ...Array(Math.floor((k % 25) / 5)).fill('t5()'), ...Array(k % 5).fill('t1()')];
   const burn = k ? `${parts.join(' && ')} && ` : '';

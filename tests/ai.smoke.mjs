@@ -1051,6 +1051,47 @@ try {
   check('지운 뒤 정산은 예약 가격을 넣기 전과 같음', bkAfter === bkBefore, { bkBefore, bkAfter });
   mock.clearScript();
 
+  /* ═════════ 8i. 새 기능: 각자 챙길 것 · 반복 일정 (요약 · 제안 · 체크는 대신 못 함 · 반복 규칙은 못 바꿈 · 한 회차 지우기는 건너뜀에) ═════════ */
+  section('각자 챙길 것 · 반복 일정 (요약 · 제안 · 체크 거절 · 반복 규칙 거절 · 한 회차 지우기)');
+  await D(() => {
+    createRow('준비', { id: 'todo-eachai', 할일: 'EACHMARK 여권', 각자: '예', 담당: '', 상태: '미완', 기한: '', 메모: '', 그룹: '' });
+    createRow('일정', { id: 'plan-rpai', 날짜: '2027-01-14', 시간: '09:00', 제목: 'RPTMARK 아침 산책', 분류: '자유', 장소: '', 메모: '', 순서: 9, 시리즈: 'plan-rpai', 반복: { 주기: '주', 요일: 4, n: 0, 끝: '2027-02-28' } });
+    createRow('일정', { id: 'plan-plan-rpai-2027-01-21', 날짜: '2027-01-21', 시간: '09:00', 제목: 'RPTMARK 아침 산책', 분류: '자유', 장소: '', 메모: '', 순서: 9, 시리즈: 'plan-rpai' });
+  });
+  await sleep(300);
+  await u.newChat();
+  nCap = mock.requests.length;
+  mock.script([{ text: '네.' }]);
+  await u.ask('할 일이랑 일정 알려 줘');
+  const rsys = chatPosts(nCap)[0].body.system, rtools = JSON.stringify(chatPosts(nCap)[0].body.tools);
+  const eLine = (rsys.match(/\[준비\d+\][^\n]*EACHMARK[^\n]*/) || [''])[0];
+  const rLines = rsys.match(/\[일정\d+\][^\n]*RPTMARK[^\n]*/g) || [];
+  const eRef = (eLine.match(/\[(준비\d+)\]/) || [])[1], r21 = rLines.find(l => l.includes('2027-01-21')) || '', rRef21 = (r21.match(/\[(일정\d+)\]/) || [])[1], rRef14 = ((rLines.find(l => !l.includes('2027-01-21')) || '').match(/\[(일정\d+)\]/) || [])[1];
+  check('요약: 각자 챙길 것은 챙긴 사람 수만(누군지 없음) · 반복 일정의 회차에 ‘반복: 매주 목요일’',
+    /\[각자 챙김 0\/\d+명\] EACHMARK 여권/.test(eLine) && rLines.length === 2 && rLines.every(l => l.includes('(반복: 매주 목요일)')) && !!rRef21 && !!rRef14, { eLine, rLines });
+  check('도구 설명: 준비의 각자(사람마다 챙길 것) · 반복 일정은 한 회차씩 (반복 칸은 제안 칸에 없음)',
+    rtools.includes('각자: \\"예\\"') && rtools.includes('반복 일정') && !/일정: [^\\]*반복\(/.test(rtools), rtools.slice(rtools.indexOf('- 일정:'), rtools.indexOf('- 일정:') + 400));
+  mock.script([
+    { calls: [{ name: 'propose_changes', args: { summary: '대신 체크', changes: [{ op: 'update', tab: '준비', ref: eRef, fields: { 체크: { 세윤: true } } }] } }] },
+    { calls: [{ name: 'propose_changes', args: { summary: '대신 체크 2', changes: [{ op: 'check', tab: '준비', ref: eRef }] } }] },
+    { calls: [{ name: 'propose_changes', args: { summary: '반복 바꾸기', changes: [{ op: 'update', tab: '일정', ref: rRef14, fields: { 반복: { 주기: '월' } } }] } }] },
+    { calls: [{ name: 'propose_changes', args: { summary: '선크림 · 한 회차 빼기', changes: [{ op: 'create', tab: '준비', fields: { 할일: 'EACHNEW 선크림', 각자: '예' } }, { op: 'delete', tab: '일정', ref: rRef21 }] } }] },
+    { text: '카드에서 적용해 주세요.' },
+  ]);
+  await u.ask('여권은 내가 챙겼다고 체크해 주고, 산책은 매달로 바꾸고, 선크림도 각자 챙기게 넣고 21일 산책은 빼 줘');
+  const rq = chatPosts(nCap);
+  const re = [rq[2], rq[3], rq[4]].map(x => lastResults('anthropic', x)[0] || { text: '' });
+  check('각자 챙길 것의 체크는 어떤 칸 · 동작으로도 대신 못 함, 반복 규칙도 제안 못 함 (도구 오류)',
+    re.every(e => e.err) && re[0].text.includes('각자 챙길 것의 체크') && re[1].text.includes('사람마다 직접') && re[2].text.includes('반복'), re.map(e => e.text.slice(0, 160)));
+  const rcard = await cardInfo();
+  check('각자 항목 만들기 · 반복 일정 한 회차 지우기는 카드로', rcard.n > 0 && rcard.text.includes('EACHNEW 선크림') && rcard.text.includes('RPTMARK'), rcard.text);
+  await cardClick('apply');
+  const rres = await D(() => ({ each: (S.data.준비.find(r => r.할일 === 'EACHNEW 선크림') || {}).각자, gone: !S.data.일정.some(r => r.id === 'plan-plan-rpai-2027-01-21'), skip: (S.data.일정.find(r => r.id === 'plan-rpai') || {}).건너뜀 }));
+  check('적용: 각자 = 예 로 만들고, 지운 회차는 시리즈의 건너뜀에 (다시 채워지지 않게, 앱의 ‘이 회차만’과 같은 묶음)', rres.each === '예' && rres.gone && Array.isArray(rres.skip) && rres.skip.includes('2027-01-21'), rres);
+  mock.clearScript();
+  await D(() => { S.data.일정 = S.data.일정.filter(r => !/^RPTMARK/.test(r.제목)); S.data.준비 = S.data.준비.filter(r => !/^EACH/.test(r.할일)); persist(); render(); });
+  await sleep(200);
+
   /* ═════════ 9. 키 지우기 · 설정 행 ═════════ */
   section('키 지우기 · 설정 행 · 다시 열기');
   await u.openSetFromChat();

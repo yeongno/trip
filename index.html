@@ -102,14 +102,14 @@ a{color:inherit}
   .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
   .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
-  .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,.check,
+  .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.check,
   button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note){
   min-width:44px;transition:background-color .12s,color .12s,border-color .12s,box-shadow .12s;-webkit-user-select:none;user-select:none}
 :where(.btn,.sbtn,.fab,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
   .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
   .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
-  .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,
+  .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,
   button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note):active:not(:disabled){
   box-shadow:inset 0 0 0 999px var(--press)}
 @media (hover:hover) and (pointer:fine){
@@ -117,7 +117,7 @@ a{color:inherit}
     .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
     .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
     .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
-    .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.gc-more,
+    .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,
     button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note):hover:not(:disabled):not(:active){
     box-shadow:inset 0 0 0 999px var(--hover)}
 }
@@ -443,6 +443,17 @@ button.mchip.ghost::before{content:'';position:absolute;inset:8px 0;border:1.5px
 .check[data-s="완료"] span .i{opacity:1}
 .check:active span{border-color:var(--ink)}
 .row.done .t{text-decoration:line-through;color:var(--muted)}
+/* 각자 챙길 것: 왼쪽 내 체크 + 오른쪽 챙긴 사람 수(누르면 명단) */
+.each-n{flex:none;min-height:44px;padding:0 var(--s2);display:grid;place-items:center;border-radius:var(--r-ctl);color:var(--muted);font-size:var(--fs-14)}
+.each-n b{font-weight:600;color:var(--ink)}
+.each-n.all b{color:var(--ok)}
+.tag.each{color:var(--muted)}
+.poll-wait{display:flex;gap:var(--s2);align-items:flex-start;margin:var(--s2) 0 0;font-size:var(--fs-13);color:var(--muted)}
+.poll-wait .i{flex:none;margin-top:2px}
+.poll-wait b{font-weight:600;color:var(--ink)}
+/* 반복 일정: 줄의 작은 표시 · 폼의 규칙 한 줄 */
+.rp-i{display:inline-flex;color:var(--muted);flex:none}
+.rp-note{margin:var(--s2) 0 0;font-size:var(--fs-13);color:var(--muted)}
 
 /* 상태 칩 (완료 · 진행중 · 미완 · 예정 · 담당) */
 .tag.s-완료{background:var(--ok-soft);color:var(--ok)}
@@ -1651,6 +1662,7 @@ html,body{overflow-anchor:none}
   <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M18.5 7.5V6a1.5 1.5 0 0 0-1.5-1.5H5.5a2 2 0 0 0 0 4h14a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1h-14a2 2 0 0 1-2-2V6.5"/><path d="M16.5 14.25h.01" stroke-width="3"/></symbol>
   <symbol id="i-check-square" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="m8 12.3 2.8 2.8L16.3 9.3"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m16.5 3 3 3-3 3"/><path d="M4.5 11.5V10a4 4 0 0 1 4-4h11"/><path d="m7.5 21-3-3 3-3"/><path d="M19.5 12.5V14a4 4 0 0 1-4 4h-11"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 11A7.5 7.5 0 0 0 6 6.6L4.5 8"/><path d="M4.5 3.8V8h4.2"/><path d="M4.5 13A7.5 7.5 0 0 0 18 17.4l1.5-1.4"/><path d="M19.5 20.2V16h-4.2"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
   <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 18.5V6M3 14.5h18v4M21 14.5v-2.5a3 3 0 0 0-3-3h-7.5v5.5"/><circle cx="7" cy="11.2" r="1.8"/></symbol>
@@ -1803,6 +1815,10 @@ const BK_PRICE = [
   { k: '결제자', label: '낸 사람', type: 'payer', filled: '금액', fill: '@예약담당', hint: '비워 두면 정산에서 빠져요.' },
   { k: '지불', label: '지불', type: 'choice', options: [{ v: '완료', label: '이미 냄' }, { v: '예정', label: '낼 예정' }], def: '', status: true, filled: '금액', fill: '완료', hint: '낼 예정인 가격은 정산에 들어가지 않아요.' },
 ];
+/* 반복 일정: 켜면 주기(매주 · 격주 · 매월 n번째 요일) · 끝나는 날. 값은 { 주기, 요일, n, 끝 } 맵 (readForm 의 repeat), 시리즈 첫 행에만 */
+const REPEAT_FIELD = { k: '반복', label: '반복', type: 'repeat', hint: '켜면 같은 요일에 앞으로 4번까지 미리 만들어 두고, 지나가면 다음 것을 채워요. 하나만 고치거나 지울 때는 이 회차만, 이후 모두 중에서 골라요.' };
+/* 각자 챙길 것: 켜면 담당 · 상태 대신 사람마다 체크 (체크.<내 키>, 자기 것만) */
+const EACH_FIELD = { k: '각자', label: '각자 챙길 것', type: 'choice', ui: 'switch', options: [{ v: '', label: '한 사람이 맡음' }, { v: '예', label: '각자' }], def: '', hint: '켜면 담당 없이 모두가 각자 챙기고 사람마다 체크해요. 줄 오른쪽 숫자를 누르면 누가 챙겼는지 보여요.' };
 const FIELDS = {
   여행: [
     { k: '이름', label: '여행 이름', type: 'text', req: true, ph: '예: 도쿄 여행' },
@@ -1821,6 +1837,7 @@ const FIELDS = {
     { k: '제목', label: '제목', type: 'text', req: true, ph: '예: 박물관 관람' },
     { k: '날짜', label: '날짜', type: 'tripdate', req: true, optIf: { 보류: ['예'] } },
     { k: '시간', label: '시간', type: 'time', hint: '정해지지 않았으면 비워 둬요.' },
+    REPEAT_FIELD,
     { k: '분류', label: '분류', type: 'choice', options: PLAN_CATS, def: '기타' },
     { k: '장소', label: '장소', type: 'text', ph: '예: 시청역' },
     { k: '위치', label: '지도 위치', type: 'geo' }, // 고르면 { lat, lng, 이름, 주소 } (지도에서 고르기)
@@ -1880,9 +1897,10 @@ const FIELDS = {
   ],
   준비: [
     { k: '할일', label: '할 일', type: 'text', req: true, ph: '예: 여행자 보험' },
+    EACH_FIELD,
     { k: '그룹', label: '그룹', type: 'group', hint: '없음을 고르면 그룹에서 빠져요.' },
-    { k: '담당', label: '담당', type: 'member' },
-    { k: '상태', label: '상태', type: 'status', def: '미완' },
+    { k: '담당', label: '담당', type: 'member', when: { 각자: [''] } },
+    { k: '상태', label: '상태', type: 'status', def: '미완', when: { 각자: [''] } },
     { k: '기한', label: '기한', type: 'date', noToday: true },
     { k: '메모', label: '메모', type: 'textarea' },
   ],
@@ -1928,34 +1946,37 @@ const FIELDS = {
  * 새 기능: MODULES 에 한 줄(+ 화면 함수) · KINDS 의 modules/home 에 키 · 규칙의 rows tab 목록.
  */
 const MEET = ['meetup', 'event']; // 여행이 아닌 모임 종류 (원만 · 멤버는 지금 함께하는 사람)
+// home: 이 기능이 켜졌는데 종류의 기본 홈 칸(KINDS[…].home)에 없을 때 더할 홈 칸 (종류마다 다르면 { 종류: 칸, '*': 기본 })
 const MODULES = {
-  notice: { label: '공지', icon: 'megaphone', tabs: ['공지'], kinds: MEET, desc: '꼭 봐야 할 알림, 누가 읽었는지 보여요', fab: g => (canManage(g) ? ['공지', '공지 쓰기'] : null), view: g => viewNotice(g) },
-  poll:  { label: '투표', icon: 'vote', tabs: ['투표'], kinds: MEET, desc: '날짜나 장소를 투표로 정해요', fab: () => ['투표', '투표 만들기'], view: g => viewPolls(g) },
-  rsvp:  { label: '참석', icon: 'user-check', tabs: ['참석'], uses: ['일정'], kinds: MEET, desc: '누가 오는지 받아요', fab: () => null, view: g => viewRsvp(g) },
-  plan:  { label: '일정', icon: 'calendar', tabs: ['일정'], uses: ['숙소', '항공', '투어'], kinds: ['trip', ...MEET], desc: '날짜별 일정과 장소', fab: () => ['일정', '일정 추가'], view: g => viewPlan(g) },
-  book:  { label: '예약', icon: 'ticket', tabs: ['숙소', '항공', '투어'], kinds: ['trip'], desc: '숙소, 항공, 투어 예약과 담당', fab: () => [S.seg, `${S.seg} 추가`], view: g => viewBook(g) },
-  feed:  { label: '피드', icon: 'image', tabs: ['피드', '댓글'], kinds: ['trip', ...MEET], desc: '사진과 이야기, 댓글', fab: () => ['피드', '글쓰기'], view: g => viewFeed(g) },
-  money: { label: '정산', icon: 'wallet', tabs: ['비용'], uses: ['참석', '일정', '송금', '숙소', '항공', '투어'], kinds: ['trip', ...MEET], desc: '낸 돈을 모아 누가 누구에게 보낼지 계산', fab: () => ['비용', '비용 추가'], view: g => viewMoney(g),
+  notice: { label: '공지', icon: 'megaphone', tabs: ['공지'], kinds: ['trip', ...MEET], home: 'notice', desc: '꼭 봐야 할 알림, 누가 읽었는지 보여요', fab: g => (canManage(g) ? ['공지', '공지 쓰기'] : null), view: g => viewNotice(g) },
+  poll:  { label: '투표', icon: 'vote', tabs: ['투표'], kinds: ['trip', ...MEET], home: 'polls', desc: '날짜나 장소를 투표로 정해요', fab: () => ['투표', '투표 만들기'], view: g => viewPolls(g) },
+  rsvp:  { label: '참석', icon: 'user-check', tabs: ['참석'], uses: ['일정'], kinds: MEET, home: 'next', desc: '누가 오는지 받아요', fab: () => null, view: g => viewRsvp(g) },
+  plan:  { label: '일정', icon: 'calendar', tabs: ['일정'], uses: ['숙소', '항공', '투어'], kinds: ['trip', ...MEET], home: { trip: 'plan', '*': 'next' }, desc: '날짜별 일정과 장소', fab: () => ['일정', '일정 추가'], view: g => viewPlan(g) },
+  book:  { label: '예약', icon: 'ticket', tabs: ['숙소', '항공', '투어'], kinds: ['trip'], home: 'todo', desc: '숙소, 항공, 투어 예약과 담당', fab: () => [S.seg, `${S.seg} 추가`], view: g => viewBook(g) },
+  feed:  { label: '피드', icon: 'image', tabs: ['피드', '댓글'], kinds: ['trip', ...MEET], home: 'post', desc: '사진과 이야기, 댓글', fab: () => ['피드', '글쓰기'], view: g => viewFeed(g) },
+  money: { label: '정산', icon: 'wallet', tabs: ['비용'], uses: ['참석', '일정', '송금', '숙소', '항공', '투어'], kinds: ['trip', ...MEET], home: { trip: 'stats', '*': 'dutch' }, desc: '낸 돈을 모아 누가 누구에게 보낼지 계산', fab: () => ['비용', '비용 추가'], view: g => viewMoney(g),
     labels: { meetup: '더치페이', event: '더치페이' }, descs: { meetup: '낸 돈을 참석한 사람끼리 나눠요 (원)', event: '낸 돈을 참석한 사람끼리 나눠요 (원)' } },
-  prep:  { label: '준비', icon: 'check-square', tabs: ['준비'], kinds: ['trip', ...MEET], desc: '준비물과 할 일 체크리스트', fab: () => ['준비', '할 일 추가'], view: g => viewPrep(g),
+  prep:  { label: '준비', icon: 'check-square', tabs: ['준비'], kinds: ['trip', ...MEET], home: { event: 'roles', '*': 'todo' }, desc: '준비물과 할 일 체크리스트', fab: () => ['준비', '할 일 추가'], view: g => viewPrep(g),
     labels: { meetup: '할 일', event: '역할 분담' }, descs: { meetup: '할 일과 담당 체크리스트', event: '할 일을 나눠 맡고 담당별로 챙겨요' } },
-  share: { label: '공유함', icon: 'box', tabs: ['공유'], kinds: MEET, desc: '링크, 장소, 메모, 계좌를 모아 둬요', fab: () => ['공유', '공유하기'], view: g => viewShare(g) },
-  dues:  { label: '회비', icon: 'coins', tabs: ['회비'], kinds: MEET, desc: '회비 입금과 지출 장부', fab: g => (canManage(g) ? ['회비', '기록하기'] : null), view: g => viewDues(g) },
+  share: { label: '공유함', icon: 'box', tabs: ['공유'], kinds: ['trip', ...MEET], home: 'share', desc: '링크, 장소, 메모, 계좌를 모아 둬요', fab: () => ['공유', '공유하기'], view: g => viewShare(g) },
+  dues:  { label: '회비', icon: 'coins', tabs: ['회비'], kinds: MEET, home: 'dues', desc: '회비 입금과 지출 장부', fab: g => (canManage(g) ? ['회비', '기록하기'] : null), view: g => viewDues(g) },
 };
+// home: 종류의 기본 홈 칸 (켜진 기능의 칸만 그림 · 켜졌는데 여기 없는 기능의 칸은 homeParts 가 HOME_ORDER 자리에 더함)
 const KINDS = {
   trip: {
-    label: '여행', noun: '여행', icon: 'plane', modules: ['plan', 'book', 'feed', 'money', 'prep'], home: ['todo', 'plan', 'stats'],
+    label: '여행', noun: '여행', icon: 'plane', modules: ['plan', 'book', 'feed', 'money', 'prep'], home: ['mine', 'todo', 'plan', 'stats'],
+    bar: ['plan', 'book', 'money', 'feed'], // 투표 · 공지 · 공유함을 켜서 6칸이 넘으면 이 4개 + 더보기
     desc: '여럿이 함께 떠나는 여행',
   },
   meetup: {
     label: '간단 모임', noun: '모임', icon: 'users', modules: ['notice', 'poll', 'rsvp', 'plan', 'feed', 'money', 'share'],
-    bar: ['plan', 'poll', 'feed', 'money'], home: ['next', 'notice', 'polls', 'todo', 'post', 'dutch'],
+    bar: ['plan', 'poll', 'feed', 'money'], home: ['next', 'mine', 'notice', 'polls', 'todo', 'post', 'dutch'],
     desc: '정기 모임, 스터디, 동호회',
   },
   // 행사(생일 파티 · MT · 집들이): 문장에서는 ‘모임’이라고 부름 (조사가 여행·모임과 같게)
   event: {
     label: '행사', noun: '모임', newTitle: '새 행사', icon: 'gift', modules: ['notice', 'rsvp', 'plan', 'feed', 'money', 'prep'],
-    bar: ['plan', 'prep', 'money', 'feed'], home: ['next', 'notice', 'roles', 'dutch', 'post'],
+    bar: ['plan', 'prep', 'money', 'feed'], home: ['next', 'mine', 'notice', 'roles', 'dutch', 'post'],
     desc: '생일 파티, MT, 집들이',
   },
 };
@@ -1993,6 +2014,7 @@ const KIND_FIELDS = {
       { k: '제목', label: '제목', type: 'text', req: true, ph: '예: 저녁 모임' },
       { k: '날짜', label: '날짜', type: 'date', req: true },
       { k: '시간', label: '시간', type: 'time', hint: '정해지지 않았으면 비워 둬요.' },
+      REPEAT_FIELD,
       { k: '장소', label: '장소', type: 'text', ph: '예: 역 앞 식당' },
       { k: '위치', label: '지도 위치', type: 'geo' }, // 고르면 { lat, lng, 이름, 주소 } (지도에서 고르기)
       { k: '메모', label: '메모', type: 'textarea' },
@@ -2011,9 +2033,10 @@ const KIND_FIELDS = {
     ],
     준비: [
       { k: '할일', label: '할 일', type: 'text', req: true, ph: '예: 장소 예약' },
+      EACH_FIELD,
       { k: '그룹', label: '그룹', type: 'group', hint: '없음을 고르면 그룹에서 빠져요.' },
-      { k: '담당', label: '담당', type: 'member' },
-      { k: '상태', label: '상태', type: 'status', def: '미완' },
+      { k: '담당', label: '담당', type: 'member', when: { 각자: [''] } },
+      { k: '상태', label: '상태', type: 'status', def: '미완', when: { 각자: [''] } },
       { k: '기한', label: '기한', type: 'date', noToday: true },
       { k: '메모', label: '메모', type: 'textarea' },
     ],
@@ -2170,12 +2193,12 @@ function normStatus(v) {
   if (s === '+' || s === 'o' || s === 'v' || s === '✓' || s === '✔' || s === 'done' || s === 'y' || /완료|완/.test(s)) return '완료';
   return '미완';
 }
-const RAW_KEYS = ['memberUids', 'people', '좋아요uids', 'modules', 'admins', '표', '읽음', '선택지', 'next', 'joinMode', 'activity', 'bar', 'teams', '대상', '위치', '환율자동', 'viewers', 'perms', 'banned', 'pn']; // 배열·맵 값 (글자로 바꾸지 않음)
+const RAW_KEYS = ['memberUids', 'people', '좋아요uids', 'modules', 'admins', '표', '읽음', '체크', '반복', '건너뜀', '선택지', 'next', 'joinMode', 'activity', 'bar', 'teams', '대상', '위치', '환율자동', 'viewers', 'perms', 'banned', 'pn']; // 배열·맵 값 (글자로 바꾸지 않음)
 // 일반 저장(commit)으로는 쓰지 않는 칸: 멤버·권한·초대·들어오는 방법은 전용 함수(규칙이 따로 확인)로만. 종류(kind)는 만든 뒤 바뀌지 않음.
-// 투표의 표 · 공지의 읽음은 사람마다 자기 키만(setMyKey), 다음 일정 요약(next)은 일정이 바뀔 때 nextWrites 로만, 새 소식 요약(activity)은 activityWrites 로만
+// 투표의 표 · 공지의 읽음 · 각자 챙길 것의 체크는 사람마다 자기 키만(setMyKeys), 다음 일정 요약(next)은 일정이 바뀔 때 nextWrites 로만, 새 소식 요약(activity)은 activityWrites 로만
 // 정산 팀을 고친 사람·시각(teamsBy · teamsAt)은 teams · 정산방식을 쓸 때 opWrites 가 붙임
 // 권한 칸(viewers · perms · joinRole · banned · inviteExp) · 비밀번호 해시 방식(passV) · 사진 장수(photoCount · photoLast) · 이름 찾기표(pn)도 전용 함수로만
-const NO_WRITE = ['memberUids', 'people', '좋아요uids', 'admins', 'owner', 'inviteCode', 'kind', '표', '읽음', 'next', 'joinMode', 'passHash', 'activity', 'bar', 'teamsBy', 'teamsAt',
+const NO_WRITE = ['memberUids', 'people', '좋아요uids', 'admins', 'owner', 'inviteCode', 'kind', '표', '읽음', '체크', 'next', 'joinMode', 'passHash', 'activity', 'bar', 'teamsBy', 'teamsAt',
   'viewers', 'perms', 'joinRole', 'banned', 'inviteExp', 'passV', 'photoCount', 'photoLast', 'pn'];
 function normRow(tab, r) {
   const o = { ...r };
@@ -2296,6 +2319,7 @@ function openGroup(key, { push = true, tab = 'home' } = {}) {
   }
   NEW_COUNT = 0; showNewPill();
   render(); window.scrollTo({ top: 0 });
+  if (MODE !== 'live') seriesFillSoon(key); // 로그인 모드는 서버와 맞춰진 스냅샷에서 (watchRows)
   if (MODE === 'live') {
     fixMe();
     const n = FR.pending[key] || 0; // 친구 공개 + 승인제: 기다리는 참여 요청 (주인·관리자)
@@ -2364,6 +2388,29 @@ function memberList(g) {
     if (out.length) return out;
   }
   return members(g).map(name => ({ key: name, name }));
+}
+/* ── 사람을 가리키는 칸(준비의 담당 · 예약 담당 · 회비의 낸 사람): 저장은 멤버 키(memberList: 간단 모임 · 행사 로그인 = uid, 여행 · 데모 = 멤버 이름) ──
+ * 예전에 이름으로 적은 값은 읽을 때 이름 → 키로 맞춤(쓰기 없음) → 닉네임을 바꿔도 담당이 갈라지지 않음. 화면 · AI 에는 이름만 */
+function whoKey(g, v) {
+  const s = String(v ?? '').trim(); if (!s) return '';
+  const ml = memberList(g);
+  if (ml.some(m => m.key === s)) return s;
+  const hit = ml.find(m => m.name === s);
+  return hit ? hit.key : s; // 모르는 이름(나간 사람 · 손으로 적은 이름)은 그대로
+}
+function whoName(g, v) {
+  const s = String(v ?? '').trim(); if (!s) return '';
+  const hit = memberList(g).find(m => m.key === s);
+  if (hit) return hit.name;
+  const p = (((g && g.people) || {})[s] || {}).name; // 나간 사람의 uid: 마지막 이름
+  return MODE === 'live' && p ? cleanNick(p) || '멤버' : s;
+}
+/** 이 모임에서 내 멤버 키 (담당이 나인지) */
+function myWhoKey(g) {
+  if (!g) return '';
+  const ml = memberList(g), me = myNameIn(g);
+  const hit = (MODE === 'live' && ml.find(m => m.key === myUid())) || ml.find(m => m.name === me);
+  return hit ? hit.key : '';
 }
 const TEAM_MAX = 6; // 규칙과 같게 (규칙의 식 개수 한도)
 /** 저장된 팀 → [{ id, name, o, members:[지금 멤버 키(멤버 순서)] }] (o 순서). 사람이 둘 이상의 팀에 있으면 앞 팀만 (normTeams) */
@@ -2939,7 +2986,7 @@ function watchRows() {
     S.lastSync = Date.now(); S.error = '';
     if (changed || first) { persist(); paint(); }
     renderSync();
-    if (!snapPending()) syncNextSoon(id);
+    if (!snapPending()) { syncNextSoon(id); seriesFillSoon(id); } // 낡은 다음 일정 요약 · 반복 일정의 빈 회차
   };
   const snapPending = () => !!(FB.meta.rows && (FB.meta.rows.hasPendingWrites || FB.meta.rows.fromCache));
   FB.rowsOff = F.onSnapshot(F.collection(db, GROUPS, id, 'rows'), { includeMetadataChanges: true }, snap => {
@@ -3466,7 +3513,7 @@ function activityWrites(gid, mods, { force = false } = {}) {
 function opsActivity(ops, tripIds) {
   const by = new Map();
   ops.forEach((op, i) => {
-    const m = op.mod || (op.sheet !== '여행' && !op.nostamp && TAB_MOD[op.sheet]); // mod: 모임 문서를 고치지만 기능의 소식인 것(정산 팀 → 정산)
+    const m = op.mod || (op.sheet !== '여행' && !op.nostamp && !op.quiet && TAB_MOD[op.sheet]); // mod: 모임 문서를 고치지만 기능의 소식인 것(정산 팀 → 정산) · quiet: 앱이 조용히 채운 반복 회차(소식 아님)
     if (!m) return;
     if (!by.has(tripIds[i])) by.set(tripIds[i], []);
     by.get(tripIds[i]).push(m);
@@ -3691,6 +3738,7 @@ function restoreRecord(sheet, row) {
   STAMP_KEYS.forEach(k => { delete r[k]; });
   if (sheet === '투표') r.표 = {};
   if (sheet === '공지') r.읽음 = {};
+  if (sheet === '준비' && r.체크) r.체크 = {};
   if (sheet === '피드') { r.좋아요 = ''; r.좋아요uids = []; }
   return r;
 }
@@ -4295,6 +4343,12 @@ function planned(trip = curTrip()) {
 const groupName = r => String((r && r.그룹) || '').trim();
 const isGroupHead = r => !!groupName(r) && !String(r.할일 || '').trim();
 const prepItems = () => rowsOf('준비').filter(r => !isGroupHead(r));
+/* 각자 챙길 것(각자 = '예'): 담당 · 상태 대신 사람마다 체크 (체크 = { 키: true }, 자기 키만 — setMyKeys). 내 화면의 완료 = 내가 체크함 */
+const isEach = r => !!r && r.각자 === '예';
+const eachMine = r => mapOf(r.체크)[meKey()] === true;
+/** 체크한 사람 (지금 함께하는 사람만) */
+function eachChecks(g, r) { const keys = new Set(memberKeys(g)); return Object.entries(mapOf(r.체크)).filter(([k, v]) => v === true && keys.has(k)).map(([k]) => k); }
+const itemDone = r => (isEach(r) ? eachMine(r) : r.상태 === '완료');
 function prepModel() {
   const groups = new Map(), singles = [];
   rowsOf('준비').forEach(r => {
@@ -4307,11 +4361,11 @@ function prepModel() {
   return { singles, groups: [...groups.values()] };
 }
 const groupNames = () => prepModel().groups.map(G => G.name);
-const groupDone = G => G.items.length > 0 && G.items.every(r => r.상태 === '완료');
+const groupDone = G => G.items.length > 0 && G.items.every(itemDone);
 function closedGroups() { const all = loadLS('prepClosed', {}); return Array.isArray(all[S.trip]) ? all[S.trip] : []; }
 function setClosedGroups(list) { const all = loadLS('prepClosed', {}); all[S.trip] = list; saveLS('prepClosed', all); }
 function pendingTodos() {
-  return prepItems().filter(r => r.상태 !== '완료').sort((a, b) => STATUS.indexOf(b.상태) - STATUS.indexOf(a.상태) || String(a.기한 || '9').localeCompare(String(b.기한 || '9')));
+  return prepItems().filter(r => !itemDone(r)).sort((a, b) => STATUS.indexOf(b.상태) - STATUS.indexOf(a.상태) || String(a.기한 || '9').localeCompare(String(b.기한 || '9')));
 }
 function pendingBookings() {
   return ['숙소', '항공', '투어'].map(t => ({ t, rows: rowsOf(t).filter(r => r.상태 !== '완료') })).filter(g => g.rows.length);
@@ -4844,6 +4898,7 @@ function heroTop(trip) {
 }
 /* 홈은 종류마다 정해 둔 칸(KINDS[…].home)을 켜진 기능만큼 그림. needs: 이 중 하나라도 켜져 있으면 보임 */
 const HOME_PARTS = {
+  mine:  { needs: ['poll', 'rsvp', 'notice', 'prep', 'money'], nodot: true, html: g => homeMine(g) },
   stats: { needs: ['money'], html: g => homeStats(g) },
   todo:  { needs: ['prep', 'book'], html: g => homeTodo(g) },
   plan:  { needs: ['plan'], html: g => homePlan(g) },
@@ -4853,7 +4908,24 @@ const HOME_PARTS = {
   notice: { needs: ['notice'], html: g => homeNotice(g) },
   polls: { needs: ['poll'], html: g => homePolls(g) },
   roles: { needs: ['prep'], html: g => homeRoles(g) },
+  share: { needs: ['share'], html: g => homeShare(g) },
+  dues:  { needs: ['dues'], html: g => homeDues(g) },
 };
+/* 켜진 기능에서 더한 칸이 들어갈 자리 (종류의 기본 칸 사이, 이 순서로) */
+const HOME_ORDER = ['next', 'mine', 'notice', 'polls', 'todo', 'roles', 'plan', 'post', 'share', 'dutch', 'dues', 'stats'];
+const modHome = (k, g) => { const h = MODULES[k].home; return !h ? '' : typeof h === 'string' ? h : h[kindOf(g)] || h['*'] || ''; };
+/** 홈 칸 목록: 종류의 기본 칸(켜진 기능의 것만) + 켜졌는데 기본에 없는 기능의 칸 (행사에서 투표를 켜면 투표 칸, 여행에서 공지를 켜면 공지 칸) */
+function homeParts(g) {
+  const on = p => HOME_PARTS[p] && HOME_PARTS[p].needs.some(k => hasMod(g, k));
+  const out = KINDS[kindOf(g)].home.filter(on);
+  modulesOf(g).forEach(k => {
+    const p = modHome(k, g);
+    if (!p || out.includes(p) || out.some(x => HOME_PARTS[x].needs.includes(k) && x !== 'mine') || !on(p)) return;
+    const r = HOME_ORDER.indexOf(p), at = out.findIndex(x => HOME_ORDER.indexOf(x) > r);
+    out.splice(at < 0 ? out.length : at, 0, p);
+  });
+  return out;
+}
 /** 간단 모임·행사의 언제·어디: 아직 오지 않은 모임 날 → 다가오는 일정 → 지난 모임 날. 없으면 null
  *  (모임 날짜를 비워 둔 모임은 다음 일정의 날짜·시간·장소로 D-day 를 보여 줌) */
 function meetWhen(trip) {
@@ -4910,13 +4982,14 @@ function viewHome(trip) {
   const kind = kindOf(trip);
   const news = newsOf(trip);
   // 새 소식이 있는 기능의 칸: 제목 앞에 점
-  const withDot = (p, html) => (HOME_PARTS[p].needs.some(k => news.includes(k)) ? html.replace('<h2 class="card-h">', '<h2 class="card-h"><i class="ndot in-h" role="img" aria-label="새 소식"></i>') : html);
-  const parts = KINDS[kind].home.filter(p => HOME_PARTS[p].needs.some(k => hasMod(trip, k))).map(p => withDot(p, HOME_PARTS[p].html(trip))).join('');
+  const withDot = (p, html) => (!HOME_PARTS[p].nodot && HOME_PARTS[p].needs.some(k => news.includes(k)) ? html.replace('<h2 class="card-h">', '<h2 class="card-h"><i class="ndot in-h" role="img" aria-label="새 소식"></i>') : html);
+  const list = homeParts(trip);
+  const parts = list.map(p => withDot(p, HOME_PARTS[p].html(trip))).join('');
   let hero;
   if (kind !== 'trip') hero = meetHero(trip);
   else { const { kicker, big, meta } = heroTop(trip); hero = heroTicket(trip, { kicker, big, when: meta }); }
   const memo = trip.메모 ? `<p class="hero-memo" data-key="h-memo">${icon('note', 'sm')}<span>${esc(trip.메모)}</span></p>` : '';
-  const anyOn = KINDS[kind].home.some(p => HOME_PARTS[p].needs.some(k => hasMod(trip, k))); // 칸이 모두 비어도(새 여행) ‘켜진 기능이 없어요’는 아님
+  const anyOn = list.length > 0; // 칸이 모두 비어도(새 여행) ‘켜진 기능이 없어요’는 아님
   return `${hero}${memo}${kind === 'trip' ? homeStart(trip) : ''}${parts || (anyOn ? '' : `<div class="card">${emptyBox('켜진 기능이 없어요', '설정의 기능 켜고 끄기에서 켜 주세요.')}</div>`)}`;
 }
 /* 여행 홈: 현장 지불 예정, 정산 (조용한 요약 한 줄) */
@@ -4956,24 +5029,90 @@ function homeStart(trip) {
   return `<section class="card start" data-key="h-start"><h2 class="card-h">처음 할 일</h2>
     <div class="list">${st.map(x => `<button class="row" data-key="hs-${x.k}" data-start="${x.k}" ${x.a}><span class="ico">${icon(x.ic)}</span><span class="body"><span class="t">${x.t}</span></span>${icon('chev', 'chev')}</button>`).join('')}</div></section>`;
 }
-/* 지금 할 일 (할 일 + 여행이면 예약 마무리) */
+/* ── 내 차례: 내가 할 것만 한 칸에 ──
+ * 보낼 송금 · 응답 안 한 참석 · 안 한 투표 · 안 읽은 공지 · 내 담당 할 일 · 내가 안 챙긴 각자 챙길 것. 없으면 칸 없음.
+ * 보일 때는 ‘지금 할 일’에서 내 것을 빼고(myTurnShown), 새 여행의 처음 할 일까지 보이면 ‘지금 할 일’은 숨김 (한 홈에 비슷한 칸이 셋 생기지 않게) */
+const RSVP_AHEAD = 30; // 참석 응답을 챙길 일정: 앞으로 30일
+function myTurn(trip) {
+  const out = { lines: [], todos: [], more: 0 };
+  if (!trip || (MODE === 'live' && !(trip.memberUids || []).includes(myUid()))) return out;
+  if (hasMod(trip, 'money')) {
+    settlement(trip).forEach(g => g.transfers.forEach(t => {
+      if (!inUnit(trip, t.from) || xferState(trip, g.cur, t).done) return;
+      out.lines.push({ k: `xf-${xferId(g.cur, t.from.name, t.to.name)}`, ic: 'wallet', t: `${unitLabel(t.to)}에게 보낼 돈`, amt: money(t.amount, g.cur), a: 'data-action="goto" data-tab="money"' });
+    }));
+  }
+  if (hasMod(trip, 'rsvp')) {
+    const end = addDays(TODAY, RSVP_AHEAD);
+    const ups = (hasMod(trip, 'plan') ? planRows() : []).filter(r => pd(r.날짜) && r.날짜 >= TODAY && r.날짜 <= end).sort(planSort).map(r => ({ key: r.id, date: r.날짜, title: r.제목 }));
+    if (pd(trip.시작일) && groupEnd(trip) >= TODAY && trip.시작일 <= end && !ups.some(t => t.date === trip.시작일)) ups.unshift({ key: 'g', date: trip.시작일, title: trip.이름 || gWord(trip) });
+    const left = ups.filter(t => !myRsvp(t.key));
+    if (left.length) out.lines.push({ k: 'rsvp', ic: 'user-check', t: `참석 응답 ${left.length}개`, d: left.slice(0, 3).map(t => `${mdShort(t.date)} ${t.title || '(제목 없음)'}`).join(', '), a: 'data-action="goto" data-tab="rsvp"' });
+  }
+  if (hasMod(trip, 'poll')) {
+    const ps = rowsOf('투표').filter(p => pollOpenNow(p) && !myVotes(p).length).sort((a, b) => timeOf(b.작성시각) - timeOf(a.작성시각));
+    if (ps.length) out.lines.push({ k: 'poll', ic: 'vote', t: `안 한 투표 ${ps.length}개`, d: ps.slice(0, 3).map(p => p.질문 || '(질문 없음)').join(', '), a: ps.length === 1 ? `data-action="poll" data-id="${esc(ps[0].id)}"` : 'data-action="goto" data-tab="poll"' });
+  }
+  if (hasMod(trip, 'notice')) {
+    const ns = unreadNotices().sort(noticeSort);
+    if (ns.length) out.lines.push({ k: 'notice', ic: 'megaphone', t: `안 읽은 공지 ${ns.length}개`, d: ns.slice(0, 3).map(n => n.제목 || '(제목 없음)').join(', '), a: ns.length === 1 ? `data-action="notice" data-id="${esc(ns[0].id)}"` : 'data-action="goto" data-tab="notice"' });
+  }
+  if (hasMod(trip, 'prep')) {
+    const me = myWhoKey(trip), heads = new Map(prepModel().groups.map(G => [G.name, G.head ? G.head.담당 : '']));
+    const mine = pendingTodos().filter(r => (isEach(r) ? !eachMine(r) : !!me && whoKey(trip, String(r.담당 || '').trim() || heads.get(groupName(r)) || '') === me));
+    out.todos = mine.slice(0, 5); out.more = mine.length - out.todos.length; out.ids = new Set(mine.map(r => r.id));
+  }
+  return out;
+}
+/** 내 차례 (홈에 그 칸이 있을 때만) */
+const myTurnShown = trip => (homeParts(trip).includes('mine') ? myTurn(trip) : null);
+const turnCount = t => (t ? t.lines.length + t.todos.length : 0);
+function homeMine(trip) {
+  const t = myTurn(trip), n = t.lines.length + t.todos.length;
+  if (!n) return '';
+  const line = x => `<button class="row" data-key="hm-${esc(x.k)}" ${x.a}><span class="ico">${icon(x.ic)}</span>
+      <span class="body"><span class="t">${esc(x.t)}</span>${x.d ? `<span class="d">${esc(x.d)}</span>` : ''}</span>${x.amt ? `<span class="amt num">${esc(x.amt)}</span>` : ''}${icon('chev', 'chev')}</button>`;
+  const todo = r => (isEach(r) ? eachRow(r) : `<div class="row" data-key="hm-t-${esc(r.id)}">${checkBtn(r)}
+      <button class="body" data-action="edit" data-sheet="준비" data-id="${esc(r.id)}"><span class="t">${esc(r.할일)}</span>
+        <span class="tags">${r.상태 === '진행중' ? statusTag('진행중') : ''}${r.기한 ? `<span class="tag">${icon('clock', 'sm')}${esc(mdShort(r.기한))}</span>` : ''}${groupName(r) ? `<span class="tag">${esc(groupName(r))}</span>` : ''}</span></button></div>`);
+  const more = t.more > 0 ? `<button class="row" data-key="hm-more" data-action="goto" data-tab="prep"><span class="ico">${icon('check-square')}</span><span class="body"><span class="t">할 일 ${t.more}개 더</span></span>${icon('chev', 'chev')}</button>` : '';
+  return `<section class="card mine" data-key="h-mine"><h2 class="card-h">내 차례<span class="count">${n + Math.max(0, t.more)}</span></h2>
+    <div class="list">${t.lines.map(line).join('')}${t.todos.map(todo).join('')}${more}</div></section>`;
+}
+/* 공유함 (홈): 최근 것 세 개. 비어 있으면 칸 없음 (공유함 탭의 빈 화면이 안내) */
+function homeShare(trip) {
+  const all = rowsOf('공유').slice().sort((a, b) => timeOf(b.작성시각) - timeOf(a.작성시각) || String(b.id).localeCompare(String(a.id)));
+  if (!all.length) return '';
+  return `<section class="card" data-key="h-share"><h2 class="card-h">공유함<span class="count">${all.length}</span><button class="more" data-action="goto" data-tab="share" aria-label="공유함 전체 보기">전체 ${icon('chev', 'sm')}</button></h2>
+    <div class="list">${all.slice(0, 3).map(r => { const k = SHARE_KINDS.includes(r.종류) ? r.종류 : '메모'; return `<button class="row" data-key="hsh-${esc(r.id)}" data-action="goto" data-tab="share"><span class="ico">${icon(SHARE_ICON[k])}</span><span class="body"><span class="t">${esc(r.제목 || '(제목 없음)')}</span><span class="d">${esc(k)}</span></span>${icon('chev', 'chev')}</button>`; }).join('')}</div></section>`;
+}
+/* 회비 (홈): 잔액 한 줄. 기록이 없으면 칸 없음 */
+function homeDues(trip) {
+  const rows = rowsOf('회비'); if (!rows.length) return '';
+  const inn = sum(rows.filter(r => r.구분 !== '지출').map(r => num(r.금액))), out = sum(rows.filter(r => r.구분 === '지출').map(r => num(r.금액))), bal = inn - out;
+  return `<section class="card" data-key="h-dues"><h2 class="card-h">회비<button class="more" data-action="goto" data-tab="dues" aria-label="회비 전체 보기">전체 ${icon('chev', 'sm')}</button></h2>
+    <button class="row" data-key="hd-bal" data-action="goto" data-tab="dues"><span class="ico">${icon('coins')}</span><span class="body"><span class="t">잔액</span><span class="d">입금 ${esc(money(inn, '원'))}, 지출 ${esc(money(out, '원'))}</span></span><span class="amt num">${bal < 0 ? '−' : ''}${esc(money(Math.abs(bal), '원'))}</span>${icon('chev', 'chev')}</button></section>`;
+}
+/* 지금 할 일 (할 일 + 여행이면 예약 마무리). 내 차례에 들어간 내 것은 빼고 */
 function homeTodo(trip) {
   const prep = hasMod(trip, 'prep'), meet = isMeet(trip);
-  const todos = prep ? pendingTodos().filter(r => !groupName(r)) : [];
-  const pgroups = prep ? prepModel().groups.filter(G => G.items.some(r => r.상태 !== '완료')) : [];
+  const turn = myTurnShown(trip), mineIds = (turn && turn.ids) || new Set();
+  if (turnCount(turn) && startSteps(trip).length) return ''; // 처음 할 일 + 내 차례가 있으면: 비슷한 칸이 셋이 되지 않게 (할 일은 준비 탭에)
+  const todos = prep ? pendingTodos().filter(r => !groupName(r) && !mineIds.has(r.id)) : [];
+  const pgroups = prep ? prepModel().groups.filter(G => G.items.some(r => !itemDone(r) && !mineIds.has(r.id))) : [];
   const books = hasMod(trip, 'book') ? pendingBookings() : [];
   const groupRows = pgroups.map(G => {
-    const d = G.items.filter(r => r.상태 === '완료').length, n = G.items.length;
+    const d = G.items.filter(itemDone).length, n = G.items.length;
     return `<button class="row" data-key="hg-${esc(G.name)}" data-action="goto" data-tab="prep">
       <span class="ico">${icon('check-square')}</span>
       <span class="body"><span class="t">${esc(G.name)} <span class="num muted">${d}/${n}</span></span>
       <span class="mini-bar" aria-hidden="true"><i style="width:${n ? (d / n) * 100 : 0}%"></i></span></span>${icon('chev', 'chev')}</button>`;
   }).join('');
-  const todoRows = todos.map(r => `<div class="row" data-key="ht-${esc(r.id)}">${checkBtn(r)}
+  const todoRows = todos.map(r => (isEach(r) ? eachRow(r) : `<div class="row" data-key="ht-${esc(r.id)}">${checkBtn(r)}
       <button class="body" data-action="edit" data-sheet="준비" data-id="${esc(r.id)}">
         <span class="t">${esc(r.할일)}</span>
-        <span class="tags">${r.상태 === '진행중' ? statusTag('진행중') : ''}${whoTag(r.담당)}${r.기한 ? `<span class="tag">${icon('clock', 'sm')}${esc(mdShort(r.기한))}</span>` : ''}</span>
-      </button></div>`).join('');
+        <span class="tags">${r.상태 === '진행중' ? statusTag('진행중') : ''}${whoTag(whoName(trip, r.담당))}${r.기한 ? `<span class="tag">${icon('clock', 'sm')}${esc(mdShort(r.기한))}</span>` : ''}</span>
+      </button></div>`)).join('');
   const bookRows = books.map(g => `<button class="row" data-action="goto" data-tab="book" data-seg="${g.t}">
       <span class="ico">${icon(g.t === '숙소' ? 'bed' : g.t === '항공' ? 'plane' : 'waves')}</span>
       <span class="body"><span class="t">${g.t} 예약 ${g.rows.length}건 마무리</span>
@@ -4983,6 +5122,7 @@ function homeTodo(trip) {
   // 할 일이 하나도 없을 때(0개)와 모두 끝냈을 때를 나눔
   const none = !prepItems().length && !BK_TABS.some(t => rowsOf(t).length);
   if (!todoCount && none && !meet && startSteps(trip).length) return ''; // 새 여행: 처음 할 일 칸이 먼저
+  if (!todoCount && mineIds.size) return ''; // 남은 일이 모두 내 것: 내 차례 칸에 있음
   const addBtn = prep && canEdit(trip, 'prep') ? `<div class="card-act"><button class="btn" data-action="add" data-sheet="준비">${icon('plus', 'sm')}할 일 추가</button></div>` : '';
   const empty = none
     ? `<div class="empty sm"><b>아직 할 일이 없어요</b>${meet ? '<span>장소 예약처럼 챙길 일을 적어 두면 같이 체크해요.</span>' : ''}</div>${addBtn}`
@@ -5078,10 +5218,11 @@ function homePolls(trip) {
 function homeRoles(trip) {
   const { groups } = prepModel();
   const heads = new Map(groups.map(G => [G.name, G.head && G.head.담당 ? G.head.담당 : '']));
-  const open = prepItems().filter(r => r.상태 !== '완료');
+  const open = prepItems().filter(r => !isEach(r) && r.상태 !== '완료'); // 각자 챙길 것은 담당이 없어서 빼고 (내 것은 내 차례에)
   const by = new Map();
-  open.forEach(r => { const who = String(r.담당 || '').trim() || heads.get(groupName(r)) || ''; if (!by.has(who)) by.set(who, []); by.get(who).push(r); });
-  const order = [...by.keys()].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b));
+  open.forEach(r => { const who = whoKey(trip, String(r.담당 || '').trim() || heads.get(groupName(r)) || ''); if (!by.has(who)) by.set(who, []); by.get(who).push(r); }); // 멤버 키로 모아 이름으로 보여 줌
+  const nm = k => whoName(trip, k);
+  const order = [...by.keys()].sort((a, b) => (a === '') - (b === '') || nm(a).localeCompare(nm(b)));
   const label = modLabel('prep', trip);
   let body;
   if (!prepItems().length) {
@@ -5091,8 +5232,8 @@ function homeRoles(trip) {
   else {
     body = `<div class="list">${order.map(who => {
       const rows = by.get(who);
-      return `<button class="row role" data-key="hr-${esc(who || '-')}" data-action="goto" data-tab="prep">${who ? avatar(who, 'sm') : `<span class="pav sm none">${icon('user', 'sm')}</span>`}
-        <span class="body"><span class="t">${esc(who || '담당 미정')} <span class="num muted">${rows.length}개 남음</span></span>
+      return `<button class="row role" data-key="hr-${esc(who || '-')}" data-action="goto" data-tab="prep">${who ? avatar(nm(who), 'sm') : `<span class="pav sm none">${icon('user', 'sm')}</span>`}
+        <span class="body"><span class="t">${esc(nm(who) || '담당 미정')} <span class="num muted">${rows.length}개 남음</span></span>
         <span class="d">${rows.slice(0, 4).map(r => esc(r.할일)).join(', ')}${rows.length > 4 ? ` 외 ${rows.length - 4}개` : ''}</span></span>${icon('chev', 'chev')}</button>`;
     }).join('')}</div>`;
   }
@@ -5298,7 +5439,7 @@ function tlItem(r, mock = false) {
   const tag = mock ? 'div' : 'button';
   return `<${tag} class="tl"${mock ? '' : ` data-action="edit" data-sheet="일정" data-id="${esc(r.id)}"`}>
       <span class="time${r.시간 ? '' : ' none'}">${r.시간 ? esc(r.시간) : '<span class="sr">시간 미정</span>'}</span>
-      <span class="ct"><span class="t">${cat ? `<span class="bub c-${cat}" aria-hidden="true">${icon(CAT_ICON[cat], 'sm')}</span>` : ''}<span>${esc(r.제목 || '(제목 없음)')}</span></span>${r.장소 || geoOf(r) ? `<span class="d">${icon('pin', 'sm')}${esc(r.장소 || geoOf(r).이름 || '지도에서 고른 곳')}</span>` : ''}${r.메모 ? `<span class="d">${esc(r.메모)}</span>` : ''}</span>
+      <span class="ct"><span class="t">${cat ? `<span class="bub c-${cat}" aria-hidden="true">${icon(CAT_ICON[cat], 'sm')}</span>` : ''}<span>${esc(r.제목 || '(제목 없음)')}</span>${seriesOf(r) ? `<span class="rp-i" role="img" aria-label="반복">${icon('repeat', 'sm')}</span>` : ''}</span>${r.장소 || geoOf(r) ? `<span class="d">${icon('pin', 'sm')}${esc(r.장소 || geoOf(r).이름 || '지도에서 고른 곳')}</span>` : ''}${r.메모 ? `<span class="d">${esc(r.메모)}</span>` : ''}</span>
     </${tag}>`;
 }
 function viewPlan(trip) {
@@ -5363,7 +5504,7 @@ function viewBook(trip) {
   return seg + line + cards;
 }
 const bkMemo = r => (r.메모 ? `<span class="d memo">${esc(r.메모)}</span>` : '');
-const bkWho = r => (r.예약담당 ? `예약 ${r.예약담당}` : '담당 미정');
+const bkWho = r => (r.예약담당 ? `예약 ${whoName(curTrip(), r.예약담당)}` : '담당 미정');
 /** 고른 위치를 지도 앱에서 열기 (공식 주소 모양만): 카카오에서 고른 곳 /link/map/장소ID · 카카오맵을 누른 점 /link/map/이름,위도,경도 · 구글에서 고른 곳 maps/search(좌표 + query_place_id) · 그 밖 좌표로 구글 지도 */
 function geoViewURL(g, name = '') {
   if (!g) return '';
@@ -5887,10 +6028,51 @@ async function convertUnits() {
 }
 
 /* ── 준비 ── */
-const todoSort = (a, b) => (a.상태 === '완료') - (b.상태 === '완료') || STATUS.indexOf(b.상태) - STATUS.indexOf(a.상태) || String(a.기한 || '9').localeCompare(String(b.기한 || '9'));
+const todoSort = (a, b) => itemDone(a) - itemDone(b) || STATUS.indexOf(b.상태) - STATUS.indexOf(a.상태) || String(a.기한 || '9').localeCompare(String(b.기한 || '9'));
+/** 각자 챙길 것의 내 체크 (보기 전용도 자기 것은 됨) */
+function eachCheckBtn(r) {
+  const on = eachMine(r);
+  return `<button class="check" data-action="each-check" data-id="${esc(r.id)}" data-s="${on ? '완료' : '미완'}" aria-pressed="${on}" aria-label="${esc(r.할일)} ${on ? '챙김 취소' : '챙겼어요로 표시'}"><span>${icon('check')}</span></button>`;
+}
+/** 각자 챙길 것 한 줄: 내 체크 · 할 일 · 오른쪽 챙긴 사람 수(누르면 명단) */
+function eachRow(r) {
+  const g = curTrip(), n = eachChecks(g, r).length, m = memberKeys(g).length;
+  return `<div class="row each${eachMine(r) ? ' done' : ''}" data-key="todo-${esc(r.id)}">${eachCheckBtn(r)}
+      <button class="body" data-action="edit" data-sheet="준비" data-id="${esc(r.id)}" style="text-align:left;min-height:44px">
+        <div class="t">${esc(r.할일 || '(내용 없음)')}</div>
+        <div class="tags"><span class="tag each">${icon('users', 'sm')}각자</span>${r.기한 ? `<span class="tag">${icon('clock', 'sm')}${esc(mdShort(r.기한))}까지</span>` : ''}</div>
+        ${r.메모 ? `<div class="d">${esc(r.메모)}</div>` : ''}
+      </button>
+      <button class="each-n${m && n >= m ? ' all' : ''}" data-action="each-list" data-id="${esc(r.id)}" aria-label="${m}명 중 ${n}명 챙김, 누가 챙겼는지 보기"><b class="num">${n}/${m}</b></button></div>`;
+}
+/** 누가 챙겼는지 (창이 열린 동안 바뀌면 다시 그림) */
+function openEachList(id) {
+  const html = () => {
+    const g = curTrip(), r = S.data.준비.find(x => x.id === id);
+    if (!g || !r) return '<p class="cm-empty">지워진 항목이에요.</p>';
+    const on = eachChecks(g, r), off = memberKeys(g).filter(k => !on.includes(k));
+    const who = k => `<div class="who-row">${faceHTML(keyName(g, k), keyPhoto(g, k), 'sm')}<span class="t">${esc(keyName(g, k))}</span></div>`;
+    return `<p class="confirm-msg"><b>${esc(r.할일 || '(내용 없음)')}</b></p>
+      <h5 class="sub-h">챙겼어요 <b class="num">${on.length}</b></h5><div class="who-list" data-key="each-on">${on.map(who).join('') || '<p class="cm-empty sm">아직 없어요</p>'}</div>
+      ${off.length ? `<h5 class="sub-h">아직 <b class="num">${off.length}</b></h5><div class="who-list dim" data-key="each-off">${off.map(who).join('')}</div>` : ''}`;
+  };
+  if (!S.data.준비.some(r => r.id === id)) return;
+  const r0 = S.data.준비.find(r => r.id === id);
+  const ov = openOverlay(sheetShell('각자 챙길 것', `<div data-each>${html()}</div>`, `<button class="btn primary" data-each-me>${eachMine(r0) ? '챙김 취소' : '나도 챙겼어요'}</button>`), { label: '각자 챙길 것', onClose: () => liveViews.delete(update) });
+  const box = ov.querySelector('[data-each]'), me = ov.querySelector('[data-each-me]');
+  const update = () => { morphInner(box, html()); const r = S.data.준비.find(x => x.id === id); if (r) me.textContent = eachMine(r) ? '챙김 취소' : '나도 챙겼어요'; };
+  liveViews.add(update);
+  me.addEventListener('click', () => toggleEach(id));
+}
+function toggleEach(id) {
+  const r = S.data.준비.find(x => x.id === id); if (!r || !isEach(r)) return;
+  if (navigator.vibrate) navigator.vibrate(8);
+  setMyKeys('준비', [id], '체크', eachMine(r) ? null : true, '체크');
+}
 function todoRow(r, G) {
-  const own = String(r.담당 || '').trim();
-  const inherited = !own && G && G.head && G.head.담당 ? G.head.담당 : '';
+  if (isEach(r)) return eachRow(r);
+  const g = curTrip(), own = whoName(g, r.담당);
+  const inherited = !own && G && G.head && G.head.담당 ? whoName(g, G.head.담당) : '';
   return `<div class="row ${r.상태 === '완료' ? 'done' : ''}" data-key="todo-${esc(r.id)}">${checkBtn(r)}
       <button class="body" data-action="edit" data-sheet="준비" data-id="${esc(r.id)}" style="text-align:left;min-height:44px">
         <div class="t">${esc(r.할일 || '(내용 없음)')}</div>
@@ -5899,10 +6081,10 @@ function todoRow(r, G) {
       </button></div>`;
 }
 function groupCard(G) {
-  const n = G.items.length, d = G.items.filter(r => r.상태 === '완료').length;
+  const n = G.items.length, d = G.items.filter(itemDone).length;
   const open = !closedGroups().includes(G.name);
   const done = groupDone(G);
-  const who = G.head && G.head.담당 ? G.head.담당 : '';
+  const who = G.head && G.head.담당 ? whoName(curTrip(), G.head.담당) : '';
   return `<section class="card grp${done ? ' done' : ''}" data-key="grp-${esc(G.name)}">
     <div class="grp-h">
       <button class="grp-tog" data-action="grp-toggle" data-group="${esc(G.name)}" aria-expanded="${open}" aria-label="${esc(G.name)} 그룹 ${d}/${n} 완료, ${open ? '접기' : '펼치기'}">
@@ -5919,8 +6101,8 @@ function groupCard(G) {
 function viewPrep(trip) {
   const items = prepItems();
   const { singles, groups } = prepModel();
-  const done = items.filter(r => r.상태 === '완료').length;
-  const doing = items.filter(r => r.상태 === '진행중').length;
+  const done = items.filter(itemDone).length; // 각자 챙길 것은 내가 체크했으면 완료
+  const doing = items.filter(r => !isEach(r) && r.상태 === '진행중').length;
   const pct = items.length ? Math.round((done / items.length) * 100) : 0;
   const list = singles.slice().sort(todoSort).map(r => todoRow(r, null)).join('');
   const meet = isMeet(trip);
@@ -5934,6 +6116,7 @@ function viewPrep(trip) {
     ${singlesCard}
     ${items.length ? tabHelp('prep', modLabel('prep', trip), [
       ['check', '동그라미를 누르면 완료로 표시해요. 진행중은 항목을 눌러 상태에서 골라요.'],
+      ['users', '<b>각자 챙길 것</b>여권처럼 모두가 따로 챙기는 것은 항목에서 각자 챙길 것을 켜요. 동그라미는 내 것만 체크하고, 오른쪽 숫자를 누르면 누가 챙겼는지 보여요.'],
       ['note', '그룹은 제목 아래 여러 항목을 묶어요. 그룹의 기본 담당은 담당이 빈 항목에 적용돼요.']]) : ''}`;
 }
 
@@ -5984,7 +6167,7 @@ function openGroupForm() {
 }
 function openGroupMenu(name) {
   const G = prepModel().groups.find(g => g.name === name); if (!G) return;
-  const who = G.head && G.head.담당 ? G.head.담당 : '';
+  const who = G.head && G.head.담당 ? whoName(curTrip(), G.head.담당) : '';
   const ov = openOverlay(sheetShell(name, `
     <button class="set-row" data-g="rename"><span class="ico">${icon('edit')}</span><span class="body"><span class="t">이름 바꾸기</span></span>${icon('chev', 'chev')}</button>
     <button class="set-row" data-g="who"><span class="ico">${icon('user')}</span><span class="body"><span class="t">기본 담당</span><span class="d">${who ? `지금 ${esc(who)}` : '담당이 빈 항목에 적용돼요'}</span></span>${icon('chev', 'chev')}</button>
@@ -6041,9 +6224,9 @@ async function groupAction(name, act) {
 function pickMember(title, cur) {
   return new Promise(resolve => {
     let result = null;
-    const ms = members(curTrip());
-    if (cur && !ms.includes(cur)) ms.push(cur);
-    const ov = openOverlay(sheetShell(title, `<div class="opts" role="group" aria-label="${esc(title)}">${[''].concat(ms).map(m => `<button type="button" class="opt" data-m="${esc(m)}" aria-pressed="${m === (cur || '')}">${m ? esc(m) : '미정'}</button>`).join('')}</div>`,
+    const g = curTrip(), k0 = whoKey(g, cur), ms = memberList(g).map(m => ({ v: m.key, label: m.name })); // 저장은 멤버 키, 보이는 건 이름
+    if (k0 && !ms.some(m => m.v === k0)) ms.push({ v: k0, label: whoName(g, k0) });
+    const ov = openOverlay(sheetShell(title, `<div class="opts" role="group" aria-label="${esc(title)}">${[{ v: '', label: '미정' }].concat(ms).map(m => `<button type="button" class="opt" data-m="${esc(m.v)}" aria-pressed="${m.v === k0}">${esc(m.label)}</button>`).join('')}</div>`,
       '', helpBtn('pick-member', title, [['users', isMeet(curTrip()) ? '모임에 들어온 사람의 닉네임이 보여요.' : '멤버는 설정의 여행 정보에서 바꿔요.']])), { label: title, onClose: () => resolve(result) });
     ov.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; result = b.dataset.m; closeOverlay(); });
   });
@@ -6144,8 +6327,18 @@ function pollCardHTML(trip, p) {
     <h3 class="poll-q">${esc(p.질문 || '(질문 없음)')}</h3>${p.메모 ? `<p class="poll-memo">${esc(p.메모)}</p>` : ''}
     ${decided}${bestLine}
     <div class="poll-opts" role="group" aria-label="${esc(p.질문)} ${pollMulti(p) ? '여러 개 고르기' : '하나 고르기'}">${rows}</div>
-    <p class="poll-f"><span class="num">${tl.voters}명 참여</span>${p.작성자 ? `<span>${esc(p.작성자)}님이 만듦</span>` : ''}</p>
+    <p class="poll-f"><span class="num">${tl.voters}명 참여</span>${p.작성자 ? `<span>${esc(p.작성자)}님이 만듦</span>` : ''}</p>${open ? pollWaitHTML(trip, p) : ''}
     ${edit && date && !p.결정 && tl.max > 0 ? `<button class="btn ghost block po-decide" data-action="poll-decide" data-id="${esc(p.id)}">${icon('calendar', 'sm')}이 날로 정하기</button>` : ''}`;
+}
+/** 아직 투표하지 않은 사람 (익명 투표도 투표했는지만, 무엇을 골랐는지는 안 보임) */
+function pollWait(trip, p) {
+  const opts = pollOpts(p), votes = mapOf(p.표);
+  return memberKeys(trip).filter(k => !(Array.isArray(votes[k]) && votes[k].some(x => opts.includes(String(x)))));
+}
+function pollWaitHTML(trip, p) {
+  const w = pollWait(trip, p); if (!w.length) return '';
+  const names = w.slice(0, 6).map(k => keyName(trip, k));
+  return `<p class="poll-wait" data-key="pw-${esc(p.id)}">${icon('clock', 'sm')}<span>응답 전 <b>${esc(names.join(', '))}</b>${w.length > 6 ? ` 외 ${w.length - 6}명` : ''}</span></p>`;
 }
 /** 투표 하나를 바닥 창으로 (홈에서 누름) */
 function openPoll(id) {
@@ -6421,20 +6614,22 @@ function viewDues(trip) {
   let bal = 0;
   const led = rows.map(r => { bal += (r.구분 === '지출' ? -1 : 1) * num(r.금액); return { r, bal }; });
   const inn = sum(rows.filter(r => r.구분 !== '지출').map(r => num(r.금액))), out = sum(rows.filter(r => r.구분 === '지출').map(r => num(r.금액)));
-  const per = new Map(members(trip).map(n => [n, 0]));
-  rows.filter(r => r.구분 !== '지출').forEach(r => { const n = String(r.이름 || '').trim() || '이름 없음'; per.set(n, (per.get(n) || 0) + num(r.금액)); });
+  // 사람별: 멤버 키로 모아 이름으로 보여 줌 (예전에 이름으로 적은 기록도 같은 사람으로)
+  const per = new Map(memberList(trip).map(m => [m.key, 0]));
+  rows.filter(r => r.구분 !== '지출').forEach(r => { const n = whoKey(trip, r.이름) || '-'; per.set(n, (per.get(n) || 0) + num(r.금액)); });
   const top = `<section class="settle dues" data-key="du-sum">${SETTLE_WAVE}<div class="k">회비 잔액</div><div class="big"><b class="num">${bal < 0 ? '−' : ''}${fmt(Math.abs(bal))}<small>원</small></b></div>
     <div class="sub du-sub"><span>입금 ${money(inn, '원')}</span><span>지출 ${money(out, '원')}</span><span>${rows.length}건</span></div></section>`;
   const help = tabHelp('dues', '회비', [['note', '회비 장부는 더치페이와 따로 계산해요.'], ['lock', '기록은 주인과 관리자만 해요.']]);
   if (!rows.length) return `<div class="card" data-key="du-empty">${emptyBox('아직 기록이 없어요', can ? '모은 회비와 쓴 돈을 적으면 잔액을 계산해요.' : '주인이나 관리자가 적은 기록이 여기에 보여요.')}</div>${help}`;
-  const people = [...per.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const nm = k => (k === '-' ? '이름 없음' : whoName(trip, k));
+  const people = [...per.entries()].sort((a, b) => b[1] - a[1] || nm(a[0]).localeCompare(nm(b[0])));
   const perHTML = `<h3 class="section-title"><b>사람별 입금</b><span class="r num">${money(inn, '원')}</span></h3>
-    <section class="card after-h">${people.map(([n, v]) => `<div class="row" data-key="dp-${esc(n)}">${avatar(n, 'sm')}<span class="body"><span class="t">${esc(n)}</span></span><span class="amt num">${v ? money(v, '원') : '<span class="tag">아직</span>'}</span></div>`).join('')}</section>`;
+    <section class="card after-h">${people.map(([k, v]) => `<div class="row" data-key="dp-${esc(k)}">${avatar(nm(k), 'sm')}<span class="body"><span class="t">${esc(nm(k))}</span></span><span class="amt num">${v ? money(v, '원') : '<span class="tag">아직</span>'}</span></div>`).join('')}</section>`;
   const ledHTML = `<h3 class="section-title"><b>장부</b><span class="r">최근 것부터</span></h3>
     <section class="card after-h"><div class="list">${led.slice().reverse().map(({ r, bal: b }) => {
       const outR = r.구분 === '지출';
       const inner = `<span class="ico du-${outR ? 'out' : 'in'}">${icon(outR ? 'arrow-up' : 'arrow-down')}</span>
-        <span class="body"><span class="t">${esc(outR ? (r.항목 || '(쓴 곳 없음)') : `${r.이름 || '이름 없음'} 입금`)}</span>
+        <span class="body"><span class="t">${esc(outR ? (r.항목 || '(쓴 곳 없음)') : `${whoName(trip, r.이름) || '이름 없음'} 입금`)}</span>
         <span class="d">${r.날짜 ? esc(mdShort(r.날짜)) : '날짜 없음'}</span>${r.메모 ? `<span class="d">${esc(r.메모)}</span>` : ''}</span>
         <span class="amt num ${outR ? 'minus' : 'plus'}">${outR ? '−' : '+'}${money(num(r.금액), '원')}<small>잔액 ${b < 0 ? '−' : ''}${fmt(Math.abs(b))}원</small></span>`;
       return can ? `<button class="row" data-key="du-${esc(r.id)}" data-action="edit" data-sheet="회비" data-id="${esc(r.id)}">${inner}</button>` : `<div class="row" data-key="du-${esc(r.id)}">${inner}</div>`;
@@ -6673,10 +6868,10 @@ function fieldInner(f, v, rec) {
     }
     case 'status':
       return chipsHTML(f, v || '미완', STATUS.map(s => ({ v: s, label: s })), 's');
-    case 'member': {
-      const ms = members(trip);
-      if (v && !ms.includes(v)) ms.push(v);
-      return chipsHTML(f, v, [{ v: '', label: '미정' }].concat(ms.map(m => ({ v: m, label: m }))));
+    case 'member': { // 저장은 멤버 키, 보이는 건 이름 (예전 이름 값은 키로 맞춰서 눌린 채로)
+      const ml = memberList(trip).map(m => ({ v: m.key, label: m.name })), k = whoKey(trip, v);
+      if (k && !ml.some(m => m.v === k)) ml.push({ v: k, label: whoName(trip, k) });
+      return chipsHTML(f, k, [{ v: '', label: '미정' }].concat(ml));
     }
     case 'group': {
       const gs = groupNames();
@@ -6693,6 +6888,7 @@ function fieldInner(f, v, rec) {
     case 'split': return splitFieldHTML(f, v, trip);
     case 'targets': return targetsFieldHTML(f, v, trip);
     case 'geo': return geoFieldHTML(f, v);
+    case 'repeat': return repeatFieldHTML(f, v, rec);
     case 'tripdate': {
       const days = tripDays(trip);
       const opts = days.map(d => { const dt = pd(d); return { v: d, html: `${dt.getMonth() + 1}/${dt.getDate()}<small>${WD[dt.getDay()]}</small>` }; });
@@ -6848,7 +7044,7 @@ function openForm(sheet, id, preset) {
     : sheet === '비용' && isNew && window.AI && typeof AI.receipt === 'function' && AI.isReady() ? `<div class="form-acts"><button type="button" class="mapb" data-receipt><span>${icon('camera', 'sm')}영수증 사진으로 채우기</span></button></div>`
     : link ? bkLockHTML(cur, link)
     : sheet === '일정' && !isNew ? `<div class="form-acts">${pd(cur.날짜) && !isHeld(cur) ? `<button type="button" class="mapb" data-ics-one><span>${icon('calendar', 'sm')}캘린더에 넣기</span></button>` : ''}${String(cur.장소 || '').trim() ? mapOneHTML(String(cur.장소).trim(), placeApp(cur), 'in-form') : ''}</div>` : '';
-  const inner = `${note}${fields.map(f => fieldHTML(f, cur[f.k] ?? '', cur)).join('')}`;
+  const inner = `${note}${fields.map(f => fieldHTML(f, f.type === 'repeat' ? seriesRule(cur) || '' : cur[f.k] ?? '', cur)).join('')}`; // 반복: 시리즈의 규칙 (어느 회차를 열어도)
   const body = `<form data-form="edit" novalidate autocomplete="off">${ro ? `<fieldset class="ro-f" disabled><p class="mem-note">${icon('lock')}<span>${esc(denyMsg(roG, sheet === '여행' ? 'info' : TAB_MOD[sheet]))}</span></p>${inner}</fieldset>` : inner}<button type="submit" hidden></button></form>`;
   const wholeTrip = MODE === 'live' && sheet === '여행'; // 로그인 모드에서 모임을 지우면 안의 내용까지 모두 지움 (주인만)
   const canDel = !isNew && (!wholeTrip || isOwner(cur)) && (!ro || roMine);
@@ -6895,12 +7091,16 @@ function openForm(sheet, id, preset) {
       }
       if (sheet === '일정') rec.순서 = orderFor(rec.날짜, rec.시간, null, isHeld(rec));
       closeOverlay();
+      if (sheet === '일정') { if (isRule(rec.반복) && !isHeld(rec)) { createSeries(rec); return; } delete rec.반복; } // 반복: 첫 회차 + 앞으로의 회차를 한 묶음으로
       if (BK_TABS.includes(sheet)) { saveBooking(sheet, null, rec, true); return; } // 가격이 있으면 정산의 비용도 같은 묶음으로
       createRow(sheet, { ...rec, ...stamp() });
       toast(sheet === '공지' ? '공지를 올렸어요.' : sheet === '공유' ? '공유함에 추가했어요.' : sheet === '일정' && isHeld(rec) ? '보류에 담았어요.' : `${LABEL[sheet]}${josa(LABEL[sheet], '을', '를')} 추가했어요.`);
     } else {
       const changes = {};
-      for (const f of fields) if (f.type === 'geo' ? valSig(rec[f.k] || '') !== valSig(geoOf(cur) || '') : String(rec[f.k] ?? '') !== String(cur[f.k] ?? '')) changes[f.k] = rec[f.k];
+      for (const f of fields) {
+        const was = f.type === 'member' ? whoKey(ctx, cur[f.k]) : cur[f.k]; // 예전 이름 값은 키로 보고 비교 (아무것도 안 바꾸면 쓰지 않음)
+        if (f.type === 'geo' ? valSig(rec[f.k] || '') !== valSig(geoOf(cur) || '') : f.type === 'repeat' ? ruleSig(rec[f.k]) !== ruleSig(seriesRule(cur)) : String(rec[f.k] ?? '') !== String(was ?? '')) changes[f.k] = rec[f.k];
+      }
       if (sheet === '여행' && kind !== 'trip' && String(cur.종료일 ?? '') !== rec.종료일) changes.종료일 = rec.종료일;
       if (sheet === '여행' && kind === 'trip') { // 통화 · 환율: 칸이 없던 예전 여행의 기본값(PHP · 자동 여부)과 같으면 쓰지 않음
         if (rec.외화 === fxOf(cur)) delete changes.외화;
@@ -6910,7 +7110,9 @@ function openForm(sheet, id, preset) {
       if ((sheet === '공지' || sheet === '공유') && Object.keys(changes).length) changes.수정됨 = '예'; // 고친 시각은 수정시각(서버 시각)에 저절로
       if (sheet === '일정' && ('날짜' in changes || '시간' in changes || '보류' in changes)) { const o = orderFor(rec.날짜, rec.시간, cur, isHeld(rec)); if (o !== num(cur.순서)) changes.순서 = o; }
       closeOverlay();
+      if (sheet === '일정' && !seriesOf(cur) && '반복' in changes && !(isRule(changes.반복) && !isHeld(rec))) delete changes.반복; // 반복이 아닌 일정에서 끈 채로: 바뀐 것 없음
       if (!Object.keys(changes).length) return;
+      if (sheet === '일정' && (seriesOf(cur) || '반복' in changes)) { setTimeout(() => saveSeriesEdit(cur, changes), 340); return; } // 반복 일정: 이 회차만 · 이후 모두
       if (BK_TABS.includes(sheet)) { saveBooking(sheet, cur, changes, false); return; }
       updateRow(sheet, cur.id, changes, { undo: { msg: '저장했어요.' } });
     }
@@ -6919,6 +7121,7 @@ function openForm(sheet, id, preset) {
   form.addEventListener('submit', e => { e.preventDefault(); if (!ro) save(); });
   const del = ov.querySelector('[data-del]');
   if (del) del.addEventListener('click', async () => {
+    if (sheet === '일정' && seriesOf(cur)) { closeOverlay(); setTimeout(() => deleteSeriesRow(cur.id), 340); return; } // 반복 일정: 이 회차만 · 이후 모두 (고르는 창이 확인)
     const name = cur[TITLE_KEY[sheet]] || LABEL[sheet];
     const linked = BK_TABS.includes(sheet) ? bkCostOf(sheet, cur) : null; // 이 예약에서 나온 정산 비용
     const ok = await confirmDialog(wholeTrip
@@ -6977,6 +7180,248 @@ function deletePlan(id) {
     undo: { msg: '삭제했어요.' },
   });
 }
+/* ═══════════════════════════ 반복 일정 ═══════════════════════════
+ * 시리즈 = 첫 행의 id. 같은 시리즈의 행은 모두 시리즈 칸을 갖고, id 는 첫 행 자체이거나 plan-<시리즈>-<날짜>(두 사람이 동시에 채워도 같은 문서 · 규칙이 확인).
+ * 규칙(반복 = { 주기: 주|격주|월, 요일: 0~6, n: 월이면 몇째 주(-1 = 마지막), 끝 }) · 건너뜀(지운 회차 날짜) 은 시리즈의 정의 행 하나에만 (보통 첫 행, 첫 행을 지우면 다음 회차로 옮김).
+ * 실제 행은 앞으로 SERIES_AHEAD 회차만: 모임을 연 사람 중 일정을 고칠 수 있는 사람이 빈 회차를 조용히 채움(seriesFill, 새 소식 없음). 참석 · 더치페이 · next · .ics 는 행마다 그대로 */
+const SERIES_AHEAD = 4;
+const isRule = v => !!v && typeof v === 'object' && ['주', '격주', '월'].includes(v.주기);
+const seriesOf = r => (r && typeof r.시리즈 === 'string' ? r.시리즈 : '');
+const seriesIdFor = (s, d) => `plan-${s}-${d}`;
+const byDate = (a, b) => String(a.날짜 || '').localeCompare(String(b.날짜 || '')) || String(a.id).localeCompare(String(b.id));
+function seriesRows(s, key = S.trip, rows = null) { return (rows || S.data.일정.filter(r => tripOf(r) === key)).filter(r => seriesOf(r) === s).sort(byDate); }
+const seriesDefIn = list => list.filter(r => isRule(r.반복)).sort(byDate)[0] || null;
+/** 이 일정이 속한 시리즈의 규칙 (없으면 null) */
+function seriesRule(r) {
+  if (!r) return null;
+  if (isRule(r.반복)) return r.반복;
+  const s = seriesOf(r), d = s ? seriesDefIn(seriesRows(s, tripOf(r))) : null;
+  return d ? d.반복 : null;
+}
+const ORD = ['첫째', '둘째', '셋째', '넷째'];
+const nthOf = date => { const n = Math.ceil(pd(date).getDate() / 7); return n >= 5 ? -1 : n; };
+/** 사람이 고르는 것(켜짐 · 주기 · 끝나는 날)만 비교 — 요일 · 몇째 주는 날짜에서 나오므로 날짜를 옮긴 것과 따로 봄 */
+const ruleSig = r => (isRule(r) ? `${r.주기}|${r.끝 || ''}` : '');
+/** 날짜 · 주기로 규칙 만들기. 원래 규칙이 그 날짜에도 맞으면(매월 마지막 토요일인 넷째 토요일) 원래 몇째 주를 그대로 */
+function ruleFrom(date, 주기, 끝 = '', orig = null) {
+  const d = pd(date); if (!d) return null;
+  let n = 주기 === '월' ? nthOf(date) : 0;
+  if (주기 === '월' && isRule(orig) && orig.주기 === '월' && num(orig.요일) === d.getDay() && orig.n) { const hit = nthDay(d.getFullYear(), d.getMonth(), d.getDay(), num(orig.n)); if (hit && ymd(hit) === date) n = num(orig.n); }
+  return { 주기, 요일: d.getDay(), n, 끝: pd(끝) && 끝 >= date ? 끝 : '' };
+}
+function ruleText(rule) {
+  if (!isRule(rule)) return '';
+  const wd = `${WD[rule.요일] || ''}요일`;
+  return rule.주기 === '주' ? `매주 ${wd}` : rule.주기 === '격주' ? `2주마다 ${wd}` : `매월 ${rule.n === -1 ? '마지막' : ORD[(rule.n || 1) - 1]} ${wd}`;
+}
+/** y 년 m 월(0부터, 넘쳐도 됨)의 n 번째(-1 = 마지막) wd 요일. 없으면 null */
+function nthDay(y, m, wd, n) {
+  const first = new Date(y, m, 1), M = first.getMonth();
+  if (n === -1) { const last = new Date(first.getFullYear(), M + 1, 0); return new Date(first.getFullYear(), M, last.getDate() - ((last.getDay() - wd + 7) % 7)); }
+  const dt = new Date(first.getFullYear(), M, 1 + ((wd - first.getDay() + 7) % 7) + (n - 1) * 7);
+  return dt.getMonth() === M ? dt : null;
+}
+/** 기준일 다음 회차부터 차례로 (끝나는 날까지) */
+function* ruleDates(anchor, rule) {
+  const a = pd(anchor); if (!a || !isRule(rule)) return;
+  for (let k = 1; k < 800; k++) {
+    let d;
+    if (rule.주기 === '월') { const dt = nthDay(a.getFullYear(), a.getMonth() + k, num(rule.요일), num(rule.n) || nthOf(anchor)); if (!dt) continue; d = ymd(dt); }
+    else d = addDays(anchor, k * (rule.주기 === '격주' ? 14 : 7));
+    if (pd(rule.끝) && d > rule.끝) return;
+    yield d;
+  }
+}
+/** 앞으로 있어야 할 회차 날짜 (오늘부터 SERIES_AHEAD 회차, 기준일이 오늘 뒤면 그것도 한 회차) */
+function seriesWant(def) {
+  const out = [];
+  let n = def.날짜 >= TODAY ? 1 : 0;
+  const far = addDays(TODAY, 400);
+  for (const d of ruleDates(def.날짜, def.반복)) {
+    if (n >= SERIES_AHEAD || d > far) break;
+    if (d >= TODAY) { out.push(d); n++; }
+  }
+  return out;
+}
+/** 지난 건너뜀은 버림 (오늘부터, 60개까지) */
+const pruneSkip = list => [...new Set((Array.isArray(list) ? list : []).filter(d => pd(d) && d >= TODAY))].sort().slice(0, 60);
+/** 비어 있는 회차를 만드는 작업 (rows = 이 모임의 일정, 바꾼 뒤 모양). 내용은 그 날짜 앞의 마지막 회차를 따름 */
+function seriesFillOps(key, rows) {
+  const ops = [];
+  const ids = new Set(rows.map(r => r.id).concat(S.data.일정.map(r => r.id)));
+  const by = new Map();
+  rows.forEach(r => { const s = seriesOf(r); if (s) { if (!by.has(s)) by.set(s, []); by.get(s).push(r); } });
+  for (const [s, list0] of by) {
+    const list = list0.slice().sort(byDate), def = seriesDefIn(list);
+    if (!def || isHeld(def)) continue;
+    const skip = new Set(Array.isArray(def.건너뜀) ? def.건너뜀 : []), have = new Set(list.map(r => r.날짜));
+    for (const d of seriesWant(def)) {
+      const id = seriesIdFor(s, d);
+      if (skip.has(d) || have.has(d) || ids.has(id)) continue;
+      const src = list.filter(r => r.날짜 < d).pop() || def;
+      const rec = normRow('일정', { id, 여행: key, 날짜: d, 시간: src.시간 || '', 제목: src.제목 || '', 분류: src.분류 || '', 장소: src.장소 || '', 위치: src.위치 || '', 메모: src.메모 || '', 시리즈: s, 순서: orderFor(d, src.시간 || '') });
+      ops.push({ action: 'create', sheet: '일정', id, record: rec, quiet: true });
+      ids.add(id); have.add(d);
+    }
+  }
+  return ops;
+}
+/** 작업을 이 모임의 일정에 미리 적용해 본 모양 */
+function simPlans(ops, key = S.trip) {
+  let rows = S.data.일정.filter(r => tripOf(r) === key);
+  ops.filter(o => o.sheet === '일정').forEach(o => {
+    if (o.action === 'delete') rows = rows.filter(r => r.id !== o.id);
+    else if (o.action === 'create') rows = rows.filter(r => r.id !== o.id).concat(o.record);
+    else rows = rows.map(r => (r.id === o.id ? normRow('일정', { ...r, ...o.record }) : r));
+  });
+  return rows;
+}
+/** 지우는 일정의 참석 응답 (일정 뒤에 — 규칙: 일정이 먼저 없어져야 남의 응답도 지움) */
+const rsvpDelOps = (id, key = S.trip) => S.data.참석.filter(r => r.일정id === id && tripOf(r) === key).map(r => ({ action: 'delete', sheet: '참석', id: r.id, record: null }));
+/** ‘이 회차만’ 지우거나 옮길 때 시리즈에 남길 것: 정의 행이면 다음 회차로 정의를 옮기고, 아니면 정의 행의 건너뜀에 그 날짜 */
+function seriesSkipOps(x) {
+  const s = seriesOf(x); if (!s) return [];
+  const list = seriesRows(s, tripOf(x)), def = seriesDefIn(list);
+  if (!def) return [];
+  const skip = pruneSkip((Array.isArray(def.건너뜀) ? def.건너뜀 : []).concat(pd(x.날짜) ? [x.날짜] : []));
+  if (def.id !== x.id) return [{ action: 'update', sheet: '일정', id: def.id, record: { 건너뜀: skip } }];
+  const nxt = list.find(r => r.id !== x.id && r.날짜 > x.날짜) || list.find(r => r.id !== x.id);
+  if (nxt) return [{ action: 'update', sheet: '일정', id: nxt.id, record: { 반복: def.반복, 건너뜀: skip } }];
+  for (const d of ruleDates(x.날짜, def.반복)) { // 남은 회차가 없음: 다음 회차를 정의와 함께 만듦
+    if (skip.includes(d)) continue;
+    const id = seriesIdFor(s, d);
+    return [{ action: 'create', sheet: '일정', id, record: normRow('일정', { id, 여행: x.여행, 날짜: d, 시간: x.시간 || '', 제목: x.제목 || '', 분류: x.분류 || '', 장소: x.장소 || '', 위치: x.위치 || '', 메모: x.메모 || '', 시리즈: s, 반복: def.반복, 건너뜀: skip, 순서: orderFor(d, x.시간 || '') }) }];
+  }
+  return [];
+}
+/** 다른 길(AI 제안)이 시리즈의 한 회차를 지우거나 날짜를 옮길 때: { fix: 그 행에 더할 칸, ops: 같은 묶음에 넣을 작업 } (날짜를 옮긴 회차는 시리즈에서 빠짐) */
+function seriesOneOps(x, changes = null) {
+  if (!seriesOf(x)) return { fix: {}, ops: [] };
+  if (changes && !('날짜' in changes || '보류' in changes)) return { fix: {}, ops: [] };
+  return { fix: changes ? { 시리즈: '', ...(isRule(x.반복) ? { 반복: '', 건너뜀: '' } : {}) } : {}, ops: seriesSkipOps(x) };
+}
+/** 일정 작업 + 그 뒤에 비게 되는 회차 채우기를 한 묶음으로 (되돌리기도 한 번에) */
+function runPlanOps(ops, { label = '저장', undo = null, done } = {}) {
+  const all = ops.concat(seriesFillOps(S.trip, simPlans(ops)));
+  return runOps(all, { label, undo, done });
+}
+/** 새 반복 일정: 첫 회차(시리즈 = 자기 id, 규칙) + 앞으로의 회차 */
+function createSeries(rec) {
+  const head = normRow('일정', { ...rec, id: rec.id || uid('일정'), 여행: rec.여행 || S.trip });
+  head.시리즈 = head.id;
+  const ops = [{ action: 'create', sheet: '일정', id: head.id, record: head }];
+  const n = 1 + seriesFillOps(S.trip, simPlans(ops)).length;
+  runPlanOps(ops, { label: '반복 일정 만들기', done: () => toast(`${ruleText(head.반복)} 반복 일정을 만들었어요 (${n}개).`, { ms: 3500 }) });
+}
+/** 이 회차만 · 이후 모두 고르기 (취소 null) */
+function askScope({ title, one, all }) {
+  return new Promise(resolve => {
+    let result = null;
+    const row = (k, ic, t, d) => `<button class="set-row" data-scope="${k}"><span class="ico">${icon(ic)}</span><span class="body"><span class="t">${t}</span><span class="d">${esc(d)}</span></span>${icon('chev', 'chev')}</button>`;
+    const ov = openOverlay(sheetShell(title, row('one', 'calendar', '이 회차만', one) + row('all', 'repeat', '이후 모두', all)), { label: title, onClose: () => resolve(result) });
+    ov.addEventListener('click', e => { const b = e.target.closest('[data-scope]'); if (!b) return; result = b.dataset.scope; closeOverlay(); });
+  });
+}
+const CONTENT_KEYS = ['제목', '시간', '분류', '장소', '위치', '메모'];
+/** 반복 일정 고치기: 규칙 · 날짜를 바꾸면 그 회차부터 새 시리즈(뒤의 회차는 새로), 내용만 바꾸면 이 회차만 · 이후 모두 */
+async function saveSeriesEdit(cur0, changes0) {
+  const cur = S.data.일정.find(r => r.id === cur0.id); if (!cur) { toast('그사이 지워진 일정이에요.'); return; }
+  const changes = { ...changes0 };
+  const s = seriesOf(cur), ruleNew = '반복' in changes ? changes.반복 : undefined;
+  delete changes.반복;
+  if (!s) { // 보통 일정에 반복을 켬: 이 일정이 첫 회차
+    runPlanOps([{ action: 'update', sheet: '일정', id: cur.id, record: { ...changes, 시리즈: cur.id, 반복: ruleNew } }], { label: '반복 켜기', undo: { msg: `${ruleText(ruleNew)} 반복으로 바꿨어요.` } });
+    return;
+  }
+  const list = seriesRows(s), def = seriesDefIn(list), later = list.filter(r => r.id !== cur.id && r.날짜 > cur.날짜);
+  const moved = '날짜' in changes || '보류' in changes;
+  let scope = ruleNew !== undefined ? 'all' : '';
+  if (!scope && !later.length && !(def && def.id === cur.id && list.length > 1)) scope = 'one';
+  if (!scope) {
+    scope = await askScope({ title: '반복 일정 고치기', one: `${md(cur.날짜, false)} 일정만 바꿔요`, all: moved ? `${md(cur.날짜, false)}부터 반복 요일을 새 날짜에 맞춰요` : `${md(cur.날짜, false)}부터 뒤의 ${later.length}개도 같이 바꿔요` });
+    if (!scope) return;
+  }
+  const ops = [];
+  if (scope === 'one') {
+    const so = seriesOneOps(cur, changes);
+    ops.push({ action: 'update', sheet: '일정', id: cur.id, record: { ...changes, ...so.fix } }, ...so.ops);
+    runPlanOps(ops, { label: '저장', undo: { msg: moved ? '이 회차만 옮겼어요.' : '이 회차만 바꿨어요.' } });
+    return;
+  }
+  const date = changes.날짜 || cur.날짜;
+  const old = seriesRule(cur) || {};
+  const rule = ruleNew !== undefined ? ruleNew : moved && !isHeld({ ...cur, ...changes }) && pd(date) && isRule(old) ? ruleFrom(date, old.주기, old.끝, old) : null; // 이후 모두 옮기기: 같은 주기로 새 날짜의 요일에
+  if (rule === null && !moved) { // 내용만: 이 회차와 뒤의 회차에 같은 칸
+    const keys = Object.keys(changes).filter(k => CONTENT_KEYS.includes(k));
+    ops.push({ action: 'update', sheet: '일정', id: cur.id, record: changes });
+    later.forEach(r => {
+      const rc = {}; keys.forEach(k => { rc[k] = changes[k]; });
+      if ('시간' in rc) { const o = orderFor(r.날짜, rc.시간, r); if (o !== num(r.순서)) rc.순서 = o; }
+      if (Object.keys(rc).length) ops.push({ action: 'update', sheet: '일정', id: r.id, record: rc });
+    });
+    runPlanOps(ops, { label: '저장', undo: { msg: `이후 ${later.length + 1}개를 바꿨어요.` } });
+    return;
+  }
+  // 규칙 · 날짜가 바뀜: 뒤의 회차를 지우고 이 회차부터 새로 (끄면 여기서 끝)
+  later.forEach(r => { ops.push({ action: 'delete', sheet: '일정', id: r.id, record: null }, ...rsvpDelOps(r.id)); });
+  const on = isRule(rule) && !isHeld({ ...cur, ...changes });
+  if (def && def.id === cur.id && cur.id === s) ops.unshift({ action: 'update', sheet: '일정', id: cur.id, record: { ...changes, 반복: on ? rule : '', ...(on ? {} : { 시리즈: '', 건너뜀: '' }) } });
+  else {
+    if (def && def.id !== cur.id) ops.unshift({ action: 'update', sheet: '일정', id: def.id, record: { 반복: { ...def.반복, 끝: addDays(cur.날짜, -1) } } });
+    ops.unshift({ action: 'update', sheet: '일정', id: cur.id, record: { ...changes, 시리즈: on ? cur.id : '', 반복: on ? rule : '', 건너뜀: '' } });
+  }
+  runPlanOps(ops, { label: '저장', undo: { msg: on ? `${md(date, false)}부터 ${ruleText(rule)} 반복으로 바꿨어요.` : '반복을 끝냈어요.' } });
+}
+/** 반복 일정 지우기: 이 회차만(건너뜀에 남겨 다시 안 생김) · 이후 모두(반복이 그 앞에서 끝남) */
+async function deleteSeriesRow(id) {
+  const cur = S.data.일정.find(r => r.id === id); if (!cur) return;
+  const list = seriesRows(seriesOf(cur)), def = seriesDefIn(list), later = list.filter(r => r.id !== cur.id && r.날짜 > cur.날짜);
+  const scope = await askScope({ title: '반복 일정 지우기', one: `${md(cur.날짜, false)} 일정만 지워요`, all: `${md(cur.날짜, false)}부터 뒤의 ${later.length}개도 지우고 반복을 끝내요` });
+  if (!scope) return;
+  const ops = [{ action: 'delete', sheet: '일정', id: cur.id, record: null }, ...rsvpDelOps(cur.id)];
+  if (scope === 'one') ops.push(...seriesSkipOps(cur));
+  else {
+    later.forEach(r => { ops.push({ action: 'delete', sheet: '일정', id: r.id, record: null }, ...rsvpDelOps(r.id)); });
+    if (def && def.id !== cur.id && !later.some(r => r.id === def.id)) ops.push({ action: 'update', sheet: '일정', id: def.id, record: { 반복: { ...def.반복, 끝: addDays(cur.날짜, -1) } } });
+  }
+  runPlanOps(ops, { label: '삭제', undo: { msg: scope === 'one' ? '이 회차만 지웠어요.' : `${later.length + 1}개를 지우고 반복을 끝냈어요.` } });
+}
+/* 반복 칸: 켜고 끄기 + (켜면) 주기 · 끝나는 날. 값은 readRepeat 가 { 주기, 요일, n, 끝 } 으로 */
+function repeatFieldHTML(f, v, rec) {
+  const r = isRule(v) ? v : null, on = !!r, cyc = r ? r.주기 : '주';
+  return `<div class="field sw-f"><div class="sw-row"><span class="sw-l"><span class="f-label" id="swl-반복">${esc(f.label)}</span>${hintMark(f)}</span>
+      <button type="button" class="sw" role="switch" aria-checked="${on}" data-sw="반복" data-on="예" aria-labelledby="swl-반복"><span></span></button></div>
+      <input type="hidden" name="반복" value="${on ? '예' : ''}"></div>
+    <div class="when rp-when" data-when="반복" data-when-v="예"${on ? '' : ' hidden'}>
+      <div class="field" role="group" aria-label="반복 주기"><span class="f-label">주기</span>
+        <div class="opts" data-choice="반복주기">${[['주', '매주'], ['격주', '2주마다'], ['월', '매월']].map(([k, l]) => `<button type="button" class="opt" aria-pressed="${k === cyc}" data-v="${k}">${l}</button>`).join('')}</div>
+        <input type="hidden" name="반복주기" value="${esc(cyc)}" data-rp-orig="${esc(r ? JSON.stringify(r) : '')}"><p class="rp-note" data-rp-note>${esc(r ? ruleText(r) : '')}</p></div>
+      <label class="field"><span class="f-label">끝나는 날</span><input type="date" name="반복끝" value="${esc((r && r.끝) || '')}"></label>
+    </div>`;
+}
+const rpOrig = form => { const el = form.querySelector('input[name="반복주기"]'); try { return el && el.dataset.rpOrig ? JSON.parse(el.dataset.rpOrig) : null; } catch (e) { return null; } };
+function readRepeat(form) {
+  const v = n => (form.querySelector(`input[name="${n}"]`) || {}).value || '';
+  if (v('반복') !== '예') return '';
+  const 주기 = ['주', '격주', '월'].includes(v('반복주기')) ? v('반복주기') : '주';
+  return ruleFrom(v('날짜'), 주기, v('반복끝'), rpOrig(form)) || '';
+}
+/** 반복 칸 아래 한 줄: 날짜 · 주기에 맞춘 ‘매월 셋째 토요일’ */
+function syncRepeat(form) {
+  const note = form.querySelector('[data-rp-note]'); if (!note) return;
+  const date = (form.querySelector('input[name="날짜"]') || {}).value || '', cyc = (form.querySelector('input[name="반복주기"]') || {}).value || '주';
+  note.textContent = pd(date) ? ruleText(ruleFrom(date, cyc, '', rpOrig(form))) : '날짜를 고르면 요일이 정해져요';
+}
+/* 모임을 열었을 때 · 일정이 바뀐 뒤: 빈 회차를 조용히 채움 (일정을 고칠 수 있는 사람만, 서버와 맞춰진 뒤에만) */
+let seriesTimer = 0;
+function seriesFillSoon(key = S.trip) { clearTimeout(seriesTimer); seriesTimer = setTimeout(() => seriesFill(key), 1500); }
+function seriesFill(key) {
+  const g = groupOfKey(key);
+  if (!g || S.hub || S.trip !== key || !hasMod(g, 'plan') || !canEdit(g, 'plan') || S.pending || DND.on) return;
+  if (MODE === 'live' && (!FB.user || !FB.loaded.has(g.id) || FB.rowsTrip !== g.id || !navigator.onLine || FB.fresh.has(g.id) || !FB.meta.rows || FB.meta.rows.hasPendingWrites || FB.meta.rows.fromCache)) return;
+  const ops = seriesFillOps(key, S.data.일정.filter(r => tripOf(r) === key));
+  if (ops.length) runOps(ops, { label: '반복 일정 채우기' });
+}
 function hasBatchim(w) { const s = String(w).replace(/[\s)\]]+$/, ''); const c = s.charCodeAt(s.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 !== 0; }
 const josa = (w, a, b) => (hasBatchim(w) ? a : b);
 
@@ -7019,7 +7464,10 @@ function bindFormUI(form, { follow = false } = {}) {
       const on = sw.getAttribute('aria-checked') !== 'true';
       sw.setAttribute('aria-checked', String(on));
       form.querySelector(`input[name="${CSS.escape(sw.dataset.sw)}"]`).value = on ? sw.dataset.on : '';
+      // when: 이 켜고 끄기의 값일 때만 보이는 칸 (각자 챙길 것 → 담당 · 상태 숨김, 반복 → 주기 · 끝나는 날)
+      $$(`.when[data-when="${CSS.escape(sw.dataset.sw)}"]`, form).forEach(w => { w.hidden = !w.dataset.whenV.split('|').includes(on ? sw.dataset.on : ''); });
       syncOptIf(form);
+      syncRepeat(form);
       if (sw.dataset.sw === '환율자동') fxSwitch(form, on);
       return;
     }
@@ -7037,6 +7485,7 @@ function bindFormUI(form, { follow = false } = {}) {
       clearInvalid(input.closest('.field'));
       if (name === '통화') setMoneyCur(form, opt.dataset.v);
       $$(`.when[data-when="${CSS.escape(name)}"]`, form).forEach(w => { w.hidden = !w.dataset.whenV.split('|').includes(opt.dataset.v); });
+      if (name === '날짜' || name === '반복주기') syncRepeat(form);
       return;
     }
     const step = e.target.closest('[data-step]');
@@ -7069,6 +7518,7 @@ function bindFormUI(form, { follow = false } = {}) {
     if (t.type === 'date' && t.name) {
       const box = form.querySelector(`[data-choice="${CSS.escape(t.name)}"]`);
       if (box) $$('.opt', box).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === t.value)));
+      if (t.name === '날짜') syncRepeat(form);
     }
     clearInvalid(t.closest('.field'));
   });
@@ -7087,7 +7537,7 @@ function syncFilled(form, name) {
     if (!on) return;
     const input = w.querySelector('input[type="hidden"][name]'), box = w.querySelector('[data-choice]');
     let v = w.dataset.fill || '';
-    if (v.startsWith('@')) { const o = form.querySelector(`[name="${CSS.escape(v.slice(1))}"]`); v = o ? o.value : ''; }
+    if (v.startsWith('@')) { const o = form.querySelector(`[name="${CSS.escape(v.slice(1))}"]`); v = o ? whoName(curTrip(), o.value) : ''; } // 예약 담당(멤버 키) → 낸 사람(이름)
     if (!input || input.value || !v || !box) return;
     const opt = $$('.opt', box).find(b => b.dataset.v === v); if (!opt) return;
     $$('.opt', box).forEach(b => b.setAttribute('aria-pressed', String(b === opt)));
@@ -7147,6 +7597,7 @@ function readForm(form, fields) {
     if (el && el.closest('.when[hidden]')) { rec[f.k] = ''; continue; } // 지금 종류에서 안 쓰는 칸은 비움
     if (f.type === 'targets') { rec[f.k] = el && el.value ? el.value.split('\n').filter(Boolean) : []; continue; }
     if (f.type === 'geo') { rec[f.k] = readGeo(el) || ''; continue; } // 지도 위치: 맵 또는 ''
+    if (f.type === 'repeat') { rec[f.k] = readRepeat(form); continue; } // 반복: 규칙 맵 또는 ''
     let v = el ? el.value.trim() : '';
     if (f.type === 'money' || f.type === 'count') v = v === '' ? '' : num(v);
     if (f.type === 'decimal' || f.type === 'fxrate') v = v === '' ? '' : (hasNum(v) && /^[\d,.\s]+$/.test(v) ? num(v.replace(/,(?=\d{1,2}$)/, '.')) : v);
@@ -7160,6 +7611,11 @@ function readForm(form, fields) {
     if (f.type === 'decimal' && rec[f.k] !== '' && typeof rec[f.k] !== 'number') { markInvalid(form, f.k, '숫자로 입력해 주세요.'); return null; }
     if (f.type === 'fxrate' && !rec.환율자동 && rec[f.k] !== '' && !(typeof rec[f.k] === 'number' && rec[f.k] > 0 && rec[f.k] < 1e6)) { markInvalid(form, f.k, '0보다 큰 숫자로 입력해 주세요.'); return null; }
     if (f.type === 'targets' && rec.나누기 === '직접' && !(Array.isArray(rec[f.k]) && rec[f.k].length)) { markInvalid(form, f.k, '나눌 팀이나 사람을 하나 이상 골라 주세요.'); return null; }
+    if (f.type === 'repeat' && (form.querySelector('input[name="반복"]') || {}).value === '예' && rec.보류 !== '예') {
+      if (!pd(rec.날짜)) { markInvalid(form, '날짜', '반복하려면 날짜를 골라 주세요.'); return null; }
+      const end = (form.querySelector('input[name="반복끝"]') || {}).value || '';
+      if (pd(end) && end < rec.날짜) { markInvalid(form, '반복끝', '끝나는 날이 첫 날보다 빨라요.'); return null; }
+    }
     if (f.type === 'url' && rec[f.k] !== '') {
       if (!safeLink(rec[f.k])) { markInvalid(form, f.k, 'https:// 또는 http:// 로 시작하는 주소를 넣어 주세요.'); return null; }
       rec[f.k] = safeLink(rec[f.k]);
@@ -9917,7 +10373,7 @@ function rowTitle(tab, r) {
   if (tab === '댓글') return clip(r.내용, 40) || '댓글';
   if (tab === '참석') { const ev = S.data.일정.find(x => x.id === r.일정id); return `${r.답 || '응답'}${ev ? `, ${clip(ev.제목, 24)}` : ''}${r.메모 ? ` (${clip(r.메모, 20)})` : ''}`; }
   if (tab === '송금') return `${r.보낸쪽} → ${r.받는쪽} ${money(num(r.금액), r.통화)}, ${r.표시 === '받음' ? '받았어요' : '보냈어요'}`;
-  if (tab === '회비') return r.구분 === '지출' ? (r.항목 || '지출') : `${r.이름 || '이름 없음'} 입금`;
+  if (tab === '회비') return r.구분 === '지출' ? (r.항목 || '지출') : `${whoName(curTrip(), r.이름) || '이름 없음'} 입금`;
   if (tab === '준비' && isGroupHead(r)) return `${r.그룹} (그룹)`;
   return clip(r[TITLE_KEY[tab]], 40) || (tab === '숙소' ? `${r.유형 || '숙소'} (이름 없음)` : '(제목 없음)');
 }
@@ -10140,6 +10596,7 @@ function icsEvent(ev, stamp) {
   L.push(`SUMMARY:${icsEsc(ev.title)}`);
   if (ev.place) L.push(`LOCATION:${icsEsc(ev.place)}`);
   if (ev.desc) L.push(`DESCRIPTION:${icsEsc(ev.desc)}`);
+  if (ev.alarm && ev.time) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(ev.title)}`, `TRIGGER:-PT${ev.alarm}H`, 'END:VALARM'); // 알림 (시간이 있는 항공 · 투어만)
   L.push('END:VEVENT');
   return L;
 }
@@ -10158,6 +10615,14 @@ function groupEvents(g) {
   const out = [];
   if (pd(g.시작일)) out.push({ uid: `group.${icsId(g.id)}@uritrip`, date: g.시작일, end: pd(g.종료일) && g.종료일 >= g.시작일 ? g.종료일 : g.시작일, time: '', title: g.이름 || gWord(g), place: '', desc: [g.메모, APP_NAME].filter(Boolean).join('\n') });
   planRows().filter(r => pd(r.날짜)).sort(planSort).forEach(r => out.push(planToEvent(g, r)));
+  if (hasMod(g, 'book')) { // 예약: 항공(출발 시각) · 숙소 체크인(하루 종일) · 투어(시작 시간), 시간이 있으면 3시간 전 알림
+    const tm = v => (/^\d{2}:\d{2}$/.test(v || '') ? v : '');
+    const uidOf = r => `${icsId(r.id)}.${icsId(g.id)}@uritrip`, tail = `${g.이름 || gWord(g)} (${APP_NAME})`;
+    rowsOf('항공').filter(r => pd(r.날짜)).forEach(r => out.push({ uid: uidOf(r), date: r.날짜, time: tm(r.출발시각), title: [r.구간 || '항공', r.편명].filter(Boolean).join(' '), place: r.출발지 || '', alarm: 3,
+      desc: [[r.출발지, tm(r.출발시각)].filter(Boolean).join(' ') && `출발 ${[r.출발지, tm(r.출발시각)].filter(Boolean).join(' ')}`, [r.도착지, tm(r.도착시각)].filter(Boolean).join(' ') && `도착 ${[r.도착지, tm(r.도착시각)].filter(Boolean).join(' ')}`, r.메모, tail].filter(Boolean).join('\n') }));
+    rowsOf('숙소').filter(r => pd(r.체크인)).forEach(r => out.push({ uid: uidOf(r), date: r.체크인, time: '', title: `체크인 ${r.숙소명 || r.유형 || '숙소'}`, place: r.주소 || '', desc: [pd(r.체크아웃) ? `체크아웃 ${md(r.체크아웃)}` : '', r.메모, tail].filter(Boolean).join('\n') }));
+    rowsOf('투어').filter(r => pd(r.날짜)).forEach(r => out.push({ uid: uidOf(r), date: r.날짜, time: tm(r.시간), title: r.투어명 || '투어', place: r.업체 || '', alarm: 3, desc: [r.메모, tail].filter(Boolean).join('\n') }));
+  }
   return out;
 }
 const fileSafe = s => clip(s, 40).replace(/[\\/:*?"<>|]/g, '_') || '일정';
@@ -11379,6 +11844,8 @@ document.addEventListener('click', e => {
       break;
     }
     case 'seg': S.seg = d.seg; savePrefs(); render(); break;
+    case 'each-check': toggleEach(d.id); break;
+    case 'each-list': openEachList(d.id); break;
     case 'toggle': {
       const r = S.data.준비.find(x => x.id === d.id); if (!r) break;
       const next = r.상태 === '완료' ? '미완' : '완료';

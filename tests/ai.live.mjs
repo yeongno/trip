@@ -271,14 +271,17 @@ try {
     { text: '제안할게요.', calls: [{ name: 'propose_changes', args: { summary: '공지', changes: [{ op: 'create', tab: '공지', fields: { 제목: 'BOBNOTE 멤버 공지' } }] } }] },
     { text: '카드에서 적용해 주세요.' },
   ]);
-  allowDenied = true;
-  await askAndApply(bob, '공지 하나 올려 줘');
-  await bob.waitForFunction(() => { const c = [...document.querySelectorAll('.ov.ai-chat .ai-prop')].pop(); return c && /서버가 거절했어요/.test(c.innerText); }, { timeout: 25000 });
-  await sleep(600);
-  allowDenied = false;
-  const bobCard = await bob.evaluate(() => [...document.querySelectorAll('.ov.ai-chat .ai-prop')].pop().innerText);
-  check(bobCard.includes('공지는 주인이나 관리자만 올릴 수 있어서 서버가 거절했어요') && !(await restDocs(`groups/${meetId}/rows`)).some(d => d.제목 === 'BOBNOTE 멤버 공지') && await bob.evaluate(() => !S.data.공지.some(n => n.제목 === 'BOBNOTE 멤버 공지')),
-    '멤버가 적용한 공지 제안은 규칙이 거절 → 카드에 ‘공지는 주인·관리자만’ 오류 · 화면과 Firestore 에 남지 않음', bobCard.slice(0, 300));
+  // 1단계 권한 뒤: 멤버에게는 공지 제안 도구 자체가 없고(tab 목록에 없음), 그래도 제안하면 도구 오류 → 카드 없음 · 쓰기 없음 (규칙도 거절)
+  const nB = mock.requests.length;
+  await bob.waitForSelector(`${CHAT} textarea`); await sleep(400);
+  await bob.type(`${CHAT} textarea`, '공지 하나 올려 줘');
+  await bob.$eval(`${CHAT} .ai-send`, b => b.click());
+  await bob.waitForFunction(() => document.querySelector('.ov.ai-chat.open').innerText.includes('카드에서 적용해 주세요'), { timeout: 25000 });
+  await sleep(400);
+  const bq = mock.requests.slice(nB).filter(q => q.method === 'POST').map(q => JSON.stringify(q.body || ''));
+  check(bq.length >= 2 && !/"enum":\[[^\]]*"공지"/.test(bq[0]) && bq[1].includes('주인과 관리자만') && !(await bob.$(`${CHAT} .ai-prop`))
+    && !(await restDocs(`groups/${meetId}/rows`)).some(d => d.제목 === 'BOBNOTE 멤버 공지') && await bob.evaluate(() => !S.data.공지.some(n => n.제목 === 'BOBNOTE 멤버 공지')),
+    '멤버에게는 공지 제안 도구가 없고, 제안해도 도구 오류(주인과 관리자만) · 카드 없음 · 화면과 Firestore 에 남지 않음', bq.map(x => x.slice(0, 120)));
   await bob.screenshot({ path: join(SHOTS, 'ai-live-16c-notice-denied.png') });
   await bob.close(); await ctxB.close();
 

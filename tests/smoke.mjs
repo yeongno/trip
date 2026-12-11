@@ -23,6 +23,7 @@ import { plan2Flow } from './smoke.plan2.mjs';
 import { bookCostFlow } from './smoke.bookcost.mjs';
 import { currencyFlow } from './smoke.currency.mjs';
 import { permsFlow } from './smoke.perms.mjs';
+import { modules2Flow } from './smoke.modules2.mjs';
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/';
 const SHOTS = join(dirname(fileURLToPath(import.meta.url)), 'shots');
@@ -360,7 +361,7 @@ guardBrowser(browser);
 let failed = null;
 try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
-  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
+  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = process.env.SMOKE_ONLY || '';
   if (!ONLY) {
 
@@ -1394,6 +1395,8 @@ try {
   if (!ONLY || ONLY === 'currency') await currencyFlow(helpers);
   /* ══════════════════ 권한 · 참여 · 보안: 보기 전용 · 기능마다 관리자만 · 내보내며 막기 · 초대 기한 (tests/smoke.perms.mjs) ══════════════════ */
   if (!ONLY || ONLY === 'perms') await permsFlow(helpers);
+  /* ══════════════════ 3단계 새 기능: 여행의 투표 · 공지 · 공유함 · 각자 챙길 것 · 반복 일정 · 내 차례 · 담당은 멤버 키 (tests/smoke.modules2.mjs) ══════════════════ */
+  if (!ONLY || ONLY === 'modules2') await modules2Flow(helpers);
 
   check(problems.length === 0, `콘솔 오류 없음${problems.length ? `\n  ${problems.join('\n  ')}` : ''}`);
   check(!realHits.length, `${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);

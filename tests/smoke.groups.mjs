@@ -389,7 +389,7 @@ export async function groupModules(h) {
     await tap(U, '#fab');
     await sheetReady(U, '.ov.open form[data-form="edit"]');
     await U.$eval(`.ov.open [data-choice="구분"] [data-v="${r.구분}"]`, b => b.click());
-    if (r.이름) await U.$eval(`.ov.open [data-choice="이름"] [data-v="${r.이름}"]`, b => b.click());
+    if (r.이름) await U.evaluate(n => [...document.querySelectorAll('.ov.open [data-choice="이름"] .opt')].find(b => b.textContent.trim() === n).click(), r.이름); // 값은 멤버 키(uid), 보이는 건 이름
     if (r.항목) await U.$eval('.ov.open input[name="항목"]', (el, v) => { el.value = v; }, r.항목);
     if (r.메모) await U.$eval('.ov.open textarea[name="메모"]', (el, v) => { el.value = v; }, r.메모);
     await U.$eval('.ov.open input[name="금액"]', (el, v) => { el.value = v; }, String(r.금액));

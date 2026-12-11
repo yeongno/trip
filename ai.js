@@ -413,7 +413,8 @@ const ALL_TABS = WRITE_TABS.concat('여행');
 // AI가 바꾸지 않는 칸: 멤버(이름 목록) · 여행의 현지 통화(이미 적은 외화 금액과 같이 바꿔야 해서 사람이 폼에서) · 계좌(지어낸 계좌번호를 막으려고) · 비용을 나눌 일정(자동으로 날짜를 따름)
 // 일정의 지도 위치(좌표)는 사람이 지도에서 직접 고른 것만 — 모델이 좌표를 지어내지 않게 (이름으로도 막음 GEO_KEYS)
 // 투어의 예전 칸(인당 선결제 · 인당 현장)은 정산에 안 들어가는 읽기용이라 제안하지 않음(가격은 금액 칸으로)
-const AI_BLOCKED = { 여행: ['멤버', '외화'], 공유: ['은행', '계좌번호', '예금주'], 비용: ['일정id'], 일정: ['위치'], 숙소: ['위치'], 투어: ['위치', '인당 선결제(원)', '인당 현장(페소)'] };
+// 일정의 반복(규칙)은 사람이 폼에서 — AI 는 반복 일정의 한 회차만 고치거나 지움(앱이 그 회차를 시리즈에서 빼고 건너뜀에 남김)
+const AI_BLOCKED = { 여행: ['멤버', '외화'], 공유: ['은행', '계좌번호', '예금주'], 비용: ['일정id'], 일정: ['위치', '반복'], 숙소: ['위치'], 투어: ['위치', '인당 선결제(원)', '인당 현장(페소)'] };
 // 예약(숙소 · 항공 · 투어)의 가격에서 나온 비용: 이 칸들은 예약을 따라가서 비용으로는 못 바꿈(예약의 금액 · 통화 · 결제자 · 지불 · 이름 · 날짜를 고치는 제안으로). 나누기 · 대상 · 분류 · 메모는 됨
 const BK_LOCK_AI = ['항목', '금액', '통화', '결제자', '지불', '날짜'];
 const BK_TABS_AI = ['숙소', '항공', '투어'];
@@ -428,7 +429,9 @@ const SPLIT_LABEL = { '': '기본', 팀: '팀끼리', 사람: '사람끼리', �
 const OPS = { 여행: ['update'], 투표: ['create', 'close'] };
 const opsFor = tab => OPS[tab] || ['create', 'update', 'delete'];
 const ALL_OPS = ['create', 'update', 'delete', 'close'];
-const SELF_ONLY_OPS = ['vote', 'rsvp', 'answer', 'read', 'like']; // 모델이 지어낸 ‘대신 누르기’ 동작 → 분명한 거절
+const SELF_ONLY_OPS = ['vote', 'rsvp', 'answer', 'read', 'like', 'check']; // 모델이 지어낸 ‘대신 누르기’ 동작 → 분명한 거절
+// 사람마다 누르는 칸: 투표의 표 · 공지의 읽음 · 각자 챙길 것의 체크 · 좋아요 (어떤 동작 · 칸으로도 안 됨)
+const SELF_KEYS = ['표', '읽음', '체크', '좋아요'];
 const LIST_TOOL = 'list_groups', LIST_ALIASES = ['list_groups', 'list_trips'];
 // 지금 모임의 종류·말·켜진 기능 (페이지에 모임 함수가 없으면 여행 하나로)
 const curG = () => safe(() => curTrip(), null);
@@ -456,7 +459,7 @@ function fieldSpec(f) {
     case 'money': return '숫자(쉼표 없이)';
     case 'decimal': return '숫자';
     case 'fxrate': return '숫자(1 현지 통화가 몇 원인지, 사용자가 말한 값만 · 넣으면 자동 환율은 꺼짐)';
-    case 'member': return '멤버 이름 또는 빈 글자';
+    case 'member': return '멤버 이름 또는 빈 글자 (앱이 멤버로 이어서 저장)';
     case 'payer': return safe(() => teamUnits(curG()), null) ? '멤버 이름(낸 사람) 또는 빈 글자 — 정산은 그 사람의 팀으로' : '정산 단위 이름 또는 빈 글자';
     case 'split': return '""(기본 = 모임 설정)|팀|사람|직접';
     case 'targets': return '팀 이름·멤버 이름 배열 (나누기가 직접일 때만, 팀을 넣으면 팀이 한 몫)';
@@ -471,7 +474,8 @@ function fieldSpec(f) {
 }
 const specLine = tab => aiFields(tab).map(f => `${f.k}${f.req && !f.when ? '*' : ''}(${tab === '공유' && f.k === '종류' ? '링크|장소|메모' : fieldSpec(f)})`).join(' · ');
 const SPEC_NOTE = {
-  일정: '날짜를 모르면 보류: "예" 로 날짜 없이 담아 둠. 보류를 풀 때는 보류: "" 와 날짜를 같이',
+  일정: '날짜를 모르면 보류: "예" 로 날짜 없이 담아 둠. 보류를 풀 때는 보류: "" 와 날짜를 같이. 반복 일정(반복 표시)은 반복 규칙을 바꿀 수 없고 한 회차씩만 고치거나 지움(날짜를 옮긴 회차는 반복에서 빠짐)',
+  준비: '여권처럼 사람마다 따로 챙길 것은 각자: "예" (그러면 담당 · 상태는 쓰지 않고 사람마다 직접 체크). 담당은 멤버 이름',
   공지: '주인·관리자만 올리고 고치고 지울 수 있어요(아니면 적용할 때 서버가 거절해요). 고정은 "예" 또는 빈 글자',
   투표: 'create 또는 close(마감, ref 만)만. 종류가 날짜면 선택지는 후보 날짜(1~20개), 선택이면 글자 2~20개. 복수·익명은 선택 투표에서만',
   공유: '링크면 링크(https 주소)가 꼭 필요, 장소면 주소는 선택(모르면 비움). 고칠 때 종류는 그대로. 쓴 사람·주인·관리자만 고치고 지울 수 있어요. 계좌는 사람이 직접 적어요',
@@ -719,6 +723,7 @@ function buildDigest(chat) {
   const on = tab => tabEnabled(trip, tab);
   const sections = [];
   const add = (title, rows, opt) => sections.push({ title, rows, keep: !!(opt && opt.keep) });
+  const who = v => safe(() => whoName(trip, v), v) || str(v); // 사람을 가리키는 칸(담당 · 예약 담당): 앱의 멤버 키 → 이름 (uid 는 보내지 않음)
 
   // 모임 정보
   const mem = safe(() => members(trip), []);
@@ -772,7 +777,8 @@ function buildDigest(chat) {
   const allPlans = on('일정') ? rowsIn('일정').slice().sort((a, b) => safe(() => planSort(a, b), 0)) : [];
   const plans = allPlans.filter(r => !isHeldRow(r)), held = allPlans.filter(isHeldRow);
   const days = meet ? [] : safe(() => tripDays(trip), []) || []; // 간단 모임은 ‘n일차’ 없이 날짜순
-  const pline = r => `- ${tag('일정', r)}${joinDot([str(r.시간) || '시간 미정', str(r.분류) && `[${clip(r.분류, 20)}]`]).replace(' · [', ' [')} ${clip(r.제목, 120) || '(제목 없음)'}${str(r.장소) ? ` @ ${clip(r.장소, 100)}` : ''}${memo(r)}`;
+  const rpt = r => { const t = str(r.시리즈) ? safe(() => ruleText(seriesRule(r)), '') : ''; return t ? ` (반복: ${t})` : ''; }; // 반복 일정의 회차
+  const pline = r => `- ${tag('일정', r)}${joinDot([str(r.시간) || '시간 미정', str(r.분류) && `[${clip(r.분류, 20)}]`]).replace(' · [', ' [')} ${clip(r.제목, 120) || '(제목 없음)'}${str(r.장소) ? ` @ ${clip(r.장소, 100)}` : ''}${rpt(r)}${memo(r)}`;
   if (on('일정')) {
     const plan = [];
     const dset = new Set(days);
@@ -794,15 +800,15 @@ function buildDigest(chat) {
   const price = r => (toNum(r.금액) > 0 ? `가격 ${nc(r.금액, r.통화)}${cn(r.통화)}${str(r.결제자) ? ` (결제자 ${clip(r.결제자, 30)})` : ''}${r.지불 === '예정' ? ' 낼 예정' : ''}` : '');
   if (on('숙소')) {
     const stay = rowsIn('숙소');
-    add(`숙소 (${stay.length}건)`, stay.map(r => `- ${tag('숙소', r)}${joinDot([clip(r.숙소명, 100) || '(이름 없음)', str(r.유형), (str(r.체크인) || str(r.체크아웃)) && `체크인 ${dlabel(r.체크인) || '?'} ~ 체크아웃 ${dlabel(r.체크아웃) || '?'}`, kv('주소', r.주소), kv('예약 담당', r.예약담당), kv('상태', r.상태), price(r)])}${memo(r)}`));
+    add(`숙소 (${stay.length}건)`, stay.map(r => `- ${tag('숙소', r)}${joinDot([clip(r.숙소명, 100) || '(이름 없음)', str(r.유형), (str(r.체크인) || str(r.체크아웃)) && `체크인 ${dlabel(r.체크인) || '?'} ~ 체크아웃 ${dlabel(r.체크아웃) || '?'}`, kv('주소', r.주소), kv('예약 담당', who(r.예약담당)), kv('상태', r.상태), price(r)])}${memo(r)}`));
   }
   if (on('항공')) {
     const air = rowsIn('항공');
-    add(`항공 (${air.length}건)`, air.map(r => `- ${tag('항공', r)}${joinDot([clip(r.구간, 60) || '(구간 없음)', dlabel(r.날짜), kv('편명', r.편명), `${clip(r.출발지, 40) || '?'} ${str(r.출발시각)} → ${clip(r.도착지, 40) || '?'} ${str(r.도착시각)}`.replace(/\s+/g, ' '), kv('예약 담당', r.예약담당), kv('상태', r.상태), price(r)])}${memo(r)}`));
+    add(`항공 (${air.length}건)`, air.map(r => `- ${tag('항공', r)}${joinDot([clip(r.구간, 60) || '(구간 없음)', dlabel(r.날짜), kv('편명', r.편명), `${clip(r.출발지, 40) || '?'} ${str(r.출발시각)} → ${clip(r.도착지, 40) || '?'} ${str(r.도착시각)}`.replace(/\s+/g, ' '), kv('예약 담당', who(r.예약담당)), kv('상태', r.상태), price(r)])}${memo(r)}`));
   }
   if (on('투어')) {
     const tour = rowsIn('투어');
-    add(`투어 (${tour.length}건)`, tour.map(r => `- ${tag('투어', r)}${joinDot([clip(r.투어명, 100) || '(이름 없음)', dlabel(r.날짜), kv('시작', r.시간), kv('업체', r.업체), str(r.인원) && `인원 ${n0(r.인원)}명`, str(r['인당 선결제(원)']) && `인당 선결제 ${n0(r['인당 선결제(원)'])}원`, str(r['인당 현장(페소)']) && `인당 현장 결제 ${n0(r['인당 현장(페소)'])}페소 (예전 칸, 정산에 안 들어감)`, kv('예약 담당', r.예약담당), kv('상태', r.상태), price(r)])}${memo(r)}`));
+    add(`투어 (${tour.length}건)`, tour.map(r => `- ${tag('투어', r)}${joinDot([clip(r.투어명, 100) || '(이름 없음)', dlabel(r.날짜), kv('시작', r.시간), kv('업체', r.업체), str(r.인원) && `인원 ${n0(r.인원)}명`, str(r['인당 선결제(원)']) && `인당 선결제 ${n0(r['인당 선결제(원)'])}원`, str(r['인당 현장(페소)']) && `인당 현장 결제 ${n0(r['인당 현장(페소)'])}페소 (예전 칸, 정산에 안 들어감)`, kv('예약 담당', who(r.예약담당)), kv('상태', r.상태), price(r)])}${memo(r)}`));
   }
 
   if (on('비용')) {
@@ -850,15 +856,17 @@ function buildDigest(chat) {
   if (on('준비')) {
     const prep = rowsIn('준비');
     const gname = r => str(r.그룹);
-    const item = r => `${tag('준비', r)}[${str(r.상태) || '미완'}] ${clip(r.할일, 120)}${str(r.담당) ? ` · 담당 ${clip(r.담당, 30)}` : ''}${isYMD(r.기한) ? ` · 기한 ${dlabel(r.기한)}` : ''}${memo(r)}`;
+    const each = r => str(r.각자) === '예';
+    const eachN = r => { const n = safe(() => eachChecks(trip, r).length, 0), m = safe(() => memberKeys(trip).length, 0); return `[각자 챙김 ${n}/${m}명]`; }; // 사람마다 체크 (누가 했는지는 보내지 않음)
+    const item = r => `${tag('준비', r)}${each(r) ? eachN(r) : `[${str(r.상태) || '미완'}]`} ${clip(r.할일, 120)}${!each(r) && str(r.담당) ? ` · 담당 ${clip(who(r.담당), 30)}` : ''}${isYMD(r.기한) ? ` · 기한 ${dlabel(r.기한)}` : ''}${memo(r)}`;
     const items = prep.filter(r => !isGroupHeadRow(r));
     const pr = items.filter(r => !gname(r)).map(r => `- ${item(r)}`);
     [...new Set(prep.map(gname).filter(Boolean))].forEach(g => {
       const head = prep.find(r => isGroupHeadRow(r) && gname(r) === g);
-      pr.push(`묶음 “${clip(g, 60)}”${head && str(head.담당) ? ` (기본 담당 ${clip(head.담당, 30)})` : ''}`);
+      pr.push(`묶음 “${clip(g, 60)}”${head && str(head.담당) ? ` (기본 담당 ${clip(who(head.담당), 30)})` : ''}`);
       items.filter(r => gname(r) === g).forEach(r => pr.push(`  - ${item(r)}`));
     });
-    add(`${meet ? '할 일' : '준비'} (${items.length}건, 완료 ${items.filter(r => r.상태 === '완료').length}건)`, pr);
+    add(`${meet ? '할 일' : '준비'} (${items.length}건, 완료 ${items.filter(r => !each(r) && r.상태 === '완료').length}건${items.some(each) ? `, 각자 챙길 것 ${items.filter(each).length}건` : ''})`, pr);
   }
 
   // 모임 기능 (간단 모임 · 행사) — 짧게: 공지는 제목+첫 줄, 투표는 질문·선택지별 표 수·마감, 참석은 수만, 공유함은 제목·종류만(계좌번호 없음), 회비는 잔액만
@@ -1018,7 +1026,11 @@ function checkValue(f, v, trip) { // → { v } | { err }
       return ok.includes(v) ? { v } : { err: `${f.k} 은(는) ${ok.join('|')} 중 하나여야 해요${f.cur ? ` (${ok.map(o => `${o}=${safe(() => curName(o), o)}`).join(', ')})` : ''}` };
     }
     case 'status': return STAT().includes(s) ? { v: s } : { err: `${f.k} 은(는) ${STAT().join('|')} 중 하나여야 해요` };
-    case 'member': { const ms = safe(() => members(trip), []); return ms.includes(s) ? { v: s } : { err: `${f.k} 은(는) 멤버 이름(${ms.join(', ') || '없음'}) 중 하나이거나 빈 글자여야 해요` }; }
+    case 'member': { // 멤버 이름 → 앱이 저장하는 멤버 키 (간단 모임 · 행사는 계정, 여행은 멤버 이름). 카드 · 요약에는 이름만
+      const ml = safe(() => memberList(trip), null) || (safe(() => members(trip), []) || []).map(n => ({ key: n, name: n }));
+      const hit = ml.find(m => m.name === s) || ml.find(m => m.key === s);
+      return hit ? { v: hit.key } : { err: `${f.k} 은(는) 멤버 이름(${ml.map(m => m.name).join(', ') || '없음'}) 중 하나이거나 빈 글자여야 해요` };
+    }
     case 'payer': { // 정산 팀이 있으면 사람(멤버) 이름, 없으면 정산 단위 이름
       const tm = safe(() => teamUnits(trip), null);
       const us = tm ? tm.persons.map(p => p.name) : (safe(() => tripUnits(trip), []) || []).map(u => u.name);
@@ -1111,7 +1123,7 @@ function validateProposal(chat, args) {
     if (tab === '공유' && isObj(c.fields) && (str(c.fields.종류) === '계좌' || ['은행', '계좌번호', '예금주'].some(k => k in c.fields))) { errors.push(`${at}: 계좌는 AI가 제안할 수 없어요 (계좌번호를 지어내지 않게). 사용자가 공유함에 직접 적도록 안내하세요.`); return; }
     if (isObj(c.fields) && TEAM_KEYS.some(k => k in c.fields)) { errors.push(`${at}: 정산 팀(팀 구성·나누는 기준)은 AI가 바꿀 수 없어요. 사용자가 정산 화면의 ‘정산 팀’에서 직접 정하도록 안내하세요. 비용마다 나누는 방식(나누기·대상)은 제안할 수 있어요.`); return; }
     if (isObj(c.fields) && Object.keys(c.fields).some(k => GEO_KEYS.includes(k.trim().toLowerCase()))) { errors.push(`${at}: 지도 위치(좌표)는 AI가 정할 수 없어요. 좌표를 지어내지 않도록, 사용자가 일정 · 숙소 폼의 ‘지도에서 고르기’로 직접 고르게 안내하세요. 장소 이름(장소 칸)은 제안할 수 있어요.`); return; }
-    if (isObj(c.fields) && ['표', '읽음'].some(k => k in c.fields)) { errors.push(`${at}: 투표하기·공지 읽음은 사람마다 직접 해야 해서 AI가 대신할 수 없어요.`); return; }
+    if (isObj(c.fields) && SELF_KEYS.some(k => k in c.fields)) { errors.push(`${at}: 투표하기·공지 읽음은 사람마다 직접 해야 해서 AI가 대신할 수 없어요(각자 챙길 것의 체크 · 좋아요도 같아요). 앱에서 직접 눌러 달라고 안내하세요.`); return; }
     if (tab === '투표' && !opsFor('투표').includes(op)) { errors.push(`${at}: 투표는 새로 만들기(create)와 마감(close)만 제안할 수 있어요. 질문·선택지 고치기·지우기는 사용자가 앱에서 하고, 투표하기는 사람마다 직접 해요.`); return; }
     if (op === 'close' && tab !== '투표') { errors.push(`${at}: close(마감)는 투표에만 쓸 수 있어요.`); return; }
     if (!ALL_TABS.includes(tab)) { errors.push(`${at}: tab 은 ${writeTabs(trip).concat('여행').join('|')} 중 하나여야 해요.`); return; }
@@ -1185,7 +1197,7 @@ function validateProposal(chat, args) {
       if (tab === '숙소' && isYMD(merged.체크인) && isYMD(merged.체크아웃) && merged.체크아웃 < merged.체크인) { errors.push(`${at}: 체크아웃이 체크인보다 빨라요.`); return; }
       if (tab === '일정' && (op === 'create' || '보류' in fields || '날짜' in fields) && str(merged.보류) !== '예' && !isYMD(merged.날짜)) { errors.push(`${at}: 보류가 아닌 일정에는 날짜(YYYY-MM-DD)가 꼭 필요해요. 날짜를 모르면 보류: "예" 로 담아 두세요.`); return; }
       if (op === 'update') {
-        Object.keys(fields).forEach(k => { if (String(row[k] == null ? '' : row[k]) === String(fields[k])) delete fields[k]; });
+        Object.keys(fields).forEach(k => { const was = (byKey.get(k) || {}).type === 'member' ? safe(() => whoKey(trip, row[k]), row[k]) : row[k]; if (String(was == null ? '' : was) === String(fields[k])) delete fields[k]; }); // 담당: 예전 이름 값은 멤버 키로 보고 비교
         if (!Object.keys(fields).length) { errors.push(`${at}: 지금 값과 같아서 바뀌는 게 없어요.`); return; }
       }
     }
@@ -1236,6 +1248,27 @@ function buildOps(chunk) {
       }
     });
   };
+  // 반복 일정의 한 회차를 지우거나 날짜를 옮길 때: 앱의 ‘이 회차만’과 같은 작업(seriesOneOps)을 같은 묶음에 (정의 옮기기 · 건너뜀)
+  const extraUpd = new Map(); // 같은 시리즈의 회차 둘을 한 제안에서 지우면 건너뜀 쓰기를 하나로 합침 (둘 다 바꾸기 전 행에서 계산돼서)
+  const extraOp = o => {
+    const t = o.sheet;
+    const same = o.action === 'update' ? extraUpd.get(`${t}:${o.id}`) : null;
+    if (same) {
+      const a = Array.isArray(same.record.건너뜀) ? same.record.건너뜀 : [], b = Array.isArray(o.record.건너뜀) ? o.record.건너뜀 : [];
+      Object.assign(same.record, o.record, a.length || b.length ? { 건너뜀: [...new Set(a.concat(b))].sort() } : {});
+      return;
+    }
+    if (o.action === 'update') extraUpd.set(`${t}:${o.id}`, o);
+    ops.push(o);
+    if (o.action === 'create') { applies.push(() => { S.data[t] = S.data[t].filter(r => r.id !== o.id).concat(o.record); }); rollbacks.push(() => { S.data[t] = S.data[t].filter(r => r.id !== o.id); }); }
+    else if (o.action === 'update') {
+      const cur = S.data[t].find(r => r.id === o.id), prev = {};
+      Object.keys(o.record).forEach(k => { prev[k] = cur && cur[k] != null ? cur[k] : ''; });
+      applies.push(() => { S.data[t] = S.data[t].map(r => (r.id === o.id ? normRow(t, { ...r, ...o.record }) : r)); });
+      rollbacks.push(() => { S.data[t] = S.data[t].map(r => (r.id === o.id ? { ...r, ...prev } : r)); });
+    }
+  };
+  const seriesFn = safe(() => seriesOneOps, null);
   chunk.forEach(c => {
     const tab = c.tab;
     if (c.op === 'create') {
@@ -1261,11 +1294,14 @@ function buildOps(chunk) {
         const o = orderFor('날짜' in changes ? changes.날짜 : cur.날짜, '시간' in changes ? changes.시간 : cur.시간, cur, str('보류' in changes ? changes.보류 : cur.보류) === '예');
         if (o !== toNum(cur.순서)) changes.순서 = o;
       }
+      const so = tab === '일정' && seriesFn ? seriesFn(cur, changes) : { fix: {}, ops: [] }; // 반복 일정의 날짜를 옮기면 그 회차만 시리즈에서 빠짐
+      Object.assign(changes, so.fix);
       const prev = {};
       Object.keys(changes).forEach(k => { prev[k] = cur[k] == null ? '' : cur[k]; });
       ops.push({ action: 'update', sheet: tab, id: c.id, record: changes });
       applies.push(() => { S.data[tab] = S.data[tab].map(r => (r.id === c.id ? normRow(tab, { ...r, ...changes }) : r)); });
       rollbacks.push(() => { S.data[tab] = S.data[tab].map(r => (r.id === c.id ? { ...r, ...prev } : r)); });
+      so.ops.forEach(extraOp);
       withCost(tab, normRow(tab, { ...cur, ...changes }), false);
     } else {
       const idx = S.data[tab].findIndex(r => r.id === c.id), prev = S.data[tab][idx];
@@ -1273,6 +1309,8 @@ function buildOps(chunk) {
       withCost(tab, prev, true);
       applies.push(() => { S.data[tab] = S.data[tab].filter(r => r.id !== c.id); });
       rollbacks.push(() => { if (!S.data[tab].some(r => r.id === c.id)) { const a = S.data[tab].slice(); a.splice(Math.min(idx, a.length), 0, prev); S.data[tab] = a; } });
+      // 반복 일정의 한 회차: 다시 생기지 않게 건너뜀에 (정의 행이면 다음 회차로 옮김)
+      if (tab === '일정' && seriesFn) seriesFn(prev, null).ops.forEach(extraOp);
       // 일정을 지우면 그 일정의 참석 응답도 같은 묶음에서, 일정 뒤에 (앱의 일정 지우기와 같음 — 규칙: 일정이 먼저 없어져야 남의 응답도 지움)
       if (tab === '일정') {
         const rs = (safe(() => S.data.참석, []) || []).filter(r => r.일정id === c.id && r.여행 === prev.여행);
@@ -1706,7 +1744,8 @@ const QUICK = [
   ['준비물 빠진 것 점검', '준비 목록을 보고 빠진 준비물이 없는지 점검해줘.', false, '준비'],
   ['정산 결과 쉽게 설명', '정산 결과를 누가 누구에게 얼마를 보내면 되는지 쉽게 설명해줘. 정산 팀이 있으면 팀끼리 보낼 돈과, 팀 안에서 각자 몫도 짧게.', false, '비용'],
   ['남은 할 일 정리', '아직 안 끝난 할 일과 예약을 급한 순서로 정리해줘.'],
-  ['준비물 체크리스트 만들어줘', '이 여행에 맞는 준비물 체크리스트를 만들어서 준비 목록에 추가하자고 제안해줘. 이미 있는 건 빼 줘.', true, '준비'],
+  ['준비물 체크리스트 만들어줘', '이 여행에 맞는 준비물 체크리스트를 만들어서 준비 목록에 추가하자고 제안해줘. 여권, 상비약처럼 사람마다 챙길 것은 각자 챙길 것으로 해 줘. 이미 있는 건 빼 줘.', true, '준비'],
+  ['투표로 정할 것', '아직 정하지 않은 것 중에서 일행이 같이 고르면 좋을 것(식당, 투어 같은)을 찾아서 선택 투표를 만들자고 제안해줘. 선택지는 데이터에 있는 것만 써 줘.', true, '투표'],
 ];
 // 간단 모임: 날짜 투표 · 다음 모임 공지 · 더치페이
 const QUICK_MEET = [
@@ -1720,7 +1759,7 @@ const QUICK_MEET = [
 // 행사: 역할 분담 · 준비물 · D-day
 const QUICK_EVENT = [
   ['역할 분담 정리', '맡은 일을 담당별로 정리하고, 담당이 없는 일과 기한이 가까운 일을 알려줘.', false, '준비'],
-  ['준비물 챙겨줘', '이 행사에 필요한 준비물을 체크리스트로 만들어서 역할 분담에 추가하자고 제안해줘. 담당은 비워 두고, 이미 있는 건 빼 줘.', true, '준비'],
+  ['준비물 챙겨줘', '이 행사에 필요한 준비물을 체크리스트로 만들어서 역할 분담에 추가하자고 제안해줘. 담당은 비워 두고, 사람마다 챙길 것은 각자 챙길 것으로 해 줘. 이미 있는 건 빼 줘.', true, '준비'],
   ['D-day 체크', '행사 날까지 며칠 남았는지와, 그 전에 끝내야 할 일과 아직 정하지 않은 것을 급한 순서로 알려줘.', false, '일정'],
   ['행사 안내 공지 초안', '행사를 안내하는 공지 초안을 만들어서 공지로 올리자고 제안해줘. 날짜, 시간, 장소는 데이터에 있는 것만 써 줘.', true, '공지'],
   ['더치페이 쉽게 설명', '더치페이 결과를 누가 누구에게 얼마를 보내면 되는지 쉽게 설명해줘. 정산 팀이 있으면 팀끼리 보낼 돈으로. 송금 완료 표시가 있으면 남은 것만.', false, '비용'],
@@ -1740,7 +1779,7 @@ function draftPrompt(line) {
   const have = t => tabs.includes(t);
   const parts = [
     have('일정') && `- 일정: 뼈대만(제목·날짜, 시간·장소는 설명에 있을 때만). 날짜는 ${w} 날짜 안에서만 — ${w} 날짜가 정해지지 않았고 설명에도 없으면 일정은 빼고 날짜를 물어봐 주세요.`,
-    have('준비') && `- ${tabLabel(g, '준비')}: 챙길 것 체크리스트 (담당·기한은 비움${meet ? '' : ', 비슷한 것은 같은 그룹으로'})`,
+    have('준비') && `- ${tabLabel(g, '준비')}: 챙길 것 체크리스트 (담당·기한은 비움${meet ? '' : ', 비슷한 것은 같은 그룹으로'}, 여권처럼 사람마다 챙길 것은 각자: "예")`,
     have('공지') && `- 공지: 첫 안내 공지 초안 하나 (주인·관리자만 올릴 수 있어요)`,
     have('투표') && `- 투표: 날짜를 정해야 하면 날짜 투표 하나 (후보 날짜는 설명에서 알 수 있을 때만, 아니면 빼고 물어보기)`,
     have('공유') && '- 공유함: 설명에 나온 링크·장소만 (지어낸 주소·가게 이름 없이)',
@@ -1795,6 +1834,7 @@ function showVal(tab, k, v, rec) {
   if (f.type === 'deadline' && toNum(v) > 0) return h(safe(() => `${deadlineText(toNum(v))} 마감`, String(v)));
   if (f.type === 'split') return h(SPLIT_LABEL[v] || String(v));
   if (f.type === 'targets' && Array.isArray(v)) return h(clip(refNames(v).join(', '), 200)); // 앱의 참조(uid · 팀 id) 대신 이름
+  if (f.type === 'member') return h(clip(safe(() => whoName(curG(), v), String(v)), 60)); // 담당 · 낸 사람: 멤버 키 대신 이름
   return h(clip(v, 160));
 }
 function cardHTML(m, ci, busy) {

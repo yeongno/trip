@@ -2105,6 +2105,107 @@ describe('꽉 찬 모임 문서 (30명 · 권한 칸 모두)에서도 식 개수
   });
 });
 
+describe('각자 챙길 것 (준비의 각자 · 체크.<uid> 자기 칸만)', () => {
+  const each = extra => st('bob', { tab: '준비', 할일: '여권', 담당: '', 상태: '미완', 기한: '', 메모: '', 그룹: '', 각자: '예', ...extra });
+  beforeEach(async () => { await asAdmin(d => setDoc(row(d, 'e1'), { tab: '준비', 할일: '여권', 각자: '예', 체크: {} })); });
+  test('멤버는 각자 항목을 만들고 고침 · 모양(각자 = 예 · 체크는 빈 채로 만듦)', async () => {
+    await assertSucceeds(setDoc(row(db('bob'), 'e2'), each()));
+    await assertSucceeds(setDoc(row(db('bob'), 'e3'), each({ 각자: '' })));
+    await assertSucceeds(updateDoc(row(db('alice'), 'e1'), st('alice', { 할일: '여권 챙기기' })));
+    await assertFails(setDoc(row(db('bob'), 'e4'), each({ 각자: '네' })));
+    await assertFails(setDoc(row(db('bob'), 'e4'), each({ 각자: true })));
+    await assertFails(setDoc(row(db('bob'), 'e4'), each({ 체크: { bob: true } })));
+    await assertFails(setDoc(row(db('carol'), 'e4'), st('carol', { tab: '준비', 할일: 'x', 각자: '예' })));
+  });
+  test('체크는 자기 칸만 true 로 넣고 빼기 (고친 사람 없이) · 남의 칸 · 다른 값 · 각자가 아닌 행 · 비멤버는 거부', async () => {
+    await assertSucceeds(updateDoc(row(db('bob'), 'e1'), new FieldPath('체크', 'bob'), true));
+    await assertSucceeds(updateDoc(row(db('alice'), 'e1'), new FieldPath('체크', 'alice'), true));
+    await assertFails(updateDoc(row(db('bob'), 'e1'), new FieldPath('체크', 'alice'), deleteField()));
+    await assertFails(updateDoc(row(db('bob'), 'e1'), new FieldPath('체크', 'dave'), true));
+    await assertFails(updateDoc(row(db('bob'), 'e1'), new FieldPath('체크', 'bob'), false));
+    await assertFails(updateDoc(row(db('bob'), 'e1'), new FieldPath('체크', 'bob'), '예'));
+    await assertSucceeds(updateDoc(row(db('bob'), 'e1'), new FieldPath('체크', 'bob'), deleteField()));
+    await assertFails(updateDoc(row(db('carol'), 'e1'), new FieldPath('체크', 'carol'), true));
+    await asAdmin(d => setDoc(row(d, 'e5'), { tab: '준비', 할일: '숙소 예약', 각자: '' }));
+    await assertFails(updateDoc(row(db('bob'), 'e5'), new FieldPath('체크', 'bob'), true));
+    let snap = null; await asAdmin(async d => { snap = await getDoc(row(d, 'e1')); });
+    if (JSON.stringify(snap.data().체크) !== JSON.stringify({ alice: true })) throw new Error(`체크가 남의 칸을 지움: ${JSON.stringify(snap.data().체크)}`);
+  });
+  test('내용 고치기(고친 사람 붙음)로 남의 체크를 바꾸거나 체크에 고친 사람을 붙이면 거부', async () => {
+    await asAdmin(d => updateDoc(row(d, 'e1'), { '체크.alice': true }));
+    await assertFails(updateDoc(row(db('bob'), 'e1'), st('bob', { 체크: {} })));
+    await assertFails(updateDoc(row(db('bob'), 'e1'), st('bob', { '체크.bob': true })));
+    await assertSucceeds(updateDoc(row(db('bob'), 'e1'), st('bob', { 기한: '2027-01-10' })));
+  });
+  test('보기 전용도 자기 체크는 함 (만들기 · 고치기는 못 함)', async () => {
+    await asAdmin(d => updateDoc(group(d), { viewers: ['bob'] }));
+    await assertSucceeds(updateDoc(row(db('bob'), 'e1'), new FieldPath('체크', 'bob'), true));
+    await assertFails(updateDoc(row(db('bob'), 'e1'), st('bob', { 할일: 'y' })));
+    await assertFails(setDoc(row(db('bob'), 'e6'), each()));
+  });
+});
+
+describe('반복 일정 (시리즈 · 반복 · 건너뜀, 회차 id = plan-<시리즈>-<날짜>)', () => {
+  const R = { 주기: '주', 요일: 6, n: 0, 끝: '' };
+  const pl = (who, extra) => st(who, { tab: '일정', 제목: '정기 모임', 날짜: '2027-01-09', 시간: '19:00', 장소: '', 메모: '', 순서: 1, ...extra });
+  test('첫 회차(id = 시리즈 · 규칙) · 뒤 회차(id = plan-시리즈-날짜) · 두 사람이 같은 회차를 채워도 같은 문서', async () => {
+    await assertSucceeds(setDoc(row(db('bob'), 's1'), pl('bob', { 시리즈: 's1', 반복: R })));
+    await assertSucceeds(setDoc(row(db('bob'), 'plan-s1-2027-01-16'), pl('bob', { 날짜: '2027-01-16', 시리즈: 's1' })));
+    await assertSucceeds(setDoc(row(db('alice'), 'plan-s1-2027-01-16'), pl('alice', { 날짜: '2027-01-16', 시리즈: 's1' })));
+    await assertSucceeds(setDoc(row(db('bob'), 's2'), pl('bob', { 시리즈: 's2', 반복: { 주기: '월', 요일: 6, n: -1, 끝: '2027-12-31' }, 건너뜀: ['2027-03-27'] })));
+    await assertSucceeds(setDoc(row(db('bob'), 's3'), pl('bob', { 시리즈: 's3', 반복: { 주기: '격주', 요일: 0, n: 0, 끝: '' }, 건너뜀: [] })));
+  });
+  test('id 모양이 다르면 거부 (아무 id · 날짜가 다른 id · 회차의 날짜만 옮기기), 시리즈에서 빼면 옮김', async () => {
+    await assertFails(setDoc(row(db('bob'), 'x1'), pl('bob', { 날짜: '2027-01-16', 시리즈: 's1' })));
+    await assertFails(setDoc(row(db('bob'), 'plan-s1-2027-01-17'), pl('bob', { 날짜: '2027-01-16', 시리즈: 's1' })));
+    await assertSucceeds(setDoc(row(db('bob'), 'plan-s1-2027-01-23'), pl('bob', { 날짜: '2027-01-23', 시리즈: 's1' })));
+    await assertFails(updateDoc(row(db('bob'), 'plan-s1-2027-01-23'), st('bob', { 날짜: '2027-01-24' })));
+    await assertSucceeds(updateDoc(row(db('bob'), 'plan-s1-2027-01-23'), st('bob', { 날짜: '2027-01-24', 시리즈: '' })));
+    await assertSucceeds(setDoc(row(db('bob'), 's4'), pl('bob', { 시리즈: 's4', 반복: R })));
+    await assertSucceeds(updateDoc(row(db('bob'), 's4'), st('bob', { 날짜: '2027-01-10', 반복: { ...R, 요일: 0 } }))); // 첫 회차(id = 시리즈)는 날짜를 바꿔도 됨
+  });
+  test('반복 · 건너뜀 모양 · 일정이 아닌 표 · 비멤버 · 보기 전용은 거부', async () => {
+    await assertFails(setDoc(row(db('bob'), 'b1'), pl('bob', { 시리즈: 'b1', 반복: { ...R, 주기: '일' } })));
+    await assertFails(setDoc(row(db('bob'), 'b1'), pl('bob', { 시리즈: 'b1', 반복: { ...R, 요일: 7 } })));
+    await assertFails(setDoc(row(db('bob'), 'b1'), pl('bob', { 시리즈: 'b1', 반복: { ...R, n: 5 } })));
+    await assertFails(setDoc(row(db('bob'), 'b1'), pl('bob', { 시리즈: 'b1', 반복: { ...R, 끝: '내년' } })));
+    await assertFails(setDoc(row(db('bob'), 'b1'), pl('bob', { 시리즈: 'b1', 반복: { ...R, 몇번: 3 } })));
+    await assertFails(setDoc(row(db('bob'), 'b1'), pl('bob', { 시리즈: 'b1', 반복: '매주' })));
+    await assertFails(setDoc(row(db('bob'), 'b1'), pl('bob', { 시리즈: 'b1', 반복: R, 건너뜀: '2027-01-16' })));
+    await assertFails(setDoc(row(db('bob'), 'b1'), pl('bob', { 시리즈: 'b1', 반복: R, 건너뜀: Array.from({ length: 61 }, (_, i) => `2027-02-${String(i % 28 + 1).padStart(2, '0')}`) })));
+    await assertFails(setDoc(row(db('bob'), 'b1'), pl('bob', { 시리즈: 5, 반복: R })));
+    await assertFails(setDoc(row(db('bob'), 'b2'), st('bob', { tab: '준비', 할일: 'x', 시리즈: 'b2' })));
+    await assertFails(setDoc(row(db('bob'), 'b2'), st('bob', { tab: '준비', 할일: 'x', 반복: R })));
+    await assertFails(setDoc(row(db('carol'), 'b3'), pl('carol', { 시리즈: 'b3', 반복: R })));
+    await asAdmin(d => updateDoc(group(d), { viewers: ['bob'] }));
+    await assertFails(setDoc(row(db('bob'), 'b4'), pl('bob', { 시리즈: 'b4', 반복: R })));
+  });
+  test('건너뜀 넣기 · 끝나는 날 · 반복 끄기 · 정의 옮기기는 됨, 꽉 찬 일정 행도 식 한도 안', async () => {
+    await assertSucceeds(setDoc(row(db('bob'), 'k1'), pl('bob', { 시리즈: 'k1', 반복: R })));
+    await assertSucceeds(setDoc(row(db('bob'), 'plan-k1-2027-01-16'), pl('bob', { 날짜: '2027-01-16', 시리즈: 'k1' })));
+    await assertSucceeds(updateDoc(row(db('alice'), 'k1'), st('alice', { 건너뜀: ['2027-01-23'] })));
+    await assertSucceeds(updateDoc(row(db('alice'), 'k1'), st('alice', { 반복: { ...R, 끝: '2027-01-30' } })));
+    await assertSucceeds(updateDoc(row(db('bob'), 'plan-k1-2027-01-16'), st('bob', { 반복: R, 건너뜀: ['2027-01-23'] })));
+    await assertSucceeds(updateDoc(row(db('bob'), 'k1'), st('bob', { 반복: '', 시리즈: '', 건너뜀: '' })));
+    const full = pl('bob', { 날짜: '2027-02-06', 시리즈: 'k9', 반복: { 주기: '월', 요일: 6, n: 1, 끝: '2027-12-31' }, 건너뜀: Array.from({ length: 60 }, (_, i) => `2027-03-${String(i % 28 + 1).padStart(2, '0')}`),
+      위치: { lat: 37.5, lng: 127, placeId: 'p'.repeat(300), at: 1 }, 메모: 'm'.repeat(4900), 보류: '', 분류: '식사' });
+    await assertSucceeds(setDoc(row(db('bob'), 'k9'), full));
+    await assertSucceeds(updateDoc(row(db('dave'), 'k9'), st('dave', { 메모: 'x' })));
+  });
+});
+
+describe('여행에서도 투표 · 공지 · 공유함 (같은 규칙)', () => {
+  test('여행(kind trip)의 멤버도 투표 만들기 · 자기 표, 공유함 추가, 공지는 주인 · 관리자만', async () => {
+    await assertSucceeds(setDoc(row(db('bob'), 'tp1'), st('bob', { tab: '투표', uid: 'bob', 질문: '저녁', 종류: '선택', 선택지: ['A', 'B'], 복수: '', 마감: '', 진행: '열림', 표: {} })));
+    await assertSucceeds(updateDoc(row(db('alice'), 'tp1'), { '표.alice': ['A'] }));
+    await assertFails(updateDoc(row(db('alice'), 'tp1'), { '표.bob': ['B'] }));
+    await assertSucceeds(setDoc(row(db('bob'), 'ts1'), st('bob', { tab: '공유', uid: 'bob', 종류: '링크', 제목: '예약', 링크: 'https://example.com/a' })));
+    await assertFails(setDoc(row(db('bob'), 'tn1'), st('bob', { tab: '공지', uid: 'bob', 제목: 'x', 본문: '', 읽음: {} })));
+    await assertSucceeds(setDoc(row(db('dave'), 'tn1'), st('dave', { tab: '공지', uid: 'dave', 제목: 'x', 본문: '', 읽음: {} })));
+    await assertSucceeds(updateDoc(group(db('alice')), { modules: ['plan', 'book', 'feed', 'money', 'prep', 'notice', 'poll', 'share'], 'activity.poll': serverTimestamp() }));
+  });
+});
+
 describe('그 밖', () => {
   test('정해지지 않은 경로는 전부 거부', async () => {
     await assertFails(getDoc(doc(db('alice'), 'misc', 'x')));
