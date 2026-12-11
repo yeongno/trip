@@ -1179,9 +1179,9 @@ try {
     await sleep(250);
     const hb = await page.evaluate(() => {
       const b = document.querySelector('.brand'), svg = b.querySelector('svg'), t = document.querySelector('#brand-t');
-      return { name: t.textContent, clip: t.scrollWidth - t.clientWidth, logo: !!svg && svg.getBoundingClientRect().width >= 24 && svg.querySelectorAll('circle').length === 3, title: document.title, doc: document.documentElement.scrollWidth - innerWidth };
+      return { name: t.textContent, clip: t.scrollWidth - t.clientWidth, logo: !!svg && svg.getBoundingClientRect().width >= 24 && !!svg.querySelector('use[href="#i-logo"]'), title: document.title, doc: document.documentElement.scrollWidth - innerWidth };
     });
-    check(`${w}px 내 모임: 헤더에 새 로고(세 사람)와 ‘우리 모임’ · 잘림·가로 스크롤 없음 · 문서 제목도 ‘우리 모임’`, hb.name === '우리 모임' && hb.clip <= 0 && hb.logo && hb.title === '우리 모임' && hb.doc <= 0, hb);
+    check(`${w}px 내 모임: 헤더에 로고(홈 화면 아이콘 그림)와 ‘우리 모임’ · 잘림·가로 스크롤 없음 · 문서 제목도 ‘우리 모임’`, hb.name === '우리 모임' && hb.clip <= 0 && hb.logo && hb.title === '우리 모임' && hb.doc <= 0, hb);
     await shot(page, `ai-40-hub-header-${w}x${hgt}`);
   }
   await page.setViewport(VIEW);
@@ -1201,7 +1201,7 @@ try {
         ${[['icon-512.png', 'Android (maskable 원)', 'border-radius:50%'], ['icon-512.png', '마스크 안전 영역(가운데 80% 원)', 'border-radius:22px', true], ['icon-180.png', 'iOS 180 (둥근 모서리)', 'border-radius:22.5%'], ['icon-192.png', '192 (any)', 'border-radius:16px']].map(([f, t, st, safe]) => `<figure style="margin:0;text-align:center;position:relative"><img src="http://127.0.0.1:${site.port}/icons/${f}" width="160" height="160" style="display:block;${st}">${safe ? '<span style="position:absolute;left:16px;top:16px;width:124px;height:124px;border:2px dashed rgba(255,255,255,.95);border-radius:50%"></span>' : ''}<figcaption style="margin-top:8px;max-width:160px">${t}</figcaption></figure>`).join('')}
       </div>
       <div style="display:flex;gap:16px;align-items:center;margin-top:24px">${[96, 64, 48, 32].map(n => `<img src="http://127.0.0.1:${site.port}/icons/icon-192.png" width="${n}" height="${n}" style="border-radius:${n * 0.22}px">`).join('')}<span>작게 (96 · 64 · 48 · 32px)</span></div>
-      <div style="margin-top:20px;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:linear-gradient(135deg,#04566A,#0A8F92);color:#fff;font-size:17px;width:max-content">${fs.readFileSync(path.join(SITE, 'index.html'), 'utf8').match(/const BRAND_SVG = '([^']+)'/)[1].replace('<svg ', '<svg width="26" height="26" ')}<b>우리 모임</b></div></body></html>`);
+      <div style="margin-top:20px;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:#fff;color:#16203A;font-size:17px;width:max-content"><svg width="0" height="0" style="position:absolute">${fs.readFileSync(path.join(SITE, 'index.html'), 'utf8').match(/<symbol id="i-logo"[^]*?<\/symbol>/)[0]}</svg>${fs.readFileSync(path.join(SITE, 'index.html'), 'utf8').match(/const BRAND_SVG = '([^']+)'/)[1].replace('<svg ', '<svg width="26" height="26" ')}<b>우리 모임</b></div></body></html>`);
     await ip.waitForFunction(() => [...document.images].every(i => i.complete && i.naturalWidth), { timeout: T });
     const ok = await ip.evaluate(() => [...document.images].map(i => i.naturalWidth));
     check('아이콘 미리보기 시트: 모든 아이콘이 열림', ok.length === 8 && ok.every(Boolean), ok);

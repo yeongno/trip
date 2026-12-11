@@ -401,7 +401,7 @@ try {
   // 브랜드 티켓: 로고 · 앱 이름 · 한 줄 소개 + 절취선 아래 할 수 있는 일 세 줄 (예시 데이터 없음)
   const gb = await L.evaluate(() => ({
     feats: [...document.querySelectorAll('#gate .gate-tk .gate-feats .gf')].map(li => ({ t: li.querySelector('b').textContent, d: li.querySelector('.body span').textContent, ic: !!li.querySelector('svg.i use') })),
-    brand: document.querySelector('#gate .gate-brand h1').textContent, logo: document.querySelectorAll('#gate .gate-brand svg circle').length, tag: document.querySelector('#gate .gate-top p').textContent,
+    brand: document.querySelector('#gate .gate-brand h1').textContent, logo: !!document.querySelector('#gate .gate-brand svg.logo use[href="#i-logo"]') && !!document.getElementById('i-logo'), tag: document.querySelector('#gate .gate-top p').textContent,
     gone: ['#pv-track', '.pv', '.pv-dot', '.pv-play', '[data-action="explore"]', '#xbar'].filter(q => document.querySelector(q)),
     leftovers: ['PV', 'PV_SLIDES', 'SEED', 'SEED_MEET', 'EXPLORE', 'demoSeed', 'upgradeDemo', 'previewArt'].filter(k => (0, eval)(`typeof ${k}`) !== 'undefined'),
     seedHere: !!window.__uritripSeed, seedApp: !!testSeed(),
@@ -409,7 +409,7 @@ try {
   }));
   check(gb.feats.map(f => f.t).join('|') === '일정과 지도|정산|함께 쓰기' && gb.feats.every(f => f.d && f.ic),
     '로그인 화면: 브랜드 티켓 꼬리에 할 수 있는 일 세 줄(일정과 지도 · 정산 · 함께 쓰기), 줄마다 선 아이콘과 한 줄 설명', gb.feats);
-  check(gb.brand === '우리 모임' && gb.logo === 3 && gb.tag === '여행도, 정기 모임도 일행과 같이 정리해요', '로그인 화면: 앱 이름 ‘우리 모임’ · 새 로고(세 사람) · 한 줄 소개', { brand: gb.brand, logo: gb.logo, tag: gb.tag });
+  check(gb.brand === '우리 모임' && gb.logo === true && gb.tag === '여행도, 정기 모임도 일행과 같이 정리해요', '로그인 화면: 앱 이름 ‘우리 모임’ · 로고(홈 화면 아이콘 그림) · 한 줄 소개', { brand: gb.brand, logo: gb.logo, tag: gb.tag });
   check(!gb.gone.length && !gb.leftovers.length, '로그인 화면: 예시 미리보기(넘기기 점 · 멈춤) · 둘러보기 버튼 · 둘러보기 띠가 없고, 앱에 예시 데이터 상수도 없음', gb);
   check(gb.seedHere && gb.seedApp && !samplesIn(gb.gateText).length,
     '로그인 화면: 테스트 예시 데이터를 넣어 둔 페이지여도 예시 이름 · 장소 · 금액(세부, 민아, 700,517 …)이 보이지 않음', samplesIn(gb.gateText));

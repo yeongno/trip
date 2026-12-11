@@ -24,7 +24,7 @@ description: 우리 모임 앱의 시각 디자인 전담 — 디자인 토큰(�
 - 스크롤은 문서 스크롤(본문만 스크롤하는 구조로 바꾸지 않음). 스크롤바 길은 `--top-h` · `--bar-h` 로 머리 · 탭바를 비킴, 고정 머리 · 탭바 높이가 바뀌면 `measureTop` · `measureBars`.
 - 부분 렌더링(morph: 입력값·`<img>`·스크롤 유지)을 깨지 않는다. 글꼴은 오프라인에서도 보이게(서비스 워커 캐시), 레이아웃 흔들림 없게.
 - 새로 만든 누르는 부품은 CSS 맨 앞의 `:where(…)` 묶음(눌림·마우스 올림·꺼짐)에 선택자를 더한다. 따로 `:active` 를 만들지 않는다.
-- 색이 정해진 그림(로고·템플릿 그림)도 `fill` 값 대신 토큰 클래스(`.lg-a` 등)·`currentColor` 로. 다크에서 사라지지 않게.
+- 색이 정해진 그림(템플릿 그림 등)도 `fill` 값 대신 토큰 클래스 · `currentColor` 로. 다크에서 사라지지 않게. 예외: 로고 `#i-logo` 는 홈 화면 아이콘과 같은 그림이라 자기 파란 바탕 + 고정 색(라이트 · 다크 그대로).
 - 글꼴 파일·`fonts/plex.css` 를 바꾸면 `index.html` 의 `plex.css?v=` 를 올린다(Hosting 1년 immutable, 서비스 워커 보관본 먼저).
 - 프레임워크·CSS 라이브러리·새 제3자 스크립트 금지.
 - 지도(일정 위치 · 경로)는 `GOOGLE_MAPS_KEY` 가 있으면 구글 지도(공식 inline bootstrap · 지도를 열 때 한 번 · AdvancedMarkerElement + 지도 ID · Places API (New) 자동완성은 창 하나에 세션 토큰 하나 · 고를 때만 Essentials 필드), 키가 없을 때만 `vendor/maplibre`(MapLibre 5.24.1, 같은 출처 · 지도를 열 때만 — 바깥 라이브러리 금지의 의도된 예외) + OpenFreeMap 타일 + Photon 찾기. 두 엔진은 `mountMap` · `mv*` 함수 뒤에, 화면 코드는 엔진을 모름. 구글 요청 수(지도 로드 · 자동완성 · 상세 · 역검색)를 늘리는 변경은 비용을 다시 셈. 구글 약관(https://cloud.google.com/maps-platform/terms/maps-service-terms · https://developers.google.com/maps/documentation/javascript/policies): 구글 콘텐츠를 구글이 아닌 지도와 같이 쓰지 않음, 저장은 place_id(무기한)와 Places 좌표(30일)뿐 → 키가 있으면 구글을 못 불러와도 다른 지도로 바꾸지 않음, 구글에서 고른 곳은 `{lat,lng,placeId,at}` 만 저장(30일 지나면 다시 받음). 테스트는 이 서버들에 나가지 않는다(`tests/guard.mjs` · `tests/smoke.map.mjs` 의 가짜 응답). 지도 위 핀 · 선 · 출처 표시도 토큰 색(선은 `--accent` 를 읽어서). 구글 로고 · 약관 표시는 CSS 로 가리지 않음, 다크는 `colorScheme: DARK`(만들 때만 정해져서 바뀌면 지도를 다시 만듦).
