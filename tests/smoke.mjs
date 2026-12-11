@@ -25,6 +25,7 @@ import { currencyFlow } from './smoke.currency.mjs';
 import { permsFlow } from './smoke.perms.mjs';
 import { modules2Flow } from './smoke.modules2.mjs';
 import { hubFlow } from './smoke.hub.mjs';
+import { attachFlow } from './smoke.attach.mjs';
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/';
 const SHOTS = join(dirname(fileURLToPath(import.meta.url)), 'shots');
@@ -385,7 +386,7 @@ guardBrowser(browser);
 let failed = null;
 try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
-  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
+  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = process.env.SMOKE_ONLY || '';
   if (!ONLY) {
 
@@ -1429,6 +1430,8 @@ try {
   if (!ONLY || ONLY === 'modules2') await modules2Flow(helpers);
   /* ══════════════════ 내 모임: 종류 탭 · 즐겨찾기 (tests/smoke.hub.mjs) ══════════════════ */
   if (!ONLY || ONLY === 'hub') await hubFlow(helpers);
+  /* ══════════════════ 예약 비용 구역 · 일정 · 예약 첨부(사진 · PDF) · 메모와 주소 링크 (tests/smoke.attach.mjs) ══════════════════ */
+  if (!ONLY || ONLY === 'attach') await attachFlow(helpers);
 
   check(problems.length === 0, `콘솔 오류 없음${problems.length ? `\n  ${problems.join('\n  ')}` : ''}`);
   check(!realHits.length, `${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);
