@@ -19,9 +19,10 @@ const many = n => Object.fromEntries(Array.from({ length: n }, (_, i) => [`t${i}
 const N = +(process.env.N || 3);
 const uids = ['alice', 'bob', 'dave', ...Array.from({ length: N - 3 }, (_, i) => `m${i}`)];
 const FULL = process.env.FULL === '1';
+const BIG_PIC = `data:image/webp;base64,${'A'.repeat(5977)}`; // 올린 프로필 사진의 가장 큰 모양 (규칙 validPhoto 6,000자)
 const grp = () => ({
   이름: '세부', kind: 'trip', modules: ['plan', 'book', 'feed', 'money', 'prep'], 멤버: 'Alice, Bob, Dave', owner: 'alice', admins: ['dave'],
-  memberUids: uids, inviteCode: CODE, people: Object.fromEntries(uids.map(u => [u, { name: u.toUpperCase(), photo: '' }])), pn: Object.fromEntries(uids.map(u => [u, u.toUpperCase()])),
+  memberUids: uids, inviteCode: CODE, people: Object.fromEntries(uids.map(u => [u, { name: u.toUpperCase(), photo: FULL ? BIG_PIC : '' }])), pn: Object.fromEntries(uids.map(u => [u, u.toUpperCase()])),
   ...(FULL ? { bar: ['money'], joinMode: { friends: 'password' }, passHash: 'a'.repeat(64), passV: 2, next: { date: '2027-01-01', time: '10:00', title: 'x' }, 외화: 'USD', 환율: 1300, 환율자동: true, 환율시각: 1796860952000,
     activity: ACT, teams: many(6), 정산방식: '팀', viewers: uids.slice(3, 13), perms: { plan: 'admin', book: 'all', money: 'all', prep: 'admin', feed: 'all', share: 'all', poll: 'all', info: 'all', invite: 'admin' },
     joinRole: 'viewer', banned: Array.from({ length: 50 }, (_, i) => `x${i}`), inviteExp: 1796860952000, photoCount: 120, photoLast: 'p1' } : {}),
@@ -36,6 +37,8 @@ const OPS = {
   kickPn: [ 'alice', d => updateDoc(doc(d, 'groups', 'g'), new FieldPath('memberUids'), uids.filter(u => u !== 'bob'), new FieldPath('pn', 'bob'), deleteField(), new FieldPath('banned'), ['bob']) ],
   leave: [ 'bob', d => updateDoc(doc(d, 'groups', 'g'), new FieldPath('memberUids'), uids.filter(u => u !== 'bob'), new FieldPath('pn', 'bob'), deleteField(), new FieldPath('people', 'bob'), deleteField()) ],
   photo: [ 'bob', d => updateDoc(doc(d, 'groups', 'g'), new FieldPath('people', 'bob'), { name: 'BOB', photo: 'https://x.y/z' }) ],
+  photoData: [ 'bob', d => updateDoc(doc(d, 'groups', 'g'), new FieldPath('people', 'bob'), { name: 'BOB', photo: BIG_PIC }, new FieldPath('pn', 'bob'), 'BOB') ],
+  photoAv: [ 'bob', d => updateDoc(doc(d, 'groups', 'g'), new FieldPath('people', 'bob'), { name: 'BOB', photo: 'av:3' }) ],
   adminFull: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), { teams: many(6), 정산방식: '사람', teamsBy: 'dave', teamsAt: serverTimestamp(), 외화: 'EUR', 환율: 1500.5, 환율자동: false, 환율시각: '', 'activity.money': serverTimestamp() }) ],
   adminPerm: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), { 'perms.money': 'admin', joinRole: 'member', inviteExp: 0 }) ],
   ownerPerm: [ 'alice', d => updateDoc(doc(d, 'groups', 'g'), { 'perms.money': 'admin', joinRole: 'member', inviteExp: 0 }) ],

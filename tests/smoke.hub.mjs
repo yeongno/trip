@@ -159,6 +159,8 @@ export async function hubFlow(h) {
   check(names(cards) === '독서 모임|등산 모임' && cards.every(c => !c.fav), '마지막으로 고른 탭(간단 모임)으로 다시 열림, 별을 끈 등산 모임은 날짜 순서 자리로', cards);
 
   /* ══════════ 100개 제한: 앱이 막고, 앱을 속여도 규칙이 거절 → 되돌림 ══════════ */
+  // 새로고침 뒤 계정 문서를 다 읽은 다음에 (늦게 온 loadProfile 이 아래에서 손댄 FB.fav 를 서버 값으로 덮지 않게 — 전체 실행에서 에뮬레이터가 느릴 때)
+  await H.waitForFunction(() => FR.profLoaded);
   const realFav = await H.evaluate(() => FB.fav.slice());
   // favAt: 새로고침 직후 늦게 도착한 프로필 읽기가 이 기기의 목록을 덮지 않게 (앱이 별을 누를 때 하는 것과 같게)
   await H.evaluate(() => { FB.fav = FB.fav.concat(Array.from({ length: FAV_MAX - FB.fav.length }, (_, i) => `gone-${i}`)); FB.favAt = Date.now(); render(); });

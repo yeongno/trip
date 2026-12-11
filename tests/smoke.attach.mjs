@@ -202,7 +202,7 @@ export async function attachFlow(h) {
   /* ══════════ 6. 피드 · 앨범에 섞이지 않음 ══════════ */
   await goTab(A, 'feed');
   await A.waitForFunction(() => document.querySelector('#view').textContent.includes('아직 올라온 글이 없어요'));
-  check(await A.evaluate(() => S.data.피드.length === 0 && !document.querySelector('#view img')) && (await doc(`groups/${gid}`)).photoCount === 3,
+  check(await A.evaluate(() => S.data.피드.length === 0 && !document.querySelector('#view img:not(.e-art img)')) && (await doc(`groups/${gid}`)).photoCount === 3,
     '피드 · 앨범: 첨부 3개(장수 3)가 있어도 피드에는 아무것도 없음 (피드는 글의 사진만)');
   const ai = await A.evaluate(() => typeof AI !== 'undefined' && AI.digestText ? AI.digestText() : null);
   if (ai !== null) check(ai.includes('첨부 2개') && !ai.includes('voucher'), 'AI 요약: 첨부 수만 (파일 이름 · 내용 없음)', ai.slice(0, 300));

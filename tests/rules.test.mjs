@@ -1767,6 +1767,48 @@ describe('people 모양 · 이름 찾기표 pn (송금 표시에서 남인 척 �
   });
 });
 
+describe('프로필 사진 (photo: 기본 그림 av:0~5 · 올린 사진 data URL 6,000자 · 구글 https)', () => {
+  const dataURL = (n, mime = 'webp') => `data:image/${mime};base64,${'A'.repeat(n - `data:image/${mime};base64,`.length)}`;
+  const GOOD = ['', 'av:0', 'av:5', dataURL(6000), dataURL(800, 'jpeg'), dataURL(900).slice(0, -2) + '==', 'https://lh3.example.com/a'];
+  const BAD = ['av:6', 'av:', 'av:01', 'av:-1', dataURL(6001), 'data:image/png;base64,AAAA', 'data:image/svg+xml;base64,AAAA', 'data:image/webp;base64,AA AA',
+    'data:image/webp,AAAA', 'data:text/html;base64,AAAA', 'javascript:alert(1)', 'http://x.example/a', `https://x.example/${'a'.repeat(990)}`, 5];
+  test('모임의 내 people 칸: 세 모양은 받고 나머지는 거부', async () => {
+    const me = v => updateDoc(group(db('bob')), new FieldPath('people', 'bob'), { name: 'Bob', photo: v });
+    for (const v of GOOD) await assertSucceeds(me(v));
+    for (const v of BAD) await assertFails(me(v));
+  });
+  test('공개 프로필 · 계정 문서 · 친구 요청 · 친구 목록 · 수락 알림 · 승인 요청도 같은 검사', async () => {
+    const pic = dataURL(5000);
+    await assertSucceeds(setDoc(doc(db('alice'), 'profiles', 'alice'), { name: 'Alice', photo: pic }));
+    await assertSucceeds(setDoc(doc(db('alice'), 'profiles', 'alice'), { name: 'Alice', photo: 'av:3' }));
+    await assertFails(setDoc(doc(db('alice'), 'profiles', 'alice'), { name: 'Alice', photo: 'av:9' }));
+    await assertFails(setDoc(doc(db('alice'), 'profiles', 'alice'), { name: 'Alice', photo: dataURL(6001) }));
+    // 계정 문서: 사진 모양 + 내가 고른 사진인지(photoOwn, 참 · 거짓)
+    await assertSucceeds(setDoc(doc(db('alice'), 'users', 'alice'), { name: 'Alice', photo: pic, photoOwn: true }, { merge: true }));
+    await assertSucceeds(setDoc(doc(db('alice'), 'users', 'alice'), { photo: 'https://lh3.example.com/a', photoOwn: false }, { merge: true }));
+    await assertFails(setDoc(doc(db('alice'), 'users', 'alice'), { photo: 'data:image/png;base64,AAAA' }, { merge: true }));
+    await assertFails(setDoc(doc(db('alice'), 'users', 'alice'), { photoOwn: 'yes' }, { merge: true }));
+    // 친구 요청 · 친구 목록(수락 batch 의 내 항목)
+    await assertSucceeds(setDoc(uref(db('carol'), 'bob', 'requests', 'carol'), me2('Carol', 'av:2')));
+    await assertSucceeds(deleteDoc(uref(db('carol'), 'bob', 'requests', 'carol')));
+    await assertFails(setDoc(uref(db('carol'), 'bob', 'requests', 'carol'), me2('Carol', 'av:7')));
+    await assertSucceeds(setDoc(uref(db('carol'), 'bob', 'requests', 'carol'), me2('Carol', pic)));
+    await assertSucceeds(setDoc(uref(db('bob'), 'bob', 'friends', 'carol'), me2('Carol', pic)));
+    await assertFails(setDoc(uref(db('bob'), 'bob', 'friends', 'carol'), me2('Carol', dataURL(7000))));
+    await assertSucceeds(setDoc(uref(db('carol'), 'carol', 'friends', 'bob'), me2('Bob', 'av:0')));
+    // 수락 알림의 fromPhoto (bob 은 carol 을 친구로 둠)
+    const fa = p => setDoc(uref(db('carol'), 'bob', 'inbox', 'fa-carol'), { type: 'friendAccepted', fromUid: 'carol', fromName: 'Carol', fromPhoto: p, at: serverTimestamp() });
+    await assertSucceeds(fa(pic));
+    await assertFails(fa('data:image/gif;base64,AAAA'));
+    // 승인제 참여 요청
+    await asAdmin(d => updateDoc(group(d), { joinMode: { friends: 'approval' } }));
+    await listAlice('carol');
+    await assertSucceeds(setDoc(doc(db('carol'), 'groups', G, 'requests', 'carol'), me2('Carol', 'av:4')));
+    await assertSucceeds(deleteDoc(doc(db('carol'), 'groups', G, 'requests', 'carol')));
+    await assertFails(setDoc(doc(db('carol'), 'groups', G, 'requests', 'carol'), me2('Carol', 'av:x')));
+  });
+});
+
 describe('크기 제한 (행 · 모임 정보)', () => {
   test('행: 칸 40개까지 · 메모 · 본문 5000자 · 댓글 2000자 · 제목 300자 · 글자가 아니면 거부', async () => {
     const d = db('bob');
@@ -2086,7 +2128,8 @@ describe('꽉 찬 모임 문서 (30명 · 권한 칸 모두)에서도 식 개수
   beforeEach(async () => {
     await asAdmin(d => setDoc(group(d), {
       이름: '세부', kind: 'trip', modules: MODS, 멤버: 'Alice, Bob, Dave', owner: 'alice', admins: ['dave'], memberUids: uids, inviteCode: CODE,
-      people: Object.fromEntries(uids.map(u => [u, { name: u.toUpperCase(), photo: 'https://lh3.example.com/' + u }])),
+      // 사진은 가장 큰 모양(올린 사진 data URL 6,000자) × 30명 ≈ 180KB
+      people: Object.fromEntries(uids.map(u => [u, { name: u.toUpperCase(), photo: `data:image/webp;base64,${'A'.repeat(5977)}` }])),
       pn: Object.fromEntries(uids.map(u => [u, u.toUpperCase()])),
       bar: ['money'], joinMode: { friends: 'password' }, passHash: 'a'.repeat(64), passV: 2, next: { date: '2027-01-01', time: '10:00', title: 'x' },
       외화: 'USD', 환율: 1300, 환율자동: true, 환율시각: 1796860952000, teams, 정산방식: '팀',
@@ -2114,6 +2157,8 @@ describe('꽉 찬 모임 문서 (30명 · 권한 칸 모두)에서도 식 개수
     await assertSucceeds(att('dave', 'pa2'));
     await assertFails(att('m10', 'pa3'));
     await assertSucceeds(updateDoc(group(db('m10')), new FieldPath('people', 'm10'), { name: '보기', photo: '' }, new FieldPath('pn', 'm10'), '보기'));
+    await assertSucceeds(updateDoc(group(db('bob')), new FieldPath('people', 'bob'), { name: '밥', photo: `data:image/jpeg;base64,${'B'.repeat(5976)}` }, new FieldPath('activity', 'plan'), serverTimestamp()));
+    await assertSucceeds(updateDoc(group(db('dave')), new FieldPath('people', 'dave'), { name: 'DAVE', photo: 'av:5' }));
     await assertSucceeds(updateDoc(group(db('m11')), { memberUids: arrayRemove('m11'), viewers: arrayRemove('m11'), 'pn.m11': deleteField() }));
   });
   test('행: 이름으로 송금 표시 (30명) · 팀 송금 · 보기 전용의 표 넣기 · 일정 만들기', async () => {

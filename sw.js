@@ -1,14 +1,14 @@
 /* 우리 모임 — 서비스 워커: 인터넷이 없어도 앱 껍데기(index.html · ai.js · 아이콘)가 열리게.
  * 모임 데이터는 여기서 다루지 않는다 — Firestore 가 기기에 따로 보관(persistentLocalCache)하고, 로그인 상태는 Firebase Auth 가 보관.
  *   index.html · ai.js · 화면 열기(navigate): 네트워크 먼저 → 실패(오프라인)하면 보관본. 새 배포가 늘 바로 보이게
- *   아이콘 · manifest: 보관본 먼저 (바뀌면 VERSION 을 올림)
+ *   아이콘 · manifest · 그림(img/: 프로필 기본 그림 6장 · 빈 화면 그림): 보관본 먼저 (바뀌면 VERSION 을 올림). 기본 그림은 설치 때 미리 받음(오프라인 얼굴), 빈 화면 그림은 처음 볼 때
  *   글꼴(fonts/: IBM Plex Sans KR woff2 조각 + plex.css): 보관본 먼저. 화면에 나온 글자의 조각만 받으면서 보관 → 오프라인에서도 같은 글꼴
  *   Firebase SDK(gstatic, 버전이 주소에 박힌 파일): 보관본 먼저 — 같은 주소의 내용은 바뀌지 않아서 안전, 오프라인 시작에 필요
  *   vendor/(지도 라이브러리 MapLibre, 주소에 ?v=버전): 보관본 먼저. 지도를 처음 열 때만 받음 (앱 껍데기에 넣지 않음)
  *   그 밖(Firestore · Google 로그인 · AI 제공사 · 프로필 사진 · 에뮬레이터 · 지도 그림 OpenFreeMap · 장소 찾기 Photon · 구글 지도 maps.googleapis.com/maps.gstatic.com · 환율 open.er-api.com)은 가로채지 않음
  *   카카오맵은 따로 된 사이트(uri-trip-map.web.app, 저장소 mapsite/)의 iframe 이라 이 서비스 워커의 범위 밖(다른 출처) · 카카오 SDK · 타일도 가로채지 않고 보관하지 않음(카카오: 리소스를 따로 저장하지 않음)
  * 새 버전이 설치되면 바로 바꾸지 않고 기다림 → 앱이 ‘업데이트가 있어요 · 새로고침’을 보여 주고, 누르면 skip-waiting */
-const VERSION = '2026-12-11.6'; // 내 모임 종류 탭 · 즐겨찾기, 예약 비용 구역 · 첨부(사진 · PDF) · 메모와 주소 링크. 캐시 이름 접두어 uritrip- 는 그대로
+const VERSION = '2026-12-11.7'; // 내 모임 종류 탭 · 즐겨찾기, 예약 비용 구역 · 첨부 · 링크, 프로필 사진 · 닉네임 · 빈 화면 그림(img/) · 스크롤바. 캐시 이름 접두어 uritrip- 는 그대로
 const SHELL = `uritrip-shell-${VERSION}`;
 const STATIC = `uritrip-static-${VERSION}`;
 const SDK = 'uritrip-firebase-sdk';
@@ -17,7 +17,7 @@ const FONTS = 'uritrip-fonts'; // 글꼴 파일은 이름이 내용과 함께 �
 const BASE = new URL('./', self.location).href;               // 이 앱의 주소 (끝에 /)
 const INDEX = new URL('index.html', BASE).href;
 const SHELL_FILES = [INDEX, new URL('ai.js', BASE).href];
-const STATIC_FILES = ['manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'].map(p => new URL(p, BASE).href);
+const STATIC_FILES = ['manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', ...[0, 1, 2, 3, 4, 5].map(n => `img/avatars/a${n}.svg`)].map(p => new URL(p, BASE).href);
 const SDK_RE = /^https:\/\/www\.gstatic\.com\/firebasejs\/\d+\.\d+\.\d+\/firebase-[a-z-]+\.js$/;
 const NAV_WAIT = 4000; // 느린 연결: 이만큼 기다려도 안 오면 보관본을 먼저 보여 주고, 받은 새 것은 다음에
 
@@ -81,7 +81,7 @@ self.addEventListener('fetch', e => {
   if (rel.startsWith('__/')) return; // Firebase Hosting 예약 경로
   if (req.mode === 'navigate' || rel === '' || rel === 'index.html') { e.respondWith(networkFirst(req, INDEX, req.mode === 'navigate' ? NAV_WAIT : 0)); return; }
   if (rel === 'ai.js') { e.respondWith(networkFirst(req, SHELL_FILES[1])); return; }
-  if (rel === 'manifest.webmanifest' || rel.startsWith('icons/')) { e.respondWith(cacheFirst(STATIC, req)); return; }
+  if (rel === 'manifest.webmanifest' || rel.startsWith('icons/') || rel.startsWith('img/')) { e.respondWith(cacheFirst(STATIC, req)); return; }
   if (rel.startsWith('fonts/')) { e.respondWith(cacheFirst(FONTS, req)); return; }
   if (rel.startsWith('vendor/')) { e.respondWith(cacheFirst(VENDOR, req)); return; }
   // 그 밖(sw.js 자신 등)은 가로채지 않음

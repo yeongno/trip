@@ -97,7 +97,12 @@ service cloud.firestore {
     function friendMode(d) { return d.get('joinMode', {}).get('friends', 'off'); }
     // 사람 이름·사진 (프로필 · 친구 요청 · 친구 목록)
     function validName(v) { return v is string && v.size() >= 1 && v.size() <= 20; }
-    function validPhoto(v) { return v is string && v.size() <= 1000 && (v == '' || v.matches('https://[^\\s]+')); }
+    // 사진 칸 하나의 세 모양: 기본 그림 av:0~5 · 올린 사진(96px WebP/JPEG data URL, 6,000자까지 — 30명 모임 문서에서 약 180KB) · 구글 계정 사진(https, 1,000자까지). 빈 글자 = 이름 첫 글자
+    function validPhoto(v) {
+      return v is string && (v == '' || v.matches('av:[0-5]')
+        || (v.size() <= 1000 && v.matches('https://[^\\s]+'))
+        || (v.size() <= 6000 && v.matches('data:image/(webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}')));
+    }
     // 요청 · 친구 항목: { name, photo, at(서버 시각) }
     function personShape(d) {
       return d.keys().hasOnly(['name', 'photo', 'at']) && d.keys().hasAll(['name', 'at'])
@@ -127,7 +132,9 @@ service cloud.firestore {
         return f is list && f.size() <= 100;
       }
       allow read, delete: if signedIn() && me() == uid;
-      allow create, update: if signedIn() && me() == uid && favOk();
+      // 프로필 사진(photo)은 다른 곳과 같은 모양 검사, photoOwn = 내가 고른 사진인지(아니면 구글 사진 · 기본 그림을 따라감)
+      allow create, update: if signedIn() && me() == uid && favOk()
+        && validPhoto(request.resource.data.get('photo', '')) && request.resource.data.get('photoOwn', false) is bool;
       match /private/{name} {
         allow read, write: if signedIn() && me() == uid;
       }
@@ -252,7 +259,7 @@ service cloud.firestore {
       function memberMay(g, k) { return !(me() in g.get('viewers', [])) && g.get('perms', {}).get(k, 'all') == 'all'; }
 
       // ── 칸마다의 검사: 그 칸이 바뀔 때만 한 번 (모든 역할 공통) ──
-      // people.<나> = { name(1~20자), photo(https 주소 또는 빈 글자) }, 남의 키는 못 건드림
+      // people.<나> = { name(1~20자), photo(validPhoto: 빈 글자 · av:0~5 · data URL · https) }, 남의 키는 못 건드림
       function personOk(p) { return p is map && p.keys().hasOnly(['name', 'photo']) && validName(p.get('name', null)) && validPhoto(p.get('photo', '')); }
       function peopleOk(d, b) {
         let ps = d.get('people', {});
