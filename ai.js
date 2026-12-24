@@ -414,10 +414,15 @@ const ALL_TABS = WRITE_TABS.concat('여행');
 // 일정의 지도 위치(좌표)는 사람이 지도에서 직접 고른 것만 — 모델이 좌표를 지어내지 않게 (이름으로도 막음 GEO_KEYS)
 // 투어의 예전 칸(인당 선결제 · 인당 현장)은 정산에 안 들어가는 읽기용이라 제안하지 않음(가격은 금액 칸으로)
 // 일정의 반복(규칙)은 사람이 폼에서 — AI 는 반복 일정의 한 회차만 고치거나 지움(앱이 그 회차를 시리즈에서 빼고 건너뜀에 남김)
-const AI_BLOCKED = { 여행: ['멤버', '외화'], 공유: ['은행', '계좌번호', '예금주'], 비용: ['일정id'], 일정: ['위치', '반복'], 숙소: ['위치'], 투어: ['위치', '인당 선결제(원)', '인당 현장(페소)'] };
+// 교통의 예약번호는 모델에 보내지도(있다는 사실도) 받지도 않음
+const AI_BLOCKED = { 여행: ['멤버', '외화'], 공유: ['은행', '계좌번호', '예금주'], 비용: ['일정id'], 일정: ['위치', '반복'], 숙소: ['위치'], 항공: ['예약번호'], 투어: ['위치', '인당 선결제(원)', '인당 현장(페소)'] };
 // 예약(숙소 · 항공 · 투어)의 가격에서 나온 비용: 이 칸들은 예약을 따라가서 비용으로는 못 바꿈(예약의 금액 · 통화 · 결제자 · 지불 · 이름 · 날짜를 고치는 제안으로). 나누기 · 대상 · 분류 · 메모는 됨
 const BK_LOCK_AI = ['항목', '금액', '통화', '결제자', '지불', '날짜'];
 const BK_TABS_AI = ['숙소', '항공', '투어'];
+// 표 이름은 항공, 화면 이름은 교통: 모델이 화면 이름으로 불러도(tab · 이름표) 받음
+const TAB_ALIAS = { 교통: '항공' };
+const realTab = v => TAB_ALIAS[str(v)] || str(v);
+const realRef = v => str(v).replace(/^\[|\]$/g, '').replace(/^교통(?=\d+$)/, '항공');
 const linkedBooking = c => (c && c.예약id ? safe(() => costBooking(c), null) : null);
 const GEO_KEYS = ['위치', '위도', '경도', '좌표', '지도', '지도위치', '지도 위치', 'lat', 'lng', 'lon', 'latitude', 'longitude', 'location', 'coordinates', 'coords', 'geo', 'position'];
 // 정산 팀(팀 구성 · 나누는 기준)은 사람이 앱의 ‘정산 팀’ 창에서만 — 모임 정보 고치기(여행 update)로도 못 바꿈 (이름으로 막음)
@@ -442,6 +447,7 @@ const tabEnabled = (g, tab) => (g ? safe(() => tabOn(g, tab), true) !== false : 
 const tabLabel = (g, tab) => {
   if (tab === '준비') return gKind(g) === 'event' ? '역할 분담' : '할 일';
   if (tab === '공유') return '공유함';
+  if (tab === '항공') return '교통';
   const mk = safe(() => Object.keys(MODULES).find(k => MODULES[k].tabs.includes(tab)), '');
   return (tab === '비용' && mk && safe(() => modLabel(mk, g), '')) === '더치페이' ? '더치페이' : tab;
 };
@@ -474,14 +480,14 @@ function fieldSpec(f) {
 }
 const specLine = tab => aiFields(tab).map(f => `${f.k}${f.req && !f.when ? '*' : ''}(${tab === '공유' && f.k === '종류' ? '링크|장소|메모' : fieldSpec(f)})`).join(' · ');
 const SPEC_NOTE = {
-  일정: '날짜를 모르면 보류: "예" 로 날짜 없이 담아 둠. 보류를 풀 때는 보류: "" 와 날짜를 같이. 반복 일정(반복 표시)은 반복 규칙을 바꿀 수 없고 한 회차씩만 고치거나 지움(날짜를 옮긴 회차는 반복에서 빠짐)',
+  일정: '수단은 분류가 이동일 때만(모르면 비움). 날짜를 모르면 보류: "예" 로 날짜 없이 담아 둠. 보류를 풀 때는 보류: "" 와 날짜를 같이. 반복 일정(반복 표시)은 반복 규칙을 바꿀 수 없고 한 회차씩만 고치거나 지움(날짜를 옮긴 회차는 반복에서 빠짐)',
   준비: '여권처럼 사람마다 따로 챙길 것은 각자: "예" (그러면 담당 · 상태는 쓰지 않고 사람마다 직접 체크). 담당은 멤버 이름',
   공지: '주인·관리자만 올리고 고치고 지울 수 있어요(아니면 적용할 때 서버가 거절해요). 고정은 "예" 또는 빈 글자',
   투표: 'create 또는 close(마감, ref 만)만. 종류가 날짜면 선택지는 후보 날짜(1~20개), 선택이면 글자 2~20개. 복수·익명은 선택 투표에서만',
   공유: '링크면 링크(https 주소)가 꼭 필요, 장소면 주소는 선택(모르면 비움). 고칠 때 종류는 그대로. 쓴 사람·주인·관리자만 고치고 지울 수 있어요. 계좌는 사람이 직접 적어요',
   비용: '나누기는 보통 비워 둠(모임 기본). 사용자가 “셋이서만”처럼 말했을 때만 직접 + 대상(이름 배열). 정산 팀 구성·나누는 기준은 바꿀 수 없어요(앱의 정산 팀에서 사람이). 예약에서 나온 비용(“예약에서 나옴” 표시)의 항목·금액·통화·결제자·지불·날짜는 그 예약을 고치는 제안으로, 지우려면 예약의 금액을 비우는 제안으로',
   숙소: '금액(가격)은 선택. 넣으면 정산에 비용 1건이 저절로 생기고 예약을 고치면 따라 바뀌어요. 같은 비용을 따로 만들지 않아요. 결제자는 정산의 낸 사람 이름',
-  항공: '금액(가격)은 선택. 넣으면 정산에 비용 1건이 저절로 생겨요. 같은 비용을 따로 만들지 않아요',
+  항공: '화면 이름은 교통. 비행기뿐 아니라 기차·버스·배·렌터카·지하철·택시·자동차 이동도 이 표에 적고 수단을 꼭 고름. 편명 칸에는 열차·버스·노선·배편·차량 이름을 적음. 여행지 안에서 옮기는 것과 렌터카의 구간은 기타. 렌터카는 날짜=빌리는 날, 도착날짜=반납하는 날, 출발지=빌리는 곳, 도착지=반납하는 곳. 도착날짜는 다른 날 도착할 때만(같은 날이면 비움). 금액(가격)은 선택. 넣으면 정산에 비용 1건이 저절로 생겨요. 같은 비용을 따로 만들지 않아요',
   투어: '금액(가격)은 선택. 넣으면 정산에 비용 1건이 저절로 생겨요. 같은 비용을 따로 만들지 않아요. 시간은 시작 시각',
 };
 // 도구 정의는 모임의 종류·켜진 기능이 같으면 그대로 (한 질문 동안은 모임이 바뀌지 않음)
@@ -503,7 +509,7 @@ function toolDefs() {
   TOOLS_SIG = sig;
   const canWrite = !!pageFields('일정') && typeof safe(() => commitBatch, null) === 'function' && tabs.length > 0;
   const spec = tabs.map(t => `- ${t}: ${specLine(t)}${SPEC_NOTE[t] ? ` — ${SPEC_NOTE[t]}` : ''}`).join('\n');
-  const names = tabs.filter(t => t !== '여행').map(t => (t === '준비' ? '준비(할 일)' : t === '공유' ? '공유(공유함)' : t)).join('·');
+  const names = tabs.filter(t => t !== '여행').map(t => (t === '준비' ? '준비(할 일)' : t === '공유' ? '공유(공유함)' : t === '항공' ? '항공(교통)' : t)).join('·');
   const limited = tabs.filter(t => OPS[t] && t !== '여행');
   TOOLS = [
     {
@@ -779,7 +785,7 @@ function buildDigest(chat) {
   const plans = allPlans.filter(r => !isHeldRow(r)), held = allPlans.filter(isHeldRow);
   const days = meet ? [] : safe(() => tripDays(trip), []) || []; // 간단 모임은 ‘n일차’ 없이 날짜순
   const rpt = r => { const t = str(r.시리즈) ? safe(() => ruleText(seriesRule(r)), '') : ''; return t ? ` (반복: ${t})` : ''; }; // 반복 일정의 회차
-  const pline = r => `- ${tag('일정', r)}${joinDot([str(r.시간) || '시간 미정', str(r.분류) && `[${clip(r.분류, 20)}]`]).replace(' · [', ' [')} ${clip(r.제목, 120) || '(제목 없음)'}${str(r.장소) ? ` @ ${clip(r.장소, 100)}` : ''}${rpt(r)}${memo(r)}`;
+  const pline = r => `- ${tag('일정', r)}${joinDot([str(r.시간) || '시간 미정', str(r.분류) && `[${clip(r.분류, 20)}${r.분류 === '이동' && str(r.수단) ? `, ${clip(r.수단, 10)}` : ''}]`]).replace(' · [', ' [')} ${clip(r.제목, 120) || '(제목 없음)'}${str(r.장소) ? ` @ ${clip(r.장소, 100)}` : ''}${rpt(r)}${memo(r)}`;
   if (on('일정')) {
     const plan = [];
     const dset = new Set(days);
@@ -793,11 +799,11 @@ function buildDigest(chat) {
     const geoN = plans.filter(r => safe(() => !!geoOf(r), false)).length; // 지도 위치는 수만 (좌표는 보내지 않음)
     if (held.length) plan.push(`보류 ${held.length}건 (날짜 없이 담아 둔 것, 날마다의 일정 · 다음 일정에서 빠짐): ${held.map(r => `${tag('일정', r)}${clip(r.제목, 60) || '(제목 없음)'}`).join(', ')}`);
     if (on('숙소') && rowsIn('숙소').some(r => isYMD(r.체크인) && isYMD(r.체크아웃))) plan.push('숙소는 일정 화면에도 체크인 · 숙소 · 체크아웃 줄로 저절로 보임 (아래 숙소 표에서 나온 것, 일정 행이 아님)');
-    if ((on('항공') && rowsIn('항공').some(r => isYMD(r.날짜))) || (on('투어') && rowsIn('투어').some(r => isYMD(r.날짜)))) plan.push('항공 · 투어도 일정 화면의 그 날짜(출발 시각 · 시작 시간 자리)에 줄로 저절로 보임 (아래 항공 · 투어 표에서 나온 것, 일정 행이 아님)');
+    if ((on('항공') && rowsIn('항공').some(r => isYMD(r.날짜))) || (on('투어') && rowsIn('투어').some(r => isYMD(r.날짜)))) plan.push('교통 · 투어도 일정 화면의 그 날짜(출발 시각 · 시작 시간 자리, 도착 날짜가 다르면 그날에도)에 줄로 저절로 보임 (아래 교통 · 투어 표에서 나온 것, 일정 행이 아님)');
     add(`일정 (${plans.length}건${geoN ? `, 지도 위치를 고른 일정 ${geoN}건` : ''})`, plan);
   }
 
-  // 예약: 숙소 · 항공 · 투어 (예약 기능이 켜진 여행만). 가격(금액)이 있으면 정산의 비용 1건과 이어져 있음
+  // 예약: 숙소 · 교통(표 이름 항공) · 투어 (예약 기능이 켜진 여행만). 가격(금액)이 있으면 정산의 비용 1건과 이어져 있음
   const price = r => (toNum(r.금액) > 0 ? `가격 ${nc(r.금액, r.통화)}${cn(r.통화)}${str(r.결제자) ? ` (결제자 ${clip(r.결제자, 30)})` : ''}${r.지불 === '예정' ? ' 낼 예정' : ''}` : '');
   if (on('숙소')) {
     const stay = rowsIn('숙소');
@@ -805,7 +811,8 @@ function buildDigest(chat) {
   }
   if (on('항공')) {
     const air = rowsIn('항공');
-    add(`항공 (${air.length}건)`, air.map(r => `- ${tag('항공', r)}${joinDot([clip(r.구간, 60) || '(구간 없음)', dlabel(r.날짜), kv('편명', r.편명), `${clip(r.출발지, 40) || '?'} ${str(r.출발시각)} → ${clip(r.도착지, 40) || '?'} ${str(r.도착시각)}`.replace(/\s+/g, ' '), kv('예약 담당', who(r.예약담당)), kv('상태', r.상태), price(r)])}${memo(r)}`));
+    const col = (r, k) => safe(() => labelOf({ k, label: k }, r), k) || k; // 수단마다 다른 칸 이름 (열차 · 노선 …). 예약번호는 적혀 있어도 말하지 않음
+    add(`교통 (표 이름 항공, ${air.length}건)`, air.map(r => `- ${tag('항공', r)}${joinDot([clip(r.수단, 10) || '비행기', r.수단 === '렌터카' ? '' : r.구간 === '기타' ? '현지 이동' : clip(r.구간, 60) || '(구간 없음)', dlabel(r.날짜), kv(col(r, '편명'), r.편명), `${clip(r.출발지, 40) || '?'} ${str(r.출발시각)} → ${clip(r.도착지, 40) || '?'} ${isYMD(r.도착날짜) && r.도착날짜 !== r.날짜 ? `${dlabel(r.도착날짜)} ` : ''}${str(r.도착시각)}`.replace(/\s+/g, ' '), kv('좌석', r.좌석), kv('예약 담당', who(r.예약담당)), kv('상태', r.상태), price(r)])}${memo(r)}`));
   }
   if (on('투어')) {
     const tour = rowsIn('투어');
@@ -1088,6 +1095,7 @@ function checkValue(f, v, trip) { // → { v } | { err }
 }
 const rowSig = (tab, r) => JSON.stringify((pageFields(tab) || []).map(f => (r ? (r[f.k] == null ? '' : String(r[f.k])) : null)));
 const titleOf = (tab, r) => {
+  if (tab === '항공' && r && str(r.수단) && r.수단 !== '비행기') return str(safe(() => bookTitle(tab, r), '')) || str(r.수단);
   const k = safe(() => TITLE_KEY[tab], '') || '';
   const t = str(r && r[k]);
   if (t) return t;
@@ -1116,7 +1124,7 @@ function validateProposal(chat, args) {
   list.forEach((c, i) => {
     const at = `changes[${i}]`;
     if (!isObj(c)) { errors.push(`${at}: 객체가 아니에요.`); return; }
-    const op = str(c.op), tab = str(c.tab);
+    const op = str(c.op), tab = realTab(c.tab);
     if (SELF_ONLY_OPS.includes(op.toLowerCase()) || /^(vote|rsvp)/i.test(op)) { errors.push(`${at}: 투표하기·참석 응답·공지 읽음·좋아요는 사람마다 직접 눌러야 해서 AI가 대신할 수 없어요. 앱에서 직접 눌러 달라고 안내하세요.`); return; }
     if (tab === '피드' || tab === '댓글') { errors.push(`${at}: 피드 글·댓글은 AI가 쓰거나 고치거나 지울 수 없어요. 사용자가 앱에서 직접 써야 해요.`); return; }
     if (tab === '참석') { errors.push(`${at}: 참석 응답은 사람마다 직접 눌러야 해서 AI가 대신할 수 없어요. 앱의 참석 버튼을 눌러 달라고 안내하세요.`); return; }
@@ -1137,13 +1145,13 @@ function validateProposal(chat, args) {
     if (tab === '여행' && op !== 'update') { errors.push(`${at}: ${w}을 만들거나 지울 수는 없어요. ${w} 정보는 update 만 돼요.`); return; }
     // optIf: 다른 칸이 그 값이면 비워도 되는 칸 (보류인 일정의 날짜) — 제안 값, 없으면 지금 행의 값으로 봄
     const relaxed = (f, fin, base) => !!f.optIf && Object.entries(f.optIf).every(([k, vs]) => vs.includes(str(isObj(fin) && k in fin ? fin[k] : base ? base[k] : '')));
-    const hit0 = op === 'update' ? chat.refs.byRef.get(str(c.ref).replace(/^\[|\]$/g, '')) : null;
+    const hit0 = op === 'update' ? chat.refs.byRef.get(realRef(c.ref)) : null;
     const base0 = hit0 && hit0.tab === tab ? rowsIn(tab).find(r => r.id === hit0.id) : null;
     const defs = aiFields(tab).map(f => (relaxed(f, c.fields, base0) ? { ...f, req: false } : f)), byKey = new Map(defs.map(f => [f.k, f]));
     let row = null, ref = '';
     if (tab === '여행') row = trip;
     else if (op !== 'create') {
-      ref = str(c.ref).replace(/^\[|\]$/g, '');
+      ref = realRef(c.ref);
       const hit = chat.refs.byRef.get(ref);
       row = hit && hit.tab === tab ? rowsIn(tab).find(r => r.id === hit.id) : null;
       if (!ref) { errors.push(`${at}: ${op} 에는 ref(예: ${tab}1)가 필요해요.`); return; }
@@ -1196,6 +1204,7 @@ function validateProposal(chat, args) {
       const merged = { ...(row || {}), ...fields };
       if (tab === '여행' && isYMD(merged.시작일) && isYMD(merged.종료일) && merged.종료일 < merged.시작일) { errors.push(`${at}: 종료일이 시작일보다 빨라요.`); return; }
       if (tab === '숙소' && isYMD(merged.체크인) && isYMD(merged.체크아웃) && merged.체크아웃 < merged.체크인) { errors.push(`${at}: 체크아웃이 체크인보다 빨라요.`); return; }
+      if (tab === '항공' && isYMD(merged.날짜) && isYMD(merged.도착날짜) && merged.도착날짜 < merged.날짜) { errors.push(`${at}: 도착날짜가 날짜보다 빨라요.`); return; }
       if (tab === '일정' && (op === 'create' || '보류' in fields || '날짜' in fields) && str(merged.보류) !== '예' && !isYMD(merged.날짜)) { errors.push(`${at}: 보류가 아닌 일정에는 날짜(YYYY-MM-DD)가 꼭 필요해요. 날짜를 모르면 보류: "예" 로 담아 두세요.`); return; }
       if (op === 'update') {
         Object.keys(fields).forEach(k => { const was = (byKey.get(k) || {}).type === 'member' ? safe(() => whoKey(trip, row[k]), row[k]) : row[k]; if (String(was == null ? '' : was) === String(fields[k])) delete fields[k]; }); // 담당: 예전 이름 값은 멤버 키로 보고 비교
@@ -1855,10 +1864,11 @@ function cardHTML(m, ci, busy) {
     const order = (pageFields(c.tab) || []).map(f => f.k);
     const keys = Object.keys(c.fields).sort((a, b) => order.indexOf(a) - order.indexOf(b));
     const titleKey = safe(() => TITLE_KEY[c.tab], '');
+    const kn = k => (c.tab === '항공' ? safe(() => labelOf(FIELDS.항공.find(f => f.k === k) || { k, label: k }, { ...(c.cur || {}), ...c.fields }), k) : k); // 교통: 수단에 맞는 칸 이름
     let dl = '';
-    if (c.op === 'create') dl = keys.filter(k => k !== titleKey && c.fields[k] !== '').map(k => `<dt>${h(k)}</dt><dd>${showVal(c.tab, k, c.fields[k], c.fields)}</dd>`).join('');
+    if (c.op === 'create') dl = keys.filter(k => k !== titleKey && c.fields[k] !== '').map(k => `<dt>${h(kn(k))}</dt><dd>${showVal(c.tab, k, c.fields[k], c.fields)}</dd>`).join('');
     else if (c.op === 'close') dl = `<dt>마감</dt><dd>더는 표를 넣거나 바꿀 수 없어요${c.cur && toNum(c.cur.마감) > 0 ? ` (원래 ${h(safe(() => deadlineText(toNum(c.cur.마감)), ''))} 마감)` : ''}</dd>`;
-    else if (c.op === 'update') dl = keys.map(k => `<dt>${h(k)}</dt><dd><s>${showVal(c.tab, k, c.before[k], c.cur)}</s><span class="ar" aria-label="에서">${pico('arrow', 'sm')}</span><span class="to">${showVal(c.tab, k, c.fields[k], { ...c.cur, ...c.fields })}</span></dd>`).join('');
+    else if (c.op === 'update') dl = keys.map(k => `<dt>${h(kn(k))}</dt><dd><s>${showVal(c.tab, k, c.before[k], c.cur)}</s><span class="ar" aria-label="에서">${pico('arrow', 'sm')}</span><span class="to">${showVal(c.tab, k, c.fields[k], { ...c.cur, ...c.fields })}</span></dd>`).join('');
     const acts = many && c.st === 'pending' ? `<div class="cp-acts">${allowed(c) ? btn('apply', i, '적용') : ''}${btn('cancel', i, '취소', 'no')}</div>` : '';
     return `<li class="cp-row op-${c.op} st-${c.st}"><div class="cp-main"><div class="cp-top"><span class="cp-op">${opWord[c.op]}</span><span class="cp-tab">${h(c.tab === '여행' ? `${gNoun(curG())} 정보` : tabLabel(curG(), c.tab))}</span><span class="cp-t">${h(clip(c.title, 80))}</span></div>${dl ? `<dl>${dl}</dl>` : ''}${res(c)}</div>${acts}</li>`;
   }).join('');

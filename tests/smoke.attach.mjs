@@ -216,8 +216,8 @@ export async function attachFlow(h) {
   await tap(A, '#view [data-action="seg"][data-seg="항공"]');
   await A.waitForSelector('#view .bk.air [data-bk-out]');
   const air = await A.evaluate(() => ({ out: document.querySelector('#view .bk.air [data-bk-out]').textContent, link: (document.querySelector('#view .air-links a') || {}).href, sum: document.querySelector('#view .bk-sum').textContent }));
-  check(air.out === '정산에 안 들어감' && air.link === 'https://air.example.org/seat' && air.sum.includes('항공 가격 합계') && air.sum.includes('200,000원'),
-    '정산이 꺼진 여행의 항공권: ‘정산에 안 들어감’ 한 줄 · 티켓 아래 메모 링크 · 항공 가격 합계', air);
+  check(air.out === '정산에 안 들어감' && air.link === 'https://air.example.org/seat' && air.sum.includes('교통 가격 합계') && air.sum.includes('200,000원'),
+    '정산이 꺼진 여행의 항공권: ‘정산에 안 들어감’ 한 줄 · 티켓 아래 메모 링크 · 교통 가격 합계', air);
   await noSideScroll(A, '항공 카드 (정산에 안 들어감 · 링크)', false);
   await openCard(A, gid);
   await goTab(A, 'book');

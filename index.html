@@ -163,6 +163,10 @@ a.btn{text-decoration:none}
 input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .field{display:block;margin-top:var(--s4)}
 .field:first-child{margin-top:var(--s1)}
+.field[hidden]{display:none}
+/* 짝이 되는 두 칸을 한 줄에 (날짜와 시각, 출발과 도착) */
+.f-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--s3)}
+.f-2 > .field{margin-top:var(--s4)}
 .f-label{display:flex;align-items:center;gap:var(--s2);font-size:var(--fs-14);font-weight:600;color:var(--ink);margin-bottom:var(--s2)}
 .f-label .req{font-style:normal;font-size:var(--fs-12);font-weight:500;color:var(--muted)}
 .f-hint{display:block;margin-top:var(--s2);font-size:var(--fs-13);color:var(--muted);line-height:1.5;text-wrap:pretty}
@@ -206,6 +210,10 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .opt.day{flex-direction:column;justify-content:center;gap:0;min-width:52px;padding:var(--s1) var(--s2);line-height:1.25}
 .opt.day small{font-size:var(--fs-12);font-weight:500}
 .opts + input[type=date]{margin-top:var(--s2)}
+/* 교통수단: 아이콘 위, 이름 아래, 한 줄 다섯 칸 */
+.mode-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.opt.md{flex-direction:column;justify-content:center;gap:var(--s1);min-height:64px;padding:var(--s2) 0;font-size:var(--fs-13);line-height:1.25;white-space:nowrap}
+.opt.md .i{width:22px;height:22px}
 /* 나누기 선택: 1.5px 테두리 묶음, 고름 = --ink 채움 + --bg 글자 */
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:var(--s4);border:1.5px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--surface);overflow:hidden}
 .seg button{min-height:44px;font-weight:600;font-size:var(--fs-14);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:var(--s2);border-left:1.5px solid var(--line)}
@@ -543,6 +551,7 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 .bl-air{flex-wrap:wrap}
 .bl-air .i{margin-top:3px}
 .bl-air .num{margin-left:var(--s1)}
+.bl-air .num.ad{margin-left:0}
 /* 보류: 일정 화면 맨 아래 묶음 (날짜 칸 자리는 비움) */
 .held{margin-top:var(--s5)}
 .held-hd{margin:0 0 var(--s2) 56px;font-size:inherit}
@@ -638,6 +647,13 @@ a.btn{text-decoration:none}
 .air-r .ap:last-child{align-items:flex-end;text-align:right}
 .air-r .ap b{font-size:var(--fs-20);font-weight:700;line-height:1.25}
 .air-r .ap small{font-size:var(--fs-13);color:var(--muted)}
+.air-h b{font-weight:600;color:var(--ink);margin-right:var(--s1)}
+/* 비행기가 아닌 수단: 역 · 터미널 이름이 길어서 한 단계 작게, 줄바꿈은 이름 안에서도 */
+.air-r.tr{align-items:flex-start}
+.air-r.tr .air-m{padding-top:2px}
+.air-r.tr .ap b,.air-r.one b{font-size:var(--fs-17);overflow-wrap:anywhere}
+.air-r .ap small:empty,.bk.air .d:empty{display:none}
+.bk.air .d.bk-price{display:flex}
 .air-m{flex:none;color:var(--muted)}
 .bk.air .d{display:block;margin-top:var(--s2);font-size:var(--fs-13);line-height:1.5;color:var(--muted)}
 .bk.air .d.memo{margin-top:var(--s1);color:var(--ink)}
@@ -1776,6 +1792,13 @@ html,body{overflow-anchor:none}
   <symbol id="i-plane" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></symbol>
   <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2 7.5c1.7 0 1.7-1.5 3.3-1.5S7 7.5 8.7 7.5 10.3 6 12 6s1.7 1.5 3.3 1.5S17 6 18.7 6s1.6 1.5 3.3 1.5"/><path d="M2 12.5c1.7 0 1.7-1.5 3.3-1.5S7 12.5 8.7 12.5 10.3 11 12 11s1.7 1.5 3.3 1.5S17 11 18.7 11s1.6 1.5 3.3 1.5"/><path d="M2 17.5c1.7 0 1.7-1.5 3.3-1.5S7 17.5 8.7 17.5 10.3 16 12 16s1.7 1.5 3.3 1.5S17 16 18.7 16s1.6 1.5 3.3 1.5"/></symbol>
   <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 15.5V11l1.7-4.2A2 2 0 0 1 8.6 5.5h6.8a2 2 0 0 1 1.9 1.3L19 11v4.5"/><path d="M3.5 15.5h17v2.5a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1v-.5H7v.5a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1z"/><path d="M5 11h14"/></symbol>
+  <!-- 교통수단 (손으로 그린 선 그림, 24 격자): 기차 앞모습 · 버스 옆모습 · 배 · 터널 속 지하철 · 지붕 표시등이 있는 택시 · 두 곳을 잇는 길 -->
+  <symbol id="i-train" viewBox="0 0 24 24"><path d="M5 13.5V8a4.5 4.5 0 0 1 4.5-4.5h5A4.5 4.5 0 0 1 19 8v5.5a3.5 3.5 0 0 1-3.5 3.5h-7A3.5 3.5 0 0 1 5 13.5z"/><path d="M5 10.5h14M12 3.5v7M8 17l-2 3.5M16 17l2 3.5"/><path d="M8.7 13.8h.01M15.3 13.8h.01" stroke-width="2.4"/></symbol>
+  <symbol id="i-bus" viewBox="0 0 24 24"><path d="M5.5 17H4a1 1 0 0 1-1-1V7a2 2 0 0 1 2-2h12.2a2 2 0 0 1 1.9 1.4l1.9 5.4V16a1 1 0 0 1-1 1h-1.5M9.5 17h5"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M3 11h17.7M8.8 5v6M14.5 5v6"/></symbol>
+  <symbol id="i-ship" viewBox="0 0 24 24"><path d="m5.6 17.6-2-4.4L12 10.5l8.4 2.7-2 4.4"/><path d="M6 12.4V7.5h12v4.9M10 7.5v-4h4v4M12 10.5V14"/><path d="M2.5 20.5c1.6 0 1.6-1.2 3.2-1.2s1.6 1.2 3.2 1.2 1.6-1.2 3.1-1.2 1.6 1.2 3.2 1.2 1.6-1.2 3.2-1.2 1.6 1.2 3.1 1.2"/></symbol>
+  <symbol id="i-subway" viewBox="0 0 24 24"><path d="M3 20.5V12a9 9 0 0 1 18 0v8.5"/><rect x="7" y="8" width="10" height="9" rx="2.5"/><path d="M7 12.5h10M9 17l-1.5 3.5M15 17l1.5 3.5"/></symbol>
+  <symbol id="i-taxi" viewBox="0 0 24 24"><path d="M9.5 6.5v-3h5v3"/><path d="M5 16.5v-4.3l1.6-4.3a2 2 0 0 1 1.9-1.4h7a2 2 0 0 1 1.9 1.4L19 12.2v4.3"/><path d="M3.5 16.5h17v2.3a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1v-.4H7v.4a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1z"/><path d="M5 12.2h14"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18.5" r="2.3"/><circle cx="18" cy="5.5" r="2.3"/><path d="M8.3 18.5h7.9a3.25 3.25 0 0 0 0-6.5H7.8a3.25 3.25 0 0 1 0-6.5h7.9"/></symbol>
   <symbol id="i-food" viewBox="0 0 24 24"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17.5 21V3c-2.2 1-3.5 3.5-3.5 7v3.5h3.5"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
@@ -1900,17 +1923,43 @@ const EMU_CONFIG = { apiKey: 'demo', projectId: 'demo-uritrip', authDomain: 'dem
 const STORE = 'uritrip:v1';
 const TABS = ['여행', '일정', '숙소', '항공', '투어', '비용', '준비', '피드', '댓글', '공지', '투표', '참석', '공유', '회비', '송금'];
 const STATUS = ['미완', '진행중', '완료'];
-const LABEL = { 여행: '여행', 일정: '일정', 숙소: '숙소', 항공: '항공', 투어: '투어', 비용: '비용', 준비: '할 일', 피드: '글', 댓글: '댓글', 공지: '공지', 투표: '투표', 참석: '참석', 공유: '공유', 회비: '회비 기록', 송금: '송금 표시' };
+const LABEL = { 여행: '여행', 일정: '일정', 숙소: '숙소', 항공: '교통', 투어: '투어', 비용: '비용', 준비: '할 일', 피드: '글', 댓글: '댓글', 공지: '공지', 투표: '투표', 참석: '참석', 공유: '공유', 회비: '회비 기록', 송금: '송금 표시' };
 const TITLE_KEY = { 여행: '이름', 일정: '제목', 숙소: '숙소명', 항공: '구간', 투어: '투어명', 비용: '항목', 준비: '할일', 공지: '제목', 투표: '질문', 공유: '제목', 회비: '항목' };
 // 폼 제목이 ‘○○ 추가/수정’과 다른 표
 const FORM_TITLE = { 공지: ['공지 쓰기', '공지 수정'], 공유: ['공유함에 추가', '공유 항목 수정'], 회비: ['회비 기록', '회비 기록 수정'] };
 const NUM_KEYS = ['인원', '환율', '환율시각', '순서', '금액', '인당 선결제(원)', '인당 현장(페소)', '마감', '수정시각', 'inviteExp', 'photoCount'];
-const DATE_KEYS = ['시작일', '종료일', '날짜', '체크인', '체크아웃', '기한'];
+const DATE_KEYS = ['시작일', '종료일', '날짜', '도착날짜', '체크인', '체크아웃', '기한'];
 const TIME_KEYS = ['시간', '출발시각', '도착시각'];
 const PLAN_CATS = ['이동', '투어', '숙소', '식사', '자유', '기타'];
 const COST_CATS = ['항공', '숙소', '투어', '교통', '식비', '쇼핑', '기타'];
 const MEET_COST_CATS = ['식비', '카페', '장소', '교통', '선물', '기타'];
 const CAT_ICON = { 이동: 'car', 투어: 'waves', 숙소: 'bed', 식사: 'food', 자유: 'sun', 기타: 'dot', 항공: 'plane', 교통: 'car', 식비: 'food', 쇼핑: 'bag', 카페: 'food', 장소: 'pin', 선물: 'bag' };
+
+/* 교통수단: 표 이름은 예전 그대로 ‘항공’(규칙 · 예약탭 · 첨부 · data-seg 가 이 이름을 씀), 화면 이름만 LABEL 의 ‘교통’. 행의 수단에 따라 아이콘 · 칸 이름 · 비용 분류 · .ics 알림이 모두 이 표에서.
+ * L: FIELDS.항공 과 다른 칸만 { 칸: [이름(비우면 그대로), 예시 글] } · hide: 이 수단에서 안 보이는 칸(값은 지우지 않음: 글자 칸은 값이 있으면 보임, syncMode)
+ * free: 예약할 것이 아님(예약 마무리 · 완료 수 · 상태 표시에서 빠짐) · cost: 새 연결 비용의 분류 · alarm: 몇 시간 전 알림 · book: 국내 예매 화면
+ * 수단이 없는 예전 행은 읽을 때 비행기(normRow), 모르는 값은 기타처럼 보임 */
+const MODE_FREE = ['좌석', '예약번호', '상태'];
+const MODES = {
+  비행기: { icon: 'plane', cost: '항공', alarm: 3, L: {} },
+  기차: { icon: 'train', alarm: 1, L: { 편명: ['열차', '예: KTX 101'], 출발지: ['', '예: 서울역'], 도착지: ['', '예: 부산역'], 좌석: ['', '예: 7호차 12A'] }, book: ['코레일', 'https://www.korail.com/ticket/main'] },
+  버스: { icon: 'bus', alarm: 1, L: { 편명: ['버스', '예: 시외버스'], 출발지: ['', '예: 터미널'], 좌석: ['', '예: 15번'] } },
+  지하철: { icon: 'subway', free: true, L: { 편명: ['노선', '예: 2호선'], 출발지: ['타는 역'], 도착지: ['내리는 역'], 예약담당: ['담당'] }, hide: MODE_FREE },
+  배: { icon: 'ship', alarm: 1, L: { 편명: ['배편', '예: 쾌속선'], 좌석: ['객실이나 좌석', '예: 2등실'] }, book: ['여객선예매', 'https://island.theksa.co.kr/'] },
+  자동차: { icon: 'car', free: true, L: { 편명: ['차량', '예: 지민 차'], 예약담당: ['담당'] }, hide: MODE_FREE },
+  렌터카: { icon: 'key', alarm: 1, go: '빌리기', end: '반납', L: { 편명: ['차종과 업체', '예: 소형차'], 날짜: ['빌리는 날'], 출발시각: ['빌리는 시각'], 도착날짜: ['반납하는 날'], 도착시각: ['반납하는 시각'], 출발지: ['빌리는 곳'], 도착지: ['반납하는 곳'] }, hide: ['구간', '좌석'] },
+  택시: { icon: 'taxi', free: true, L: { 편명: ['차량'], 출발지: ['타는 곳'], 도착지: ['내리는 곳'], 예약담당: ['담당'] }, hide: ['편명', ...MODE_FREE] },
+  기타: { icon: 'route', L: { 편명: ['이동 수단', '예: 케이블카'] } },
+};
+const MODE_KR = ['기차', '버스', '자동차', '렌터카', '비행기', '배', '지하철', '택시', '기타']; // 국내 여행의 고르기 순서
+const isDom = g => ((g && g.지역) || '') === '국내';
+const modeName = r => (!r || !r.수단 ? '비행기' : MODES[r.수단] ? r.수단 : '기타');
+const modeOf = r => MODES[modeName(r)];
+/** 이 행에서 이 칸을 부르는 이름 · 예시 글 */
+const labelOf = (f, rec) => (modeOf(rec).L[f.k] || [])[0] || f.label;
+const phOf = (f, rec) => { const l = modeOf(rec).L[f.k]; return l ? l[1] || '' : f.ph || ''; };
+/** 예약하고 챙길 것이 있는 예약인지 (숙소 · 투어는 늘, 지하철 · 택시 · 자동차는 아님) */
+const bookable = r => !(r && r.수단 && modeOf(r).free);
 
 /* 비용마다 나누는 방식 (정산 단위가 멤버와 묶인 모임에서만 — splitReady). 나누기 '' = 모임 기본, 대상 = 직접 고른 팀(t:<팀id>)·사람(멤버 키) */
 const SPLIT_OPTS = [{ v: '', label: '기본' }, { v: '팀', label: '팀끼리' }, { v: '사람', label: '사람끼리' }, { v: '직접', label: '직접 고르기' }];
@@ -1950,6 +1999,7 @@ const FIELDS = {
     { k: '시간', label: '시간', type: 'time', hint: '정해지지 않았으면 비워 둬요.' },
     REPEAT_FIELD,
     { k: '분류', label: '분류', type: 'choice', options: PLAN_CATS, def: '기타' },
+    { k: '수단', label: '교통수단', type: 'choice', ui: 'mode', options: [{ v: '', label: '안 정함' }, ...Object.keys(MODES)], def: '', when: { 분류: ['이동'] } },
     { k: '장소', label: '장소', type: 'text', ph: '예: 시청역' },
     { k: '위치', label: '지도 위치', type: 'geo' }, // 고르면 { lat, lng, 이름, 주소 } (지도에서 고르기)
     { k: '메모', label: '메모', type: 'textarea' },
@@ -1968,13 +2018,18 @@ const FIELDS = {
     { k: '메모', label: '메모', type: 'textarea' },
   ],
   항공: [
-    { k: '구간', label: '구간', type: 'choice', options: ['가는 편', '오는 편', '기타'], def: '가는 편', req: true },
-    { k: '날짜', label: '날짜', type: 'date' },
+    // 칸 이름 · 예시 글은 비행기 것, 다른 수단은 MODES 의 L 로 바꿔 보임(syncMode). half: 두 칸을 한 줄에 (1 = 왼쪽, 2 = 오른쪽)
+    { k: '수단', label: '교통수단', type: 'choice', ui: 'mode', options: Object.keys(MODES), def: '비행기', req: true, hint: '지하철, 택시, 자동차는 예약할 것이 아니라서 예약 마무리에 세지 않아요.' },
+    { k: '구간', label: '구간', type: 'choice', options: ['가는 편', '오는 편', { v: '기타', label: '현지 이동' }], def: '가는 편', req: true },
+    { k: '날짜', label: '날짜', type: 'date', half: 1 },
+    { k: '출발시각', label: '출발 시각', type: 'time', half: 2 },
+    { k: '도착날짜', label: '도착 날짜', type: 'date', noToday: true, half: 1, hint: '비워 두면 같은 날이에요. 다른 날을 고르면 일정 화면의 그날에도 보여요.' },
+    { k: '도착시각', label: '도착 시각', type: 'time', half: 2 },
+    { k: '출발지', label: '출발', type: 'text', half: 1 },
+    { k: '도착지', label: '도착', type: 'text', half: 2 },
     { k: '편명', label: '편명', type: 'text', ph: '예: KE 123' },
-    { k: '출발지', label: '출발', type: 'text', half: true },
-    { k: '도착지', label: '도착', type: 'text', half: true },
-    { k: '출발시각', label: '출발 시각', type: 'time' },
-    { k: '도착시각', label: '도착 시각', type: 'time' },
+    { k: '좌석', label: '좌석', type: 'text', ph: '예: 32A' },
+    { k: '예약번호', label: '예약번호', type: 'text', hint: '모임 사람 모두가 봐요. 카드에서 누르면 복사돼요.' },
     { k: '예약담당', label: '예약 담당', type: 'member' },
     { k: '상태', label: '상태', type: 'status', def: '미완' },
     ...BK_PRICE,
@@ -2063,7 +2118,7 @@ const MODULES = {
   poll:  { label: '투표', icon: 'vote', tabs: ['투표'], kinds: ['trip', ...MEET], home: 'polls', desc: '날짜나 장소를 투표로 정해요', fab: () => ['투표', '투표 만들기'], view: g => viewPolls(g) },
   rsvp:  { label: '참석', icon: 'user-check', tabs: ['참석'], uses: ['일정'], kinds: MEET, home: 'next', desc: '누가 오는지 받아요', fab: () => null, view: g => viewRsvp(g) },
   plan:  { label: '일정', icon: 'calendar', tabs: ['일정'], uses: ['숙소', '항공', '투어'], kinds: ['trip', ...MEET], home: { trip: 'plan', '*': 'next' }, desc: '날짜별 일정과 장소', fab: () => ['일정', '일정 추가'], view: g => viewPlan(g) },
-  book:  { label: '예약', icon: 'ticket', tabs: ['숙소', '항공', '투어'], kinds: ['trip'], home: 'todo', desc: '숙소, 항공, 투어 예약과 담당', fab: () => [S.seg, `${S.seg} 추가`], view: g => viewBook(g) },
+  book:  { label: '예약', icon: 'ticket', tabs: ['숙소', '항공', '투어'], kinds: ['trip'], home: 'todo', desc: '숙소, 교통, 투어 예약과 담당', fab: () => [S.seg, `${LABEL[S.seg]} 추가`], view: g => viewBook(g) },
   feed:  { label: '피드', icon: 'image', tabs: ['피드', '댓글'], kinds: ['trip', ...MEET], home: 'post', desc: '사진과 이야기, 댓글', fab: () => ['피드', '글쓰기'], view: g => viewFeed(g) },
   money: { label: '정산', icon: 'wallet', tabs: ['비용'], uses: ['참석', '일정', '송금', '숙소', '항공', '투어'], kinds: ['trip', ...MEET], home: { trip: 'stats', '*': 'dutch' }, desc: '낸 돈을 모아 누가 누구에게 보낼지 계산', fab: () => ['비용', '비용 추가'], view: g => viewMoney(g),
     labels: { meetup: '더치페이', event: '더치페이' }, descs: { meetup: '낸 돈을 참석한 사람끼리 나눠요 (원)', event: '낸 돈을 참석한 사람끼리 나눠요 (원)' } },
@@ -2367,6 +2422,7 @@ function normRow(tab, r) {
     if ('teamsAt' in o) o.teamsAt = tsToMs(r.teamsAt) || num(r.teamsAt) || '';
   }
   // 통화: '원' | 코드 (예전 '페소' = PHP, 읽을 때만). 비용 · 송금은 비면 원, 예약 가격은 비어 있을 수 있음
+  if (tab === '항공' && !o.수단) o.수단 = '비행기'; // 수단 칸이 없던 예전 행 (읽을 때만, 저장한 행은 그대로)
   if (['숙소', '항공', '투어', '송금'].includes(tab) && '통화' in o) o.통화 = normCur(o.통화) || (tab === '송금' ? '원' : '');
   if (tab === '비용') {
     o.통화 = normCur(o.통화) || '원';
@@ -4552,7 +4608,7 @@ function pendingTodos() {
   return prepItems().filter(r => !itemDone(r)).sort((a, b) => STATUS.indexOf(b.상태) - STATUS.indexOf(a.상태) || String(a.기한 || '9').localeCompare(String(b.기한 || '9')));
 }
 function pendingBookings() {
-  return ['숙소', '항공', '투어'].map(t => ({ t, rows: rowsOf(t).filter(r => r.상태 !== '완료') })).filter(g => g.rows.length);
+  return ['숙소', '항공', '투어'].map(t => ({ t, rows: rowsOf(t).filter(r => r.상태 !== '완료' && bookable(r)) })).filter(g => g.rows.length);
 }
 
 /* ═══════════════════════════ 모임 기능의 데이터 (공지 · 투표 · 참석) ═══════════════════════════
@@ -5352,8 +5408,8 @@ function homeTodo(trip) {
         <span class="tags">${r.상태 === '진행중' ? statusTag('진행중') : ''}${whoTag(whoName(trip, r.담당))}${r.기한 ? `<span class="tag">${icon('clock', 'sm')}${esc(mdShort(r.기한))}</span>` : ''}</span>
       </button></div>`)).join('');
   const bookRows = books.map(g => `<button class="row" data-action="goto" data-tab="book" data-seg="${g.t}">
-      <span class="ico">${icon(g.t === '숙소' ? 'bed' : g.t === '항공' ? 'plane' : 'waves')}</span>
-      <span class="body"><span class="t">${g.t} 예약 ${g.rows.length}건 마무리</span>
+      <span class="ico">${icon(g.rows.every(r => bkIcon(g.t, r) === bkIcon(g.t, g.rows[0])) ? bkIcon(g.t, g.rows[0]) : BK_ICON[g.t])}</span>
+      <span class="body"><span class="t">${LABEL[g.t]} 예약 ${g.rows.length}건 마무리</span>
       <span class="d">${g.rows.map(r => esc(bookTitle(g.t, r))).join(', ')}</span></span>${icon('chev', 'chev')}</button>`).join('');
   const todoCount = todos.length + pgroups.length + sum(books.map(b => b.rows.length));
   const title = meet ? modLabel('prep', trip) : '지금 할 일';
@@ -5510,7 +5566,11 @@ function homeDutch(trip) {
 
 function bookTitle(t, r) {
   if (t === '숙소') return r.숙소명 || `${r.유형 || '숙소'} (이름 미정)`;
-  if (t === '항공') return [r.구간, r.편명].filter(Boolean).join(' ') || '항공';
+  if (t === '항공') {
+    const m = modeName(r);
+    if (m === '비행기') return [r.구간, r.편명].filter(Boolean).join(' ') || '항공'; // 예전 그대로 (연결 비용의 항목 이름)
+    return m === '렌터카' ? [m, r.편명].filter(Boolean).join(' ') : [r.구간 === '기타' ? '' : r.구간, r.편명 || m].filter(Boolean).join(' ');
+  }
   return r.투어명 || '투어';
 }
 
@@ -5521,7 +5581,10 @@ function bookTitle(t, r) {
  * 새 비용은 정산 기능이 켜진 여행에서만 만듦(꺼져 있으면 가격만 저장 → 켠 뒤 정산 화면의 ‘정산에 넣기’). 이미 있는 연결 비용은 기능이 꺼져 있어도 맞춤 · 지움. */
 const BK_TABS = ['숙소', '항공', '투어'];
 const BK_LOCK = ['항목', '금액', '통화', '결제자', '지불', '날짜'];
-const BK_ICON = { 숙소: 'bed', 항공: 'plane', 투어: 'waves' };
+const BK_ICON = { 숙소: 'bed', 항공: 'route', 투어: 'waves' };
+const bkIcon = (tab, r) => (tab === '항공' ? modeOf(r).icon : BK_ICON[tab]);
+/** 새 연결 비용의 분류: 숙소 · 투어는 그대로, 비행기는 항공, 다른 수단은 교통 */
+const bkCat = (tab, r) => (tab === '항공' ? modeOf(r).cost || '교통' : tab);
 const bkPriced = r => !!r && hasNum(r.금액) && num(r.금액) > 0;
 /** 이 예약을 가리키는 비용 행 (같은 모임) */
 const bkCostOf = (tab, r) => (r ? S.data.비용.find(c => c.예약id === r.id && c.예약탭 === tab && c.여행 === r.여행) || null : null);
@@ -5541,10 +5604,12 @@ function bkCostOps(tab, r, { gone = false, g = curTrip() } = {}) {
   if (!c) {
     if (!bkLinkOn(g)) return [];
     const id = `cost-${r.id}`; // 예약마다 정해진 id: 두 사람이 동시에 가격을 넣어도 같은 문서라 비용이 둘 생기지 않음
-    return [{ action: 'create', sheet: '비용', id, record: normRow('비용', { ...want, 분류: tab, 나누기: '', 메모: '', 예약id: r.id, 예약탭: tab, id, 여행: r.여행 }) }];
+    return [{ action: 'create', sheet: '비용', id, record: normRow('비용', { ...want, 분류: bkCat(tab, r), 나누기: '', 메모: '', 예약id: r.id, 예약탭: tab, id, 여행: r.여행 }) }];
   }
   const ch = {};
   Object.entries(want).forEach(([k, v]) => { if (String(c[k] ?? '') !== String(v)) ch[k] = v; });
+  const was = bkCat(tab, S.data[tab].find(x => x.id === r.id) || r), cat = bkCat(tab, r); // 수단이 바뀌면 분류도, 사람이 고친 분류는 그대로
+  if (was !== cat && c.분류 === was) ch.분류 = cat;
   return Object.keys(ch).length ? [{ action: 'update', sheet: '비용', id: c.id, record: ch }] : [];
 }
 /** 연결 비용 작업의 알림 끝말 */
@@ -5601,7 +5666,7 @@ function bkSumHTML(tab) {
   rowsOf(tab).filter(bkPriced).forEach(r => { const c = normCur(r.통화) || '원'; tot.set(c, (tot.get(c) || 0) + num(r.금액)); });
   if (!tot.size) return '';
   const parts = [...tot].sort((a, b) => (a[0] === '원' ? -1 : b[0] === '원' ? 1 : a[0].localeCompare(b[0]))).map(([c, v]) => `<b class="num">${esc(money(Math.round(v * 100) / 100, c))}</b>`);
-  return `<div class="summary-line bk-sum" data-key="bk-sum-${tab}"><span class="k">${icon('wallet', 'sm')}${tab} 가격 합계</span><span class="v">${parts.join('<span class="sep">, </span>')}</span></div>`;
+  return `<div class="summary-line bk-sum" data-key="bk-sum-${tab}"><span class="k">${icon('wallet', 'sm')}${LABEL[tab]} 가격 합계</span><span class="v">${parts.join('<span class="sep">, </span>')}</span></div>`;
 }
 
 /* ── 숙소 → 일정 화면 (저장하지 않음: 숙소 행이 하나뿐인 진실, 일정 행으로 만들지 않음) ──
@@ -5641,17 +5706,20 @@ function stayItem(x, mock = false) {
 /* ── 항공 · 투어 → 일정 화면 (숙소처럼 저장하지 않는 줄: 예약 행이 하나뿐인 진실) ──
  * 날짜가 있는 항공(출발 시각) · 투어(시작 시간)를 그날 일정 사이에. 시간이 있으면 그 시간보다 늦은 첫 일정 앞(시간 있는 일정과 시간순),
  * 없으면 그날 일정 맨 끝(밤 숙소 · 체크인 줄 앞). 끌기 · 순서 계산(movePlan) · 참석 · 더치페이 연결 · .ics · 다음 일정 · D-day 에는 들어가지 않음(.tl-w 가 아님).
- * 누르면 그 예약 폼. 투어의 지도 위치는 하루 경로의 핀. 숙소 줄과 같은 조건(staysShown: 여행 + 일정 · 예약 기능). */
+ * 도착 날짜가 다른 날이면(밤 버스 · 렌터카 반납) 그날에 도착 줄이 하나 더. 누르면 그 예약 폼. 투어의 지도 위치는 하루 경로의 핀. 숙소 줄과 같은 조건(staysShown: 여행 + 일정 · 예약 기능). */
 const BK_LINE_TABS = ['항공', '투어'];
-const bkLineTime = (tab, r) => { const t = (tab === '항공' ? r.출발시각 : r.시간) || ''; return /^\d{2}:\d{2}$/.test(t) ? t : ''; };
-/** 그날의 항공 · 투어 줄 [{ tab, r, time }]: 시간 있는 것 시간순 → 시간 미정 (같으면 항공 먼저 · id) */
+/** 출발한 날과 다른 도착 날 (없으면 '') */
+const arrDay = r => (pd(r.도착날짜) && (!pd(r.날짜) || r.도착날짜 > r.날짜) ? r.도착날짜 : '');
+const bkLineTime = (tab, r, arr = false) => { const t = (tab === '항공' ? (arr ? r.도착시각 : r.출발시각) : r.시간) || ''; return /^\d{2}:\d{2}$/.test(t) ? t : ''; };
+/** 그날의 항공 · 투어 줄 [{ tab, r, time, arr }]: 시간 있는 것 시간순 → 시간 미정 (같으면 항공 먼저 · id) */
 function bookLines(date, g = curTrip()) {
   if (!staysShown(g) || !pd(date)) return [];
-  return BK_LINE_TABS.flatMap(tab => rowsOf(tab).filter(r => r.날짜 === date).map(r => ({ tab, r, time: bkLineTime(tab, r) })))
+  return BK_LINE_TABS.flatMap(tab => rowsOf(tab).filter(r => r.날짜 === date).map(r => ({ tab, r, time: bkLineTime(tab, r) }))
+    .concat(tab === '항공' ? rowsOf(tab).filter(r => arrDay(r) === date).map(r => ({ tab, r, time: bkLineTime(tab, r, true), arr: true })) : []))
     .sort((a, b) => (a.time ? 0 : 1) - (b.time ? 0 : 1) || a.time.localeCompare(b.time) || BK_LINE_TABS.indexOf(a.tab) - BK_LINE_TABS.indexOf(b.tab) || String(a.r.id).localeCompare(String(b.r.id)));
 }
 /** 항공 · 투어 줄이 있는 날들 */
-const bookDays = (g = curTrip()) => (staysShown(g) ? [...new Set(BK_LINE_TABS.flatMap(tab => rowsOf(tab).map(r => r.날짜).filter(d => !!pd(d))))] : []);
+const bookDays = (g = curTrip()) => (staysShown(g) ? [...new Set(BK_LINE_TABS.flatMap(tab => rowsOf(tab).flatMap(r => [r.날짜, arrDay(r)]).filter(d => !!pd(d))))] : []);
 /** 그날 일정(planSort 순서) 사이에 예약 줄을 넣은 목록. 일정 행은 그대로, 예약 줄은 { bk: true, tab, r, time } */
 function dayMix(plans, lines) {
   const timed = lines.filter(x => x.time), out = [];
@@ -5667,17 +5735,21 @@ function bookItem(x) {
   const { tab, r } = x;
   let k, name, sub = '';
   if (tab === '항공') {
-    k = r.구간 && r.구간 !== '기타' ? r.구간 : '항공';
-    name = r.편명 || '편명 미정';
-    if (r.출발지 || r.도착지) sub = `<span class="d bl-air"><span>${esc(r.출발지 || '출발지 미정')}</span>${icon('arrow', 'sm')}<span>${esc(r.도착지 || '도착지 미정')}</span>${r.도착시각 ? `<span class="num">${esc(r.도착시각)} 도착</span>` : ''}</span>`;
+    const m = modeOf(r), mn = modeName(r), fly = mn === '비행기', ad = arrDay(r), end = m.end || '도착';
+    const at = [ad ? mdShort(ad) : '', r.도착시각].filter(Boolean).join(' ');
+    k = x.arr ? end : m.go || (r.구간 && r.구간 !== '기타' ? r.구간 : fly ? '항공' : '현지 이동');
+    name = r.편명 || (fly && !x.arr ? '편명 미정' : mn);
+    if (x.arr) sub = r.도착지 ? `<span class="d">${icon('pin', 'sm')}${esc(r.도착지)}</span>` : '';
+    else if (r.출발지 || r.도착지) sub = `<span class="d bl-air"><span>${esc(r.출발지 || '출발지 미정')}</span>${icon('arrow', 'sm')}<span>${esc(r.도착지 || '도착지 미정')}</span>${at ? `<span class="num${ad ? ' ad' : ''}">${esc(at)} ${end}</span>` : ''}</span>`;
+    else if (at && (ad || !fly)) sub = `<span class="d"><span class="num">${esc(at)} ${end}</span></span>`;
   } else {
     k = '투어'; name = r.투어명 || '투어';
     const g = geoOf(r);
     if (g) sub = `<span class="d">${icon('pin', 'sm')}${esc(g.이름 || geoNote(g) || '지도에서 고른 곳')}</span>`;
   }
-  return `<div class="tl-s bkl" data-key="tb-${esc(r.id)}" data-bk="${esc(r.id)}" data-bk-tab="${tab}"><button class="tl stay${x.time ? '' : ' notime'}" data-action="edit" data-sheet="${tab}" data-id="${esc(r.id)}" aria-label="${esc(`${x.time ? `${x.time} ` : ''}${k} ${name}, ${tab} 예약 열기`)}">
+  return `<div class="tl-s bkl" data-key="tb-${esc(r.id)}${x.arr ? '-arr' : ''}" data-bk="${esc(r.id)}" data-bk-tab="${tab}"${x.arr ? ' data-bk-arr' : ''}><button class="tl stay${x.time ? '' : ' notime'}" data-action="edit" data-sheet="${tab}" data-id="${esc(r.id)}" aria-label="${esc(`${x.time ? `${x.time} ` : ''}${k} ${name}, ${LABEL[tab]} 예약 열기`)}">
       <span class="time${x.time ? '' : ' none'}">${x.time ? esc(x.time) : ''}</span>
-      <span class="ct"><span class="t"><span class="bub" aria-hidden="true">${icon(BK_ICON[tab], 'sm')}</span><span class="stay-k">${esc(k)}</span><span class="stay-n">${esc(name)}</span>${attBadge(r)}</span>${sub}</span>
+      <span class="ct"><span class="t"><span class="bub" aria-hidden="true">${icon(bkIcon(tab, r), 'sm')}</span><span class="stay-k">${esc(k)}</span><span class="stay-n">${esc(name)}</span>${attBadge(r)}</span>${sub}</span>
     </button></div>`;
 }
 
@@ -5689,7 +5761,7 @@ function tlItem(r, mock = false, noLinks = false) { // noLinks: 메모의 주소
   const memo = noLinks ? textNoLinks(r.메모) : r.메모;
   return `<${tag} class="tl"${mock ? '' : ` data-action="edit" data-sheet="일정" data-id="${esc(r.id)}"`}>
       <span class="time${r.시간 ? '' : ' none'}">${r.시간 ? esc(r.시간) : '<span class="sr">시간 미정</span>'}</span>
-      <span class="ct"><span class="t">${cat ? `<span class="bub c-${cat}" aria-hidden="true">${icon(CAT_ICON[cat], 'sm')}</span>` : ''}<span>${esc(r.제목 || '(제목 없음)')}</span>${seriesOf(r) ? `<span class="rp-i" role="img" aria-label="반복">${icon('repeat', 'sm')}</span>` : ''}${attBadge(r)}</span>${r.장소 || geoOf(r) ? `<span class="d">${icon('pin', 'sm')}${esc(r.장소 || geoOf(r).이름 || '지도에서 고른 곳')}</span>` : ''}${memo ? `<span class="d">${esc(memo)}</span>` : ''}</span>
+      <span class="ct"><span class="t">${cat ? `<span class="bub c-${cat}" aria-hidden="true">${icon(cat === '이동' && MODES[r.수단] ? MODES[r.수단].icon : CAT_ICON[cat], 'sm')}</span>` : ''}<span>${esc(r.제목 || '(제목 없음)')}</span>${seriesOf(r) ? `<span class="rp-i" role="img" aria-label="반복">${icon('repeat', 'sm')}</span>` : ''}${attBadge(r)}</span>${r.장소 || geoOf(r) ? `<span class="d">${icon('pin', 'sm')}${esc(r.장소 || geoOf(r).이름 || '지도에서 고른 곳')}</span>` : ''}${memo ? `<span class="d">${esc(memo)}</span>` : ''}</span>
     </${tag}>`;
 }
 function viewPlan(trip) {
@@ -5738,18 +5810,18 @@ function heldHTML(held) {
     ${open ? `<div class="daycard" id="held-list"><div class="tl-list untimed" data-day="held">${held.map(r => planItem(r, held.length > 1)).join('')}</div></div>` : ''}</section>`;
 }
 
-/* ── 예약 ── 숙소, 투어는 줄, 항공은 표 그대로 티켓 */
+/* ── 예약 ── 숙소, 투어는 줄, 교통(표 이름 항공)은 표 그대로 티켓 */
 function viewBook(trip) {
   const segs = ['숙소', '항공', '투어'];
-  const all = segs.map(t => rowsOf(t)).flat();
+  const all = segs.map(t => rowsOf(t)).flat().filter(bookable);
   const done = all.filter(r => r.상태 === '완료').length;
-  const seg = `<div class="seg" role="tablist">${segs.map(t => `<button role="tab" aria-selected="${S.seg === t}" data-action="seg" data-seg="${t}">${t}<small>${rowsOf(t).length}</small></button>`).join('')}</div>`;
+  const seg = `<div class="seg" role="tablist">${segs.map(t => `<button role="tab" aria-selected="${S.seg === t}" data-action="seg" data-seg="${t}">${LABEL[t]}<small>${rowsOf(t).length}</small></button>`).join('')}</div>`;
   const line = (all.length ? `<div class="summary-line"><span>예약 ${all.length}건 중 ${done}건 완료</span><span class="bar" aria-hidden="true"><i style="width:${(done / all.length) * 100}%"></i></span></div>` : '') + bkSumHTML(S.seg);
   let cards = '';
   if (S.seg === '숙소') cards = rowsOf('숙소').slice().sort((a, b) => String(a.체크인).localeCompare(String(b.체크인))).map(stayCard).join('');
-  if (S.seg === '항공') cards = rowsOf('항공').slice().sort((a, b) => String(a.날짜).localeCompare(String(b.날짜))).map(airCard).join('');
+  if (S.seg === '항공') cards = rowsOf('항공').slice().sort((a, b) => String(a.날짜).localeCompare(String(b.날짜)) || String(a.출발시각 || '~').localeCompare(String(b.출발시각 || '~'))).map(airCard).join('');
   if (S.seg === '투어') cards = rowsOf('투어').slice().sort((a, b) => String(a.날짜).localeCompare(String(b.날짜))).map(tourCard).join('');
-  if (!cards) cards = `<div class="card">${emptyBox(`${S.seg} 예약이 없어요`, '아래 버튼으로 추가해 보세요.')}</div>`;
+  if (!cards) cards = `<div class="card">${emptyBox(`${LABEL[S.seg]} 예약이 없어요`, S.seg === '항공' ? '비행기, 기차, 버스, 렌터카를 모아 둬요.' : '아래 버튼으로 추가해 보세요.')}</div>`;
   else if (S.seg !== '항공') cards = `<div class="card bk-list"><div class="list">${cards}</div></div>`;
   return seg + line + cards;
 }
@@ -5783,15 +5855,22 @@ function stayCard(r) {
     ${statusTag(r.상태)}</button>${bkLinks(r, '', url ? `<a class="mapb bk-map" data-stay-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(name)} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>`
     : app ? `<a class="mapb bk-map" data-addr-map href="${esc(mapURL[app](addr))}" target="_blank" rel="noopener noreferrer" aria-label="${MAP_APP[app]}에서 ${esc(addr)} 찾기"><span>${icon('pin', 'sm')}${MAP_APP[app]}</span></a>` : '')}</div>`;
 }
-/** 항공: 탑승권 모양 (본문: 구간, 출발 → 도착, 편명, 꼬리: 날짜, 상태) */
+/** 교통: 모든 수단이 탑승권 모양 (본문: 구간, 출발 → 도착, 편명 · 좌석 · 담당, 꼬리: 날짜, 상태). 아래 링크 줄: 예약번호 복사, 국내 예매 */
 function airCard(r) {
-  const d = pd(r.날짜);
-  const end = (place, time, what) => `<span class="ap"><b>${esc(place || '미정')}</b><small class="num">${time ? esc(time) : `${what} 시간 미정`}</small></span>`;
+  const d = pd(r.날짜), m = modeOf(r), mn = modeName(r), fly = mn === '비행기', ad = arrDay(r), hid = m.hide || [];
+  const end = (place, time, what, day = '') => `<span class="ap"><b>${esc(place || '미정')}</b><small class="num">${time || day ? esc([day && mdShort(day), time].filter(Boolean).join(' ')) : m.free ? '' : `${what} 시간 미정`}</small></span>`;
+  const where = fly || r.출발지 || r.도착지 || r.출발시각 || r.도착시각 || ad;
+  const seat = r.좌석 && !hid.includes('좌석') ? `좌석 ${r.좌석}` : '', who = !m.free ? bkWho(r) : r.예약담당 ? `담당 ${whoName(curTrip(), r.예약담당)}` : '';
+  const ref = r.예약번호 && !hid.includes('예약번호') ? String(r.예약번호) : '';
+  const buy = m.book && !ref && isDom(curTrip()) && r.상태 !== '완료' && !(d && r.날짜 < TODAY) ? m.book : null;
+  const extra = (ref ? `<button class="mapb lnk-b" data-action="copy-ref" data-text="${esc(ref)}" aria-label="예약번호 ${esc(ref)} 복사"><span>${icon('copy', 'sm')}<span class="lt">예약번호 ${esc(ref)}</span></span></button>` : '')
+    + (buy ? `<a class="mapb" data-buy href="${esc(buy[1])}" target="_blank" rel="noopener noreferrer" aria-label="${esc(buy[0])}에서 예매하기"><span>${icon('out', 'sm')}예매하기</span></a>` : '');
+  const links = bkLinks(r, 'air-links', extra);
   return `<button class="bk tk air" data-action="edit" data-sheet="항공" data-id="${esc(r.id)}">
-    <span class="tk-main"><span class="air-h">${esc(r.구간 || '항공')}${attBadge(r)}</span>
-      <span class="air-r">${end(r.출발지, r.출발시각, '출발')}<span class="air-m" aria-hidden="true">${icon('plane', 'sm')}</span>${end(r.도착지, r.도착시각, '도착')}</span>
-      <span class="d">${esc([r.편명 || '편명 미정', bkWho(r)].join(', '))}</span>${bkPriceHTML(r, '항공')}${bkMemo(r)}</span>
-    <span class="tk-stub">${d ? `<span class="stub-k">${d.getMonth() + 1}월</span><b class="stub-v num">${d.getDate()}</b><span class="stub-k">${WD[d.getDay()]}</span>` : '<span class="stub-k">날짜 미정</span>'}${statusTag(r.상태)}</span></button>${bkLinks(r, 'air-links')}`;
+    <span class="tk-main"><span class="air-h">${fly ? esc(r.구간 || '항공') : `<b>${esc(mn)}</b>${hid.includes('구간') ? '' : ` <span>${esc(r.구간 && r.구간 !== '기타' ? r.구간 : '현지 이동')}</span>`}`}${attBadge(r)}</span>
+      ${where ? `<span class="air-r${fly ? '' : ' tr'}">${end(r.출발지, r.출발시각, m.end ? '빌리는' : '출발')}<span class="air-m" aria-hidden="true">${icon(m.icon, 'sm')}</span>${end(r.도착지, r.도착시각, m.end || '도착', ad)}</span>` : `<span class="air-r one"><span class="air-m" aria-hidden="true">${icon(m.icon, 'sm')}</span><b>${esc(r.편명 || mn)}</b></span>`}
+      <span class="d">${esc([r.편명 && !where ? '' : r.편명 || (fly ? '편명 미정' : ''), seat, who].filter(Boolean).join(', '))}</span>${bkPriceHTML(r, '항공')}${bkMemo(r)}</span>
+    <span class="tk-stub">${d ? `<span class="stub-k">${d.getMonth() + 1}월</span><b class="stub-v num">${d.getDate()}</b><span class="stub-k">${WD[d.getDay()]}</span>` : '<span class="stub-k">날짜 미정</span>'}${m.free ? '' : statusTag(r.상태)}</span></button>${extra && links === extra ? `<div class="maps bk-links air-links">${extra}</div>` : links}`;
 }
 function tourCard(r) {
   const n = num(r.인원);
@@ -6079,7 +6158,7 @@ function viewMoney(trip) {
     return `<button class="row" data-key="ct-${esc(c.id)}" data-action="edit" data-sheet="비용" data-id="${esc(c.id)}">
       <span class="ico">${icon(CAT_ICON[cat])}</span>
       <span class="body"><span class="t">${esc(c.항목 || '(항목 없음)')}</span>
-        <span class="d">${esc([c.결제자 ? `${c.결제자} 결제` : '낸 사람 미정', c.날짜 ? mdShort(c.날짜) : ''].filter(Boolean).join(', '))}</span>${c.메모 ? `<span class="d">${esc(c.메모)}</span>` : ''}${costBooking(c) ? `<span class="split-tag bk-tag">${icon(BK_ICON[c.예약탭], 'sm')}${esc(c.예약탭)} 예약</span>` : ''}${g ? costSplitTag(trip, g, c) : ''}</span>
+        <span class="d">${esc([c.결제자 ? `${c.결제자} 결제` : '낸 사람 미정', c.날짜 ? mdShort(c.날짜) : ''].filter(Boolean).join(', '))}</span>${c.메모 ? `<span class="d">${esc(c.메모)}</span>` : ''}${costBooking(c) ? `<span class="split-tag bk-tag">${icon(bkIcon(c.예약탭, costBooking(c)), 'sm')}${esc(LABEL[c.예약탭])} 예약</span>` : ''}${g ? costSplitTag(trip, g, c) : ''}</span>
       <span class="amt num">${money(num(c.금액), c.통화)}${c.지불 === '예정' ? '<small>낼 예정</small>' : ''}${c.통화 === fx && rate ? `<small>약 ${fmt(num(c.금액) * rate)}원</small>` : ''}</span></button>`;
   };
   // 가격은 있는데 정산에 없는 예약 (정산을 나중에 켰을 때 등): 조용한 제안 줄
@@ -6911,6 +6990,7 @@ function moduleAction(a) {
     case 'notice': openNotice(d.id); return true;
     case 'share-menu': openShareMenu(d.id); return true;
     case 'share-filter': SHARE_FILTER = d.k || ''; render(); return true;
+    case 'copy-ref': copyPlain(d.text, '예약번호를 복사했어요.'); return true;
     case 'copy-acct': copyPlain(d.text, '계좌번호를 복사했어요.'); return true;
     case 'more-tabs': openMoreTabs(); return true;
     default: return false;
@@ -7124,6 +7204,7 @@ function fieldInner(f, v, rec) {
           <button type="button" class="sw" role="switch" aria-checked="${on}" data-sw="${name}" data-on="${esc(onV)}" aria-labelledby="swl-${name}"><span></span></button></div>
           <input type="hidden" name="${name}" value="${on ? esc(onV) : ''}"></div>`;
       }
+      if (f.ui === 'mode') return modeFieldHTML(f, v, trip);
       return chipsHTML(f, v, f.cur ? curOpts(trip, v) : optList(f), f.status ? 's' : '');
     }
     case 'status':
@@ -7178,6 +7259,35 @@ function fieldInner(f, v, rec) {
     default:
       return `<label class="field">${lab}<input name="${name}" value="${esc(v)}" placeholder="${esc(f.ph || '')}" autocomplete="off" enterkeyhint="done"${f.num ? ' inputmode="text" spellcheck="false"' : ''}>${hint}</label>`;
   }
+}
+/** 교통수단 고르기: 아이콘 위 · 이름 아래, 한 줄 다섯 칸 (국내 여행이면 국내에서 자주 쓰는 순서) */
+function modeFieldHTML(f, v, g) {
+  const os = optList(f), list = isDom(g) ? os.filter(o => !o.v).concat(MODE_KR.map(k => os.find(o => o.v === k)).filter(Boolean)) : os;
+  return `<div class="field" role="group" aria-label="${esc(f.label)}"><span class="f-label">${esc(f.label)}</span>
+    <div class="opts mode-g" data-choice="${esc(f.k)}">${list.map(o => `<button type="button" class="opt md" aria-pressed="${o.v === String(v || '')}" data-v="${esc(o.v)}">${icon(o.v ? MODES[o.v].icon : 'dot')}<span>${esc(o.label)}</span></button>`).join('')}</div>
+    <input type="hidden" name="${esc(f.k)}" value="${esc(v || '')}">${hintMark(f)}</div>`;
+}
+/** 교통 폼: 고른 수단에 맞게 칸 이름 · 예시 글을 바꾸고 안 쓰는 칸을 숨김. 적어 둔 값은 지우지 않음(.when 이 아니라 readForm 이 그대로 읽음) */
+function syncMode(form) {
+  const src = form.querySelector('input[name="수단"]'), ro = !!form.querySelector('.ro-f');
+  if (!src || !form.querySelector('input[name="편명"]')) return;
+  const rec = { 수단: src.value }, hide = modeOf(rec).hide || [];
+  FIELDS.항공.forEach(f => {
+    const el = f.k === '수단' ? null : form.querySelector(`[name="${CSS.escape(f.k)}"]`), box = el && el.closest('.field');
+    if (!box) return;
+    const name = labelOf(f, rec), lab = box.querySelector('.f-label'), mark = box.querySelector('i.fh');
+    if (lab && lab.firstChild) lab.firstChild.nodeValue = name;
+    if (mark) mark.dataset.l = name;
+    if (box.getAttribute('role') === 'group') box.setAttribute('aria-label', name);
+    if (f.type === 'text' && !ro) el.placeholder = phOf(f, rec);
+    box.hidden = hide.includes(f.k) && (f.type !== 'text' || !el.value.trim());
+  });
+}
+/** 새 교통의 수단: 이 모임에서 마지막으로 적은 것, 없으면 국내 여행은 기차 · 그 밖은 비행기 */
+function modeDefault(g) {
+  const at = r => idTime(r.id) || num(r.수정시각) || 0;
+  const last = rowsOf('항공').slice().sort((a, b) => at(b) - at(a))[0];
+  return last ? modeName(last) : isDom(g) ? '기차' : '비행기';
 }
 function unitRowHTML(u) {
   return `<div class="unit-row"><input class="unit-name" name="unit" autocomplete="off" value="${esc(u.name)}" placeholder="예: 지민" aria-label="단위 이름">
@@ -7274,6 +7384,7 @@ function defaults(sheet, preset = {}) {
   }
   // 새 숙소 · 항공 · 투어의 날짜: 일정과 같게 여행 기간 안으로 (보던 날 → 여행 중이면 오늘 → 여행 첫날)
   if (BK_TABS.includes(sheet) && !isMeet(trip)) { const d = planDayDefault(trip); if (sheet === '숙소') rec.체크인 = d; else rec.날짜 = d; }
+  if (sheet === '항공') rec.수단 = modeDefault(trip);
   if (sheet === '숙소') rec.체크아웃 = addDays(preset.체크인 || rec.체크인, 1); // 쌍인 날짜: 끝이 시작보다 앞서지 않게 (체크인 다음 날)
   if (sheet === '여행' && ctx.kind === 'trip') { rec.종료일 = preset.시작일 || ''; rec.환율자동 = true; } // 새 여행: 날짜는 비워 둠(고르면 짝을 맞춤) · 외화 달러(def) · 환율 자동
   if (sheet === '투어') rec.인원 = headCount(trip) || '';
@@ -7309,10 +7420,10 @@ function openForm(sheet, id, preset) {
     : sheet === '숙소' && !isNew && String(cur.주소 || '').trim() ? `<div class="form-acts">${mapOneHTML(String(cur.주소).trim(), placeApp(cur), 'in-form')}</div>` : ''; // 숙소 주소: 위치를 안 골랐어도 지도 앱에서 찾기
   // 첨부(일정 · 숙소 · 항공 · 투어): 메모 아래. 새 항목은 id 를 미리 정해 두고 저장한 뒤에 올림 (attState)
   const att = ATT_TABS.includes(sheet) ? attState(sheet, cur, isNew, ro) : null;
-  const fieldsHTML = fields.map(f => (BK_TABS.includes(sheet) && f.k === '금액' ? `<h4 class="f-sec">비용</h4>` : '') // 예약의 가격 묶음: 구역 제목
+  const fieldsHTML = fields.map(f => (f.half === 1 ? '<div class="f-2">' : '') + (BK_TABS.includes(sheet) && f.k === '금액' ? `<h4 class="f-sec">비용</h4>` : '') // 예약의 가격 묶음: 구역 제목
     + fieldHTML(f, f.type === 'repeat' ? seriesRule(cur) || '' : cur[f.k] ?? '', cur) // 반복: 시리즈의 규칙 (어느 회차를 열어도)
     + (f.type === 'textarea' ? `<div class="maps memo-links" data-memo-links="${esc(f.k)}">${linksIn(cur[f.k]).map(linkBtn).join('')}</div>` : '') // 메모에 적은 주소: 눌러서 열기
-    + (att && f.k === '메모' ? attFieldHTML(att) : '')).join('');
+    + (att && f.k === '메모' ? attFieldHTML(att) : '') + (f.half === 2 ? '</div>' : '')).join('');
   const inner = `${note}${fieldsHTML}${att && !fields.some(f => f.k === '메모') ? attFieldHTML(att) : ''}`;
   const body = `<form data-form="edit" novalidate autocomplete="off">${ro ? `<fieldset class="ro-f" disabled><p class="mem-note">${icon('lock')}<span>${esc(denyMsg(roG, sheet === '여행' ? 'info' : TAB_MOD[sheet]))}</span></p>${inner}</fieldset>` : inner}<button type="submit" hidden></button></form>`;
   const wholeTrip = MODE === 'live' && sheet === '여행'; // 로그인 모드에서 모임을 지우면 안의 내용까지 모두 지움 (주인만)
@@ -7346,6 +7457,7 @@ function openForm(sheet, id, preset) {
       if (rec.시작일 && rec.종료일 && rec.종료일 < rec.시작일) { markInvalid(form, '종료일', '귀국일이 출발일보다 빨라요.'); return; }
       if (kind === 'trip' && !!rec.시작일 !== !!rec.종료일) { rec.시작일 = rec.시작일 || rec.종료일; rec.종료일 = rec.시작일; } // 하나만 골랐으면 같은 날로
     }
+    if (sheet === '항공' && pd(rec.날짜) && pd(rec.도착날짜) && rec.도착날짜 < rec.날짜) { markInvalid(form, '도착날짜', modeOf(rec).end ? '반납하는 날이 빌리는 날보다 빨라요.' : '도착 날짜가 출발 날짜보다 빨라요.'); return; }
     if (sheet === '여행' && kind === 'trip' && !fxFormRec(form, rec, isNew ? null : cur)) return; // 통화 · 환율
     if (sheet === '여행' && kind === 'meetup') rec.종료일 = rec.시작일; // 간단 모임은 하루 (날짜 하나)
     if (sheet === '여행' && kind === 'event' && (!rec.종료일 || !rec.시작일)) rec.종료일 = rec.시작일; // 행사: 끝나는 날이 없으면 하루
@@ -7401,13 +7513,13 @@ function openForm(sheet, id, preset) {
   const del = ov.querySelector('[data-del]');
   if (del) del.addEventListener('click', async () => {
     if (sheet === '일정' && seriesOf(cur)) { closeOverlay(); setTimeout(() => deleteSeriesRow(cur.id), 340); return; } // 반복 일정: 이 회차만 · 이후 모두 (고르는 창이 확인)
-    const name = cur[TITLE_KEY[sheet]] || LABEL[sheet];
+    const name = (sheet === '항공' && modeName(cur) !== '비행기' ? bookTitle(sheet, cur) : cur[TITLE_KEY[sheet]]) || LABEL[sheet];
     const linked = BK_TABS.includes(sheet) ? bkCostOf(sheet, cur) : null; // 이 예약에서 나온 정산 비용
     const nAtt = att ? attOf(cur).length : 0; // 첨부는 행과 같이 지워지고 되돌리기로 살아나지 않음
     const ok = await confirmDialog(wholeTrip
       ? { title: `${name} ${word}을 지울까요?`, message: `안의 내용과 사진이 모두 지워지고 되돌릴 수 없어요. 멤버들의 화면에서도 사라져요.`, ok: `${word} 지우기`, danger: true }
       : { title: '삭제할까요?', message: `${name}${josa(name, '을', '를')} 삭제해요.${sheet === '여행' ? ` ${word} 정보만 지워지고 일정, 비용 같은 내용은 이 기기에 남아요.` : sheet === '일정' && rowsOf('참석').some(r => r.일정id === cur.id) ? ' 이 일정의 참석 응답도 함께 지워져요.'
-        : linked ? ` 정산의 비용 ${money(num(linked.금액), linked.통화)}도 함께 지워져요.` : link ? ` ${link.tab} 예약의 가격도 함께 지워져요.` : ''}${nAtt ? ` 첨부 ${nAtt}개도 함께 지워지고, 첨부는 되돌릴 수 없어요.` : ''}`, ok: '삭제', danger: true });
+        : linked ? ` 정산의 비용 ${money(num(linked.금액), linked.통화)}도 함께 지워져요.` : link ? ` ${LABEL[link.tab]} 예약의 가격도 함께 지워져요.` : ''}${nAtt ? ` 첨부 ${nAtt}개도 함께 지워지고, 첨부는 되돌릴 수 없어요.` : ''}`, ok: '삭제', danger: true });
     if (!ok) return;
     setTimeout(() => {
       closeOverlay();
@@ -7423,9 +7535,9 @@ function openForm(sheet, id, preset) {
 function bkLockHTML(c, link) {
   const who = c.지불 === '예정' ? (c.결제자 ? `${c.결제자} 낼 예정` : '낼 예정') : c.결제자 ? `${c.결제자} 냄` : '낸 사람 미정';
   const meta = [who, pd(c.날짜) ? md(c.날짜, false) : ''].filter(Boolean).join(', ');
-  return `<div class="bk-lock"><div class="bl-h"><span class="ico">${icon(BK_ICON[link.tab])}</span>
+  return `<div class="bk-lock"><div class="bl-h"><span class="ico">${icon(bkIcon(link.tab, link.b))}</span>
       <span class="body"><span class="t">${esc(c.항목 || bookTitle(link.tab, link.b))}</span><b class="v num">${esc(money(num(c.금액), c.통화))}</b><span class="d">${esc(meta)}</span></span></div>
-    <p class="bl-n">${icon('lock', 'sm')}<span>가격과 낸 사람은 ${link.tab} 예약에서 고쳐요</span><button type="button" class="btn text sm" data-open-bk>예약 열기</button></p></div>`;
+    <p class="bl-n">${icon('lock', 'sm')}<span>가격과 낸 사람은 ${LABEL[link.tab]} 예약에서 고쳐요</span><button type="button" class="btn text sm" data-open-bk>예약 열기</button></p></div>`;
 }
 /** 보류인 일정을 날짜에 넣기: 날짜(필수) · 시간(선택)만 묻고, 보류를 풀고 그날 시간순 자리(orderFor)에. 되돌리기 */
 function openUnhold(id) {
@@ -7539,7 +7651,7 @@ function seriesFillOps(key, rows) {
       const id = seriesIdFor(s, d);
       if (skip.has(d) || have.has(d) || ids.has(id)) continue;
       const src = list.filter(r => r.날짜 < d).pop() || def;
-      const rec = normRow('일정', { id, 여행: key, 날짜: d, 시간: src.시간 || '', 제목: src.제목 || '', 분류: src.분류 || '', 장소: src.장소 || '', 위치: src.위치 || '', 메모: src.메모 || '', 시리즈: s, 순서: orderFor(d, src.시간 || '') });
+      const rec = normRow('일정', { id, 여행: key, 날짜: d, 시간: src.시간 || '', 제목: src.제목 || '', 분류: src.분류 || '', 수단: src.수단 || '', 장소: src.장소 || '', 위치: src.위치 || '', 메모: src.메모 || '', 시리즈: s, 순서: orderFor(d, src.시간 || '') });
       ops.push({ action: 'create', sheet: '일정', id, record: rec, quiet: true });
       ids.add(id); have.add(d);
     }
@@ -7570,7 +7682,7 @@ function seriesSkipOps(x) {
   for (const d of ruleDates(x.날짜, def.반복)) { // 남은 회차가 없음: 다음 회차를 정의와 함께 만듦
     if (skip.includes(d)) continue;
     const id = seriesIdFor(s, d);
-    return [{ action: 'create', sheet: '일정', id, record: normRow('일정', { id, 여행: x.여행, 날짜: d, 시간: x.시간 || '', 제목: x.제목 || '', 분류: x.분류 || '', 장소: x.장소 || '', 위치: x.위치 || '', 메모: x.메모 || '', 시리즈: s, 반복: def.반복, 건너뜀: skip, 순서: orderFor(d, x.시간 || '') }) }];
+    return [{ action: 'create', sheet: '일정', id, record: normRow('일정', { id, 여행: x.여행, 날짜: d, 시간: x.시간 || '', 제목: x.제목 || '', 분류: x.분류 || '', 수단: x.수단 || '', 장소: x.장소 || '', 위치: x.위치 || '', 메모: x.메모 || '', 시리즈: s, 반복: def.반복, 건너뜀: skip, 순서: orderFor(d, x.시간 || '') }) }];
   }
   return [];
 }
@@ -7602,7 +7714,7 @@ function askScope({ title, one, all }) {
     ov.addEventListener('click', e => { const b = e.target.closest('[data-scope]'); if (!b) return; result = b.dataset.scope; closeOverlay(); });
   });
 }
-const CONTENT_KEYS = ['제목', '시간', '분류', '장소', '위치', '메모'];
+const CONTENT_KEYS = ['제목', '시간', '분류', '수단', '장소', '위치', '메모'];
 /** 반복 일정 고치기: 규칙 · 날짜를 바꾸면 그 회차부터 새 시리즈(뒤의 회차는 새로), 내용만 바꾸면 이 회차만 · 이후 모두 */
 async function saveSeriesEdit(cur0, changes0) {
   const cur = S.data.일정.find(r => r.id === cur0.id); if (!cur) { toast('그사이 지워진 일정이에요.'); return; }
@@ -7708,7 +7820,7 @@ const josa = (w, a, b) => (hasBatchim(w) ? a : b);
 
 /* 시작/끝이 쌍인 날짜: 새 폼에선 시작을 바꾸면 끝이 같은 간격으로 따라감(끝을 직접 고치면 그 뒤로는 안 따라감).
    수정 폼에선 끝이 시작보다 앞서게 될 때만 맞춤 */
-const DATE_PAIRS = [['시작일', '종료일', 0], ['체크인', '체크아웃', 1]];
+const DATE_PAIRS = [['시작일', '종료일', 0], ['체크인', '체크아웃', 1], ['날짜', '도착날짜', null]]; // null: 끝이 선택인 칸(교통의 도착 날짜), 저절로 채우지 않고 고를 수 있는 첫 날만 맞춤 (앞서면 저장할 때 알림)
 function bindDatePairs(form, follow) {
   for (const [a, b, defGap] of DATE_PAIRS) {
     const A = form.querySelector(`input[name="${a}"]`), B = form.querySelector(`input[name="${b}"]`);
@@ -7723,6 +7835,7 @@ function bindDatePairs(form, follow) {
       if ((follow && !touched) || (pd(B.value) && B.value < A.value) || !B.value) { B.value = addDays(A.value, gap); clearInvalid(B.closest('.field')); }
     };
     syncMin();
+    if (defGap === null) { A.addEventListener('input', syncMin); A.addEventListener('change', syncMin); continue; }
     B.addEventListener('input', onB); B.addEventListener('change', onB);
     A.addEventListener('input', onA); A.addEventListener('change', onA);
   }
@@ -7739,6 +7852,7 @@ function syncOptIf(form) {
 }
 function bindFormUI(form, { follow = false } = {}) {
   bindDatePairs(form, follow);
+  syncMode(form);
   form.addEventListener('click', e => {
     const sw = e.target.closest('[data-sw]');
     if (sw) {
@@ -7766,6 +7880,7 @@ function bindFormUI(form, { follow = false } = {}) {
       clearInvalid(input.closest('.field'));
       if (name === '통화') setMoneyCur(form, opt.dataset.v);
       $$(`.when[data-when="${CSS.escape(name)}"]`, form).forEach(w => { w.hidden = !w.dataset.whenV.split('|').includes(opt.dataset.v); });
+      if (name === '수단') syncMode(form);
       if (name === '날짜' || name === '반복주기') syncRepeat(form);
       return;
     }
@@ -11035,6 +11150,7 @@ function rowTitle(tab, r) {
   if (tab === '송금') return `${r.보낸쪽} → ${r.받는쪽} ${money(num(r.금액), r.통화)}, ${r.표시 === '받음' ? '받았어요' : '보냈어요'}`;
   if (tab === '회비') return r.구분 === '지출' ? (r.항목 || '지출') : `${whoName(curTrip(), r.이름) || '이름 없음'} 입금`;
   if (tab === '준비' && isGroupHead(r)) return `${r.그룹} (그룹)`;
+  if (tab === '항공' && modeName(r) !== '비행기') return clip(bookTitle(tab, r), 40);
   return clip(r[TITLE_KEY[tab]], 40) || (tab === '숙소' ? `${r.유형 || '숙소'} (이름 없음)` : '(제목 없음)');
 }
 function historyModel(trip) {
@@ -11256,7 +11372,7 @@ function icsEvent(ev, stamp) {
   L.push(`SUMMARY:${icsEsc(ev.title)}`);
   if (ev.place) L.push(`LOCATION:${icsEsc(ev.place)}`);
   if (ev.desc) L.push(`DESCRIPTION:${icsEsc(ev.desc)}`);
-  if (ev.alarm && ev.time) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(ev.title)}`, `TRIGGER:-PT${ev.alarm}H`, 'END:VALARM'); // 알림 (시간이 있는 항공 · 투어만)
+  if (ev.alarm && ev.time) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(ev.title)}`, `TRIGGER:-PT${ev.alarm}H`, 'END:VALARM'); // 알림 (시간이 있는 교통 · 투어만)
   L.push('END:VEVENT');
   return L;
 }
@@ -11275,11 +11391,16 @@ function groupEvents(g) {
   const out = [];
   if (pd(g.시작일)) out.push({ uid: `group.${icsId(g.id)}@uritrip`, date: g.시작일, end: pd(g.종료일) && g.종료일 >= g.시작일 ? g.종료일 : g.시작일, time: '', title: g.이름 || gWord(g), place: '', desc: [g.메모, APP_NAME].filter(Boolean).join('\n') });
   planRows().filter(r => pd(r.날짜)).sort(planSort).forEach(r => out.push(planToEvent(g, r)));
-  if (hasMod(g, 'book')) { // 예약: 항공(출발 시각) · 숙소 체크인(하루 종일) · 투어(시작 시간), 시간이 있으면 3시간 전 알림
+  if (hasMod(g, 'book')) { // 예약: 교통(출발 시각, 알림은 수단마다 · 렌터카는 반납도) · 숙소 체크인(하루 종일) · 투어(시작 시간, 3시간 전 알림)
     const tm = v => (/^\d{2}:\d{2}$/.test(v || '') ? v : '');
     const uidOf = r => `${icsId(r.id)}.${icsId(g.id)}@uritrip`, tail = `${g.이름 || gWord(g)} (${APP_NAME})`;
-    rowsOf('항공').filter(r => pd(r.날짜)).forEach(r => out.push({ uid: uidOf(r), date: r.날짜, time: tm(r.출발시각), title: [r.구간 || '항공', r.편명].filter(Boolean).join(' '), place: r.출발지 || '', alarm: 3,
-      desc: [[r.출발지, tm(r.출발시각)].filter(Boolean).join(' ') && `출발 ${[r.출발지, tm(r.출발시각)].filter(Boolean).join(' ')}`, [r.도착지, tm(r.도착시각)].filter(Boolean).join(' ') && `도착 ${[r.도착지, tm(r.도착시각)].filter(Boolean).join(' ')}`, r.메모, tail].filter(Boolean).join('\n') }));
+    rowsOf('항공').forEach(r => {
+      const m = modeOf(r), t = bookTitle('항공', r), ad = arrDay(r), from = [r.출발지, tm(r.출발시각)].filter(Boolean).join(' '), to = [r.도착지, ad && md(ad), tm(r.도착시각)].filter(Boolean).join(' ');
+      const desc = [from && `${m.end ? '빌리는 곳' : '출발'} ${from}`, to && `${m.end || '도착'} ${to}`, r.좌석 && !(m.hide || []).includes('좌석') ? `좌석 ${r.좌석}` : '', r.메모, tail].filter(Boolean).join('\n');
+      if (pd(r.날짜)) out.push({ uid: uidOf(r), date: r.날짜, time: tm(r.출발시각), title: m.go ? `${t} ${m.go}` : t, place: r.출발지 || '', alarm: m.alarm, desc });
+      const back = m.end ? ad || (tm(r.도착시각) && pd(r.날짜) ? r.날짜 : '') : ''; // 렌터카 반납: 따로 하나
+      if (back) out.push({ uid: uidOf({ id: `${r.id}-ret` }), date: back, time: tm(r.도착시각), title: `${t} ${m.end}`, place: r.도착지 || '', alarm: m.alarm, desc });
+    });
     rowsOf('숙소').filter(r => pd(r.체크인)).forEach(r => out.push({ uid: uidOf(r), date: r.체크인, time: '', title: `체크인 ${r.숙소명 || r.유형 || '숙소'}`, place: r.주소 || '', desc: [pd(r.체크아웃) ? `체크아웃 ${md(r.체크아웃)}` : '', r.메모, tail].filter(Boolean).join('\n') }));
     rowsOf('투어').filter(r => pd(r.날짜)).forEach(r => out.push({ uid: uidOf(r), date: r.날짜, time: tm(r.시간), title: r.투어명 || '투어', place: r.업체 || '', alarm: 3, desc: [r.메모, tail].filter(Boolean).join('\n') }));
   }

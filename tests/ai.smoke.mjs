@@ -242,7 +242,7 @@ try {
     D.여행.push({ id: 'trip-other', 여행: '도쿄', 이름: 'OTHERTRIPMARK', 시작일: '2027-03-01', 종료일: '2027-03-03', 인원: 2, 멤버: '철수', 정산단위: '', 환율: '', 메모: 'OTHERMEMOMARK', 토픽: '' });
     D.일정.push({ id: 'plan-other', 여행: '도쿄', 날짜: '2027-03-01', 시간: '10:00', 분류: '', 제목: 'OTHERPLANMARK', 장소: '', 메모: '', 순서: 1 });
     D.숙소.push({ id: 'stay-smoke', 여행: t, 숙소명: 'STAYMARK 리조트', 유형: '리조트', 체크인: '2027-01-15', 체크아웃: '2027-01-17', 주소: '막탄', 예약담당: '세윤', 상태: '예약완료', 메모: '조식 포함' });
-    D.항공.push({ id: 'air-smoke', 여행: t, 구간: '가는 편', 날짜: '2027-01-13', 편명: 'FLIGHTMARK123', 출발지: '인천', 도착지: '세부', 출발시각: '22:10', 도착시각: '01:50', 예약담당: '민아', 상태: '발권완료', 메모: '' });
+    D.항공.push({ id: 'air-smoke', 여행: t, 구간: '가는 편', 날짜: '2027-01-13', 편명: 'FLIGHTMARK123', 출발지: '인천', 도착지: '세부', 출발시각: '22:10', 도착시각: '01:50', 예약담당: '민아', 상태: '발권완료', 메모: '', 예약번호: 'PNRMARK77' });
     return { trip: t, plans: rowsOf('일정').length, feed: rowsOf('피드').length };
   });
   check('테스트 데이터 준비 (지금 여행: 세부, 일정 8건, 피드 1건)', seeded.trip === '세부' && seeded.plans === 8 && seeded.feed === 1, seeded);
@@ -330,7 +330,7 @@ try {
   const sys = B.system;
   const must = ['세부', '2027-01-13 (수) ~ 2027-01-17 (일)', '4박 5일', '민아, 세윤', '출국 (밤 비행)', '오슬롭', '모알보알', '골드호핑', '리조트 체크인', '공항 도착', '13:00', '오슬롭 + 모알보알', '항공권', '3,053,297원', '24,000페소', '이심 (eSIM)', '수화물 구매', '출국 전 구매', 'STAYMARK 리조트', 'FLIGHTMARK123', '세윤네 → 민아네 700,517원', '오늘 날짜: 2027-01-05 (화)', '출발 8일 전', '환율: 입력 안 됨', '한국어'];
   check('여행 요약에 지금 여행의 일정·예약·비용·정산·준비가 들어 있음', must.every(s => sys.includes(s)), must.filter(s => !sys.includes(s)));
-  const mustNot = ['FEEDMARK', 'COMMENTMARK', 'OTHERTRIPMARK', 'OTHERPLANMARK', 'OTHERMEMOMARK', '도쿄', 'trip-cebu', 'plan-01', 'post-smoke', 'stay-smoke'];
+  const mustNot = ['PNRMARK', '예약번호', 'FEEDMARK', 'COMMENTMARK', 'OTHERTRIPMARK', 'OTHERPLANMARK', 'OTHERMEMOMARK', '도쿄', 'trip-cebu', 'plan-01', 'post-smoke', 'stay-smoke'];
   check('피드 글 · 댓글 · 다른 여행 · 내부 id 는 보내지 않음', mustNot.every(s => !JSON.stringify(B).includes(s)), mustNot.filter(s => JSON.stringify(B).includes(s)));
   check(`여행 요약 크기가 상한 안 (${sys.length}자)`, sys.length < 26000);
 
@@ -1053,6 +1053,40 @@ try {
   const bkAfter = await D(() => JSON.stringify(settlement(curTrip()).map(g => g.transfers.map(t => [t.from.name, t.to.name, Math.round(t.amount)]))));
   check('지운 뒤 정산은 예약 가격을 넣기 전과 같음', bkAfter === bkBefore, { bkBefore, bkAfter });
   mock.clearScript();
+
+  /* ═════════ 8h-2. 교통: 화면 이름(교통)으로 불러도 받음 · 수단은 꼭 · 예약번호는 보내지도 받지도 않음 · 도착 날짜 순서 ═════════ */
+  section('교통 (별칭 · 수단 · 도착 날짜 · 예약번호 비공개)');
+  {
+  await D(() => { createRow('항공', { id: 'air-trai', 수단: '기차', 구간: '가는 편', 날짜: '2027-01-14', 편명: 'TRAINMARK 101', 출발지: '가역', 도착지: '나역', 출발시각: '22:00', 도착날짜: '2027-01-15', 도착시각: '05:00', 좌석: '3호차', 예약번호: 'PNRMARK88', 예약담당: '', 상태: '미완', 메모: '' }); createRow('일정', { id: 'plan-trai', 날짜: '2027-01-14', 시간: '21:00', 제목: 'MOVEMARK 역으로', 분류: '이동', 수단: '택시', 장소: '', 메모: '', 순서: 9 }); });
+  await sleep(300);
+  await u.newChat();
+  nCap = mock.requests.length;
+  mock.script([{ text: '네.' }]);
+  await u.ask('교통편 알려 줘');
+  const mb = chatPosts(nCap)[0].body, sys = mb.system, mtools = JSON.stringify(mb.tools);
+  const tLine = (sys.match(/\[항공\d+\][^\n]*TRAINMARK[^\n]*/) || [''])[0], tRef = (tLine.match(/\[항공(\d+)\]/) || [])[1];
+  check('요약: 교통 표에 수단 · 열차 · 좌석 · 다른 날 도착, 이동 일정에 수단',
+    /기차 · 가는 편/.test(tLine) && tLine.includes('열차 TRAINMARK 101') && tLine.includes('좌석 3호차') && tLine.includes('2027-01-15 (금) 05:00') && sys.includes('## 교통 (표 이름 항공') && /\[이동, 택시\] MOVEMARK/.test(sys), tLine);
+  check('예약번호는 값도 있다는 사실도 보내지 않음 (요약 · 도구)', !JSON.stringify(mb).includes('PNRMARK') && !JSON.stringify(mb).includes('예약번호') && mtools.includes('화면 이름은 교통') && mtools.includes('수단*(비행기|기차'), mtools.slice(mtools.indexOf('- 항공:'), mtools.indexOf('- 항공:') + 300));
+  mock.script([
+    { calls: [{ name: 'propose_changes', args: { summary: '번호', changes: [{ op: 'update', tab: '교통', ref: `교통${tRef}`, fields: { 예약번호: 'X1' } }] } }] },
+    { calls: [{ name: 'propose_changes', args: { summary: '도착', changes: [{ op: 'update', tab: '교통', ref: `교통${tRef}`, fields: { 도착날짜: '2027-01-10' } }] } }] },
+    { calls: [{ name: 'propose_changes', args: { summary: '버스', changes: [{ op: 'create', tab: '교통', fields: { 구간: '오는 편', 날짜: '2027-01-17', 편명: 'NOMODE' } }] } }] },
+    { calls: [{ name: 'propose_changes', args: { summary: '교통 고치기', changes: [{ op: 'update', tab: '교통', ref: `교통${tRef}`, fields: { 편명: 'TRAINMARK 303' } }, { op: 'create', tab: '교통', fields: { 수단: '버스', 구간: '오는 편', 날짜: '2027-01-17', 편명: 'BUSMARK', 금액: 30000, 통화: '원', 결제자: '민아' } }] } }] },
+    { text: '카드에서 적용해 주세요.' },
+  ]);
+  await u.ask('기차 번호 바꾸고 돌아오는 버스 넣어 줘');
+  const mq = chatPosts(nCap), me = [mq[2], mq[3], mq[4]].map(x => lastResults('anthropic', x)[0] || { text: '' });
+  check('예약번호 제안 · 도착 날짜가 앞서는 제안 · 수단 없는 새 교통은 도구 오류', me.every(e => e.err) && me[0].text.includes('칸이 없어요') && !me[0].text.includes('PNRMARK') && me[1].text.includes('도착날짜가 날짜보다') && me[2].text.includes('수단'), me.map(e => e.text.slice(0, 160)));
+  const mcard = await cardInfo();
+  check('tab · 이름표를 교통이라고 써도 받고, 카드에는 교통 · 열차 같은 화면 이름', mcard.n > 0 && mcard.text.includes('교통') && mcard.text.includes('열차') && !mcard.text.includes('항공'), mcard.text);
+  await cardClick('apply');
+  const mrow = await D(() => { const t = S.data.항공.find(r => r.id === 'air-trai'), b = S.data.항공.find(r => r.편명 === 'BUSMARK'), c = b && S.data.비용.find(r => r.예약id === b.id); return { t: t.편명, ref: t.예약번호, b: b && b.수단, c: c && [c.항목, c.분류, c.예약탭] }; });
+  check('적용: 열차 이름이 바뀌고 예약번호는 그대로, 버스의 연결 비용은 분류 교통', mrow.t === 'TRAINMARK 303' && mrow.ref === 'PNRMARK88' && mrow.b === '버스' && mrow.c && mrow.c.join() === '오는 편 BUSMARK,교통,항공', mrow);
+  mock.clearScript();
+  await D(() => { S.data.항공 = S.data.항공.filter(r => r.id !== 'air-trai' && r.편명 !== 'BUSMARK'); S.data.비용 = S.data.비용.filter(r => r.항목 !== '오는 편 BUSMARK'); S.data.일정 = S.data.일정.filter(r => r.id !== 'plan-trai'); persist(); render(); });
+  await sleep(200);
+  }
 
   /* ═════════ 8i. 새 기능: 각자 챙길 것 · 반복 일정 (요약 · 제안 · 체크는 대신 못 함 · 반복 규칙은 못 바꿈 · 한 회차 지우기는 건너뜀에) ═════════ */
   section('각자 챙길 것 · 반복 일정 (요약 · 제안 · 체크 거절 · 반복 규칙 거절 · 한 회차 지우기)');
