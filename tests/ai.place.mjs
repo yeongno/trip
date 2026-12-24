@@ -1,5 +1,7 @@
 // AI 추천(장소 · 여행지)과 후기 요약 — ai.smoke.mjs 가 부름 (혼자: AI_ONLY=place node tests/ai.smoke.mjs)
 //  페이지의 openPlace · addPlace · placeThumbs · placeKey 는 여기서 가짜로 바꿔 넣어, ai.js 가 무엇을 넘기는지만 본다.
+import { mapServed } from './guard.mjs'; // 가짜로 답한 요청 표시 (진짜 서버로 간 것과 구분)
+
 const CFG = (provider, KEYS, only) => ({
   provider, sync: false, at: 1, syncUid: '',
   model: { anthropic: 'claude-opus-5-5', openai: 'gpt-6.2-sol', gemini: 'gemini-4-hydrogen' },
@@ -31,7 +33,7 @@ export async function aiPlace(X) {
   await page.setRequestInterception(true);
   const thumbReqs = [];
   page.on('request', r => {
-    if (r.url().startsWith('https://upload.wikimedia.org/')) { thumbReqs.push(r.headers()); r.respond({ status: 200, contentType: 'image/png', body: Buffer.from(PNG.split(',')[1], 'base64') }); return; }
+    if (r.url().startsWith('https://upload.wikimedia.org/')) { mapServed.add(r); thumbReqs.push(r.headers()); r.respond({ status: 200, contentType: 'image/png', body: Buffer.from(PNG.split(',')[1], 'base64') }); return; }
     r.continue();
   });
   const fakes = () => D(thumb => {
