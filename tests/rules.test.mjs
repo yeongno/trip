@@ -1529,6 +1529,23 @@ describe('통화 · 환율 (모임 문서 외화 · 환율 · 환율자동 · �
     await assertFails(setDoc(group(db('carol'), 'g-bad'), { ...base, 외화: 'dollar' }));
     await assertFails(setDoc(group(db('carol'), 'g-bad2'), { ...base, 환율자동: 'yes' }));
   });
+  test('국내 · 해외(지역): 아는 값만 · 되돌리기의 빈 글자 · 새 여행에 같이 · 멤버는 정산과 모임 정보 권한이 모두 있어야', async () => {
+    await assertSucceeds(updateDoc(group(db('bob')), { 지역: '국내' }));
+    await assertSucceeds(updateDoc(group(db('dave')), { 지역: '해외', 외화: 'USD', 환율: '', 환율시각: '', 환율자동: true }));
+    await assertSucceeds(updateDoc(group(db('alice')), { 지역: '' }));
+    for (const bad of ['제주', '국내 ', 'domestic', 1, true, null, ['국내']]) await assertFails(updateDoc(group(db('bob')), { 지역: bad }));
+    await assertFails(updateDoc(group(db('carol')), { 지역: '국내' }));
+    const base = { 이름: '강릉', kind: 'trip', modules: MODS, owner: 'carol', admins: [], memberUids: ['carol'], inviteCode: CODE2, people: {} };
+    await assertSucceeds(setDoc(group(db('carol'), 'g-kr'), { ...base, 지역: '국내', 외화: '', 환율: '', 환율시각: '', 환율자동: false }));
+    await assertSucceeds(setDoc(group(db('carol'), 'g-ov'), { ...base, 지역: '해외', 외화: 'JPY', 환율: '', 환율시각: '', 환율자동: true }));
+    await assertFails(setDoc(group(db('carol'), 'g-badr'), { ...base, 지역: '서울' }));
+    for (const perms of [{ money: 'admin' }, { info: 'admin' }]) {
+      await asAdmin(d => updateDoc(group(d), { perms }));
+      await assertFails(updateDoc(group(db('bob')), { 지역: '국내' }));
+      await assertSucceeds(updateDoc(group(db('dave')), { 지역: '국내' }));
+      await assertSucceeds(updateDoc(group(db('dave')), { 지역: '' }));
+    }
+  });
   test('비용 · 예약 가격 · 송금 표시의 통화: 원 · 페소(예전) · 외화 코드는 되고, 모르는 글자는 거부', async () => {
     const cost = (cur, extra = {}) => st('bob', { tab: '비용', 항목: '저녁', 금액: 12.5, 통화: cur, 결제자: 'Bob', 지불: '완료', ...extra });
     await assertSucceeds(setDoc(row(db('bob'), 'c-usd'), cost('USD')));
@@ -1549,6 +1566,8 @@ describe('통화 · 환율 (모임 문서 외화 · 환율 · 환율자동 · �
     await asAdmin(d => updateDoc(group(d), { bar: ['money'], joinMode: { friends: 'password' }, passHash: 'a'.repeat(64), next: { date: '2027-01-01', time: '10:00', title: 'x' }, 외화: 'USD', 환율: 1300, 환율자동: true, 환율시각: 1796860952000,
       activity: Object.fromEntries(['notice', 'poll', 'rsvp', 'plan', 'book', 'feed', 'money', 'prep', 'share', 'dues'].map(k => [k, Timestamp.fromMillis(Date.now() - 864e5)])) }));
     await assertSucceeds(updateDoc(group(db('dave')), { teams: many(6), 정산방식: '사람', teamsBy: 'dave', teamsAt: serverTimestamp(), 외화: 'EUR', 환율: 1500.5, 환율자동: false, 환율시각: '', 'activity.money': serverTimestamp() }));
+    await assertSucceeds(updateDoc(group(db('dave')), { 이름: '세부 2', 지역: '해외', 외화: 'USD', 환율: 1320.5, 환율자동: true, 환율시각: 1796860952000 }));
+    await assertSucceeds(updateDoc(group(db('bob')), { 이름: '강릉', 지역: '국내' }));
   });
 });
 
@@ -1927,6 +1946,7 @@ describe('보기 전용 멤버 (viewers)', () => {
     await assertFails(updateDoc(group(d), { 이름: 'x' }));
     await assertFails(updateDoc(group(d), { 토픽: '바다' }));
     await assertFails(updateDoc(group(d), { 환율: 1000 }));
+    await assertFails(updateDoc(group(d), { 지역: '국내' }));
     await assertFails(updateDoc(group(d), { teams: {}, 정산방식: '', teamsBy: 'bob', teamsAt: serverTimestamp() }));
     await assertFails(updateDoc(group(d), { next: null }));
   });

@@ -138,6 +138,30 @@ describe('팀 정산', () => {
     const [conv] = settleLegacy({ units: parseUnits('가, 나'), costs: [{ id: 'a', 금액: 20.5, 통화: 'USD', 결제자: '가', 지불: '완료' }, { id: 'c', 금액: 500, 통화: 'PHP', 결제자: '나', 지불: '완료' }], rate: 1300, splitFor: () => null, fx: 'USD', minor });
     assert.equal(conv.conv, true); assert.equal(conv.total, 20.5 * 1300); // PHP 500 은 원 묶음에 섞이지 않음
   });
+  // 국내 여행(fx 가 빈 글자): 원 묶음 하나 + 남아 있는 외화는 코드마다 따로, 환율이 와도 쓰지 않음
+  test('국내(fx 빈 글자): 원만 정산하고, 남은 외화는 코드마다 따로 · 환율은 무시', () => {
+    const minor = c => ({ USD: 100 }[c] || 1);
+    const cs = [cost('c1', '민아', 10000), cost('c2', '세윤', 12.5, { cur: 'USD' }), cost('c3', '호균', 3001, { cur: 'PHP' })];
+    const m = model(FOUR, TWO_TEAMS);
+    for (const rate of [0, 24.5]) {
+      const gs = settleTeams({ units: m.units, persons: m.persons, mode: '팀', costs: cs, rate, fx: '', minor });
+      assert.deepEqual(gs.map(g => [g.cur, !!g.conv, g.total]), [['원', false, 10000], ['USD', false, 12.5], ['PHP', false, 3001]]);
+      assert.deepEqual(flows(gs[0]), ['세윤·영노→민아·호균:5000']);
+      assert.deepEqual(flows(gs[1]), ['민아·호균→세윤·영노:6.25']);
+      assert.deepEqual(flows(gs[2]), ['세윤·영노→민아·호균:1500']);
+    }
+    const row = (id, who, amt, cur) => ({ id, 금액: amt, 통화: cur, 결제자: who, 지불: '완료' });
+    const old = (costs, rate) => settleLegacy({ units: parseUnits('가:2, 나:2'), costs, rate, splitFor: () => null, fx: '', minor });
+    const mix = old([row('a', '가', 10, 'USD'), row('b', '나', 1000, 'PHP'), row('c', '가', 1000, '원')], 24.5);
+    assert.deepEqual(mix.map(g => [g.cur, !!g.conv, g.total]), [['원', false, 1000], ['USD', false, 10], ['PHP', false, 1000]]); // 25,745원 한 묶음이 되던 것
+    assert.deepEqual(old([row('a', '가', 30000, '원')], 24.5).map(g => [g.cur, g.total, flows(g)[0]]), [['원', 30000, '나→가:15000']]); // 외화가 없으면 원 묶음 하나
+    assert.deepEqual(old([], 0).map(g => g.cur), ['원']);
+  });
+  test('fx 를 주지 않는 예전 호출은 그대로: 원이 아닌 통화는 모두 페소 한 묶음', () => {
+    const cs = [cost('c1', '민아', 10000), cost('c2', '세윤', 100, { cur: 'USD' }), cost('c3', '호균', 200, { cur: '페소' })];
+    assert.deepEqual(run(FOUR, TWO_TEAMS, '팀', cs).map(g => [g.cur, g.total]), [['원', 10000], ['페소', 300]]);
+    assert.deepEqual(run(FOUR, TWO_TEAMS, '팀', cs, 10).map(g => [g.cur, !!g.conv, g.total]), [['원', true, 13000]]);
+  });
   test('나머지 원: 결과는 늘 정수, 잔액의 합은 0', () => {
     const names = ['가', '나', '다', '라', '마', '바', '사'];
     const teams = { x: { name: 'X', members: ['가', '나', '다'], o: 0 }, y: { name: 'Y', members: ['라', '마'], o: 1 } };

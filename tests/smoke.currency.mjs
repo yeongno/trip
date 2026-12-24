@@ -53,6 +53,8 @@ export async function currencyFlow(h) {
 
   /* ══════════ 1. 새 여행: 현지 통화 기본 달러 · 자동 켜짐 → 저장하면 환율을 한 번 받음 ══════════ */
   await F.evaluate(() => openForm('여행', null, { kind: 'trip' }));
+  await sheetReady(F, '.ov.open [data-choice="지역"]');
+  await tap(F, '.ov.open [data-choice="지역"] .opt[data-v="해외"]'); // 현지 통화 칸은 해외일 때만
   await sheetReady(F, '.ov.open select[name="외화"]');
   const f0 = await F.evaluate(() => ({ cur: document.querySelector('.ov.open select[name="외화"]').value, auto: document.querySelector('.ov.open [data-sw="환율자동"]').getAttribute('aria-checked'),
     unit: document.querySelector('.ov.open [data-fx-unit]').textContent, src: !!document.querySelector('.ov.open .fx-meta:not([hidden]) a.fx-src[href="https://www.exchangerate-api.com"][rel~="noopener"]'),
@@ -69,7 +71,7 @@ export async function currencyFlow(h) {
   await F.evaluate(() => updateRow('여행', curTrip().id, { 멤버: 'Fern, Gus' }));
   await settled(F);
   const g1 = await until(async () => { const r = await restGet(`groups/${gid}`); const f = r.status === 200 ? fields(r.doc) : null; return f && f.환율 ? f : null; }, '자동 환율 저장');
-  check(g1.외화 === 'USD' && g1.환율자동 === true && g1.환율 === 1322.24 && g1.환율시각 === FX_TIME * 1000, 'Firestore: 새 여행은 외화 USD · 환율자동 true, 받은 환율 1322.24 · 제공처 갱신 시각', g1);
+  check(g1.지역 === '해외' && g1.외화 === 'USD' && g1.환율자동 === true && g1.환율 === 1322.24 && g1.환율시각 === FX_TIME * 1000, 'Firestore: 새 여행은 외화 USD · 환율자동 true, 받은 환율 1322.24 · 제공처 갱신 시각', g1);
   const fx1 = mode.log.slice();
   check(fx1.length === 1 && fx1[0] === 'https://open.er-api.com/v6/latest/USD', '환율 요청은 한 번, 통화 코드만 (다른 정보 없음)', fx1);
 

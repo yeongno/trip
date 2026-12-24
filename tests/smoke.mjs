@@ -27,6 +27,7 @@ import { modules2Flow } from './smoke.modules2.mjs';
 import { hubFlow } from './smoke.hub.mjs';
 import { attachFlow } from './smoke.attach.mjs';
 import { profileFlow } from './smoke.profile.mjs';
+import { regionFlow } from './smoke.region.mjs';
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/';
 const SHOTS = join(dirname(fileURLToPath(import.meta.url)), 'shots');
@@ -387,7 +388,7 @@ guardBrowser(browser);
 let failed = null;
 try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
-  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
+  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = process.env.SMOKE_ONLY || '';
   if (!ONLY) {
 
@@ -512,7 +513,7 @@ try {
   await sheetReady(A, '.ov.open form[data-form="edit"] input[name="이름"]');
   check(await A.evaluate(() => document.querySelector('.ov.open .sheet-h h3').textContent === '새 여행' && !!document.querySelector('.ov.open input[name="환율"]')), '여행 폼: 제목 ‘새 여행’, 여행 칸(환율 등) 그대로');
   const newTripForm = await A.evaluate(() => { const f = document.querySelector('.ov.open form[data-form="edit"]'); return { names: [...f.querySelectorAll('[name]')].map(e => e.name).filter(n => n !== '환율자동').join(), s: f.querySelector('input[name="시작일"]').value, e: f.querySelector('input[name="종료일"]').value }; });
-  check(newTripForm.names === '이름,시작일,종료일,외화,환율' && !newTripForm.s && !newTripForm.e, '새 여행 폼: 이름 · 날짜(비어 있음, 당일 여행이 저절로 생기지 않음) · 현지 통화만 (인원 · 멤버 · 정산 단위 · 메모 없음)', newTripForm);
+  check(newTripForm.names === '이름,시작일,종료일,지역,외화,환율' && !newTripForm.s && !newTripForm.e, '새 여행 폼: 이름 · 날짜(비어 있음, 당일 여행이 저절로 생기지 않음) · 국내/해외 · 현지 통화만 (인원 · 멤버 · 정산 단위 · 메모 없음)', newTripForm);
   await A.type('.ov.open input[name="이름"]', '스모크 여행');
   await A.evaluate(() => {
     const f = document.querySelector('.ov.open form[data-form="edit"]');
@@ -521,6 +522,7 @@ try {
       if (!el.value) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
     }
   });
+  await tap(A, '.ov.open [data-choice="지역"] .opt[data-v="해외"]'); // 국내인지 해외인지는 꼭 고름 (자세한 흐름은 tests/smoke.region.mjs)
   await tap(A, '.ov.open [data-save]');
   await A.waitForFunction(() => S.data.여행.some(t => t.이름 === '스모크 여행') && curTrip().이름 === '스모크 여행');
   await synced(A);
@@ -1435,6 +1437,8 @@ try {
   if (!ONLY || ONLY === 'attach') await attachFlow(helpers);
   /* ══════════════════ 프로필(닉네임 · 사진) · 빈 화면 그림 · 스크롤바 (tests/smoke.profile.mjs) ══════════════════ */
   if (!ONLY || ONLY === 'profile') await profileFlow(helpers);
+  /* ══════════════════ 국내 · 해외 여행 (tests/smoke.region.mjs) ══════════════════ */
+  if (!ONLY || ONLY === 'region') await regionFlow(helpers);
 
   check(problems.length === 0, `콘솔 오류 없음${problems.length ? `\n  ${problems.join('\n  ')}` : ''}`);
   check(!realHits.length, `${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);

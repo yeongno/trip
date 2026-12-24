@@ -23,7 +23,7 @@ const BIG_PIC = `data:image/webp;base64,${'A'.repeat(5977)}`; // 올린 프로�
 const grp = () => ({
   이름: '세부', kind: 'trip', modules: ['plan', 'book', 'feed', 'money', 'prep'], 멤버: 'Alice, Bob, Dave', owner: 'alice', admins: ['dave'],
   memberUids: uids, inviteCode: CODE, people: Object.fromEntries(uids.map(u => [u, { name: u.toUpperCase(), photo: FULL ? BIG_PIC : '' }])), pn: Object.fromEntries(uids.map(u => [u, u.toUpperCase()])),
-  ...(FULL ? { bar: ['money'], joinMode: { friends: 'password' }, passHash: 'a'.repeat(64), passV: 2, next: { date: '2027-01-01', time: '10:00', title: 'x' }, 외화: 'USD', 환율: 1300, 환율자동: true, 환율시각: 1796860952000,
+  ...(FULL ? { bar: ['money'], joinMode: { friends: 'password' }, passHash: 'a'.repeat(64), passV: 2, next: { date: '2027-01-01', time: '10:00', title: 'x' }, 지역: '해외', 외화: 'USD', 환율: 1300, 환율자동: true, 환율시각: 1796860952000,
     activity: ACT, teams: many(6), 정산방식: '팀', viewers: uids.slice(3, 13), perms: { plan: 'admin', book: 'all', money: 'all', prep: 'admin', feed: 'all', share: 'all', poll: 'all', info: 'all', invite: 'admin' },
     joinRole: 'viewer', banned: Array.from({ length: 50 }, (_, i) => `x${i}`), inviteExp: 1796860952000, photoCount: 120, photoLast: 'p1' } : {}),
 });
@@ -39,7 +39,9 @@ const OPS = {
   photo: [ 'bob', d => updateDoc(doc(d, 'groups', 'g'), new FieldPath('people', 'bob'), { name: 'BOB', photo: 'https://x.y/z' }) ],
   photoData: [ 'bob', d => updateDoc(doc(d, 'groups', 'g'), new FieldPath('people', 'bob'), { name: 'BOB', photo: BIG_PIC }, new FieldPath('pn', 'bob'), 'BOB') ],
   photoAv: [ 'bob', d => updateDoc(doc(d, 'groups', 'g'), new FieldPath('people', 'bob'), { name: 'BOB', photo: 'av:3' }) ],
-  adminFull: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), { teams: many(6), 정산방식: '사람', teamsBy: 'dave', teamsAt: serverTimestamp(), 외화: 'EUR', 환율: 1500.5, 환율자동: false, 환율시각: '', 'activity.money': serverTimestamp() }) ],
+  adminFull: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), { teams: many(6), 정산방식: '사람', teamsBy: 'dave', teamsAt: serverTimestamp(), 지역: '', 외화: 'EUR', 환율: 1500.5, 환율자동: false, 환율시각: '', 'activity.money': serverTimestamp() }) ],
+  region: [ 'bob', d => updateDoc(doc(d, 'groups', 'g'), { 지역: '국내' }) ],
+  regionForm: [ 'bob', d => updateDoc(doc(d, 'groups', 'g'), { 이름: '강릉', 시작일: '2027-01-01', 종료일: '2027-01-02', 메모: 'm', 지역: '', 외화: 'JPY', 환율: 9.05, 환율자동: false, 환율시각: '' }) ],
   adminPerm: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), { 'perms.money': 'admin', joinRole: 'member', inviteExp: 0 }) ],
   ownerPerm: [ 'alice', d => updateDoc(doc(d, 'groups', 'g'), { 'perms.money': 'admin', joinRole: 'member', inviteExp: 0 }) ],
   ownerName: [ 'alice', d => updateDoc(doc(d, 'groups', 'g'), new FieldPath('people', 'alice'), { name: '앨리스', photo: '' }, new FieldPath('pn', 'alice'), '앨리스') ],
