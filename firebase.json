@@ -10,6 +10,7 @@
       "ignore": [
         "firebase.json",
         "**/.*",
+        ".claude/**",
         "**/node_modules/**",
         "tests/**",
         "mapsite/**",
