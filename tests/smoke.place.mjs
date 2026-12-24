@@ -1,0 +1,375 @@
+// 스모크 테스트: 장소 창(사진과 후기) · 일정에 넣기 · 위키미디어 사진 · iframe history 함정 (tests/smoke.mjs 가 부름). 개발 중: SMOKE_ONLY=place
+// 바깥 서버에는 나가지 않는다: 카카오 찾기는 가짜 SDK(smoke.map.mjs), 카카오맵 장소 화면(place.map.kakao.com)과 위키미디어는 여기의 가짜 응답.
+//   가짜 장소 화면은 진짜처럼 안에서 화면을 옮긴다(pushState 두 번 + 주소 이동) → history 에 항목이 쌓인 채로 닫기 · 바깥 누르기 · Esc · ‘뒤로’ 뒤에 다음 창의 history 가 맞는지
+//   → 카카오 찾기(꼭 맞음 · 고르기 · 없음 · 연결 안 됨) → 해외 사진 · 라이선스 · 소개 · 구글 지도 링크 → 요청에 이름과 지역만 → 일정에 넣기 · 보류 · 되돌리기 · 폼
+//   → ‘후기 요약’ 칸(가짜 AI.mountReview) → 여행지 창 → 보기 전용 · ?photos 가 없으면 위키미디어 0건 → 360px
+import { mapServed } from './guard.mjs';
+import { fakeMapServers, findMapSite } from './smoke.map.mjs';
+
+const WIKI = /^https:\/\/([a-z]+\.wikipedia|commons\.wikimedia|www\.wikidata|upload\.wikimedia|thumb\.wikimedia)\.org\//;
+/** 가짜 카카오맵 장소 화면: 열리면 스스로 세 번 옮겨 다님 (칸 누르기 = pushState, 사진 더 보기 = 주소 이동) */
+const PLACE_PAGE = (id, step) => `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>카카오맵 ${id}</title><body style="margin:0;font:16px sans-serif;background:#fff;color:#222"><p style="padding:16px">가짜 장소 화면 ${id}</p>
+<script>window.addEventListener('load', () => setTimeout(() => { if (performance.getEntriesByType('navigation')[0].type === 'back_forward') return; ${step ? '' : "history.pushState({ a: 1 }, '', '#photoview'); history.pushState({ a: 2 }, '', '#review'); setTimeout(() => { location.href = location.pathname + '?p2'; }, 60);"} }, 30));</script></body></html>`;
+const meta = (by, lic, url) => ({ Artist: { value: by }, LicenseShortName: { value: lic }, ...(url ? { LicenseUrl: { value: url } } : {}) });
+const CC = 'http://creativecommons.org/licenses/by-sa/4.0';
+/** 커먼즈 파일 하나 */
+const file = (name, ll, m, index = 1, width = 3000) => ({ pageid: index, ns: 6, index, title: `File:${name}`, ...(ll ? { coordinates: [{ lat: ll[0], lon: ll[1], primary: true }] } : {}),
+  imageinfo: [{ width, height: Math.round(width * 0.7), thumburl: `https://upload.wikimedia.org/test/${encodeURIComponent(name)}`, thumbwidth: 500, thumbheight: 350, url: `https://upload.wikimedia.org/full/${encodeURIComponent(name)}`, descriptionurl: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(name)}`, extmetadata: m }] });
+const TOWER = [48.8583, 2.2945];
+const KO = {
+  '에펠탑': { extract: '에펠탑은 테스트로 적은 소개 글이다. 두 번째 문장이다.', coordinates: [{ lat: TOWER[0], lon: TOWER[1] }], pageimage: 'Tower_main.jpg', langlinks: [{ lang: 'en', title: 'Eiffel Tower' }] },
+  '다낭': { extract: '다낭은 베트남의 도시로 쓰는 시험용 글이다.', coordinates: [{ lat: 16.05, lon: 108.2 }], pageimage: 'Danang_map.png', langlinks: [{ lang: 'en', title: 'Da Nang' }] },
+  '별빛다방': { extract: '별빛다방은 미국의 커피 회사이다.', pageimage: 'HQ.jpg' }, // 좌표가 없고 지역이 다름 → 쓰지 않음
+};
+const FILES = { 'Tower_main.jpg': file('Tower main.jpg', TOWER, meta('<a href="//commons.wikimedia.org/wiki/User:A">사진가 가</a>', 'CC BY-SA 4.0', CC)) };
+const SEARCH = [
+  file('Tower at night.jpg', [48.8585, 2.295], meta('사진가 나', 'CC BY 2.0', 'https://creativecommons.org/licenses/by/2.0'), 1),
+  file('Tower copy in Las Vegas.jpg', [36.11, -115.17], meta('사진가 다', 'CC0'), 2), // 다른 곳
+  file('Tower by nobody.jpg', TOWER, meta('', 'CC BY 4.0', CC), 3), // 저작자 표시가 필요한데 저작자가 비어 있음
+  file('Tower old.jpg', [48.858, 2.294], meta('', 'Public domain'), 4),
+  file('Tower map.jpg', TOWER, meta('사진가 라', 'CC0'), 5), // 지도 그림
+  file('Tower tiny.jpg', TOWER, meta('사진가 마', 'CC0'), 6, 400),
+  file('Tower park.jpg', [48.856, 2.298], meta('사진가 바', 'CC0'), 7),
+];
+
+/** 이 페이지의 위키미디어 · 카카오 장소 화면 요청을 가짜로 끝냄 (smoke.map.mjs 의 mode.extra). 받은 것은 log 에 */
+export function fakePlaceServers(mode, png) {
+  const wiki = mode.wiki = { log: [], img: [], fail: [], frames: [] };
+  const wikiJSON = u => {
+    const p = u.searchParams, titles = (p.get('titles') || '').split('|').filter(Boolean);
+    if (u.hostname === 'www.wikidata.org') return { claims: {} };
+    if (u.hostname === 'commons.wikimedia.org') {
+      if (p.get('generator') === 'search') return /Eiffel|에펠탑/.test(p.get('gsrsearch')) ? { query: { pages: SEARCH } } : {};
+      return { query: { normalized: titles.map(t => ({ from: t, to: t.replace(/_/g, ' ') })), pages: titles.map(t => FILES[t.replace(/^File:/, '').replace(/ /g, '_')] || { title: t.replace(/_/g, ' '), missing: true }) } };
+    }
+    if (p.get('generator') === 'images') return { query: { pages: /Da Nang/.test(titles[0]) ? [file('Danang bridge.jpg', null, meta('사진가 사', 'CC BY-SA 4.0', CC), 1), file('Danang beach.jpg', null, meta('사진가 아', 'CC0'), 2)] : [] } };
+    const src = u.hostname === 'ko.wikipedia.org' ? KO : {};
+    return { query: { pages: titles.map((t, i) => (src[t] ? { pageid: i + 1, ns: 0, title: t, fullurl: `https://ko.wikipedia.org/wiki/${encodeURIComponent(t)}`, pageprops: {}, ...src[t] } : { title: t, missing: true })) } };
+  };
+  mode.extra = r => {
+    const u = new URL(r.url());
+    if (u.hostname === 'place.map.kakao.com') {
+      mapServed.add(r); wiki.frames.push(r.url());
+      if (u.pathname === '/favicon.ico') { r.respond({ status: 204 }); return true; }
+      r.respond({ status: 200, contentType: 'text/html; charset=utf-8', body: PLACE_PAGE(u.pathname.slice(1), u.search === '?p2') });
+      return true;
+    }
+    if (!WIKI.test(r.url())) return false;
+    mapServed.add(r);
+    if (mode.block) { r.abort('internetdisconnected'); return true; }
+    if (/^(upload|thumb)\./.test(u.hostname)) { wiki.img.push({ url: r.url(), referer: r.headers().referer || '' }); r.respond({ status: 200, contentType: 'image/png', body: png(50, 35) }); return true; }
+    const q = Object.fromEntries(u.searchParams), f = wiki.fail.shift();
+    wiki.log.push({ host: u.hostname, q, referer: r.headers().referer || '', cookie: r.headers().cookie || '', method: r.method(), body: r.postData() || '', f });
+    const headers = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'retry-after' };
+    if (f === 429) r.respond({ status: 429, contentType: 'text/plain', headers: { ...headers, 'retry-after': '1' }, body: 'slow down' });
+    else r.respond({ status: 200, contentType: 'application/json', headers, body: JSON.stringify(f === 'busy' ? { error: { code: 'maxlag', info: 'Waiting' } } : wikiJSON(u)) });
+    return true;
+  };
+  return wiki;
+}
+
+export async function placeFlow(h) {
+  const { browser, BASE, open, check, ok, tap, sheetReady, signedIn, hasToast, goTab, onHub, openCard, helpText, shotsAt, noSideScroll, restGet, fields, ymdOff, mkGroup, sleep, png } = h;
+  const mkMode = async () => ({ block: false, log: [], kkMain: [], kkFrame: [], sdk: [], kakaoFail: false, mapOrigin: await findMapSite(BASE), kakaoPlaces: [
+    { id: '2001', name: '바람국수', road: '부산 가짜구 국수로 1' }, { id: '2002', name: '바람국수', road: '제주 가짜시 해안로 2' }, { id: '2003', name: '바람국수 카페', road: '서울 가짜구 3' },
+    { id: '3001', name: '달빛 전망대', road: '강원 가짜시 산길 4' }, { id: '3002', name: '달빛 전망대 주차장', road: '강원 가짜시 산길 5' },
+    { id: '4001', name: '하늘시장 본점', road: '대구 가짜구 6' }, { id: '4002', name: '하늘시장 별관', road: '대구 가짜구 7' },
+  ].map(p => ({ ...p, x: '127.0', y: '37.5' })) });
+  const mode = await mkMode(), wiki = fakePlaceServers(mode, png);
+  const ctx = await browser.createBrowserContext();
+  const N = await open(ctx, `${BASE}?emu&photos&as=nora`, 'N');
+  await fakeMapServers(N, mode);
+  await signedIn(N);
+  await onHub(N);
+  const d0 = ymdOff(50), d1 = ymdOff(51), d2 = ymdOff(52);
+  const gid = await mkGroup(N, { 이름: '장소 여행', kind: 'trip', 시작일: d0, 종료일: d2, 멤버: 'Nora, Omar' });
+  await N.waitForFunction(id => !FB.fresh.has(id) && S.pending === 0, {}, gid);
+  await openCard(N, gid);
+  await N.evaluate((o, d0, d1) => {
+    window.AI = { ...window.AI, mountReview: undefined }; // ‘후기 요약’ 칸은 아래에서 가짜로
+    window.__KAKAO_TEST_KEY__ = '0123456789abcdef0123456789abcdef'; window.__KAKAO_TEST_ORIGIN__ = o;
+    const mk = (id, 날짜, 시간, 제목, 장소, 위치) => createRow('일정', { id, 날짜, 시간, 제목, 분류: '기타', 장소, 메모: '', 위치: 위치 || '', 순서: orderFor(날짜, 시간) });
+    mk('pl-kr', d0, '10:00', '전망대', '달빛 전망대', { src: 'kakao', kakaoId: '3001', q: '달빛 전망대' });
+    mk('pl-out', d0, '14:00', '탑 구경', '에펠탑', { lat: 48.8583, lng: 2.2945, 이름: '에펠탑', 주소: '' });
+    mk('pl-none', d0, '16:00', '쉬기', '', null);
+    createRow('숙소', { id: 'pl-stay', 숙소명: '바람국수', 주소: '부산 가짜구 국수로 1', 체크인: d0, 체크아웃: d1, 상태: '예약 완료', 메모: '' });
+    createRow('투어', { id: 'pl-tour', 투어명: '달빛 전망대', 날짜: d1, 상태: '예약 완료', 메모: 'https://example.com/ticket' });
+  }, mode.mapOrigin, d0, d1);
+  await N.waitForFunction(() => S.pending === 0);
+  const row = async id => { for (let i = 0; i < 60; i++) { const r = await restGet(`groups/${gid}/rows/${id}`); if (r.status === 200) return fields(r.doc); await sleep(200); } return null; };
+  const canon = o => JSON.stringify(Object.fromEntries(Object.entries(o || {}).sort(([a], [b]) => a.localeCompare(b))));
+  const shown = () => N.evaluate(() => { const ov = overlays.length ? overlays[overlays.length - 1].el : null; const f = ov && ov.querySelector('.pl-frame iframe'); return { n: overlays.length, st: history.state && history.state.ov || 0, src: f ? f.getAttribute('src') : '', text: ov ? ov.querySelector('.sheet').innerText.replace(/\s+/g, ' ') : '' }; });
+  const openP = (p, o) => N.evaluate((p, o) => { openPlace(p, o); }, p, o || {});
+  const closeP = async () => { await tap(N, '.ov.open .sheet-h [data-close]'); await N.waitForFunction(() => !overlays.length && !document.querySelector('.ov') && !backDone && !(history.state && history.state.ov)); };
+  const frameOn = () => N.waitForSelector('.ov.open .pl-frame iframe');
+  /** 가짜 장소 화면이 세 번 옮겨 다닐 때까지 */
+  const wandered = async n0 => { for (let i = 0; i < 60; i++) { if (await N.evaluate(() => history.length) >= n0 + 4) return; await sleep(100); } throw new Error(`가짜 장소 화면이 history 를 쌓지 않음 (${n0} → ${await N.evaluate(() => history.length)})`); };
+
+  /* ══════════ 1. 여는 곳: 일정 줄 · 숙소 · 투어 카드 ══════════ */
+  await goTab(N, 'plan');
+  await N.waitForSelector('#view .tl-w[data-pid="pl-kr"] .tl-maps [data-action="place"]');
+  const at = await N.evaluate(() => ({ kr: [...document.querySelectorAll('#view .tl-w[data-pid="pl-kr"] .tl-maps > *')].map(x => x.textContent.trim()), none: !!document.querySelector('#view .tl-w[data-pid="pl-none"] [data-action="place"]'), rec: document.querySelector('#view .tl-w[data-pid="pl-kr"] [data-action="place"]').getAttribute('aria-label') }));
+  check(at.kr.length === 2 && at.kr[1] === '사진과 후기' && at.rec === '달빛 전망대 사진과 후기' && !at.none, '일정 줄: 지도 앱 버튼 옆 ‘사진과 후기’ · 장소가 없는 일정에는 없음', at);
+  await N.setViewport({ width: 360, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  check(await N.evaluate(() => [...document.querySelectorAll('#view .tl-maps')].every(m => new Set([...m.children].map(c => Math.round(c.getBoundingClientRect().top))).size === 1)) && await N.evaluate(() => { const g = document.querySelector('#view .tl-w[data-pid="pl-kr"] .tl-grip').getBoundingClientRect(); return !!document.elementFromPoint(g.left + 22, g.bottom - 4).closest('.tl-grip'); }), '360px: 지도 앱 버튼과 ‘사진과 후기’가 한 줄 · 순서 손잡이를 가리지 않음');
+  await noSideScroll(N, '일정(사진과 후기 버튼)');
+  await shotsAt(N, 'place-plan', 390, 844); await shotsAt(N, 'place-plan', 360, 640);
+
+  /* ══════════ 2. 국내: 카카오맵 장소 화면이 남은 높이 전부 · 가리지 않음 ══════════ */
+  let len = await N.evaluate(() => history.length);
+  await tap(N, '#view .tl-w[data-pid="pl-kr"] [data-action="place"]');
+  await frameOn();
+  await wandered(len);
+  await sleep(400);
+  const box = await N.evaluate(() => {
+    const ov = overlays[0].el, f = ov.querySelector('.pl-frame iframe'), r = f.getBoundingClientRect(), s = ov.querySelector('.sheet').getBoundingClientRect(), a = ov.querySelector('.pl-bar a'), ar = a.getBoundingClientRect();
+    const pts = [[r.left + 4, r.top + 4], [r.right - 4, r.top + 4], [r.left + r.width / 2, r.top + r.height / 2], [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4]].map(([x, y]) => document.elementFromPoint(x, y) === f);
+    return { src: f.getAttribute('src'), sandbox: f.hasAttribute('sandbox'), title: f.title, w: r.width, vw: innerWidth, h: r.height, gap: Math.abs(s.bottom - r.bottom), pts, link: [a.textContent.trim(), a.href, a.target, a.rel], above: ar.bottom <= r.top + 0.5, foot: !!ov.querySelector('.sheet-f'), tabs: !!ov.querySelector('[role="tablist"]'), sheet: s.height / innerHeight };
+  });
+  check(box.src === 'https://place.map.kakao.com/3001' && !box.sandbox && box.title.includes('달빛 전망대') && box.w === box.vw && box.gap < 1 && box.pts.every(Boolean) && box.h > box.vw, '국내: 카카오맵 장소 화면이 창의 폭과 남은 높이 전부 · sandbox 없음 · 위에 겹친 것 없음', box);
+  check(box.link[0] === '새 창으로 열기' && box.link[1] === 'https://place.map.kakao.com/3001' && box.link[2] === '_blank' && box.link[3].includes('noopener') && box.above, '‘새 창으로 열기’는 iframe 바깥 바로 위', box.link);
+  check(!box.foot && !box.tabs, '이미 있는 일정이면 넣기 버튼 없음 · AI.mountReview 가 없으면 ‘후기 요약’ 칸도 없음', box);
+  check(!mode.sdk.length && !wiki.log.length, '장소 ID 를 알면 카카오 찾기도 위키미디어도 부르지 않음');
+
+  /* ══════════ 3. iframe history 함정 ══════════ */
+  // 함정 그대로: ‘뒤로’ 한 번은 창이 아니라 카카오 화면을 뒤로 보냄 (popstate 없음) → 거기서 더 뒤로 갈 곳이 없을 때 창이 닫힘
+  const back = async () => { await N.evaluate(() => history.back()); await sleep(350); };
+  await back();
+  const first = await shown();
+  check(first.n === 1 && first.st === 1, '재현: iframe 이 옮겨 다닌 뒤의 history.back() 한 번은 창을 못 벗어남 (이 창의 항목 그대로)', first);
+  let backs = 1;
+  while (backs < 6 && (await shown()).n) { await back(); backs++; }
+  const gone = await N.evaluate(() => ({ n: overlays.length, st: history.state && history.state.ov || 0, hub: S.hub, trip: S.trip, skip: skipPops }));
+  check(backs === 4 && gone.n === 0 && !gone.st && !gone.hub && gone.trip === gid && !gone.skip, '안드로이드 ‘뒤로’: 카카오 화면 안에서 뒤로 세 번, 그다음 창이 닫히고 모임 화면은 그대로', { backs, gone });
+  const closers = {
+    '닫기 버튼': () => tap(N, '.ov.open .sheet-h [data-close]'),
+    '바깥 누르기': () => N.evaluate(() => document.querySelector('.ov.open .scrim').click()),
+    'Esc': () => N.keyboard.press('Escape'),
+  };
+  const rounds = async label => {
+    for (const [name, close] of Object.entries(closers)) {
+      len = await N.evaluate(() => history.length);
+      await N.evaluate(() => { document.querySelector('#view .tl-w[data-pid="pl-kr"] [data-action="place"]').click(); });
+      await frameOn(); await N.waitForFunction(() => overlays[0].pushed);
+      for (let i = 0; i < 40 && !(N.frames().some(f => f.url().endsWith('3001?p2'))); i++) await sleep(100);
+      await sleep(200);
+      await close();
+      await N.waitForFunction(() => !overlays.length);
+      // 닫자마자 다음 창 (창의 history 가 밀리거나 겹치지 않아야 함)
+      await N.evaluate(() => openForm('일정', 'pl-none'));
+      await N.waitForFunction(() => overlays.length === 1 && overlays[0].pushed && history.state && history.state.ov === 1 && !skipPops && !backDone, { timeout: 20000 });
+      await sleep(500);
+      const a = await shown();
+      await back();
+      const b = await N.evaluate(() => ({ n: overlays.length, st: history.state && history.state.ov || 0, hub: S.hub, frames: document.querySelectorAll('.pl-frame iframe').length }));
+      check(a.n === 1 && a.st === 1 && b.n === 0 && !b.st && !b.hub && !b.frames, `${label} ${name}: 창이 닫히고, 바로 연 다음 창은 자기 history 하나 → ‘뒤로’ 한 번에 그 창만 닫힘`, { a, b });
+      await sleep(350);
+    }
+  };
+  check(await N.evaluate(() => typeof navigation !== 'undefined' && typeof navigation.back === 'function'), '이 Chrome 에는 Navigation API 가 있음');
+  await rounds('Navigation API:');
+  await N.evaluate(() => { window.__nav = Object.getOwnPropertyDescriptor(window, 'navigation'); Object.defineProperty(window, 'navigation', { value: undefined, configurable: true }); });
+  await rounds('Navigation API 가 없는 브라우저:');
+  check(await N.evaluate(() => { Object.defineProperty(window, 'navigation', window.__nav); return typeof navigation.back === 'function'; }), '여기부터 다시 Navigation API 로');
+
+  /* ══════════ 4. 숙소 · 투어 카드에서 → 카카오 찾기 ══════════ */
+  await goTab(N, 'book');
+  await N.waitForSelector('#view [data-key="bk-pl-stay"] [data-action="place"]');
+  await noSideScroll(N, '예약(사진과 후기 버튼)');
+  await shotsAt(N, 'place-book', 390, 844); await shotsAt(N, 'place-book', 360, 640);
+  await tap(N, '#view [data-key="bk-pl-stay"] [data-action="place"]');
+  await frameOn();
+  const st = await shown();
+  const ks = async () => { const out = []; for (const f of N.frames()) if (f.url().startsWith(`${mode.mapOrigin}/kakao.html`)) out.push(...await f.evaluate(() => (window.__kk ? window.__kk.ks.map(k => k.q) : [])).catch(() => [])); return out; };
+  check(st.src.endsWith('/2001') && st.text.includes('다른 곳 보기') && st.text.includes('부산 가짜구'), '숙소 카드: 이름 + 주소의 지역으로 찾아, 이름이 같은 곳 중 그 지역인 곳을 바로 엶 · ‘다른 곳 보기’', st);
+  check(!(await ks()).length && !(await N.$('iframe.kk-f')), '찾은 뒤 지도 사이트 iframe 은 치움');
+  await tap(N, '.ov.open [data-pl-other]');
+  await N.waitForSelector('.ov.open .pp-r');
+  const cand = await N.$$eval('.ov.open .pp-r', b => b.map(x => x.innerText.replace(/\s+/g, ' ')));
+  check(cand.length === 3 && cand[1].includes('제주 가짜시'), '‘다른 곳 보기’: 이름과 주소로 고름', cand);
+  await sleep(300);
+  await shotsAt(N, 'place-pick', 390, 844); await shotsAt(N, 'place-pick', 360, 640);
+  await noSideScroll(N, '장소 고르기 목록');
+  await tap(N, '.ov.open .pp-r[data-pl-i="1"]');
+  await frameOn();
+  check((await shown()).src.endsWith('/2002') && await N.evaluate(() => document.querySelectorAll('.pl-frame iframe').length) === 1, '고르면 그 장소 화면으로 바뀜 (iframe 은 하나)');
+  await closeP();
+  await tap(N, '#view .seg [data-k="투어"], #view [data-book="투어"]').catch(() => { });
+  await N.evaluate(() => { const b = [...document.querySelectorAll('#view .seg button')].find(x => x.textContent.includes('투어')); if (b) b.click(); });
+  await N.waitForSelector('#view [data-key="bk-pl-tour"] [data-action="place"]');
+  check(await N.$eval('#view [data-key="bk-pl-tour"] .bk-links', el => el.querySelector('[data-action="place"]') && !!el.querySelector('a.lnk-b')), '투어 카드: 메모 링크와 한 줄에 ‘사진과 후기’');
+
+  /* ══════════ 5. 애매함 · 없음 · 연결 안 됨 ══════════ */
+  await openP({ 이름: '바람국수', 국내: true });
+  await N.waitForSelector('.ov.open .pp-r');
+  check(!(await N.$('.ov.open .pl-frame')) && (await shown()).text.includes('어느 곳인가요?'), '같은 이름이 여럿이고 지역을 모르면 바로 열지 않고 고르게 함');
+  await closeP();
+  wiki.log.length = 0;
+  await openP({ 이름: '없는식당', 지역: '부산', 국내: true });
+  await N.waitForFunction(() => document.querySelector('.ov.open') && document.querySelector('.ov.open').textContent.includes('카카오맵에서 찾지 못했어요. 이름이 다르거나 없어진 곳일 수 있어요.'));
+  const nl = await N.$$eval('.ov.open .pl-scroll a', as => as.map(a => decodeURIComponent(a.href)));
+  check(nl.some(u => u.startsWith('https://map.kakao.com/') && u.includes('부산 없는식당')) && nl.includes('https://search.naver.com/search.naver?ssc=tab.blog.all&query=부산 없는식당 후기'), '없으면: 한 줄 + 카카오맵 검색 + 네이버 블로그 후기 링크', nl);
+  await N.waitForFunction(() => document.querySelector('.ov.open').textContent.includes('이곳의 사진과 소개를 찾지 못했어요'));
+  check(!(await N.$('.ov.open .car')), '사진이 없으면 사진 칸을 두지 않음');
+  await shotsAt(N, 'place-none', 390, 844);
+  await closeP();
+  mode.kakaoFail = true; N.offline = true; // 일부러 낸 401 · 429 는 콘솔 오류로 세지 않음
+  await openP({ 이름: '달빛 전망대', 지역: '강원', 국내: true });
+  await N.waitForFunction(() => document.querySelector('.ov.open') && document.querySelector('.ov.open').textContent.includes('카카오맵에 연결하지 못했어요'), { timeout: 30000 });
+  ok('카카오에 연결하지 못하면 한 줄과 바깥 링크');
+  mode.kakaoFail = false; N.offline = false;
+  await closeP();
+
+  /* ══════════ 6. 해외: 위키미디어 사진 · 라이선스 · 소개 · 구글 지도 ══════════ */
+  await sleep(300);
+  wiki.log.length = 0; wiki.img.length = 0; wiki.fail.push('busy', 429); N.offline = true; // 첫 요청은 붐빔(HTTP 200 + error), 다음은 429
+  await openP({ 이름: '에펠탑', 지역: '파리', 나라: '프랑스', 영어이름: 'Eiffel Tower', 분류: '자유', 국내: false, 왜: '비밀 메모', placeId: 'gp-tower' });
+  await N.waitForFunction(() => { const c = document.querySelector('.ov.open [data-count]'); return c && c.textContent === '1 / 4'; }, { timeout: 30000 });
+  N.offline = false;
+  await sleep(400);
+  const ph = await N.evaluate(() => { const o = overlays[0].el; return { cap: [...o.querySelectorAll('.slide')].map(s => [s.querySelector('figcaption').innerText.replace(/\s+/g, ' ').trim(), s.querySelector('figcaption a') && s.querySelector('figcaption a').href, s.querySelector(':scope > a').href, s.querySelector(':scope > a').target]), intro: o.querySelector('.pl-intro p').textContent, more: o.querySelector('.pl-intro a').href, g: o.querySelector('.btn.block').href, gt: o.querySelector('.btn.block').textContent.trim(), sub: [...o.querySelectorAll('.pl-t p span')].map(x => x.textContent), foot: [...o.querySelectorAll('.sheet-f button')].map(b => b.textContent), ok: [...o.querySelectorAll('.slide img')].slice(0, 2).every(i => i.naturalWidth > 0), blur: getComputedStyle(o.querySelector('.slide img')).filter }; });
+  check(ph.cap.length === 4 && ph.cap[0][0] === '사진가 가 CC BY-SA 4.0' && ph.cap[0][1] === 'https://creativecommons.org/licenses/by-sa/4.0' && ph.cap[1][0].includes('사진가 나') && ph.cap.every(c => c[2].startsWith('https://commons.wikimedia.org/wiki/File:') && c[3] === '_blank'),
+    '사진마다 만든 이와 라이선스 · 누르면 커먼즈 원본 · 대표 사진 먼저', ph.cap);
+  check(!ph.cap.some(c => /Vegas|nobody|map|tiny/.test(c[2])), '다른 곳에서 찍은 사진, 저작자를 모르는 CC BY 사진, 지도 그림, 작은 그림은 뺌');
+  check(ph.ok && ph.blur === 'none', '사진이 흐리지 않게 보임', ph.blur);
+  check(ph.intro.startsWith('에펠탑은') && ph.more.startsWith('https://ko.wikipedia.org/wiki/') && ph.gt === '구글 지도에서 별점과 후기 보기' && ph.g === `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('파리 에펠탑')}&query_place_id=gp-tower`, '한국어 위키백과 소개와 더 보기 · 구글 지도에서 별점과 후기 보기', ph);
+  check(ph.sub.join('|') === '파리|자유' && !ph.foot.length, '제목 아래 지역과 분류 두 칸 · 이미 일정에 있는 곳이면 넣기 버튼 없음', { sub: ph.sub, foot: ph.foot });
+  check((await shown()).text.includes('일정에 있어요'), '대신 언제 일정에 있는지');
+  const leak = wiki.log.filter(x => x.referer || x.cookie || x.method !== 'GET' || x.body || x.q.origin !== '*' || /비밀|Nora|Omar|장소 여행|nora|gp-tower/.test(JSON.stringify(x.q)));
+  check(!leak.length && wiki.log[0].f === 'busy' && wiki.log[1].f === 429 && wiki.log.length <= 8 && !wiki.img.some(x => x.referer), `위키미디어에는 이름과 지역만 (referrer · 쿠키 없음, 붐빔과 429 는 다시, 요청 ${wiki.log.length}번)`, leak);
+  await shotsAt(N, 'place-out', 390, 844); await shotsAt(N, 'place-out', 360, 640);
+  await noSideScroll(N, '장소 창(해외)');
+  await tap(N, '.ov.open [data-pl-step="1"]');
+  await N.waitForFunction(() => document.querySelector('.ov.open [data-count]').textContent === '2 / 4');
+  ok('사진 넘기기 버튼과 세는 글자');
+  const n0 = wiki.log.length;
+  await closeP();
+  await openP({ 이름: '에펠탑', 지역: '파리', 나라: '프랑스', 영어이름: 'Eiffel Tower', 국내: false });
+  await N.waitForSelector('.ov.open .pl-car');
+  check(wiki.log.length === n0, '같은 곳을 다시 열면 요청 없이 (이 화면을 여는 동안만 기억)');
+  await closeP();
+  await openP({ 이름: '별빛다방', 지역: '도쿄', 나라: '일본', 국내: false });
+  await N.waitForFunction(() => document.querySelector('.ov.open') && document.querySelector('.ov.open').textContent.includes('이곳의 사진과 소개를 찾지 못했어요'), { timeout: 20000 });
+  check(!(await N.$('.ov.open .pl-intro')), '이름만 같은 회사 문서(지역이 안 나옴)는 쓰지 않음');
+  await closeP();
+  // 추천 목록의 작은 사진
+  wiki.log.length = 0;
+  const th = await N.evaluate(async () => { const L = [{ 이름: '에펠탑', 지역: '파리', 국내: false }, { 이름: '없는곳', 지역: '파리', 국내: false }, { 이름: '다낭', 국내: false }]; const m = await placeThumbs(L), a = L.map(p => m.get(placeKey(p))); await placeThumbs(L); return { a, map: m instanceof Map }; });
+  check(th.map && th.a[0] && Object.keys(th.a[0]).sort().join() === 'by,lic,licUrl,page,src' && th.a[1] === null && th.a[2] === null && wiki.log.length === 2, 'placeThumbs: 한 번에 물어 Map(placeKey → 사진 | null) · 지도 그림은 null · 두 번째는 요청 없음', { th, n: wiki.log.length });
+
+  /* ══════════ 7. 일정에 넣기 ══════════ */
+  // (1) 카카오에서 찾은 곳 + 날짜 있음 → 바로 저장, 위치는 { src, kakaoId, q } 만
+  await N.evaluate(d1 => { window.__added = []; openPlace({ 이름: '하늘시장 본점', 지역: '대구', 분류: '식사', 왜: '국물이 좋다고 해요', 날짜: d1, 국내: true }, { onAdd: r => window.__added.push(r) }); }, d1);
+  await frameOn();
+  const f1 = await N.$$eval('.ov.open .sheet-f button', b => b.map(x => `${x.textContent}:${x.className}`));
+  check(f1.join('|') === '보류에 담기:btn ghost|일정에 넣기:btn primary', '맨 아래: 보류에 담기(보조) · 일정에 넣기(주)', f1);
+  await shotsAt(N, 'place-kr-add', 390, 844); await shotsAt(N, 'place-kr-add', 360, 640);
+  await noSideScroll(N, '장소 창(국내)');
+  await tap(N, '.ov.open [data-pl-add="plan"]');
+  await hasToast(N, '일정에 넣었어요');
+  await N.waitForFunction(() => S.pending === 0 && window.__added.length === 1);
+  const a1 = await N.evaluate(() => window.__added[0]), r1 = await row(a1.id);
+  check(!a1.held && a1.date === d1 && r1.제목 === '하늘시장 본점' && r1.장소 === '대구 하늘시장 본점' && r1.분류 === '식사' && r1.메모 === '국물이 좋다고 해요' && r1.날짜 === d1 && canon(r1.위치) === canon({ src: 'kakao', kakaoId: '4001', q: '대구 하늘시장 본점' }) && !JSON.stringify(r1).includes('가짜구'),
+    '저장한 것: 제목 · 장소 · 분류 · 메모와 위치 {src, kakaoId, q} 뿐 (카카오가 준 주소와 좌표는 없음)', r1);
+  const cl = await N.evaluate(() => ({ n: overlays.length, st: history.state, skip: skipPops, len: history.length, nav: navigation.entries().map(e => `${e.url.slice(-20)}`).length, idx: navigation.currentEntry.index }));
+  check(!cl.n && !(cl.st && cl.st.ov) && !cl.skip, '넣은 뒤 창과 history 가 정리됨', cl);
+  await N.evaluate(() => [...document.querySelectorAll('#toasts .toast button')].pop().click());
+  await N.waitForFunction(id => S.pending === 0 && !S.data.일정.some(r => r.id === id), {}, a1.id);
+  ok('‘되돌리기’ → 일정에서 빠짐');
+  // (2) 보류에 담기 → 다시 열면 넣기 버튼 대신 상태
+  await openP({ 이름: '하늘시장 본점', 지역: '대구', 분류: '없는 분류', 국내: true });
+  await frameOn();
+  await tap(N, '.ov.open [data-pl-add="hold"]');
+  await hasToast(N, '보류에 담았어요');
+  await N.waitForFunction(() => S.pending === 0 && S.data.일정.some(r => r.제목 === '하늘시장 본점' && isHeld(r)));
+  const held = await row(await N.evaluate(() => S.data.일정.find(r => r.제목 === '하늘시장 본점').id));
+  check(held.보류 === '예' && held.날짜 === '' && held.분류 === '기타', '보류에 담기: 날짜 없이 보류로 · 모르는 분류는 기타', held);
+  await openP({ 이름: '하늘시장 본점', 지역: '대구', 국내: true });
+  await frameOn();
+  check((await shown()).text.includes('보류에 담겨 있어요') && !(await N.$('.ov.open [data-pl-add]')), '이미 담은 곳은 버튼 대신 ‘보류에 담겨 있어요’');
+  await closeP();
+  // (3) 날짜가 없거나 여행 밖 → 일정 폼이 채워져 열리고, 저장하면 결과 · 그냥 닫으면 null
+  await N.evaluate(d => { window.__added = []; openPlace({ 이름: '달빛 전망대 주차장', 지역: '강원', 분류: '이동', 왜: '바로 옆', 날짜: d, 국내: true }, { onAdd: r => window.__added.push(r) }); }, ymdOff(200));
+  await frameOn();
+  await N.waitForFunction(() => overlays[0].pushed);
+  await sleep(700);
+  await tap(N, '.ov.open [data-pl-add="plan"]');
+  await sheetReady(N, '.ov.open form input[name="제목"]');
+  await N.waitForFunction(() => overlays.length === 1 && overlays[0].pushed && history.state.ov === 1);
+  const fv = await N.evaluate(() => ({ t: document.querySelector('.ov.open input[name="제목"]').value, p: document.querySelector('.ov.open input[name="장소"]').value, geo: document.querySelector('.ov.open [data-geo]').textContent.trim() }));
+  check(fv.t === '달빛 전망대 주차장' && fv.p === '강원 달빛 전망대 주차장' && fv.geo.includes('지도에서 바꾸기'), '날짜가 없으면(여행 밖이어도) 일정 폼이 채워져 열림', fv);
+  await tap(N, `.ov.open .opt.day[data-v="${d2}"]`);
+  await tap(N, '.ov.open [data-save]');
+  await N.waitForFunction(() => S.pending === 0 && window.__added.length === 1);
+  const a3 = await N.evaluate(() => window.__added[0]), r3 = await row(a3.id);
+  check(a3.date === d2 && !a3.held && r3.날짜 === d2 && r3.메모 === '바로 옆' && r3.위치.kakaoId === '3002' && Object.keys(r3.위치).length === 3, '폼에서 저장하면 onAdd 로 결과', { a3, r3 });
+  const nul = await N.evaluate(async () => { const p = addPlace({ 이름: '그냥 닫기' }); await new Promise(r => setTimeout(r, 500)); closeOverlay(); return p; });
+  check(nul === null && !(await N.evaluate(() => S.data.일정.some(r => r.제목 === '그냥 닫기'))), '폼을 그냥 닫으면 null, 아무것도 안 만듦');
+  await N.waitForFunction(() => !overlays.length && !document.querySelector('.ov'));
+
+  /* ══════════ 8. ‘후기 요약’ 칸 (D 의 AI.mountReview 자리, 가짜) ══════════ */
+  await N.evaluate(() => { window.__rv = { calls: [], off: 0 }; window.AI = { ...window.AI, mountReview(el, o) { window.__rv.calls.push(o); el.innerHTML = '<p>가짜 요약 자리</p>'; return () => { window.__rv.off++; }; } }; });
+  len = await N.evaluate(() => history.length);
+  await N.evaluate(() => { S.tab = 'plan'; render(); });
+  await openP({ 이름: '달빛 전망대', 지역: '강원', 나라: '대한민국', 국내: true, 왜: '비밀 메모' }, { foot: 'none' });
+  await frameOn();
+  for (let i = 0; i < 40 && !(N.frames().some(f => f.url().endsWith('3001?p2'))); i++) await sleep(100);
+  check(await N.evaluate(() => window.__rv.calls.length) === 0, '‘후기 요약’은 그 칸을 누를 때 처음 그림');
+  await tap(N, '.ov.open [data-pl-tab="sum"]');
+  const rv = await N.evaluate(() => ({ c: window.__rv.calls, sel: [...document.querySelectorAll('.ov.open [data-pl-tab]')].map(b => `${b.textContent}:${b.getAttribute('aria-selected')}`), see: document.querySelector('.ov.open [data-pl-see]').getClientRects().length, sum: document.querySelector('.ov.open [data-pl-sum]').innerText }));
+  check(rv.c.length === 1 && canon(rv.c[0]) === canon({ name: '달빛 전망대', area: '강원, 대한민국' }) && rv.sel.join('|') === '사진과 후기:false|후기 요약:true' && !rv.see && rv.sum.includes('가짜 요약'), 'mountReview 에는 우리가 가진 이름과 지역만 (카카오가 준 것 없음)', rv);
+  await shotsAt(N, 'place-review', 390, 844);
+  await tap(N, '.ov.open [data-pl-tab="see"]');
+  check(await N.evaluate(() => window.__rv.calls.length === 1 && document.querySelectorAll('.pl-frame iframe').length === 1 && window.__rv.off === 0), '칸을 오가도 카카오 화면과 요약은 다시 불러오지 않음');
+  await closeP();
+  check(await N.evaluate(() => window.__rv.off) === 1, '창을 닫으면 mountReview 가 준 정리 함수를 한 번');
+  await N.evaluate(() => { const r = placeOfRow('일정', { id: 'x', 제목: '하늘시장 별관', 장소: '대구 하늘시장 별관' }); openPlace(r); });
+  await tap(N, '.ov.open [data-pl-tab="sum"]');
+  check(await N.evaluate(() => JSON.stringify(window.__rv.calls.at(-1)) === JSON.stringify({ name: '대구 하늘시장 별관', area: '' }) && document.querySelector('.ov.open .pl-t h3').textContent === '대구 하늘시장 별관'), '일정에서 열면 적힌 장소 그대로 (제목 줄 · 후기 요약)');
+  await frameOn();
+  check((await shown()).src.endsWith('/4002'), '장소 칸이 ‘지역 이름’이면 나눠서 카카오에서 찾음');
+  await closeP();
+
+  /* ══════════ 9. 여행지(dest) + foot 단추 ══════════ */
+  await N.evaluate(() => { window.__run = 0; openPlace({ 이름: '다낭', 나라: '베트남', 국내: false, kind: 'dest' }, { foot: { label: '이 여행 만들기', run: () => { window.__run = overlays.length + 1; } } }); });
+  await N.waitForSelector('.ov.open .pl-car .slide:nth-child(2)', { timeout: 20000 });
+  const de = await N.evaluate(() => ({ sub: document.querySelector('.ov.open .pl-t p').textContent, g: document.querySelector('.ov.open .btn.block').textContent.trim(), f: [...document.querySelectorAll('.ov.open .sheet-f button')].map(b => b.textContent) }));
+  check(de.sub === '베트남' && de.g === '구글 지도에서 보기' && de.f.join() === '이 여행 만들기', '여행지: 문서에 실린 사진 · 나라 · 받은 단추 하나', de);
+  await sleep(300);
+  await N.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove()));
+  await shotsAt(N, 'place-dest', 390, 844);
+  await tap(N, '.ov.open [data-pl-run]');
+  await N.waitForFunction(() => window.__run === 1 && !overlays.length);
+  ok('받은 단추는 창을 닫은 뒤에 실행');
+  check(await N.evaluate(() => placeIsKR({ 이름: 'x', 국내: true }) && !placeIsKR({ 이름: 'x', 국내: false }) && placeIsKR({ 이름: 'x', 위치: { lat: 37.57, lng: 126.98 } }) && !placeIsKR({ 이름: 'x', 위치: { lat: 48.8, lng: 2.3 }, 지역: '파리' })), 'placeIsKR: 정해 준 값 → 위치');
+  await sleep(500);
+  await N.evaluate(() => openPrivacy());
+  await sheetReady(N, '.ov.open [data-help="pv-4"]');
+  const pv = await helpText(N, '.ov.open [data-help="pv-4"]');
+  check(pv.includes('위키미디어(위키백과)로 가요') && pv.includes('카카오맵을 이 앱 안에 바로 여는') && !/[·•—–]/.test(pv), '개인정보 안내: 사진은 위키미디어로 이름과 지역, 국내 장소 화면은 카카오맵을 바로 엶', pv);
+  await N.evaluate(() => closeOverlay());
+
+  /* ══════════ 10. 보기 전용 · ?photos 가 없으면 위키미디어를 부르지 않음 ══════════ */
+  const mode2 = await mkMode(), wiki2 = fakePlaceServers(mode2, png);
+  const invite = await N.evaluate(id => inviteURL(groupById(id)), gid);
+  const ctx2 = await browser.createBrowserContext();
+  const V = await open(ctx2, `${invite}&emu&as=omar`, 'V');
+  await fakeMapServers(V, mode2);
+  await signedIn(V);
+  await V.waitForFunction(id => S.trip === id && !S.hub && FB.loaded.has(id), {}, gid);
+  await V.evaluate(() => openPlace({ 이름: '새로운 탑', 지역: '파리', 국내: false }));
+  await V.waitForSelector('.ov.open [data-pl-add="plan"]');
+  await sleep(500);
+  check(!wiki2.log.length, '자동화 브라우저에서 ?photos 가 없으면 위키미디어 요청 0건');
+  await V.evaluate(() => closeOverlay());
+  const vUid = await V.evaluate(() => myUid());
+  await N.evaluate((id, u) => setViewer(id, u, true), gid, vUid);
+  await V.waitForFunction(() => !canEdit(curTrip(), 'plan'), { timeout: 20000 });
+  await V.waitForFunction(() => !overlays.length && !document.querySelector('.ov'));
+  await V.evaluate(() => openPlace({ 이름: '새로운 탑', 지역: '파리', 국내: false }));
+  await V.waitForSelector('.ov.open .btn.block');
+  check(!(await V.$('.ov.open .sheet-f')) && await V.evaluate(() => addPlace({ 이름: '몰래' }, { hold: true })) === null, '보기 전용: 장소 창은 보이고 넣기 버튼은 없음 · addPlace 도 null');
+  check(!mode.kkMain.filter(u => !u.includes('place.map')).length, '카카오 스크립트는 앱 페이지에서 받지 않음', mode.kkMain);
+  await N.close(); await V.close();
+  await ctx.close(); await ctx2.close();
+}
