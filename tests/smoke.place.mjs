@@ -20,6 +20,27 @@ const KO = {
   '에펠탑': { extract: '에펠탑은 테스트로 적은 소개 글이다. 두 번째 문장이다.', coordinates: [{ lat: TOWER[0], lon: TOWER[1] }], fullurl: 'javascript:alert(1)', pageimage: 'Tower_main.jpg', langlinks: [{ lang: 'en', title: 'Eiffel Tower' }] },
   '다낭': { extract: '다낭은 베트남의 도시로 쓰는 시험용 글이다.', coordinates: [{ lat: 16.05, lon: 108.2 }], pageimage: 'Danang_map.png', langlinks: [{ lang: 'en', title: 'Da Nang' }] },
   '별빛다방': { extract: '별빛다방은 미국의 커피 회사이다.', pageimage: 'HQ.jpg' }, // 좌표가 없고 지역이 다름 → 쓰지 않음
+  // 지역 문서 (장소 문서와 사진이 그 지역에 있는지 볼 때)
+  '파리': { extract: '파리는 프랑스의 수도이다.', coordinates: [{ lat: 48.8567, lon: 2.3508 }], langlinks: [{ lang: 'en', title: 'Paris' }] },
+  '도쿄': { extract: '도쿄는 일본의 수도이다.', coordinates: [{ lat: 35.68, lon: 139.69, type: 'city', dim: '10000', country: 'JP' }], langlinks: [{ lang: 'en', title: 'Tokyo' }] },
+  '모래섬': { extract: '모래섬은 베트남에 있는 섬이다.', coordinates: [{ lat: 10.2, lon: 103.96 }], langlinks: [{ lang: 'en', title: 'Sandy Isle (island)' }] },
+  '북도': { extract: '북도는 다른 나라의 말이다.', pageprops: { disambiguation: '' } },
+  '큰북도': { extract: '큰북도는 일본에 있는 도이다.', coordinates: [{ lat: 43.06, lon: 141.35, type: 'adm1st', dim: '100000', country: 'JP' }], langlinks: [{ lang: 'en', title: 'Great North' }] },
+  '눈마을': { extract: '눈마을은 일본에 있는 도시이다.', coordinates: [{ lat: 43.06, lon: 141.35, type: 'city', dim: '10000', country: 'JP' }], langlinks: [{ lang: 'en', title: 'Snow Town' }] },
+  '갈림시': { extract: '갈림시는 미국의 도시이다.', coordinates: [{ lat: 40, lon: -100, country: 'US' }], langlinks: [{ lang: 'en', title: 'Gallim' }] }, // 이름이 같은 다른 나라의 도시
+  // 장소 문서: 이름은 같고 자리는 다름
+  '긴모래 해변': { extract: '긴모래 해변은 미국 캘리포니아주의 해변이다.', coordinates: [{ lat: 33.77, lon: -118.19 }], pageimage: 'Far_beach.jpg', langlinks: [{ lang: 'en', title: 'Long Sand Beach' }] },
+  '끝자락 공원': { extract: '끝자락 공원은 국립공원이다.', coordinates: [{ lat: 44.1, lon: 145.1 }], pageimage: 'Cape_park.jpg', langlinks: [{ lang: 'en', title: 'Cape Park' }] }, // 큰북도 한가운데에서 약 320km
+  '밤시장': { extract: '밤시장은 밤에 여는 시장이다.', pageimage: 'Seoul_night.jpg' }, // 일반 문서
+  '서울': { extract: '서울은 대한민국의 수도이다.', coordinates: [{ lat: 37.56, lon: 126.99 }], langlinks: [{ lang: 'en', title: 'Seoul' }] },
+  '은빛문': { extract: '은빛문은 한양의 문이다.', coordinates: [{ lat: 37.57, lon: 127.01 }], pageimage: 'Gate_map.png', langlinks: [{ lang: 'en', title: 'Silver Gate' }] }, // 소개 글에 서울이 없고 대표 그림은 지도
+  '두루국': { extract: '두루국은 조지아의 도시로 쓰는 시험용 글이다.', coordinates: [{ lat: 41.7, lon: 44.8, country: 'GE' }], langlinks: [{ lang: 'en', title: 'Duru (country)' }] },
+};
+const EN = {
+  'Eiffel Tower': { extract: 'The Eiffel Tower is a tower in Paris, France.', coordinates: [{ lat: TOWER[0], lon: TOWER[1] }], pageimage: 'Tower_main.jpg' },
+  'Long Sand Beach': { extract: 'Long Sand Beach is in California.', coordinates: [{ lat: 33.77, lon: -118.19 }], pageimage: 'Far_beach.jpg' },
+  'Silver Gate': { extract: 'Silver Gate is a gate.', coordinates: [{ lat: 37.57, lon: 127.01 }], pageimage: 'Silver_gate.jpg' },
+  'Night Bazaar': { extract: 'A night bazaar is a market that opens at night.', pageimage: 'Seoul_night.jpg' }, // 좌표도 지역도 없는 일반 문서
 };
 const FILES = { 'Tower_main.jpg': file('Tower main.jpg', TOWER, meta('<a href="//commons.wikimedia.org/wiki/User:A">사진가 가</a>', 'CC BY-SA 4.0', CC)) };
 const SEARCH = [
@@ -31,20 +52,28 @@ const SEARCH = [
   file('Tower tiny.jpg', TOWER, meta('사진가 마', 'CC0'), 6, 400),
   file('Tower park.jpg', [48.856, 2.298], meta('사진가 바', 'CC0', 'https://phish.example/login'), 7),
 ];
+/** 커먼즈 찾기의 답: 찾은 말 → 파일들 (이름과 지역 이름을 같이 물었을 때만 있는 것도) */
+const CC0 = meta('사진가 차', 'CC0'), many = (n, ll) => Array.from({ length: 9 }, (_, i) => file(`${n} ${i + 1}.jpg`, ll, CC0, i + 1));
+const FOUND = q => (/Eiffel|에펠탑/.test(q) ? SEARCH
+  : q.includes('"Long Sand Beach" "Sandy Isle"') ? [file('Hotel view.jpg', [10.21, 103.96], CC0, 1), file('Long Sand Beach in 1910.jpg', [10.2, 103.96], CC0, 2), file('Long Sand Beach helicopter landing.jpg', [10.2, 103.96], CC0, 3), file('Long Sand Beach at Sandy Isle.jpg', [10.2, 103.97], CC0, 4), file('Long Sand Beach California.jpg', [33.77, -118.19], CC0, 5), file('Sunset without place.jpg', null, CC0, 6)]
+  : q.includes('"Long Sand Beach"') ? many('Long Sand Beach pier', [33.77, -118.19])
+  : q.includes('"Night Bazaar"') ? many('Night Bazaar', [37.56, 126.98])
+  : q.includes('"Cape Park"') ? [file('Cape Park trail.jpg', [44.1, 145.12], CC0, 1)]
+  : q.includes('"Blue Pool"') ? many('Blue Pool', [63.88, -22.45]) : []);
 
 /** 이 페이지의 위키미디어 · 카카오 장소 화면 요청을 가짜로 끝냄 (smoke.map.mjs 의 mode.extra). 받은 것은 log 에 */
 export function fakePlaceServers(mode, png) {
   const wiki = mode.wiki = { log: [], img: [], fail: [], frames: [] };
   const wikiJSON = u => {
     const p = u.searchParams, titles = (p.get('titles') || '').split('|').filter(Boolean);
-    if (u.hostname === 'www.wikidata.org') return { claims: {} };
+    if (u.hostname === 'www.wikidata.org') return { query: { pages: titles.map(t => ({ title: t })) } };
     if (u.hostname === 'commons.wikimedia.org') {
-      if (p.get('generator') === 'search') return /Eiffel|에펠탑/.test(p.get('gsrsearch')) ? { query: { pages: SEARCH } } : {};
-      return { query: { normalized: titles.map(t => ({ from: t, to: t.replace(/_/g, ' ') })), pages: titles.map(t => FILES[t.replace(/^File:/, '').replace(/ /g, '_')] || { title: t.replace(/_/g, ' '), missing: true }) } };
+      if (p.get('generator') === 'search') { const l = FOUND(p.get('gsrsearch')); return l.length ? { query: { pages: l } } : {}; }
+      return { query: { normalized: titles.map(t => ({ from: t, to: t.replace(/_/g, ' ') })), pages: titles.map(t => FILES[t.replace(/^File:/, '').replace(/ /g, '_')] || (/Far_beach|Seoul_night|Cape_park|Silver_gate/.test(t) ? file(t.replace(/^File:/, '').replace(/_/g, ' '), null, CC0) : { title: t.replace(/_/g, ' '), missing: true })) } };
     }
     if (p.get('generator') === 'images') return { query: { pages: /Da Nang/.test(titles[0]) ? [file('Danang bridge.jpg', null, meta('사진가 사', 'CC BY-SA 4.0', CC), 1), file('Danang beach.jpg', null, meta('사진가 아', 'CC0'), 2)] : [] } };
-    const src = u.hostname === 'ko.wikipedia.org' ? KO : {};
-    return { query: { pages: titles.map((t, i) => (src[t] ? { pageid: i + 1, ns: 0, title: t, fullurl: `https://ko.wikipedia.org/wiki/${encodeURIComponent(t)}`, pageprops: {}, ...src[t] } : { title: t, missing: true })) } };
+    const src = u.hostname === 'ko.wikipedia.org' ? KO : EN;
+    return { query: { pages: titles.map((t, i) => (src[t] ? { pageid: i + 1, ns: 0, title: t, fullurl: `https://ko.wikipedia.org/wiki/${encodeURIComponent(t)}`, pageprops: { wikibase_item: `Q${i + 1}` }, ...src[t] } : { title: t, missing: true })) } };
   };
   mode.extra = r => {
     const u = new URL(r.url());
@@ -62,6 +91,7 @@ export function fakePlaceServers(mode, png) {
     wiki.log.push({ host: u.hostname, q, referer: r.headers().referer || '', cookie: r.headers().cookie || '', method: r.method(), body: r.postData() || '', f });
     const headers = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'retry-after' };
     if (f === 429) r.respond({ status: 429, contentType: 'text/plain', headers: { ...headers, 'retry-after': '1' }, body: 'slow down' });
+    else if (f === 500) r.respond({ status: 500, contentType: 'text/plain', headers, body: 'oops' });
     else r.respond({ status: 200, contentType: 'application/json', headers, body: JSON.stringify(f === 'busy' ? { error: { code: 'maxlag', info: 'Waiting' } } : wikiJSON(u)) });
     return true;
   };
@@ -259,10 +289,42 @@ export async function placeFlow(h) {
   await N.waitForFunction(() => document.querySelector('.ov.open') && document.querySelector('.ov.open').textContent.includes('이곳의 사진과 소개를 찾지 못했어요'), { timeout: 20000 });
   check(!(await N.$('.ov.open .pl-intro')), '이름만 같은 회사 문서(지역이 안 나옴)는 쓰지 않음');
   await closeP();
+  // 지역으로 거르기: 이름만 같은 다른 곳의 문서와 사진은 쓰지 않음
+  const wmOf = p => N.evaluate(async p => { let intro; const l = await wmPlace(p, new AbortController().signal, x => { intro = x; }); return { t: l.map(x => x.title.replace(/^File:/, '')), intro: intro && intro.title }; }, { 국내: false, ...p });
+  const asked = () => wiki.log.map(x => x.q.gsrsearch || '').filter(Boolean);
+  wiki.log.length = 0;
+  const far = await wmOf({ 이름: '긴모래 해변 스노클링 투어', 지역: '베트남 모래섬', 영어이름: 'Long Sand Beach' });
+  check(!far.intro && far.t[0] === 'Long Sand Beach at Sandy Isle.jpg' && !far.t.some(t => /California|pier|Far beach|without/.test(t)), '먼 문서(소개 글과 대표 사진)와 먼 사진은 버리고, 이름과 지역으로 같이 찾은 사진만 · 이름에 장소 이름이 든 사진이 첫 장', far);
+  check(far.t.at(-1) === 'Long Sand Beach in 1910.jpg' && !far.t.some(t => /helicopter/.test(t)), '옛날 사진은 맨 뒤로, 헬리콥터 · 군대 사진은 뺌', far.t);
+  check(wiki.log[0].q.titles.split('|').includes('긴모래 해변') && wiki.log[0].q.titles.split('|').includes('모래섬') && asked().every(q => q.includes('"Sandy Isle"')), '이름 끝의 ‘투어’를 뺀 이름과 지역(‘베트남 모래섬’의 모래섬)을 한 요청에 · 커먼즈에는 지역 이름을 붙여 찾음', wiki.log.map(x => x.q.titles || x.q.gsrsearch));
+  wiki.log.length = 0;
+  const gen = await wmOf({ 이름: '밤시장', 지역: '모래섬', 나라: '베트남', 영어이름: 'Night Bazaar' });
+  check(!gen.t.length && !gen.intro && asked().length && asked().every(q => q.includes('"Sandy Isle"')), '좌표도 지역도 없는 한국어 · 영어 문서(밤시장)는 받지 않음', gen);
+  wiki.log.length = 0;
+  const lost = await wmOf({ 이름: '푸른 웅덩이', 지역: '없는마을', 영어이름: 'Blue Pool' });
+  const lost2 = await wmOf({ 이름: '푸른 웅덩이', 지역: '갈림', 나라: '프랑스', 영어이름: 'Blue Pool' });
+  check(!lost.t.length && !lost2.t.length && !asked().some(q => !/" "/.test(q)), '지역 좌표를 모르면(또는 이름만 같은 다른 나라의 도시면) 사진이 몰린 곳을 그 장소로 보지 않음', { lost, lost2, q: asked() });
+  const wide = await wmOf({ 이름: '끝자락 공원', 지역: '큰북도', 나라: '일본' }), city = await wmOf({ 이름: '끝자락 공원', 지역: '눈마을', 나라: '일본' });
+  check(wide.intro === '끝자락 공원' && wide.t.join() === 'Cape park.jpg,Cape Park trail.jpg' && !city.intro && !city.t.length, '넓은 지역(도 · 주)은 320km 떨어진 곳도 받고, 도시는 받지 않음', { wide, city });
+  const home = await wmOf({ 이름: '은빛문', 지역: '서울', 나라: '한국', 국내: true });
+  check(home.intro === '은빛문' && home.t[0] === 'Silver gate.jpg', '국내 장소는 나라 칸이 한국이어도 거리로 확인해서 소개 글과 사진을 보임', home);
+  const geo2 = await wmOf({ 이름: '두루국', 나라: '조지아', 영어이름: 'Duru', kind: 'dest' });
+  check(geo2.intro === '두루국' && wiki.log.some(x => x.host === 'en.wikipedia.org' && x.q.titles === 'Duru (country)') && !wiki.log.some(x => x.q.titles === 'Duru'), '영어 제목은 확인한 한국어 문서가 가리키는 것 먼저', { geo2 });
+  const re = await N.evaluate(() => ({ ship: [...['Governor X visit.jpg', 'Battle ship.jpg', 'Harbor 1885.jpg'], ...['Beach 1998.jpg', 'DSC 2019 4524.jpg', 'Friendship tower.jpg']].map(t => WM_LATE.test(t)).join(), map: ['City map.jpg', 'Flag of X.jpg', 'Chartres cathedral.jpg', 'Plantation.jpg'].map(t => wmPhotoName(t)).join(), land: [wmLand('베트남').code, wmLand('터키').code, wmLand('한국').code, wmLand('방콕')].join() }));
+  check(re.ship === 'true,true,true,false,false,false' && re.map === 'false,false,true,true' && re.land === 'VN,TR,KR,', '파일 이름 거르기(1800~1960년대 · 총독 · 배는 뒤로, 1998 은 그대로) · 나라 이름', re);
+  // 도중에 못 받아도 창은 멈추지 않고, 못 받은 결과는 기억하지 않음
+  N.offline = true; wiki.fail.push(500);
+  await openP({ 이름: '에펠탑', 지역: '도쿄', 영어이름: 'Eiffel Tower', 국내: false });
+  await N.waitForFunction(() => { const o = document.querySelector('.ov.open'); return o && o.querySelector('[data-pl-ph]') && !o.querySelector('.pl-ph-wait'); }, { timeout: 20000 });
+  check(!(await N.$('.ov.open .pl-car')) && await N.evaluate(() => ![...WM.one.keys()].some(k => k.includes('도쿄') && k.includes('에펠탑'))), '첫 요청이 실패해도 창이 멈추지 않고, 지역을 확인하지 못한 사진은 보이지 않음 (기억하지도 않음)');
+  await closeP(); N.offline = false;
   // 추천 목록의 작은 사진
   wiki.log.length = 0;
   const th = await N.evaluate(async () => { const L = [{ 이름: '에펠탑', 지역: '파리', 국내: false }, { 이름: '없는곳', 지역: '파리', 국내: false }, { 이름: '다낭', 국내: false }]; const m = await placeThumbs(L), a = L.map(p => m.get(placeKey(p))); await placeThumbs(L); return { a, map: m instanceof Map }; });
-  check(th.map && th.a[0] && Object.keys(th.a[0]).sort().join() === 'by,lic,licUrl,page,src' && th.a[1] === null && th.a[2] === null && wiki.log.length === 2, 'placeThumbs: 한 번에 물어 Map(placeKey → 사진 | null) · 지도 그림은 null · 두 번째는 요청 없음', { th, n: wiki.log.length });
+  check(th.map && th.a[0] && Object.keys(th.a[0]).sort().join() === 'by,lic,licUrl,page,src' && th.a[1] === null && th.a[2] === null && wiki.log.length === 3, 'placeThumbs: 한 번에 물어 Map(placeKey → 사진 | null) · 지도 그림뿐이면 영어 문서도 한 번 보고 null · 두 번째는 요청 없음', { th, n: wiki.log.length });
+  wiki.log.length = 0;
+  const tf = await N.evaluate(async () => { const L = [['긴모래 해변', '모래섬', 'Long Sand Beach'], ['밤시장', '모래섬', 'Night Bazaar'], ['에펠탑', '모래섬', 'Eiffel Tower'], ['끝자락 공원', '큰북도', ''], ['은빛문', '서울', '', true]].map(([이름, 지역, 영어이름, 국내 = false]) => ({ 이름, 지역, 영어이름, 국내 })); const m = await placeThumbs(L); return L.map(p => { const v = m.get(placeKey(p)); return v ? decodeURIComponent(v.page.split('File:')[1]) : null; }); });
+  check(tf.join() === ',,,Cape park.jpg,Silver gate.jpg' && wiki.log.length <= 5, `작은 사진도 지역으로 거름: 먼 문서 · 일반 문서는 null · 대표 그림이 지도면 그 문서의 영어 문서에서 (요청 ${wiki.log.length}번)`, tf);
 
   /* ══════════ 7. 일정에 넣기 ══════════ */
   // (1) 카카오에서 찾은 곳 + 날짜 있음 → 바로 저장, 위치는 { src, kakaoId, q } 만
@@ -354,21 +416,21 @@ export async function placeFlow(h) {
   check(ar.area === '서울 강남구|서울||강원특별자치도 강릉시|Honolulu|Paris||Honolulu|Cebu City, Cebu' && ar.addr.every(Boolean) && !ar.name.some(Boolean) && ar.btn.join() === ',y', '주소에서는 지역만 · 장소 칸이 주소면 ‘사진과 후기’ 버튼을 두지 않음 (역 · 거리 이름은 그대로)', ar);
 
   /* ══════════ 8-3. 추천 → 일정에 넣기 → 일정에서 다시 열기: 같은 사진 · 같은 요약 ══════════ */
-  await N.evaluate(d1 => { window.__added = []; openPlace({ 이름: '무명탑', 지역: '세부 시티', 영어이름: 'Eiffel Tower', 국내: false, 날짜: d1, kind: 'place' }, { onAdd: r => window.__added.push(r) }); }, d1);
+  await N.evaluate(d1 => { window.__added = []; openPlace({ 이름: '무명탑', 지역: '파리', 영어이름: 'Eiffel Tower', 국내: false, 날짜: d1, kind: 'place' }, { onAdd: r => window.__added.push(r) }); }, d1);
   await N.waitForSelector('.ov.open .pl-car', { timeout: 20000 });
   await tap(N, '.ov.open [data-pl-tab="sum"]');
   await tap(N, '.ov.open [data-pl-tab="see"]');
   await tap(N, '.ov.open [data-pl-add="plan"]');
   await N.waitForFunction(() => S.pending === 0 && window.__added.length === 1);
   const eid = await N.evaluate(() => window.__added[0].id), er = await row(eid);
-  check(er.영어이름 === 'Eiffel Tower' && er.장소 === '세부 시티 무명탑' && er.날짜 === d1, '넣은 일정에 영어이름이 같이 남음', er);
+  check(er.영어이름 === 'Eiffel Tower' && er.장소 === '파리 무명탑' && er.날짜 === d1, '넣은 일정에 영어이름이 같이 남음', er);
   wiki.log.length = 0;
   const reopen = () => N.evaluate(id => openPlace({ ...placeOfRow('일정', S.data.일정.find(r => r.id === id)), 국내: false }), eid);
   await reopen();
   await N.waitForSelector('.ov.open .pl-car');
   await tap(N, '.ov.open [data-pl-tab="sum"]');
   const same = await N.evaluate(() => window.__rv.calls.slice(-2).map(c => JSON.stringify(c)));
-  check(!wiki.log.length && same[0] === same[1] && same[0] === JSON.stringify({ name: '무명탑', area: '세부 시티' }), '일정에서 다시 열어도 요청 없이 같은 사진, 후기 요약도 같은 이름과 지역(받은 요약을 이어 씀)', same);
+  check(!wiki.log.length && same[0] === same[1] && same[0] === JSON.stringify({ name: '무명탑', area: '파리' }), '일정에서 다시 열어도 요청 없이 같은 사진, 후기 요약도 같은 이름과 지역(받은 요약을 이어 씀)', same);
   await closeP();
   await N.evaluate(() => WM.one.clear());
   await reopen();
