@@ -480,7 +480,7 @@ try {
   await A.waitForSelector('#view .hub-empty [data-action="new-group"]');
   check(await A.evaluate(() => getMe() === 'Alice' && Account.uid() === FB.user.uid) && await onEmulator(A), 'A: 에뮬레이터 계정으로 로그인(demo-uritrip), 닉네임은 Google 이름');
   const emptyT = await text(A, '#view');
-  check(await A.evaluate(() => S.hub && !document.querySelector('[data-action="seed-trip"]') && document.querySelectorAll('#view .hub-empty .btn').length === 1) && emptyT.includes('아직 모임이 없어요') && emptyT.includes('새 모임 만들기') && !samplesIn(emptyT).length,
+  check(await A.evaluate(() => S.hub && !document.querySelector('[data-action="seed-trip"]') && document.querySelectorAll('#view .hub-empty .btn:not([data-action="ai-trip"])').length === 1) && emptyT.includes('아직 모임이 없어요') && emptyT.includes('새 모임 만들기') && !samplesIn(emptyT).length,
     'A: 모임이 없으면 ‘내 모임’ 빈 화면에 새 모임 만들기 하나 (예시로 시작하는 버튼 · 예시 이름 없음)', samplesIn(emptyT));
   await noSideScroll(A, '빈 화면');
   await shots(A, 'empty');
@@ -968,7 +968,7 @@ try {
   const N0 = await open(ctxF, BASE, 'demo-empty', '', { noConfig: true, seed: false });
   await onHub(N0);
   const n0 = await text(N0, '#view');
-  check(await N0.evaluate(() => !FIREBASE_CONFIG.projectId && MODE === 'demo' && !S.data.여행.length && !testSeed() && document.querySelectorAll('#view .hub-empty .btn').length === 1) && n0.includes('아직 모임이 없어요') && !samplesIn(n0).length,
+  check(await N0.evaluate(() => !FIREBASE_CONFIG.projectId && MODE === 'demo' && !S.data.여행.length && !testSeed() && document.querySelectorAll('#view .hub-empty .btn:not([data-action="ai-trip"])').length === 1) && n0.includes('아직 모임이 없어요') && !samplesIn(n0).length,
     '데모(설정 없음, 예시 데이터 없음): 빈 ‘내 모임’에 새 모임 만들기 하나, 예시 이름 없음', samplesIn(n0));
   await shots(N0, 'demo-empty');
   await N0.close(); await ctxF.close();

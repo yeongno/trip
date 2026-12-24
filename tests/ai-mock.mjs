@@ -20,6 +20,10 @@
 // 키에 BADKEY 가 들어 있으면 모드와 상관없이 401 (모델 목록 포함).
 // 사진 입력(영수증): 요청에 사진이 있으면 제공사별 공식 모양인지 확인하고(아니면 400 + imageError),
 //   요청 기록에 images: [{ mime, chars, head, mid(가운데 64자), w, h }] 를 남긴다(JPEG 이면 가로·세로).
+// 웹 검색(후기 요약): 대본 한 칸에 web 을 주면 제공사 서버가 검색한 것처럼 답한다.
+//   { web: { before?, results?: [{ url, title }], error?: '코드', pause?: true, segs?: [{ text, cite?: results 순번 }], noSearch? } }
+//   Anthropic: server_tool_use → web_search_tool_result → 글 + citations_delta, pause 면 stop_reason pause_turn(다음 요청이 받은 content 를 그대로 되돌렸는지 확인)
+//   OpenAI: web_search_call 항목 → url_citation 이 붙은 글
 //
 // 경로:  /anthropic/v1/models · /anthropic/v1/messages
 //        /openai/v1/models    · /openai/v1/responses
@@ -125,7 +129,7 @@ function resolveRefs(v, sys) {
 
 /** 가짜 서버를 띄운다. { port, url, requests, mode, setMode(), script(), reset(), close() } */
 export async function startMock({ port = 0, quiet = true } = {}) {
-  const state = { mode: 'ok', requests: [], preflights: [], aborted: 0, script: [], n: 0, issued: { sig: new Set(), tool: new Set(), enc: new Map(), gsig: new Set() } };
+  const state = { mode: 'ok', requests: [], preflights: [], aborted: 0, script: [], n: 0, issued: { sig: new Set(), tool: new Set(), enc: new Map(), gsig: new Set(), paused: new Set() } };
   const log = (...a) => { if (!quiet) console.log('[ai-mock]', ...a); };
 
   const cors = (req, extra = {}) => ({
@@ -145,12 +149,20 @@ export async function startMock({ port = 0, quiet = true } = {}) {
       const ms = Array.isArray(body.messages) ? body.messages : [];
       const last = ms[ms.length - 1];
       const results = last && Array.isArray(last.content) ? last.content.filter(b => b && b.type === 'tool_result') : [];
-      if (Array.isArray(body.tools) && body.tools.some(t => t.eager_input_streaming !== true)) return 'tools without eager_input_streaming';
+      if (Array.isArray(body.tools) && body.tools.some(t => !/^web_search_/.test(t.type || '') && t.eager_input_streaming !== true)) return 'tools without eager_input_streaming';
+      if (last && last.role === 'assistant') { // pause_turn 이어 받기: 받은 content 그대로 (순서 · 생각 블록 · 검색 결과까지)
+        if (state.issued.paused.size && !state.issued.paused.has(J(last.content))) return 'paused assistant content not echoed exactly';
+        return state.issued.paused.size ? '' : 'assistant turn last without pause_turn';
+      }
       if (!results.length) return '';
       const prev = ms[ms.length - 2];
       if (!prev || prev.role !== 'assistant' || !Array.isArray(prev.content)) return 'no assistant turn before tool_result';
       const th = prev.content[0];
-      if (!th || th.type !== 'thinking' || !state.issued.sig.has(th.signature)) return 'thinking block with signature not echoed first';
+      // 사진을 지운 질문: 앞 내용이 달라졌으니 그 뒤의 생각 블록은 모두 빠져 있어야 함 (남아 있으면 진짜 서버는 400)
+      const asked = [...ms].reverse().find(m => m.role === 'user' && (typeof m.content === 'string' || m.content.some(b => b.type === 'text')));
+      const gone = !!asked && J(asked.content).includes('영수증 사진은 첫 요청에만');
+      if (gone && ms.some(m => Array.isArray(m.content) && m.content.some(b => b.type === 'thinking'))) return 'thinking block bound to a different conversation (image removed)';
+      if (!gone && (!th || th.type !== 'thinking' || !state.issued.sig.has(th.signature))) return 'thinking block with signature not echoed first';
       const uses = prev.content.filter(b => b.type === 'tool_use');
       if (!uses.length || !uses.every(u => state.issued.tool.has(u.id) && results.some(r => r.tool_use_id === u.id))) return 'tool_use / tool_result ids do not match';
       if (!results.every(r => uses.some(u => u.id === r.tool_use_id))) return 'tool_result without tool_use';
@@ -257,6 +269,62 @@ export async function startMock({ port = 0, quiet = true } = {}) {
     } else res.write(buf);
   }
 
+  // 웹 검색이 섞인 답 (모양은 각 제공사 공식 문서대로)
+  async function webStream({ res, pid, model, id, web, slow, send, isClosed }) {
+    const results = web.results || [], segs = web.segs || [];
+    if (slow) await sleep(1500);
+    if (isClosed()) return;
+    if (pid === 'anthropic') {
+      const out = [], put = async (start, deltas, full) => {
+        const index = out.length; out.push(full);
+        await send('content_block_start', { type: 'content_block_start', index, content_block: start });
+        for (const d of deltas) await send('content_block_delta', { type: 'content_block_delta', index, delta: d });
+        await send('content_block_stop', { type: 'content_block_stop', index });
+      };
+      await send('message_start', { type: 'message_start', message: { id: `msg_web_${id}`, type: 'message', role: 'assistant', model, content: [], stop_reason: null, usage: { input_tokens: 10, output_tokens: 1 } } });
+      const sig = `sig-web-${id}`;
+      await put({ type: 'thinking', thinking: '', signature: '' }, [{ type: 'signature_delta', signature: sig }], { type: 'thinking', thinking: '', signature: sig });
+      if (web.before) await put({ type: 'text', text: '' }, pieces(web.before).map(t => ({ type: 'text_delta', text: t })), { type: 'text', text: web.before });
+      if (!web.noSearch) {
+        const tid = `srvtoolu_${id}`, input = { query: '방문 후기' };
+        await put({ type: 'server_tool_use', id: tid, name: 'web_search', input: {} }, pieces(J(input)).map(p => ({ type: 'input_json_delta', partial_json: p })), { type: 'server_tool_use', id: tid, name: 'web_search', input });
+        const content = web.error ? { type: 'web_search_tool_result_error', error_code: web.error } : results.map((x, k) => ({ type: 'web_search_result', url: x.url, title: x.title, encrypted_content: `ENC-${id}-${k}`, page_age: null }));
+        const rb = { type: 'web_search_tool_result', tool_use_id: tid, content };
+        await put(rb, [], rb);
+      }
+      for (const s of segs) {
+        const cites = s.cite == null ? [] : [{ type: 'web_search_result_location', url: results[s.cite].url, title: results[s.cite].title, encrypted_index: `IDX-${id}`, cited_text: 'CITEDTEXT' }];
+        await put({ type: 'text', text: '', ...(cites.length ? { citations: [] } : {}) }, [...cites.map(c => ({ type: 'citations_delta', citation: c })), ...pieces(s.text).map(t => ({ type: 'text_delta', text: t }))], { type: 'text', text: s.text, ...(cites.length ? { citations: cites } : {}) });
+      }
+      state.issued.paused.clear();
+      if (web.pause) state.issued.paused.add(J(out));
+      await send('message_delta', { type: 'message_delta', delta: { stop_reason: web.pause ? 'pause_turn' : 'end_turn', stop_sequence: null }, usage: { output_tokens: 42 } });
+      await send('message_stop', { type: 'message_stop' });
+      res.end(); return;
+    }
+    let seq = 0, oi = 0;
+    const base = { id: `resp_web_${id}`, object: 'response', model, output: [] }, done = [];
+    const ev = (t, o) => send(t, { type: t, sequence_number: seq++, ...o });
+    await ev('response.created', { response: { ...base, status: 'in_progress' } });
+    if (!web.noSearch) {
+      const ws = { id: `ws_${id}`, type: 'web_search_call', status: 'completed', action: { type: 'search', query: '방문 후기' } };
+      await ev('response.output_item.added', { output_index: oi, item: { ...ws, status: 'in_progress' } });
+      await ev('response.web_search_call.searching', { output_index: oi, item_id: ws.id });
+      await ev('response.web_search_call.completed', { output_index: oi, item_id: ws.id });
+      await ev('response.output_item.done', { output_index: oi++, item: ws }); done.push(ws);
+    }
+    const mid = `msg_web_${id}`, annotations = [];
+    let text = '';
+    for (const s of segs) { const at = text.length; text += s.text; if (s.cite != null) annotations.push({ type: 'url_citation', start_index: at, end_index: text.length, url: results[s.cite].url, title: results[s.cite].title }); }
+    await ev('response.output_item.added', { output_index: oi, item: { id: mid, type: 'message', role: 'assistant', status: 'in_progress', content: [] } });
+    for (const p of pieces(text)) await ev('response.output_text.delta', { item_id: mid, output_index: oi, content_index: 0, delta: p });
+    for (const [k, a] of annotations.entries()) await ev('response.output_text.annotation.added', { item_id: mid, output_index: oi, content_index: 0, annotation_index: k, annotation: a });
+    const msg = { id: mid, type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text, annotations }] };
+    await ev('response.output_item.done', { output_index: oi, item: msg }); done.push(msg);
+    await ev('response.completed', { response: { ...base, status: 'completed', output: done } });
+    res.end();
+  }
+
   async function stream(req, res, pid, model, mode, step) {
     res.writeHead(200, cors(req, { 'content-type': 'text/event-stream; charset=utf-8', connection: 'keep-alive', 'x-accel-buffering': 'no' }));
     let closed = false, n = 0, seq = 0;
@@ -268,6 +336,7 @@ export async function startMock({ port = 0, quiet = true } = {}) {
     const chunks = pieces(text);
     const calls = step && Array.isArray(step.calls) ? step.calls : [];
     const id = ++state.n;
+    if (step && step.web) return webStream({ res, pid, model, id, web: step.web, slow: !!step.slow, send, isClosed: () => closed });
 
     if (pid === 'anthropic') {
       const sig = `sig-mock-${id}`;

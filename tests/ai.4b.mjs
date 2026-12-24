@@ -25,8 +25,8 @@ export function png(w, h) {
 }
 
 export const QUICK_KIND = {
-  trip: ['일정 빈틈 찾아줘', '준비물 빠진 것 점검', '정산 결과 쉽게 설명', '남은 할 일 정리', '준비물 체크리스트 만들어줘'],
-  meetup: ['다음 일정 알려줘', '날짜 투표 만들어줘', '다음 모임 공지 초안', '더치페이 쉽게 설명', '남은 할 일 정리', '모임 할 일 만들어줘'],
+  trip: ['가볼 만한 곳', '맛집', '비 올 때 갈 곳', '일정 빈틈 찾아줘', '준비물 빠진 것 점검', '정산 결과 쉽게 설명', '남은 할 일 정리', '준비물 체크리스트 만들어줘'],
+  meetup: ['다음 일정 알려줘', '모일 장소 추천', '날짜 투표 만들어줘', '다음 모임 공지 초안', '더치페이 쉽게 설명', '남은 할 일 정리', '모임 할 일 만들어줘'],
   event: ['역할 분담 정리', '준비물 챙겨줘', 'D-day 체크', '행사 안내 공지 초안', '더치페이 쉽게 설명'],
 };
 const LABEL = { anthropic: 'Claude', openai: 'OpenAI', gemini: 'Gemini' };
@@ -94,7 +94,7 @@ export async function ai4b(X) {
   await page.waitForFunction(() => S.trip === '세부' && !S.hub, { timeout: T });
   await u.openChat();
   await u.newChat();
-  check('여행: 일정 빈틈 · 준비물 점검 · 정산 설명 (+ 할 일 · 준비물 체크리스트)', JSON.stringify(await chips()) === JSON.stringify(QUICK_KIND.trip), await chips());
+  check('여행: 장소 추천 · 일정 빈틈 · 준비물 점검 · 정산 설명 (+ 할 일 · 준비물 체크리스트)', JSON.stringify(await chips()) === JSON.stringify(QUICK_KIND.trip), await chips());
   await shot(page, 'ai-32-chips-trip');
 
   for (const pid of ['anthropic', 'openai', 'gemini']) {

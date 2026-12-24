@@ -1161,6 +1161,8 @@ button.acct .chev{color:var(--muted)}
 .hub-empty > svg{width:32px;height:32px;color:var(--muted);stroke-width:1.6}
 .hub-empty p{margin:0;font-size:var(--fs-16);font-weight:600}
 .hub-empty .btn.primary{flex:none;width:100%;max-width:320px}
+.hub-ai{display:flex;justify-content:center;margin-top:var(--s3)}
+html:not(.has-ai) [data-action="ai-trip"],html:not(.has-ai) [data-action="ai-places"]{display:none}
 .hub-foot{margin:var(--s4) var(--s1) 0;font-size:var(--fs-13);color:var(--muted);text-align:center}
 
 /* 새 모임: 템플릿 고르기 */
@@ -1990,7 +1992,7 @@ const MODES = {
   기타: { icon: 'route', L: { 편명: ['이동 수단', '예: 케이블카'] } },
 };
 const MODE_KR = ['기차', '버스', '자동차', '렌터카', '비행기', '배', '지하철', '택시', '기타']; // 국내 여행의 고르기 순서
-const isDom = g => ((g && g.지역) || '') === '국내';
+const isDom = g => regionOf(g) === '국내';
 const modeName = r => (!r || !r.수단 ? '비행기' : MODES[r.수단] ? r.수단 : '기타');
 const modeOf = r => MODES[modeName(r)];
 /** 이 행에서 이 칸을 부르는 이름 · 예시 글 */
@@ -5117,6 +5119,8 @@ function setHubTab(t) {
   if (!HUB_TABS.includes(t) || S.hubTab === t) return;
   S.hubTab = t; savePrefs(); render();
 }
+/** 여행지 추천 (AI, ai.js 의 suggestTrip): ai.js 가 있을 때만 보임(html.has-ai) */
+const aiTripBtn = () => `<button class="btn text" data-action="ai-trip">${icon('spark', 'sm')}어디로 갈지 추천받기</button>`;
 function viewHub() {
   const all = S.data.여행;
   const live = MODE === 'live';
@@ -5126,7 +5130,7 @@ function viewHub() {
     // 내 모임이 없을 때: 받은 초대, 친구의 모임(바로 들어갈 수 있는 것)을 빈 안내보다 먼저. 빈 안내는 한 줄 + 할 일 하나
     return `<div class="hub-top"><h1>내 모임</h1></div>${top}${friends}
       <div class="hub-empty${top || friends ? ' after' : ''}">${HUB_ART}<p>아직 모임이 없어요</p>
-        <button class="btn primary" data-action="new-group">${icon('plus')}새 모임 만들기</button></div>`;
+        <button class="btn primary" data-action="new-group">${icon('plus')}새 모임 만들기</button>${aiTripBtn()}</div>`;
   }
   const m = hubModel();
   const tab = hubTabNow(m);
@@ -5156,6 +5160,7 @@ function viewHub() {
     body = cards ? cards + archHTML
       : archive.length ? `<p class="hub-none">다가오는 ${none}</p>${archHTML}`
         : `<div class="hub-empty after" data-key="kind-none-${tab}">${icon(K.icon)}<p>아직 ${none}</p>${newBtn}</div>`;
+    if (tab === 'trip') body += `<div class="hub-ai" data-key="hub-ai">${aiTripBtn()}</div>`;
     body += live ? hubFriendGroupsHTML(tab) : '';
   }
   return `<div class="hub-top"><h1>내 모임</h1><button class="btn primary sm" data-action="new-group">${icon('plus', 'sm')}새 모임</button></div>
@@ -5813,7 +5818,8 @@ function viewPlan(trip) {
   const range = tripDays(trip);
   const days = Array.from(new Set(range.concat(plans.map(p => p.날짜).filter(Boolean), stayDays(trip), bookDays(trip)))).sort();
   const undated = plans.filter(p => !p.날짜);
-  if (!days.length && !undated.length && !held.length) return `<div class="card">${emptyBox('일정이 없어요', isMeet(trip) ? '언제 어디서 만날지 아래 버튼으로 추가해 보세요.' : '여행 날짜를 정하고 일정을 추가해 보세요.', '', 'plan')}</div>`;
+  const aiBtn = !isMeet(trip) && canEdit(trip, 'plan') ? `<button class="btn text" data-action="ai-places">${icon('spark', 'sm')}장소 추천받기</button>` : ''; // AI (ai.js 의 suggestPlaces)
+  if (!days.length && !undated.length && !held.length) return `<div class="card">${emptyBox('일정이 없어요', isMeet(trip) ? '언제 어디서 만날지 아래 버튼으로 추가해 보세요.' : '여행 날짜를 정하고 일정을 추가해 보세요.', '', 'plan')}</div>${aiBtn ? `<div class="plan-foot" data-key="pl-ai">${aiBtn}</div>` : ''}`;
   const strip = `<div class="days" role="list">${days.map(d => {
     const dt = pd(d); const has = plans.some(p => p.날짜 === d) || bookLines(d, trip).length > 0;
     return `<button class="daybtn ${wdClass(d)} ${d === TODAY ? 'today' : ''}" data-action="jump-day" data-date="${d}" aria-label="${esc(md(d))}${d === TODAY ? ' 오늘' : ''}">
@@ -5841,7 +5847,7 @@ function viewPlan(trip) {
     ['pause', '<b>보류</b>날짜를 정하지 않은 일정을 맨 아래에 담아 둬요. 일정에 넣기를 누르면 날짜를 골라 넣어요.'],
     ['map', '<b>지도로 보기</b>지도에서 고른 장소가 있는 날은 그날 동선을 지도로 봐요.'],
     ['calendar', `<b>캘린더로 내보내기</b>휴대폰 캘린더에 ${esc(w)} 일정을 한 번에 넣어요.`]], { label: '일정 도움말' });
-  const ics = `<div class="plan-foot" data-key="pl-ics">${plans.some(p => pd(p.날짜)) || pd(trip.시작일) ? `<button class="btn text" data-action="ics-all">${icon('calendar', 'sm')}캘린더로 내보내기</button>` : ''}${help}</div>`;
+  const ics = `<div class="plan-foot" data-key="pl-ics">${plans.some(p => pd(p.날짜)) || pd(trip.시작일) ? `<button class="btn text" data-action="ics-all">${icon('calendar', 'sm')}캘린더로 내보내기</button>` : ''}${aiBtn}${help}</div>`;
 
   return (days.length > 1 ? strip : '<div class="days-gap"></div>') + sections + undatedHTML + heldHTML(held) + ics; // 날짜가 하나면 날짜 줄은 생략
 }
@@ -6837,7 +6843,7 @@ function openDecide(id) {
 /** 다가오는 토요일 (투표 후보 날짜 기본값) */
 function nextSaturday(from, weeks = 0) { const d = pd(from); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7) + weeks * 7); return ymd(d); }
 /** 투표 만들기 · 고치기 (전용 폼: 종류 · 질문 · 선택지 줄 · 여러 개/익명 · 마감) */
-function openPollForm({ id = '', kind = '날짜' } = {}) {
+function openPollForm({ id = '', kind = '날짜', 질문 = '', 선택지 = [] } = {}) { // 질문 · 선택지: 미리 채울 글자 (AI 장소 추천의 ‘투표로 올리기’)
   const p = id ? S.data.투표.find(r => r.id === id) : null;
   if (id && !p) return;
   let k = p ? p.종류 : kind === '선택' ? '선택' : '날짜';
@@ -6847,14 +6853,14 @@ function openPollForm({ id = '', kind = '날짜' } = {}) {
     if (k === '날짜') { const d = optDate(o) || {}; return `<div class="po-row${lock ? ' lock' : ''}" data-orig="${esc(o)}"><input type="date" name="od" value="${esc(d.date || '')}" aria-label="후보 날짜"${lock ? ' readonly' : ''}><input type="time" name="ot" value="${esc(d.time || '')}" aria-label="시간 (선택)"${lock ? ' readonly' : ''}>${lock ? `<span class="po-lock" title="표가 있어요">${icon('lock', 'sm')}</span>` : `<button type="button" class="del" data-opt-del aria-label="이 후보 빼기">${icon('x', 'sm')}</button>`}</div>`; }
     return `<div class="po-row${lock ? ' lock' : ''}" data-orig="${esc(o)}"><input name="oc" autocomplete="off" maxlength="40" value="${esc(o)}" placeholder="예: 역 앞 식당" aria-label="선택지"${lock ? ' readonly' : ''}>${lock ? `<span class="po-lock" title="표가 있어요">${icon('lock', 'sm')}</span>` : `<button type="button" class="del" data-opt-del aria-label="이 선택지 빼기">${icon('x', 'sm')}</button>`}</div>`;
   };
-  const start = p ? pollOpts(p) : k === '날짜' ? [nextSaturday(TODAY), nextSaturday(TODAY, 1)] : ['', ''];
+  const start = p ? pollOpts(p) : k === '날짜' ? [nextSaturday(TODAY), nextSaturday(TODAY, 1)] : 선택지.length ? 선택지.slice(0, 20).map(o => clip(o, 40)) : ['', ''];
   const dl = p && pollDeadline(p) ? new Date(pollDeadline(p)) : null;
   const choiceOnly = () => `<div class="choice-only"${k === '날짜' ? ' hidden' : ''}>
       ${chipsHTML({ k: '복수', label: '고르는 개수' }, p ? p.복수 : '', [{ v: '', label: '하나만' }, { v: '예', label: '여러 개' }])}
       ${chipsHTML({ k: '익명', label: '이름 보이기' }, p ? p.익명 : '', [{ v: '', label: '이름 보임' }, { v: '예', label: '익명' }])}</div>`;
   const body = `${p ? '' : `<div class="seg poll-seg" role="tablist">${['날짜', '선택'].map(x => `<button type="button" role="tab" data-kind="${x}" aria-selected="${x === k}">${x === '날짜' ? '날짜 투표' : '선택 투표'}</button>`).join('')}</div>`}
     <form data-form="poll" novalidate autocomplete="off">
-      <label class="field"><span class="f-label">질문<i class="req">필수</i></span><input name="q" autocomplete="off" maxlength="80" value="${esc(p ? p.질문 : '')}" placeholder="${k === '날짜' ? '예: 다음 모임 언제 할까요?' : '예: 어디서 먹을까요?'}"></label>
+      <label class="field"><span class="f-label">질문<i class="req">필수</i></span><input name="q" autocomplete="off" maxlength="80" value="${esc(p ? p.질문 : clip(질문, 80))}" placeholder="${k === '날짜' ? '예: 다음 모임 언제 할까요?' : '예: 어디서 먹을까요?'}"></label>
       <div class="field"><span class="f-label" data-opt-label>${k === '날짜' ? '후보 날짜' : '선택지'}<i class="req">필수</i></span><div class="po-ed" data-opts>${start.map(optRow).join('')}</div>
         <button type="button" class="add-line" data-opt-add>${icon('plus', 'sm')}<span data-add-label>${k === '날짜' ? '날짜 추가' : '선택지 추가'}</span></button>
         <span class="f-hint" data-opt-hint>${k === '날짜' ? '시간은 비워도 돼요.' : '두 개 이상 적어 주세요.'}${voted.size ? ' 표가 있는 후보는 바꿀 수 없어요.' : ''}</span></div>
@@ -10976,6 +10982,8 @@ function privacyHTML() {
     ${sec('pv-2', 'spark', 'AI 도우미', 'AI에게 물어볼 때만 질문과 모임 내용이 내가 고른 AI 회사로 가요.', [
       `AI 키는 기본으로 이 기기에만, 계정마다 따로 저장돼요. 내 계정에 저장을 켰을 때만 내 계정의 비공개 문서에 올라가요.`,
       `AI에게 물어보면 질문과 지금 보는 모임의 켜 둔 기능 내용이 내가 고른 AI 회사(Anthropic, OpenAI, Google)로 바로 전송돼요. 피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 보내요. 이메일과 계정 정보, 공유함의 계좌번호는 보내지 않아요.`,
+      `<b>추천</b>장소 추천도 위와 같은 내용을 보고 해요. 내 모임에서 여행지를 추천받을 때는 적은 질문만 보내고, 모임 이름과 날짜, 인원은 AI가 요청할 때만 보내요.`,
+      `<b>웹 후기 요약</b>버튼을 누를 때만 장소 이름과 지역을 Anthropic이나 OpenAI로 보내고, 그 회사가 웹을 검색해요. 모임 내용은 보내지 않고 결과는 저장하지 않아요.`,
       `<b>영수증 사진</b>내가 사진을 고르고 보내기를 누를 때만(매번 물어봐요) 그 한 장을 긴 변 1280px로 줄여 AI 회사로 보내요. 앱과 서버, 이 기기에 저장하지 않고 보낸 뒤에는 대화에서도 지워요. 피드 사진은 AI에게 보내지 않아요.`,
       `AI 요금은 키를 연결한 각자의 AI 계정에 청구돼요.`])}
     ${sec('pv-3', 'download', '내보내기와 삭제', '설정의 내 계정에서 내 데이터를 받거나 탈퇴할 수 있어요.', [
