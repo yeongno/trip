@@ -452,6 +452,26 @@ export async function polishFlow(h) {
   }
   await W.close(); await ctxW.close();
 
+  /* ══════════ 티켓: 옛 사파리 엔진(iOS 15 · 16)에서 꼬리 높이와 날짜의 빈칸 ══════════ */
+  await P.setViewport({ width: 360, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const tk = await P.evaluate(() => {
+    const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:16px;right:16px;top:0'; document.body.appendChild(box);
+    const g = S.data.여행.find(t => t.여행 === S.trip) || {};
+    const one = (시작일, 종료일) => {
+      const { kicker, big, meta } = heroTop({ ...g, kind: 'trip', 시작일, 종료일 });
+      box.innerHTML = heroTicket(g, { kicker, big, when: meta });
+      const p = box.querySelector('.hero-when'), nb = [...p.querySelectorAll('.nb')];
+      return { t: p.textContent, lines: nb.reduce((o, x) => { const y = Math.round(x.getBoundingClientRect().top), l = o[o.length - 1]; if (l && Math.abs(l.y - y) < 5) l.t += (/^~/.test(x.textContent) ? '' : ' ') + x.textContent; else o.push({ y, t: x.textContent }); return o; }, []).map(l => l.t), over: p.scrollWidth - p.clientWidth };
+    };
+    const out = { a: one('2031-01-13', '2031-01-17'), b: one('2031-12-28', '2032-01-03') };
+    // 옛 엔진은 button 의 align-items 기본값이 flex-start 라 .tk 가 직접 정해야 함
+    box.innerHTML = '<button class="bk tk air"><span class="tk-main" style="height:150px"></span><span class="tk-stub"><b>1</b></span></button>';
+    out.align = getComputedStyle(box.firstChild).alignItems; out.h = [...box.firstChild.children].map(x => Math.round(x.getBoundingClientRect().height));
+    box.remove(); return out;
+  }).catch(e => ({ err: e.message }));
+  check(tk.a && tk.a.t === '2031년 1월 13일~17일, 4박 5일' && tk.b.t === '2031년 12월 28일~2032년 1월 3일, 6박 7일' && tk.a.lines.join('/') === '2031년 1월 13일~17일,/4박 5일' && tk.b.lines.join('/') === '2031년 12월 28일/~2032년 1월 3일, 6박 7일' && [tk.a, tk.b].every(x => x.over <= 0) && !/\u00a0/.test(tk.a.t + tk.b.t), '홈 티켓 날짜: 보통 빈칸이고, 360px 에서 날짜와 ‘4박 5일’ 사이에서만 줄이 바뀜 (해를 넘는 긴 날짜는 ‘~’ 앞에서 한 번 바뀜, 꼬리를 넘지 않음)', tk);
+  check(tk.align === 'stretch' && tk.h[0] === tk.h[1], '교통 탑승권: 꼬리가 카드 높이만큼', tk);
+
   for (const p of [P, Q, R]) await p.close();
   for (const c of [ctxP, ctxQ, ctxR]) await c.close();
   rmSync(DL, { recursive: true, force: true }); rmSync(`${DL}-q`, { recursive: true, force: true });
