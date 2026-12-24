@@ -45,7 +45,7 @@ description: 우리 모임 앱의 Firebase 영역 전담 — Firestore 데이터
 - 국내 지도는 카카오맵(`KAKAO_JS_KEY`): 카카오 SDK 는 따로 된 Hosting 사이트(`uri-trip-map`, `mapsite/`)의 iframe 에서만, 앱과는 출처를 확인하는 `postMessage` v1 로만(키 · 색 토큰 · 좌표 · 번호 · 찾을 말). 카카오 운영정책(https://developers.kakao.com/terms/latest/ko/site-policies · https://devtalk.kakao.com/t/local-api/151263): 로컬 API 결과는 저장 불가 → `{src:'kakao',kakaoId,q}` 만 저장하고 좌표는 열 때마다 다시 받음, 카카오 것은 카카오맵에만(`geoShown`). 테스트는 가짜 카카오 SDK(`tests/smoke.map.mjs`) · `guard.mjs` 가 카카오 도메인도 막음.
 
 ## 체크리스트
-- [ ] 규칙 테스트 통과(`firebase emulators:exec --only firestore --project demo-uritrip "npm --prefix tests test"`, 정산 계산 단위 테스트 `settle.test.mjs` 포함) — 에뮬레이터는 Java 21 이상, 처음 한 번 `npm --prefix tests install`
+- [ ] 규칙 테스트 통과(`firebase emulators:exec --only firestore --project demo-uritrip "npm --prefix tests test"`, 정산 계산 `settle.test.mjs` · 주소 가리기와 뒤돌아보기 정규식 금지 `text.test.mjs` 포함) — 에뮬레이터는 Java 21 이상, 처음 한 번 `npm --prefix tests install`
 - [ ] 화면 스모크 테스트 통과(`firebase emulators:exec --only auth,firestore,hosting --project demo-uritrip "node tests/smoke.mjs"`, 친구는 `tests/smoke.friends.mjs` · 다듬기(새 소식·되돌리기·템플릿·.ics·서비스 워커·송금·앨범)는 `tests/smoke.polish.mjs` · 내 모임 탭 · 즐겨찾기는 `tests/smoke.hub.mjs` · 개발 중엔 `SMOKE_ONLY=friends|polish|hub`) — 설치된 Chrome과 인터넷(SDK CDN) 필요, 화면 캡처는 `tests/shots/`에 남으니 눈으로도 확인(라이트/다크, 내 모임·템플릿·친구 창·비밀번호 입력은 360×640도). 시간에 걸린 확인은 한 번 `evaluate` 말고 `waitForFunction`/REST 다시 보기로
 - [ ] 새 규칙 경로마다 허용·거부 테스트, 규칙 조회 수(쓰기 하나 2개 이하)를 규칙 주석에 적어 둠
 - [ ] 권한(`tests/smoke.perms.mjs`, `SMOKE_ONLY=perms`): 기능마다 관리자만 → 추가 버튼 · 손잡이 숨김 · 읽기만 폼 · 화면을 속인 저장은 규칙 거절 → 되돌림 · 보기 전용 상태 줄 · 처음 역할 보기만 · 내보내며 막기 → 재참여 거부 → 풀기 · 지난 초대 기한 · 관리자 그만두기 · 주인 넘기고 나가기. 규칙은 새 칸마다 허용 · 거부 + 30명 꽉 찬 문서 테스트

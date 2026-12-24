@@ -284,6 +284,17 @@ export async function regionFlow(h) {
   const b2 = await regionUI(H);
   check(b2.on === '해외' && b2.err.includes('외화로 적은 금액이 1건'), '투어의 예전 페소 칸도 외화로 적은 금액으로 셈', b2);
   await closeSheets(H);
+  // 가격까지 외화인 투어도 한 건으로 (정산에 아직 없을 때 · 연결 비용이 있을 때), 가격이 원이면 페소 칸으로 한 건
+  const fxN = await H.evaluate(() => {
+    const r = S.data.투어.find(x => x.id === 'rg-old'), n = () => fxForeign(curTrip()), out = [n()], was = S.data.비용;
+    const cost = 통화 => ({ id: 'cost-rg-old', 여행: r.여행, 예약id: r.id, 예약탭: '투어', 항목: '예전 투어', 금액: 100, 통화 });
+    Object.assign(r, { 금액: 100, 통화: 'JPY' }); out.push(n());
+    S.data.비용 = was.concat(cost('JPY')); out.push(n());
+    r.통화 = '원'; S.data.비용 = was.concat(cost('원')); out.push(n());
+    S.data.비용 = was; out.push(n());
+    delete r.금액; delete r.통화; return out;
+  });
+  check(fxN.join() === '1,1,1,1,1', '투어 하나에 외화 가격과 예전 페소 칸이 같이 있어도 한 건', fxN);
   await H.evaluate(() => deleteRow('투어', 'rg-old'));
   await settled(H);
   // 환율자동 칸이 없던 여행: 통화와 자동 받기를 바꾸고 되돌리기 → 규칙이 받는 값으로 돌아감 → 국내 → 해외여도 페소와 환율 그대로

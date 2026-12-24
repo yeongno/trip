@@ -1448,7 +1448,7 @@ function buildOps(chunk) {
 const oneLine = (v, n) => (typeof v === 'string' || typeof v === 'number' ? cleanText(v, 1000).replace(/https?:\/\/\S+/gi, '').replace(/\s+/g, ' ').trim().slice(0, n) : '');
 // 이유: 가격 · 별점 · 영업시간을 말하는 문장은 뺌
 const NO_FACT = /별점|평점|영업\s*시간|\d[\d,.]*\s*[만천백]?\s*원(?!형|색|주|통)|\d(\.\d)?\s*점(?![가-힣])|[₩$€¥£₱฿]\s*\d|\d{1,2}\s*시(부터|까지|에 (열|닫))/;
-const whyText = v => oneLine(v, 400).split(/(?<=[.!?])\s+/).filter(x => !NO_FACT.test(x)).join(' ').slice(0, 160);
+const whyText = v => oneLine(v, 400).replace(/([.!?]) /g, '$1\n').split('\n').filter(x => !NO_FACT.test(x)).join(' ').slice(0, 160);
 const isTrue = v => v === true || v === 'true' || v === '예';
 // 국내 칸이 없으면 칸째 뺌: 페이지의 placeIsKR 이 여행 지역으로 판단
 function readPlaces(args) {
@@ -2097,7 +2097,7 @@ function cardHTML(m, ci, busy) {
     <p class="cp-sum">${h(card.summary)}</p><ul class="cp-list">${rows}</ul>${foot}</section>`;
 }
 const placedRow = it => (it.done && rowsIn('일정').find(x => x.id === it.done.id)) || null; // 이 목록에서 넣은 행 (되돌렸거나 지웠으면 없음)
-const sameRow = it => (tabEnabled(curG(), '일정') ? safe(() => placeRow(it.p), null) : null); // 이름이나 장소가 같은, 이미 있는 행
+const sameRow = it => (tabEnabled(curG(), '일정') ? safe(() => placeRow(it.p), null) : null); // 이름이나 장소가 같은, 이미 있는 행 (간단 모임 · 행사의 지난 날은 페이지가 뺌)
 /** 넣은 곳: 일정에 아직 있으면 그 줄의 지금 날짜로. 여기서 넣지 않았어도 같은 곳이 이미 있으면 그렇다고 (되돌렸거나 지웠으면 다시 넣을 수 있게 빈 글자) */
 function placedText(it) {
   const r = placedRow(it);
@@ -2775,9 +2775,14 @@ function reviewParts(text) {
 }
 const siteOf = u => { try { return new URL(u).hostname.replace(/^(www|m)\./, ''); } catch (e) { return ''; } };
 const reviews = new Set(); // 떠 있는 후기 칸 (AI 설정이 바뀌면 다시 그림)
+/** 받은 요약을 기억하는 키. 이름에 지역이 이미 들어 있으면(‘오사카성’과 오사카) 지역이 있든 없든 같은 곳: 추천에서 본 곳을 일정에서 다시 열 때 또 묻지 않게. 지역이 이름에 없으면 지역마다 따로 */
+function reviewKey(name, area) {
+  const key = v => safe(() => nameKey(v), str(v)), n = key(name), a = key(String(area).split(',')[0]);
+  return `${n}|${a.length > 1 && n.includes(a) ? '' : key(area)}`;
+}
 /** 장소 창의 ‘후기 요약’ 칸. 되돌려 준 함수를 부르면 멈추고 정리 */
 function mountReview(el, opt) {
-  const name = oneLine(opt && opt.name, 80), area = oneLine(opt && opt.area, 60), memKey = `${name}|${area}`;
+  const name = oneLine(opt && opt.name, 80), area = oneLine(opt && opt.area, 60), memKey = reviewKey(name, area);
   if (!el || !name) return () => {};
   let ctrl = null, err = null, gone = false;
   const box = document.createElement('div');

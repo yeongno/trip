@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test rules.test.mjs settle.test.mjs",
+    "test": "node --test rules.test.mjs settle.test.mjs text.test.mjs",
     "smoke": "node smoke.mjs",
     "ai": "node ai.smoke.mjs",
     "ai:live": "node ai.live.mjs"
