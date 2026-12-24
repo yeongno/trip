@@ -521,7 +521,7 @@ button.mchip.ghost::before{content:'';position:absolute;inset:8px 0;border:1.5px
 /* 일정 순서 바꾸기: 그날 일정이 둘 이상이면 줄 오른쪽에 손잡이(누르는 곳 44px, 칸은 36px + 카드 안쪽 여백). 끌면 줄이 들리고 놓을 자리에 --accent 선, 놓을 수 없는 자리는 점선 */
 .tl-w.dnd{display:grid;grid-template-columns:minmax(0,1fr) 36px}
 .tl-w.dnd > .tl{grid-column:1;grid-row:1}
-.tl-w.dnd > .tl-maps{grid-column:1;grid-row:2}
+.tl-w.dnd > .tl-maps{grid-column:1 / -1;grid-row:2} /* 버튼 줄은 손잡이 아래까지: 360px 에서도 지도와 ‘사진과 후기’가 한 줄 */
 .tl-grip{grid-column:2;grid-row:1 / span 2;align-self:start;display:grid;place-items:center;width:44px;height:44px;margin:var(--s1) calc(-1 * var(--s2)) 0 0;color:var(--muted);border-radius:var(--r-ctl);
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
 .tl-grip:active{background:var(--press);color:var(--ink)}
@@ -1743,6 +1743,42 @@ body[data-ro~="info"] [data-action="edit-trip"],body[data-ro~="dues"] [data-acti
 .pp-sel .i{flex:none;margin-top:3px;color:var(--accent)}
 .pp-sel span{min-width:0;display:flex;flex-direction:column}
 .pp-sel b{font-weight:600}
+/* 장소 창(사진과 후기): 화면을 거의 채우는 창. 국내 = 카카오맵 장소 화면(iframe)이 남은 높이 전부, 해외 = 사진 넘기기(.car) + 소개 */
+.ov.placeov .sheet{height:96vh;height:96dvh;max-height:none}
+.pl-t{flex:1;min-width:0}
+.pl-t h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pl-t p{display:flex;flex-wrap:wrap;gap:0 var(--s3);margin:2px 0 0;font-size:var(--fs-13);color:var(--muted);line-height:1.5}
+.pl-tabs{flex:none;padding:var(--s2) var(--s4)}
+.pl-tabs .seg{margin:0}
+.pl-pane{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.pl-pane.sheet-b{display:block}
+.pl-pane[hidden]{display:none}
+.pl-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:var(--s2) var(--s4) var(--s5)}
+.pl-scroll > .maps{margin-left:calc(-1 * var(--s2))}
+.pl-bar{flex:none;display:flex;justify-content:flex-end;padding:0 var(--s2);border-top:1.5px solid var(--line)}
+.pl-bar .mapb[data-pl-other]{margin-right:auto}
+.pl-frame{position:relative;flex:1;min-height:0;display:flex;border-top:1.5px solid var(--line)}
+.pl-frame iframe{flex:1;width:100%;border:0;display:block}
+.pl-frame .pl-wait{position:absolute;inset:0;justify-content:center}
+.pl-kk{position:absolute;left:0;bottom:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+.pl-wait{display:flex;align-items:center;gap:var(--s2);min-height:52px;font-size:var(--fs-14);color:var(--muted)}
+.pl-none{margin:var(--s2) 0;font-size:var(--fs-14);line-height:1.5;color:var(--muted)}
+.pl-q{margin:var(--s1) 0 0;font-size:var(--fs-17);font-weight:600}
+.pl-scroll .pp-res{overflow:visible}
+.pl-car{margin:0 calc(-1 * var(--s4)) var(--s3);background:none}
+.pl-car .slide{margin:0;height:auto}
+.pl-car .slide > a{display:block;aspect-ratio:4/3;background:var(--chip)}
+.pl-car .slide > a:focus-visible{outline-offset:-4px}
+.pl-car figcaption{display:flex;gap:0 var(--s3);align-items:center;min-height:44px;padding:0 var(--s4);font-size:var(--fs-12);color:var(--muted)}
+.pl-car figcaption span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-car figcaption a{flex:none;display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:2px}
+.pl-car .car-nav{top:calc((100% - 44px) / 2)}
+.pl-car .car-nav.fwd{right:10px}
+.pl-ph-wait{justify-content:center;aspect-ratio:4/3;margin:0 calc(-1 * var(--s4)) 44px;background:var(--chip)}
+.pl-intro p{margin:0;font-size:var(--fs-16);line-height:1.5}
+.pl-intro .mapb{margin-left:calc(-1 * var(--s2))}
+.pl-scroll > .btn.block{width:100%;margin:var(--s1) 0 var(--s4)}
+.pl-in{display:flex;align-items:center;gap:var(--s2);min-height:44px;margin:0;font-size:var(--fs-14);font-weight:600;color:var(--ok)}
 .plan-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 var(--s2);margin:var(--s5) 0 0}
 .form-acts{display:flex;flex-wrap:wrap;gap:0 var(--s1);margin:var(--s1) 0 0 calc(-1 * var(--s2))}
 .form-acts .maps{display:contents}
@@ -5836,8 +5872,8 @@ function viewBook(trip) {
 // 카드(누르는 버튼) 안의 메모: 주소는 빼고 글만. 주소는 카드 아래 링크 줄(bkLinks)에서 눌러 엶
 const bkMemo = r => { const t = textNoLinks(r.메모); return t ? `<span class="d memo">${esc(t)}</span>` : ''; };
 /** 카드 아래 줄: 메모에 적은 주소 링크 (버튼 안에는 링크를 넣을 수 없어서 바깥에) */
-//   지도 링크(map)가 있으면 같은 줄에 (메모 링크가 없으면 지도 링크만 예전 자리 그대로)
-const bkLinks = (r, cls = '', map = '') => { const ls = linksIn(r.메모, 3); return ls.length ? `<div class="maps bk-links${cls ? ` ${cls}` : ''}">${map}${ls.map(linkBtn).join('')}</div>` : map; };
+//   지도 링크 · ‘사진과 후기’(map)가 있으면 같은 줄 앞에
+const bkLinks = (r, cls = '', map = '') => { const ls = linksIn(r.메모, 3); return ls.length || map ? `<div class="maps bk-links${cls ? ` ${cls}` : ''}">${map}${ls.map(linkBtn).join('')}</div>` : ''; };
 const bkWho = r => (r.예약담당 ? `예약 ${whoName(curTrip(), r.예약담당)}` : '담당 미정');
 /** 고른 위치를 지도 앱에서 열기 (공식 주소 모양만): 카카오에서 고른 곳 /link/map/장소ID · 카카오맵을 누른 점 /link/map/이름,위도,경도 · 구글에서 고른 곳 maps/search(좌표 + query_place_id) · 그 밖 좌표로 구글 지도 */
 function geoViewURL(g, name = '') {
@@ -5860,8 +5896,8 @@ function stayCard(r) {
       <span class="d num">${esc(when)}</span>
       <span class="d">${esc([r.숙소명 ? r.유형 : '', bkWho(r)].filter(Boolean).join(', '))}</span>
       ${at ? `<span class="d">${icon('pin', 'sm')}${esc(at)}</span>` : ''}${bkPriceHTML(r, '숙소')}${bkMemo(r)}</span>
-    ${statusTag(r.상태)}</button>${bkLinks(r, '', url ? `<a class="mapb bk-map" data-stay-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(name)} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>`
-    : app ? `<a class="mapb bk-map" data-addr-map href="${esc(mapURL[app](addr))}" target="_blank" rel="noopener noreferrer" aria-label="${MAP_APP[app]}에서 ${esc(addr)} 찾기"><span>${icon('pin', 'sm')}${MAP_APP[app]}</span></a>` : '')}</div>`;
+    ${statusTag(r.상태)}</button>${bkLinks(r, '', (url ? `<a class="mapb bk-map" data-stay-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(name)} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>`
+    : app ? `<a class="mapb bk-map" data-addr-map href="${esc(mapURL[app](addr))}" target="_blank" rel="noopener noreferrer" aria-label="${MAP_APP[app]}에서 ${esc(addr)} 찾기"><span>${icon('pin', 'sm')}${MAP_APP[app]}</span></a>` : '') + placeBtn('숙소', r))}</div>`;
 }
 /** 교통: 모든 수단이 탑승권 모양 (본문: 구간, 출발 → 도착, 편명 · 좌석 · 담당, 꼬리: 날짜, 상태). 아래 링크 줄: 예약번호 복사, 국내 예매 */
 function airCard(r) {
@@ -5893,7 +5929,7 @@ function tourCard(r) {
       ${at ? `<span class="d">${icon('pin', 'sm')}${esc(at)}</span>` : ''}${bkPriceHTML(r, '투어')}
       ${pre ? `<span class="d">선결제 <b class="num">${money(pre * (n || 1), '원')}</b>${n ? ` (인당 ${fmt(pre)}원)` : ''}</span>` : ''}
       ${site ? `<span class="d">현장 지불 <b class="num">${money(site * (n || 1), '페소')}</b>${n ? ` (인당 ${fmt(site)}페소)` : ''}${rate ? `, 약 ${fmt(site * (n || 1) * rate)}원` : ''}</span>` : ''}${bkMemo(r)}</span>
-    ${statusTag(r.상태)}</button>${bkLinks(r, '', url ? `<a class="mapb bk-map" data-bk-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.투어명 || '투어')} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>` : '')}</div>`;
+    ${statusTag(r.상태)}</button>${bkLinks(r, '', (url ? `<a class="mapb bk-map" data-bk-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.투어명 || '투어')} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>` : '') + placeBtn('투어', r))}</div>`;
 }
 
 /* ── 환율 자동으로 받기 ──
@@ -7103,7 +7139,19 @@ function closeOverlay() {
   const viaHistory = histOK && top.pushed && history.state && history.state.ov === overlays.length;
   if (viaHistory) { skipPops++; if (!backDone) backDone = new Promise(r => { backResolve = r; }); }
   popOverlay(); // 화면에서는 바로 닫고
-  if (viaHistory) history.back(); // 쌓아 둔 history 항목은 뒤에서 정리
+  if (viaHistory) { if (top.framed) ovBack(top); else history.back(); } // 쌓아 둔 history 항목은 뒤에서 정리
+}
+/** 바깥 페이지(iframe)를 담은 창의 뒤 정리. iframe 안에서 옮겨 다니면 그 항목도 이 탭의 history 에 쌓여서, history.back() 한 번은 창이 아니라
+ *  iframe 을 뒤로 보내고 popstate 가 오지 않음 → 다음 창의 pushState 가 영영 밀리고 ‘뒤로’ 한 번을 먹음.
+ *  navigation.back() 은 이 페이지의 앞 항목으로 한 번에 감(iframe 항목은 건너뜀). 없는 브라우저는 이 창의 항목을 벗어날 때까지 한 칸씩 */
+async function ovBack(o) {
+  const at = history.state && history.state.ov, there = () => history.state && history.state.ov === at;
+  try { if (window.navigation && navigation.back) { await navigation.back().committed; return; } } catch (e) { /* 아래로 */ }
+  o.el.querySelectorAll('iframe').forEach(f => f.remove()); // 되짚는 동안 그 페이지를 다시 받아 오지 않게
+  for (let i = 0; i < 60 && skipPops && there(); i++) {
+    await new Promise(r => { const t = setTimeout(done, 250); function done() { clearTimeout(t); window.removeEventListener('popstate', done); r(); } window.addEventListener('popstate', done); history.back(); });
+  }
+  if (skipPops && backResolve) { skipPops = 0; const r = backResolve; backDone = backResolve = null; r(); } // 끝내 못 갔어도 다음 창은 막히지 않게
 }
 function popOverlay() {
   const o = overlays.pop(); if (!o) return;
@@ -10936,6 +10984,7 @@ function privacyHTML() {
       `모임 하나에서만 나가려면 모임 설정의 함께하는 사람에서 나가요.`])}
     ${sec('pv-4', 'eye', '분석과 광고', '방문 분석, 광고, 추적 도구를 쓰지 않아요.', [
       `<b>지도</b>${kkKey() ? '국내 장소를 찾거나 국내 지도를 열면 검색어와 지도에서 누른 곳이 카카오로 가요. 카카오맵은 따로 된 사이트에서 열려서 카카오는 이 앱의 AI 키나 모임 내용을 보지 못해요. 카카오에서 고른 곳은 카카오 장소 ID와 내가 적은 검색어만 저장하고, 위치는 지도를 열 때마다 카카오에서 다시 받아요. ' : ''}${gmKey() ? `${kkKey() ? '해외는 ' : ''}지도를 열면 지도 그림, 장소를 찾을 때 적은 검색어, 지도에서 누른 곳은 Google 지도로 가요. 구글 지도에서 고른 곳은 좌표와 구글 장소 ID만 일정에 저장하고 이름과 주소는 저장하지 않아요. 좌표는 30일이 지나면 지도를 열 때 다시 받아요. 구글 지도를 못 쓰는 때에는 검색어가 Photon(komoot)으로 가요.` : `${kkKey() ? '해외는 ' : ''}장소를 찾을 때 적은 검색어는 Photon(komoot)으로 가고, 지도 그림은 OpenFreeMap에서 받아요.`} 어느 곳이든 이 기기의 IP 주소를 볼 수 있어요. 고른 위치(좌표와 이름)는 그 일정에 저장돼 모임 멤버가 봐요.`,
+      `<b>장소의 사진과 후기</b>사진과 후기를 누르거나 추천 장소를 볼 때 그 장소의 이름과 지역이 위키미디어(위키백과)로 가요. 국내 장소 화면은 카카오맵을 이 앱 안에 바로 여는 것이라, 카카오맵을 직접 연 것과 같은 접속 기록이 카카오에 남아요. 모임 이름과 멤버, 일정은 보내지 않아요.`,
       `Firebase 프로그램(gstatic.com)을 받아 올 때와 Google 프로필 사진을 보여 줄 때 그 회사 서버에 접속 기록(IP 주소 등)이 남을 수 있어요. 글꼴은 이 앱 서버에서 받아요.`])}</div>`;
 }
 function openPrivacy() {
@@ -11514,7 +11563,7 @@ const planItem = (r, grip = false) => {
   const inBtn = isHeld(r) ? `<button type="button" class="btn text sm held-in" data-action="unhold" data-id="${esc(r.id)}" aria-label="${esc(r.제목 || '(제목 없음)')} 일정에 넣기">${icon('calendar', 'sm')}일정에 넣기</button>` : '';
   // 장소 지도 링크 + 메모에 적은 주소 링크: 한 줄 (버튼 안에는 링크를 넣을 수 없어서 줄 아래)
   const links = linksIn(r.메모, 3), app = place ? placeApp(r) : '';
-  const maps = place || links.length ? `<div class="maps tl-maps">${place ? `<a class="mapb" href="${esc(mapURL[app](place))}" target="_blank" rel="noopener noreferrer" aria-label="${MAP_APP[app]}에서 ${esc(place)} 찾기"><span>${icon('pin', 'sm')}${MAP_APP[app]}</span></a>` : ''}${links.map(linkBtn).join('')}</div>` : '';
+  const maps = place || links.length ? `<div class="maps tl-maps">${place ? `<a class="mapb" href="${esc(mapURL[app](place))}" target="_blank" rel="noopener noreferrer" aria-label="${MAP_APP[app]}에서 ${esc(place)} 찾기"><span>${icon('pin', 'sm')}${MAP_APP[app]}</span></a>` : ''}${placeBtn('일정', r)}${links.map(linkBtn).join('')}</div>` : '';
   return `<div class="tl-w${grip ? ' dnd' : ''}${isHeld(r) ? ' held-w' : ''}" data-key="tw-${esc(r.id)}" data-pid="${esc(r.id)}">${tlItem(r, false, true)}${h}${maps}${inBtn}</div>`;
 };
 
@@ -12516,6 +12565,360 @@ function toggleXfer(d) {
 }
 const settleDoneHTML = () => `<section class="settle all-done" data-key="st-done"><span class="xt-ok" aria-hidden="true">${icon('check')}</span><span class="body"><b>정산 완료</b><span>모든 송금을 표시했어요. 비용이 바뀌면 다시 계산해요.</span></span></section>`;
 
+/* ═══════════════════════════ 장소 창: 사진과 후기 · 일정에 넣기 ═══════════════════════════
+ * openPlace(p) — 장소 하나 p = { 이름, 지역, 나라, 국내, 현지이름, 영어이름, 분류, 왜, 걸리는시간, 날짜, kakaoId, placeId, 위치, kind('place' | 'dest'), row(이미 있는 행), tab }, 이름만 필수.
+ * 국내: 카카오맵 장소 화면(https://place.map.kakao.com/<장소 ID>)을 iframe 으로 그대로. 카카오 답변(https://devtalk.kakao.com/t/topic/153121): 가리거나 자르지 않고 직접 여는 것과 같게 쓰면 됨
+ *   → 창의 남은 높이 전부, 창의 버튼은 iframe 바깥, sandbox 없음(다른 출처라 이 페이지에 손대지 못함), ‘새 창으로 열기’를 늘 둠. 홈 화면(#review 아님)이 사진 · 별점 · 후기 수가 함께 보여서 그것으로 엶.
+ *   장소 ID 를 모르면 지도 사이트(mapsite)의 카카오 찾기로 이름을 그때 찾음. 결과(이름 · 주소 · 좌표)는 이 창에서만 쓰고 버림. 일정에 넣을 때 저장하는 것은 { src: 'kakao', kakaoId, q(우리가 찾은 말) }.
+ *   카카오에서 온 값은 AI · 구글 주소 · 위키미디어로 보내지 않음(p 에도 적지 않고 이 창의 변수에만).
+ * 해외 · 여행지(dest): 위키백과 소개 글 + 위키미디어 커먼즈 사진(저작자 · 라이선스 표시) + 구글 지도 링크(별점과 후기는 거기서).
+ * 위키미디어: 키 없음. 이 창(또는 추천 목록)을 열 때만, 보내는 것은 장소 이름과 지역뿐, 결과는 메모리에만. 자동화 브라우저(테스트)는 ?photos 가 있을 때만(테스트는 가짜 응답).
+ *   제목으로만 찾음(위키백과 검색은 없는 곳에 엉뚱한 답을 줌), 커먼즈는 이름으로 찾고 좌표는 거르는 데만(좌표만으로 찾으면 근처의 다른 것이 나옴). */
+/* WM-CORE:start */
+const WM = { q: Promise.resolve(), ok: false, one: new Map(), thumb: new Map() };
+const WM_IMG = /^https:\/\/(upload|thumb)\.wikimedia\.org\//, WM_LINK = /^https:\/\/([a-z-]+\.)+(wikipedia|wikimedia|creativecommons|kogl)\.(org|or\.kr)\//;
+const wmNetOk = () => navigator.onLine !== false && (!navigator.webdriver || new URLSearchParams(location.search).has('photos'));
+/** 이름 비교용: 띄어쓰기 · 문장 부호 빼고 소문자로 */
+const nameKey = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+/** ‘제주특별자치도 서귀포시’ → [제주, 서귀포] (주소 · 소개 글에 그 지역이 나오는지 볼 때) */
+const areaWords = a => String(a || '').split(/[\s,，/]+/).map(w => nameKey(w).replace(/^(전라|경상|충청)(남|북)도?$/, (m, x, y) => x[0] + y).replace(/(특별자치도|특별자치시|광역시|특별시)$/, '').replace(/(.{2,})[도시군구읍면동]$/, '$1')).filter(w => w.length > 1);
+/** 위키미디어 API 한 번. 한 번에 하나씩(줄 서기) · 429/503 은 Retry-After 만큼 · 붐빔은 HTTP 200 + error 라서 조금 뒤 다시. 못 받으면 null */
+function wmGet(host, q, signal) {
+  const run = async () => {
+    WM.ok = false;
+    const u = new URL(`https://${host}/w/api.php`);
+    for (const [k, v] of Object.entries({ action: 'query', format: 'json', formatversion: '2', origin: '*', ...q })) u.searchParams.set(k, v);
+    for (let i = 0; i < 3; i++) {
+      if (!wmNetOk() || (signal && signal.aborted)) return null;
+      const ctl = new AbortController(), stop = () => ctl.abort(), timer = setTimeout(stop, 12000);
+      if (signal) signal.addEventListener('abort', stop, { once: true });
+      let wait = 1500 * (i + 1);
+      try {
+        const r = await fetch(u, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+        if (r.status === 429 || r.status === 503) { wait = (Number(r.headers.get('retry-after')) || 5) * 1000 + 500; if (wait > 15000) return null; }
+        else if (!r.ok) return null;
+        else { const j = await r.json(); if (!j.error) { WM.ok = true; return j; } }
+      } catch (e) { return null; } finally { clearTimeout(timer); if (signal) signal.removeEventListener('abort', stop); }
+      if (i < 2) await sleep(wait);
+    }
+    return null;
+  };
+  const p = WM.q.then(run, run); // 마지막 요청이 됐는지(WM.ok): 못 받은 것을 ‘없음’으로 기억하지 않게
+  WM.q = p.catch(() => { });
+  return p;
+}
+/** 위키백과 문서를 제목으로 (검색은 쓰지 않음: 없는 곳에 엉뚱한 답을 줌). 결과: 물어본 제목 → 문서. 동음이의 · 다른 것으로 넘어간 제목은 뺌 */
+async function wmPages(host, titles, extra = {}, signal = null) {
+  const j = await wmGet(host, { titles: titles.join('|'), redirects: '1', prop: 'pageimages|coordinates|pageprops|info', piprop: 'thumbnail|name', pithumbsize: '250', pilimit: '50', colimit: '50', ppprop: 'wikibase_item|disambiguation', inprop: 'url', ...extra }, signal);
+  const out = new Map(), q = j && j.query; if (!q) return out;
+  const step = (list, t) => { const x = (list || []).find(y => y.from === t); return x ? x.to : t; };
+  titles.forEach(t => {
+    const a = step(q.normalized, t), b = step(q.redirects, a), pg = (q.pages || []).find(x => x.title === b);
+    if (!pg || pg.missing || pg.invalid || (pg.pageprops && 'disambiguation' in pg.pageprops)) return;
+    // 넘겨주기: 더 넓은 것(지점 → 회사)으로 넘어갔으면 그 장소가 아님. 좌표가 있는 문서이거나 이름이 물어본 말을 품을 때만
+    const ka = nameKey(a), kb = nameKey(b);
+    if (a !== b && ka !== kb && !kb.includes(ka) && (ka.includes(kb) || !(pg.coordinates || []).length)) return;
+    out.set(t, pg);
+  });
+  return out;
+}
+const wmTitle = t => String(t || '').replace(/[|#<>[\]{}]/g, ' ').replace(/\s+/g, ' ').trim();
+/** 문서에 좌표가 없으면 위키데이터에서 */
+async function wmCoord(pg, signal) {
+  const id = pg.pageprops && pg.pageprops.wikibase_item; if (!id) return null;
+  const j = await wmGet('www.wikidata.org', { action: 'wbgetclaims', entity: id, property: 'P625' }, signal);
+  const c = j && j.claims && (j.claims.P625 || [])[0], v = c && c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value;
+  return v && isFinite(v.latitude) && isFinite(v.longitude) ? { lat: v.latitude, lng: v.longitude } : null;
+}
+const wmText = html => (new DOMParser().parseFromString(String(html || ''), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim();
+/** 사진 하나의 표시 정보 { src, page, by, lic, licUrl, … }. 라이선스를 모르거나, 저작자 표시가 필요한데 저작자가 비면 null */
+function wmPic(title, ii) {
+  const m = (ii && ii.extmetadata) || {}, val = k => clip(wmText(m[k] && m[k].value), 60);
+  const src = ii && (ii.thumburl || ii.url), lic = val('LicenseShortName'), by = val('Artist').replace(/^No machine-readable author provided\.\s*(.*?)\s+assumed\b.*$/, '$1');
+  if (!WM_IMG.test(src || '') || !/^https:\/\/commons\.wikimedia\.org\//.test((ii && ii.descriptionurl) || '') || !lic) return null;
+  if (!by && !/^(public domain|pd|cc0)/i.test(lic)) return null;
+  const lu = String((m.LicenseUrl && m.LicenseUrl.value) || '').replace(/^http:/, 'https:');
+  return { src, page: ii.descriptionurl, by, lic, licUrl: /^https:\/\//.test(lu) ? lu : '', title, w: num(ii.thumbwidth), h: num(ii.thumbheight) };
+}
+const WM_II = { iiprop: 'url|size|extmetadata', iiextmetadatafilter: 'Artist|LicenseShortName|LicenseUrl' };
+/** 파일 이름들 → 사진 정보 (한 번에 50개까지) */
+async function wmFiles(files, width, signal) {
+  const out = new Map(); if (!files.length) return out;
+  const j = await wmGet('commons.wikimedia.org', { titles: files.map(f => `File:${f}`).join('|'), prop: 'imageinfo', ...WM_II, iiurlwidth: String(width) }, signal);
+  const q = (j && j.query) || {}, norm = t => ((q.normalized || []).find(x => x.from === t) || {}).to || t;
+  files.forEach(f => { const t = norm(`File:${f}`), pg = (q.pages || []).find(x => x.title === t), pic = pg && pg.imageinfo && wmPic(pg.title, pg.imageinfo[0]); if (pic) out.set(f, pic); });
+  return out;
+}
+const kmBetween = (a, b) => { const R = Math.PI / 180, x = (b.lng - a.lng) * R * Math.cos((a.lat + b.lat) / 2 * R), y = (b.lat - a.lat) * R; return Math.sqrt(x * x + y * y) * 6371; };
+/** 넓은 곳(섬 · 산 · 해변 …)은 사진 찍은 자리가 멀어도 됨 */
+const wmRadius = names => (names.some(n => /(섬|[^정]도|산|봉|호수?|해변|해수욕장|공원|계곡|폭포|마을|힐스?|island|islands|beach|park|lake|falls|hills?)$/i.test(n) || /^(mount|mt\.?|lake) /i.test(n)) ? 15 : 3);
+const WM_SKIP = /(map|flag|logo|coat[ _]of|locator|seal|emblem|montage|collage|diagram|plan|chart|portrait|sign|signature|yeojido|painting|engraving|ekotoba)|지도|문장|로고|노선도|표지|간판|역명판/i;
+const wmPhotoName = f => /\.jpe?g$/i.test(f) && !WM_SKIP.test(f.replace(/^[^:]*:/, '')); // 지도 · 로고 그림은 뺌
+/** 이름으로 커먼즈 사진 찾기 → 좌표로 거르기: 가까운 것 먼저, 먼 것은 버림. 좌표 없는 사진은 먼 사진이 적을 때만 */
+function wmSift(pages, ref, km, kr) {
+  const list = pages.map(p => { const ii = (p.imageinfo || [])[0], c = (p.coordinates || [])[0]; return ii && ii.width >= 800 && wmPhotoName(p.title) ? { p, ii, c: c ? { lat: c.lat, lng: c.lon } : null } : null; }).filter(Boolean);
+  const geo = list.filter(x => x.c);
+  const at = ref || (geo.length > 2 ? geo.map(x => x.c).sort((a, b) => a.lat - b.lat)[geo.length >> 1] : null);
+  if (!at || (typeof kr === 'boolean' && inKorea(at) !== kr)) return []; // 견줄 자리가 없거나 나라가 다르면 쓰지 않음 (이름이 같은 다른 곳)
+  const near = geo.filter(x => kmBetween(x.c, at) <= km), far = geo.length - near.length;
+  if (!ref && near.length < geo.length * 0.8) return []; // 여기저기 흩어져 있으면 흔한 이름
+  const loose = near.length ? far <= geo.length * 0.25 : !!ref && !far;
+  return near.concat(loose ? list.filter(x => !x.c) : []).map(x => wmPic(x.p.title, x.ii)).filter(Boolean);
+}
+const wmSearch = async (name, signal) => { const j = await wmGet('commons.wikimedia.org', { generator: 'search', gsrnamespace: '6', gsrlimit: '30', gsrsearch: `filetype:bitmap "${name.replace(/["()]/g, ' ').trim()}"`, prop: 'imageinfo|coordinates', colimit: '50', ...WM_II, iiurlwidth: '500' }, signal); return ((j && j.query && j.query.pages) || []).sort((a, b) => a.index - b.index); };
+/** 문서에 실린 사진들 (여행지처럼 넓은 곳) */
+const wmArticle = async (host, title, signal) => { const j = await wmGet(host, { titles: title, redirects: '1', generator: 'images', gimlimit: '50', prop: 'imageinfo', ...WM_II, iiurlwidth: '500' }, signal); return ((j && j.query && j.query.pages) || []).filter(p => { const ii = (p.imageinfo || [])[0]; return ii && ii.width >= 800 && wmPhotoName(p.title); }).map(p => wmPic(p.title, p.imageinfo[0])).filter(Boolean); };
+/** 이 문서가 그 장소인지: 좌표가 있으면 국내 · 해외가 맞아야 하고, 없으면(회사 · 상표) 소개 글에 그 지역이 나와야 함. 어긋나면 이름만 같은 다른 것 */
+function wmHere(pg, p, at = null) {
+  if (!pg) return false;
+  const c = (pg.coordinates || [])[0], ll = c ? { lat: c.lat, lng: c.lon } : at;
+  if (ll) return typeof p.국내 !== 'boolean' || inKorea(ll) === p.국내;
+  const words = [...areaWords(p.지역), nameKey(p.나라)].filter(Boolean), text = nameKey(pg.extract);
+  return !words.length || !text || words.some(w => text.includes(w));
+}
+/** 장소 하나: 소개 글과 사진. onIntro(글) 이 먼저, 돌려주는 값은 사진 목록(12장까지) */
+async function wmPlace(p, signal, onIntro = () => { }) {
+  const ko = String(p.이름 || '').trim(), en = String(p.영어이름 || '').trim(), loc = String(p.현지이름 || '').trim(), area = String(p.지역 || '').trim();
+  const asks = [...new Set([ko, area && `${ko} (${area})`, p.kind === 'dest' && `${ko}시`, p.보임].map(wmTitle).filter(Boolean))];
+  const pages = await wmPages('ko.wikipedia.org', asks, { prop: 'pageimages|coordinates|pageprops|info|extracts|langlinks', exintro: '1', explaintext: '1', exlimit: '20', lllang: 'en', lllimit: '50' }, signal);
+  let pg = null, ref = null;
+  for (const x of asks.slice(1, 2).concat(asks[0], asks.slice(2)).map(t => pages.get(t)).filter(Boolean)) {
+    const c = (x.coordinates || [])[0], at = c ? { lat: c.lat, lng: c.lon } : await wmCoord(x, signal);
+    if (wmHere(x, p, at)) { pg = x; ref = at; break; }
+  }
+  onIntro(pg && pg.extract ? { text: pg.extract, url: pg.fullurl, title: pg.title } : null);
+  const enT = en || (pg && pg.langlinks && pg.langlinks[0] && pg.langlinks[0].title) || '';
+  let img = pg && pg.pageimage, enPg = null;
+  const own = p.위치 && !ref && geoSrc(p.위치) === 'free' && hasLL(p.위치) ? llOf(p.위치) : null; // 구글 · 카카오 좌표는 쓰지 않음
+  if (own) ref = own;
+  if ((!ref || !img) && enT) { enPg = (await wmPages('en.wikipedia.org', [enT], {}, signal)).get(enT) || null; if (!wmHere(enPg, p)) enPg = null; const c = enPg && (enPg.coordinates || [])[0]; if (!ref && c) ref = { lat: c.lat, lng: c.lon }; img = img || (enPg && enPg.pageimage); }
+  const out = [], add = l => l.forEach(x => { if (out.length < 12 && !out.some(y => y.page === x.page)) out.push(x); });
+  if (img && wmPhotoName(img)) add([...(await wmFiles([img], 500, signal)).values()]);
+  if (p.kind === 'dest') { // 도시 · 나라: 이름 찾기는 행사 · 인물이 섞여서 문서에 실린 사진으로
+    if (enT) add(await wmArticle('en.wikipedia.org', enT, signal));
+    if (out.length < 6 && pg) add(await wmArticle('ko.wikipedia.org', pg.title, signal));
+    return out;
+  }
+  const names = [...new Set([enT.replace(/\s*\(.*\)$/, ''), pg ? pg.title.replace(/\s*\(.*\)$/, '') : ko, loc, ko].filter(n => nameKey(n).length > 1))].slice(0, 3);
+  const km = wmRadius([ko, enT]);
+  for (const n of names) { if (out.length >= 8 || (signal && signal.aborted)) break; add(wmSift(await wmSearch(n, signal), ref, km, p.국내)); }
+  return out;
+}
+/** 여러 곳의 작은 대표 사진: 한국어 위키백과 제목 조회 한 번(20곳까지) + 없는 곳은 영어 이름으로 한 번 + 사진의 저작자 · 라이선스 한 번. 화면에서만 기억 */
+async function placeThumbs(list) {
+  const out = new Map(), want = new Map();
+  (list || []).forEach(p => { const k = placeKey(p); if (WM.thumb.has(k)) out.set(k, WM.thumb.get(k)); else { out.set(k, null); if (want.size < 20 && wmTitle(p.이름)) want.set(k, p); } });
+  if (!want.size || !wmNetOk()) return out;
+  const file = new Map(), take = (pages, title) => want.forEach((p, k) => { const pg = pages.get(title(p)); if (!file.has(k) && pg && pg.pageimage && wmPhotoName(pg.pageimage) && wmHere(pg, p)) file.set(k, pg.pageimage); });
+  const ex = { prop: 'pageimages|coordinates|pageprops|info|extracts', exintro: '1', explaintext: '1', exlimit: '20' };
+  const ko = await wmPages('ko.wikipedia.org', [...new Set([...want.values()].map(p => wmTitle(p.이름)))], ex);
+  take(ko, p => wmTitle(p.이름));
+  const en = [...new Set([...want].filter(([k, p]) => !file.has(k) && wmTitle(p.영어이름)).map(([, p]) => wmTitle(p.영어이름)))];
+  if (en.length) take(await wmPages('en.wikipedia.org', en), p => wmTitle(p.영어이름));
+  const pics = await wmFiles([...new Set(file.values())], 250);
+  want.forEach((p, k) => { const x = pics.get(file.get(k)); const v = x ? { src: x.src, page: x.page, by: x.by, lic: x.lic, licUrl: x.licUrl } : null; out.set(k, v); if (WM.ok) WM.thumb.set(k, v); });
+  return out;
+}
+/* WM-CORE:end */
+
+const placeKey = p => [p.국내 === true ? 'kr' : p.국내 === false ? 'out' : '', nameKey(p.이름), nameKey(p.지역)].join('|');
+/** 국내 장소인지: 정해 준 값 → 행의 위치 → 저장된 여행 지역 → 이 모임의 다른 위치로 짐작(placeApp) */
+function placeIsKR(p) {
+  if (typeof p.국내 === 'boolean') return p.국내;
+  if (p.kakaoId) return true;
+  const g = curTrip(), geo = geoOf(p.row || p);
+  if (geo) return inKorea(geo);
+  if (g && (g.지역 === '국내' || g.지역 === '해외')) return g.지역 === '국내';
+  return placeApp(p.row || p, g) === 'kakao';
+}
+/** 숙소 주소 → 찾을 때 붙일 지역 (국내 = 앞의 시 · 군까지, 해외 = 쉼표로 나눈 뒤의 둘) */
+const areaOfAddr = a => { const s = String(a || '').trim(); if (!s) return ''; return clip(/[가-힣]/.test(s) && !s.includes(',') ? s.split(/\s+/).slice(0, 2).join(' ') : s.split(/\s*,\s*/).slice(-3, -1).join(', ') || s, 60); };
+/** 이미 있는 행 → 장소 (일정 = 장소 칸, 숙소 = 숙소 이름, 투어 = 투어 이름). 볼 이름이 없으면 null */
+function placeOfRow(tab, r) {
+  if (!r) return null;
+  const place = String((tab === '일정' ? r.장소 : tab === '숙소' ? r.숙소명 : r.투어명) || '').trim(); if (!place) return null;
+  const g = geoOf(r), base = { row: r, tab, 위치: g, 분류: tab === '일정' ? r.분류 || '' : tab, ...(g && g.kakaoId ? { kakaoId: g.kakaoId } : {}), ...(g && g.placeId ? { placeId: g.placeId } : {}) };
+  if (tab === '숙소') return { ...base, 이름: place, 지역: areaOfAddr(r.주소) };
+  const t = String(r.제목 || '').trim(); // 추천에서 넣은 일정: 장소 = ‘지역 이름’, 제목 = 이름. 제목 줄에는 적힌 그대로(보임)
+  return tab === '일정' && t.length > 1 && place.length > t.length && place.endsWith(` ${t}`) ? { ...base, 이름: t, 지역: place.slice(0, -t.length).trim(), 보임: place } : { ...base, 이름: place, 지역: '' };
+}
+/** 일정 · 예약 카드 링크 줄의 버튼 (지도 앱 버튼 옆) */
+const placeBtn = (tab, r) => { const p = placeOfRow(tab, r); return p ? `<button type="button" class="mapb" data-action="place" data-sheet="${esc(tab)}" data-id="${esc(r.id)}" aria-haspopup="dialog" aria-label="${esc(p.보임 || p.이름)} 사진과 후기"><span>${icon('image', 'sm')}사진과 후기</span></button>` : ''; };
+const placeFull = p => { const n = String(p.이름 || '').trim(), a = String(p.지역 || '').trim(); return a && !nameKey(n).includes(nameKey(a)) ? `${a} ${n}` : n; };
+/** 이 장소가 이미 일정(보류 포함)에 있으면 그 행 */
+const placeRow = p => { const ks = [nameKey(p.이름), nameKey(placeFull(p))]; return ks[0] ? rowsOf('일정').find(r => ks.includes(nameKey(r.제목)) || ks.includes(nameKey(r.장소))) || null : null; };
+const canAddPlace = () => { const g = curTrip(); return !!g && !S.hub && hasMod(g, 'plan') && canEdit(g, 'plan'); };
+/** 장소를 일정에 넣기. hold: 보류에 담기 · date(또는 p.날짜)가 여행 기간 안이면 바로 저장(되돌리기) · 날짜가 없으면 일정 폼을 채워 엶.
+ *  결과: { id, held, date } | null(넣지 않음 · 권한 없음 · 폼을 그냥 닫음) */
+async function addPlace(p, { hold = false, date = '' } = {}) {
+  const g = curTrip(), name = clip(p && p.이름, 80);
+  if (!g || S.hub || !hasMod(g, 'plan') || !name) return null;
+  if (!canEdit(g, 'plan')) { toast(denyMsg(g, 'plan')); return null; }
+  const days = tripDays(g), day = [date, p.날짜].find(d => pd(d) && (days.includes(d) || (!days.length && d >= TODAY))) || '';
+  const geo = geoOf(p), id = uid('일정');
+  const rec = { id, 제목: name, 장소: clip(placeFull(p), 100), 분류: PLAN_CATS.includes(p.분류) ? p.분류 : '기타', 메모: clip(p.왜, 300), 위치: geo || '' };
+  if (hold || day) {
+    const row = normRow('일정', { ...rec, 여행: S.trip, 날짜: hold ? '' : day, 시간: '', ...(hold ? { 보류: '예' } : {}), 순서: orderFor(hold ? '' : day, '', null, hold) });
+    const okd = await runOps([{ action: 'create', sheet: '일정', id, record: row }], { undo: { msg: hold ? '보류에 담았어요.' : `${md(day, false)} 일정에 넣었어요.` } });
+    return okd ? { id, held: hold, date: hold ? '' : day } : null;
+  }
+  return new Promise(res => {
+    const n = overlays.length;
+    openForm('일정', null, rec);
+    const o = overlays[n]; if (!o) { res(null); return; }
+    const was = o.onClose;
+    // 저장은 창을 닫은 바로 뒤에 행을 만듦 → 한 박자 뒤에 그 행이 있는지
+    o.onClose = () => { if (was) was(); setTimeout(() => { const r = S.data.일정.find(x => x.id === id); res(r ? { id, held: isHeld(r), date: isHeld(r) ? '' : r.날짜 || '' } : null); }, 60); };
+  });
+}
+
+/** 카카오 찾기 결과에서 이 장소: { hit, list }. 이름이 꼭 맞는 곳이 하나일 때만 바로 열고, 애매하면 고르게 */
+function kkMatch(p, list, wide) {
+  const want = nameKey(p.이름), words = areaWords(p.지역), full = nameKey(placeFull(p));
+  const inArea = x => !words.length || words.some(w => nameKey(x.주소).includes(w));
+  const same = list.filter(x => { const k = nameKey(x.이름); return k === want || k === full; });
+  if (same.length === 1 && (!wide || inArea(same[0]))) return same[0];
+  const all = same.filter(x => words.every(w => nameKey(x.주소).includes(w))), near = all.length ? all : same.filter(inArea); // ‘부산 중구’는 둘 다 맞는 곳 먼저 (‘대구 중구’가 아니라)
+  if (words.length && near.length === 1) return near[0];
+  const part = same.length ? [] : list.filter(x => nameKey(x.이름).startsWith(want) && inArea(x)); // ‘성심당’ → ‘성심당 본점’ 하나뿐일 때
+  return want.length > 2 && part.length === 1 && list[0] === part[0] ? part[0] : null;
+}
+/** 카카오맵 장소 찾기 한 번 (지도 사이트의 보이지 않는 iframe). 결과는 화면에만 */
+async function kkFind(ov, p) {
+  if (!kkKey() || navigator.onLine === false) throw new Error('kakao off');
+  const box = ov.querySelector('.pl-kk'), mv = ov._mv = { kind: 'kakao', map: null, markers: [], coords: [] };
+  try {
+    if (!await kkMake(box, {}, mv)) throw new Error('kakao');
+    const full = clip(placeFull(p), 100), name = clip(p.이름, 100);
+    for (const q of [...new Set([full, name])].filter(x => x.length > 1)) {
+      const m = await mv.kk.ask('search', { q });
+      const list = (m.list || []).map(d => ({ id: String(d.kakaoId || ''), 이름: clip(d.이름, 100), 주소: clip(d.주소, 200), q })).filter(d => /^\d{1,30}$/.test(d.id) && d.이름);
+      if (list.length) return { list, hit: kkMatch(p, list, q !== full) };
+    }
+    return { list: [], hit: null };
+  } finally { if (mv.kk) mv.kk.destroy(); if (box) box.querySelector('.map-c').innerHTML = ''; }
+}
+const naverURL = q => `https://search.naver.com/search.naver?ssc=tab.blog.all&query=${encodeURIComponent(`${q} 후기`)}`;
+const outLink = (href, ic, label, cls = 'mapb') => `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${cls === 'mapb' ? `<span>${icon(ic, 'sm')}${label}</span>` : `${icon(ic, 'sm')}${label}`}</a>`;
+/** 사진 넘기기 (피드의 .car 와 같은 부품). 사진마다 만든 이 · 라이선스, 누르면 원본 */
+function wmCarHTML(ph, name) {
+  const cap = x => `<figcaption>${x.by ? `<span>${esc(x.by)}</span>` : ''}${x.licUrl ? `<a href="${esc(x.licUrl)}" target="_blank" rel="noopener noreferrer">${esc(x.lic)}</a>` : `<span>${esc(x.lic)}</span>`}</figcaption>`;
+  return `<div class="car pl-car" role="group" aria-label="${esc(name)} 사진 ${ph.length}장"><div class="car-track" tabindex="0">${ph.map((x, i) => `<figure class="slide"><a href="${esc(x.page)}" target="_blank" rel="noopener noreferrer" aria-label="사진 ${i + 1}/${ph.length} 원본 보기"><img class="ok" src="${esc(x.src)}" alt="" decoding="async" referrerpolicy="no-referrer"${i > 1 ? ' loading="lazy"' : ''}></a>${cap(x)}</figure>`).join('')}</div>
+    ${ph.length > 1 ? `<span class="car-count" data-count>1 / ${ph.length}</span><button type="button" class="car-nav prev" data-pl-step="-1" aria-label="이전 사진">${icon('chev')}</button><button type="button" class="car-nav fwd" data-pl-step="1" aria-label="다음 사진">${icon('chev')}</button>` : ''}</div>`;
+}
+/** 위키백과 소개 글에서 앞의 두세 문장 (괄호로 묶은 원어 표기 · 발음은 뺌, 문장 중간에서 자르지 않음) */
+function wmLead(text) {
+  let t = String(text || ''); for (let i = 0; i < 4; i++) t = t.replace(/\s*\([^()]*\)/g, '');
+  let out = '';
+  for (const s of t.replace(/\s+/g, ' ').trim().split(/(?<=[다음임]\.)\s+/).slice(0, 3)) { if (out && out.length + s.length > 180) break; out += (out ? ' ' : '') + s; }
+  return clip(out, 260);
+}
+/** 위키 쪽: 사진은 box 의 [data-pl-ph], 소개는 [data-pl-tx] 에. 사진이 없으면 사진 칸을 두지 않음 */
+async function paintWiki(box, p, signal) {
+  const k = `${placeKey(p)}|${p.kind || ''}`, name = String(p.이름).trim();
+  let st = WM.one.get(k) || null, intro = st && st.intro;
+  const draw = done => {
+    if (signal.aborted) return;
+    const ph = (st && st.photos) || [];
+    box.querySelector('[data-pl-ph]').innerHTML = ph.length ? wmCarHTML(ph, name) : done ? '' : `<div class="pl-wait pl-ph-wait" role="status"><span class="spin"></span>사진을 찾는 중이에요</div>`;
+    box.querySelector('[data-pl-tx]').innerHTML = `${intro ? `<div class="pl-intro"><p>${esc(wmLead(intro.text))}</p>${outLink(intro.url, 'link', '위키백과에서 더 보기')}</div>` : done && !ph.length ? `<p class="pl-none">${navigator.onLine === false ? '인터넷에 연결하면 사진을 볼 수 있어요.' : '이곳의 사진과 소개를 찾지 못했어요.'}</p>` : ''}`;
+    const tr = box.querySelector('.car-track'), n = box.querySelector('[data-count]');
+    if (tr && n) tr.addEventListener('scroll', () => { n.textContent = `${Math.min(ph.length, Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)) + 1)} / ${ph.length}`; }, { passive: true });
+  };
+  if (st || !wmNetOk()) { draw(true); return; }
+  draw(false);
+  const photos = await wmPlace(p, signal, x => { intro = x; if (x) draw(false); }).catch(() => []);
+  if (signal.aborted) return;
+  st = { intro, photos };
+  if (WM.ok) WM.one.set(k, st); // 받지 못한 것은 기억하지 않음 (다시 열면 다시 찾음)
+  draw(true);
+}
+/** 장소 창. foot: 'plan'(일정에 넣기 · 보류에 담기) | 'none' | { label, run } · onAdd(결과): 넣은 뒤 */
+function openPlace(p, { onAdd = null, foot = 'plan' } = {}) {
+  const name = String((p && p.이름) || '').trim(); if (!name) return;
+  const kr = placeIsKR(p), kakao = kr && p.kind !== 'dest', full = placeFull(p), title = p.보임 || name;
+  const review = !!(window.AI && typeof AI.mountReview === 'function');
+  const mine = p.row || (foot === 'plan' ? placeRow(p) : null);
+  const plan = foot === 'plan' && !mine && canAddPlace();
+  const footHTML = plan ? `<button type="button" class="btn ghost" data-pl-add="hold">보류에 담기</button><button type="button" class="btn primary" data-pl-add="plan">일정에 넣기</button>`
+    : foot && foot.label ? `<button type="button" class="btn primary" data-pl-run>${esc(foot.label)}</button>`
+    : foot === 'plan' && mine && !p.row ? `<p class="pl-in">${icon('check', 'sm')}<span>${isHeld(mine) ? '보류에 담겨 있어요' : pd(mine.날짜) ? `${md(mine.날짜, false)} 일정에 있어요` : '일정에 있어요'}</span></p>` : '';
+  const sub = [p.보임 ? '' : p.지역, p.kind === 'dest' ? p.나라 : p.분류].map(x => String(x || '').trim()).filter(Boolean);
+  const inner = `<div class="sheet-grab"><span></span></div>
+    <div class="sheet-h pl-h"><div class="pl-t"><h3>${esc(title)}</h3>${sub.length ? `<p>${sub.map(x => `<span>${esc(x)}</span>`).join('')}</p>` : ''}</div><button class="x" data-close aria-label="닫기">${icon('x')}</button></div>
+    ${review ? `<div class="pl-tabs"><div class="seg" role="tablist" aria-label="${esc(title)}">${[['see', '사진과 후기'], ['sum', '후기 요약']].map(([k, t], i) => `<button type="button" role="tab" id="pl-tab-${k}" data-pl-tab="${k}" aria-controls="pl-${k}" aria-selected="${!i}">${t}</button>`).join('')}</div></div>` : ''}
+    <div class="pl-pane" id="pl-see"${review ? ' role="tabpanel" aria-labelledby="pl-tab-see"' : ''} data-pl-see></div>
+    ${review ? '<div class="pl-pane sheet-b" id="pl-sum" role="tabpanel" aria-labelledby="pl-tab-sum" data-pl-sum hidden></div>' : ''}
+    ${kakao ? '<div class="pl-kk" aria-hidden="true" inert><div class="map-c"></div></div>' : ''}${footHTML ? `<div class="sheet-f">${footHTML}</div>` : ''}`;
+  const ctl = new AbortController();
+  let found = null, results = [], unmount = null, watcher = null;
+  const ov = openOverlay(inner, { label: title, cls: 'placeov', onClose: () => { ctl.abort(); if (ov._mv && ov._mv.kk) ov._mv.kk.destroy(); if (watcher) watcher.destroy(); if (unmount) unmount(); } });
+  const o = overlays[overlays.length - 1], see = ov.querySelector('[data-pl-see]');
+
+  /* 국내: 카카오맵 장소 화면 */
+  const frame = (id, q) => {
+    found = q ? { src: 'kakao', kakaoId: id, q } : null;
+    const url = `https://place.map.kakao.com/${encodeURIComponent(id)}`;
+    if (navigator.onLine === false) { none('인터넷에 연결하면 사진과 후기를 볼 수 있어요.'); return; }
+    see.innerHTML = `<div class="pl-bar">${results.length > 1 ? `<button type="button" class="mapb" data-pl-other><span>${icon('search', 'sm')}다른 곳 보기</span></button>` : ''}${outLink(url, 'share', '새 창으로 열기')}</div><div class="pl-frame"><div class="pl-wait" role="status"><span class="spin"></span>카카오맵을 여는 중이에요</div></div>`;
+    const f = document.createElement('iframe'), box = see.querySelector('.pl-frame');
+    f.title = `카카오맵 ${title}`; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.allow = 'clipboard-write; web-share; fullscreen';
+    f.addEventListener('load', () => { const w = box.querySelector('.pl-wait'); if (w) w.remove(); }, { once: true });
+    f.src = url; // 붙이기 전에 정함: 첫 화면은 history 에 쌓이지 않음
+    o.framed = true; // 이 안에서 옮겨 다니면 history 에 항목이 쌓임 → closeOverlay 가 건너뜀(ovBack)
+    box.appendChild(f);
+  };
+  const pick = () => {
+    see.innerHTML = `<div class="pl-scroll"><h4 class="pl-q">어느 곳인가요?</h4><ul class="pp-res">${results.map((x, i) => `<li><button type="button" class="pp-r" data-pl-i="${i}">${icon('pin', 'sm')}<span><b>${esc(x.이름)}</b>${x.주소 ? `<small>${esc(x.주소)}</small>` : ''}</span></button></li>`).join('')}</ul><div class="maps">${outLink(mapURL.kakao(full), 'pin', '카카오맵')}${outLink(naverURL(full), 'link', '네이버 블로그 후기')}</div></div>`;
+  };
+  const none = msg => {
+    see.innerHTML = `<div class="pl-scroll"><p class="pl-none">${esc(msg)}</p><div class="maps">${outLink(mapURL.kakao(full), 'pin', '카카오맵에서 찾기')}${outLink(naverURL(full), 'link', '네이버 블로그 후기')}</div><div data-pl-ph></div><div data-pl-tx></div></div>`;
+    paintWiki(see, { ...p, 국내: true }, ctl.signal);
+  };
+  if (kakao && /^\d{1,30}$/.test(String(p.kakaoId || ''))) frame(String(p.kakaoId), '');
+  else if (kakao) {
+    see.innerHTML = '<div class="pl-scroll"><div class="pl-wait" role="status"><span class="spin"></span>카카오맵에서 찾는 중이에요</div></div>';
+    kkFind(ov, p).then(r => {
+      if (ctl.signal.aborted) return;
+      results = r.list;
+      if (r.hit) frame(r.hit.id, r.hit.q); else if (results.length) pick(); else none('카카오맵에서 찾지 못했어요. 이름이 다르거나 없어진 곳일 수 있어요.');
+    }, () => { if (!ctl.signal.aborted) none('카카오맵에 연결하지 못했어요.'); });
+  } else {
+    const g = kr ? '' : `${mapURL.google(full)}${p.placeId ? `&query_place_id=${encodeURIComponent(p.placeId)}` : ''}`;
+    see.innerHTML = `<div class="pl-scroll"><div data-pl-ph></div>${kr ? outLink(mapURL.kakao(full), 'map', '카카오맵에서 보기', 'btn block') : outLink(g, 'map', p.kind === 'dest' ? '구글 지도에서 보기' : '구글 지도에서 별점과 후기 보기', 'btn block')}<div data-pl-tx></div></div>`;
+    paintWiki(see, { ...p, 국내: kr }, ctl.signal);
+  }
+
+  const tab = k => {
+    $$('[data-pl-tab]', ov).forEach(b => b.setAttribute('aria-selected', String(b.dataset.plTab === k)));
+    see.hidden = k !== 'see';
+    const sum = ov.querySelector('[data-pl-sum]'); sum.hidden = k !== 'sum';
+    if (k === 'sum' && !unmount) unmount = AI.mountReview(sum, { name: title, area: [p.보임 ? '' : p.지역, p.나라].map(x => String(x || '').trim()).filter(Boolean).join(', ') }) || (() => { });
+    // 요약을 보는 동안의 안드로이드 ‘뒤로’: 안 보이는 iframe 이 아니라 이 창이 닫히게
+    if (watcher) { watcher.destroy(); watcher = null; }
+    if (k === 'sum' && o.framed && window.CloseWatcher) { try { watcher = new CloseWatcher(); watcher.onclose = () => { watcher = null; if (!o.closed) closeOverlay(); }; } catch (e) { watcher = null; } }
+  };
+  ov.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if (d.plTab) tab(d.plTab);
+    else if (d.plStep) { const tr = b.closest('.car').querySelector('.car-track'); tr.scrollBy({ left: num(d.plStep) * tr.clientWidth, behavior: 'smooth' }); }
+    else if ('plOther' in d) pick();
+    else if (d.plI) { const x = results[+d.plI]; if (x) frame(x.id, x.q); }
+    else if ('plRun' in d) { closeOverlay(); setTimeout(foot.run, 340); }
+    else if (d.plAdd) {
+      const q = found ? { ...p, 위치: found } : p; // 카카오에서 확인한 곳이면 장소 ID 와 우리가 찾은 말만
+      closeOverlay(); // 창을 닫은 다음에: 알림(되돌리기)이나 일정 폼이 이 창 위에 뜨지 않게
+      setTimeout(async () => { const r = await addPlace(q, { hold: d.plAdd === 'hold' }); if (r && onAdd) onAdd(r); }, 340);
+    }
+  });
+  ov.addEventListener('keydown', e => { // 두 칸 사이: 화살표
+    const b = e.target.closest('[data-pl-tab]'); if (!b || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault(); const x = ov.querySelector(`[data-pl-tab="${b.dataset.plTab === 'see' ? 'sum' : 'see'}"]`); tab(x.dataset.plTab); x.focus();
+  });
+  return ov;
+}
+
 /* ── 사진 앨범 · 사용량 (피드) ── */
 let FEED_MODE = 'posts'; // posts | album (이 화면에서만)
 const PHOTO_EST = 100 * 1024; // 크기를 모르는 예전 사진 한 장 어림
@@ -12714,6 +13117,7 @@ document.addEventListener('click', e => {
     case 'route': openRoute(d.date); break;
     case 'plan-grip': openPlanMove(d.id); break;
     case 'unhold': openUnhold(d.id); break;
+    case 'place': { const p = placeOfRow(d.sheet, rowsOf(d.sheet).find(x => x.id === d.id)); if (p) openPlace(p); break; }
     case 'held-toggle': { const all = loadLS('heldClosed', {}); if (heldOpen()) all[S.trip] = 1; else delete all[S.trip]; saveLS('heldClosed', all); render(); break; }
     case 'feed-mode': if (FEED_MODE !== d.m) { FEED_MODE = d.m === 'album' ? 'album' : 'posts'; NEW_COUNT = 0; showNewPill(); render(); } break;
     default: moduleAction(a);

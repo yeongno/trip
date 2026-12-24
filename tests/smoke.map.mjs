@@ -29,6 +29,7 @@ export async function fakeMapServers(page, mode) {
       try { const res = await fetch(u); r.respond({ status: res.status, contentType: 'text/html; charset=utf-8', headers: MAP_SITE_HEADERS, body: await res.text() }); } catch (e) { r.abort(); }
       return;
     }
+    if (mode.extra && mode.extra(r)) return; // 장소 창 테스트(smoke.place.mjs)의 위키미디어 · 카카오맵 장소 화면
     if (!MAP_BACKEND.test(u)) { r.continue(); return; }
     mapServed.add(r);
     mode.log.push(u);
@@ -39,7 +40,7 @@ export async function fakeMapServers(page, mode) {
       if (url.hostname === 'dapi.kakao.com' && url.pathname === '/v2/maps/sdk.js') {
         mode.sdk.push(Object.fromEntries(url.searchParams));
         if (mode.kakaoFail) return r.respond({ status: 401, contentType: 'application/json', body: '{"errorType":"AccessDeniedError"}' });
-        return r.respond({ status: 200, contentType: 'text/javascript; charset=utf-8', body: `(${FAKE_KAKAO})();` });
+        return r.respond({ status: 200, contentType: 'text/javascript; charset=utf-8', body: `${mode.kakaoPlaces ? `window.__FK_PLACES__ = ${JSON.stringify(mode.kakaoPlaces)};` : ''}(${FAKE_KAKAO})();` });
       }
       return r.respond({ status: 404, contentType: 'text/plain', body: 'not in fixture' });
     }
@@ -646,6 +647,8 @@ function FAKE_KAKAO() {
     keywordSearch(q, cb, opt = {}) {
       log.ks.push({ q, size: opt.size, loc: !!opt.location });
       setTimeout(() => {
+        const own = window.__FK_PLACES__; // 이름이 정해진 장소들 (smoke.place.mjs): 찾은 말 가운데 이름에 쓰이는 낱말이 모두 있는 곳 (지역 말은 무시)
+        if (own) { const ws = q.split(' ').filter(w => own.some(p => p.name.includes(w))), hit = ws.length ? own.filter(p => ws.every(w => p.name.includes(w))) : []; cb(hit.map(p => ({ id: p.id, place_name: p.name, road_address_name: p.road, address_name: p.road, x: p.x, y: p.y })), hit.length ? Status.OK : Status.ZERO_RESULT); return; }
         if (/없는/.test(q)) { cb([], Status.ZERO_RESULT); return; }
         cb(PLACES.map(p => ({ id: p.id, place_name: `${q} ${p.name}`, road_address_name: p.road, address_name: p.addr || p.road, x: p.x, y: p.y, place_url: `http://place.map.kakao.com/${p.id}` })), Status.OK);
       }, 20);
@@ -762,7 +765,7 @@ async function kakaoFlow(h, M, mode, { day2 }) {
   const E = await ctx.newPage();
   const sdkN = mode.sdk.length;
   await E.setRequestInterception(true);
-  E.on('request', r => { if (KAKAO_BACKEND.test(r.url())) { mapServed.add(r); mode.sdk.push({ from: 'evil' }); r.respond({ status: 200, contentType: 'text/javascript', body: `(${FAKE_KAKAO})();` }); } else r.continue(); });
+  E.on('request', r => { if (KAKAO_BACKEND.test(r.url())) { mapServed.add(r); mode.sdk.push({ from: 'evil' }); r.respond({ status: 200, contentType: 'text/javascript', body: `${mode.kakaoPlaces ? `window.__FK_PLACES__ = ${JSON.stringify(mode.kakaoPlaces)};` : ''}(${FAKE_KAKAO})();` }); } else r.continue(); });
   await E.goto(`http://uritrip.test:${new URL(BASE).port}/manifest.webmanifest`, { waitUntil: 'domcontentloaded' });
   await E.evaluate(u => new Promise(res => { const f = document.createElement('iframe'); f.src = `${u}/kakao.html`; f.onload = () => { f.contentWindow.postMessage({ ns: 'uritrip-map', v: 1, t: 'init', key: '0123456789abcdef0123456789abcdef', theme: {}, view: {} }, '*'); res(); }; document.body.appendChild(f); }), ORIGIN);
   await sleep(800);
