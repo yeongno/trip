@@ -11024,7 +11024,7 @@ function privacyHTML() {
       `모임 하나에서만 나가려면 모임 설정의 함께하는 사람에서 나가요.`])}
     ${sec('pv-4', 'eye', '분석과 광고', '방문 분석, 광고, 추적 도구를 쓰지 않아요.', [
       `<b>지도</b>${kkKey() ? '국내 장소를 찾거나 국내 지도를 열면 검색어와 지도에서 누른 곳이 카카오로 가요. 카카오맵은 따로 된 사이트에서 열려서 카카오는 이 앱의 AI 키나 모임 내용을 보지 못해요. 카카오에서 고른 곳은 카카오 장소 ID와 내가 적은 검색어만 저장하고, 위치는 지도를 열 때마다 카카오에서 다시 받아요. ' : ''}${gmKey() ? `${kkKey() ? '해외는 ' : ''}지도를 열면 지도 그림, 장소를 찾을 때 적은 검색어, 지도에서 누른 곳은 Google 지도로 가요. 구글 지도에서 고른 곳은 좌표와 구글 장소 ID만 일정에 저장하고 이름과 주소는 저장하지 않아요. 좌표는 30일이 지나면 지도를 열 때 다시 받아요. 구글 지도를 못 쓰는 때에는 검색어가 Photon(komoot)으로 가요.` : `${kkKey() ? '해외는 ' : ''}장소를 찾을 때 적은 검색어는 Photon(komoot)으로 가고, 지도 그림은 OpenFreeMap에서 받아요.`} 어느 곳이든 이 기기의 IP 주소를 볼 수 있어요. 고른 위치(좌표와 이름)는 그 일정에 저장돼 모임 멤버가 봐요.`,
-      `<b>장소의 사진과 후기</b>사진과 후기를 누르거나 추천 장소를 볼 때 그 장소의 이름과 지역, 나라 이름이 위키미디어(위키백과)로 가요. 이름은 일정이나 예약에 적은 글 그대로예요. 집 주소처럼 보이는 글은 보내지 않지만 모두 알아보지는 못해요. 국내 장소 화면은 카카오맵을 이 앱 안에 바로 여는 것이라, 카카오맵을 직접 연 것과 같은 접속 기록이 카카오에 남아요. 모임 이름과 멤버, 날짜와 메모는 보내지 않아요.`,
+      `<b>장소의 사진과 후기</b>사진과 후기를 누르거나 추천 장소를 볼 때 그 장소의 이름과 지역, 나라 이름이 위키미디어(위키백과)로 가요. 이름은 일정이나 예약에 적은 글 그대로예요. 주소일 수 있는 글은 위키미디어로 보내지 않지만 모두 알아보지는 못해요. 국내는 적은 글을 카카오맵에서 찾아요. 국내 장소 화면은 카카오맵을 이 앱 안에 바로 여는 것이라, 카카오맵을 직접 연 것과 같은 접속 기록이 카카오에 남아요. 모임 이름과 멤버, 날짜와 메모는 보내지 않아요.`,
       `Firebase 프로그램(gstatic.com)을 받아 올 때와 Google 프로필 사진을 보여 줄 때 그 회사 서버에 접속 기록(IP 주소 등)이 남을 수 있어요. 글꼴은 이 앱 서버에서 받아요.`])}</div>`;
 }
 function openPrivacy() {
@@ -12606,7 +12606,7 @@ function toggleXfer(d) {
 const settleDoneHTML = () => `<section class="settle all-done" data-key="st-done"><span class="xt-ok" aria-hidden="true">${icon('check')}</span><span class="body"><b>정산 완료</b><span>모든 송금을 표시했어요. 비용이 바뀌면 다시 계산해요.</span></span></section>`;
 
 /* ═══════════════════════════ 장소 창: 사진과 후기 · 일정에 넣기 ═══════════════════════════
- * openPlace(p) — 장소 하나 p = { 이름, 지역, 나라, 국내, 현지이름, 영어이름, 분류, 왜, 걸리는시간, 날짜, kakaoId, placeId, 위치, kind('place' | 'dest'), row(이미 있는 행), tab }, 이름만 필수.
+ * openPlace(p) — 장소 하나 p = { 이름, 지역, 나라, 국내, 현지이름, 영어이름, 분류, 왜, 걸리는시간, 날짜, kakaoId, placeId, 위치, kind('place' | 'dest'), row(이미 있는 행), tab, 애매(주소일 수도 있는 글: 위키미디어에 보내지 않음) }, 이름만 필수.
  * 국내: 카카오맵 장소 화면(https://place.map.kakao.com/<장소 ID>)을 iframe 으로 그대로. 카카오 답변(https://devtalk.kakao.com/t/topic/153121): 가리거나 자르지 않고 직접 여는 것과 같게 쓰면 됨
  *   → 창의 남은 높이 전부, 창의 버튼은 iframe 바깥, sandbox 없음(다른 출처라 이 페이지에 손대지 못함), ‘새 창으로 열기’를 늘 둠. 홈 화면(#review 아님)이 사진 · 별점 · 후기 수가 함께 보여서 그것으로 엶.
  *   장소 ID 를 모르면 지도 사이트(mapsite)의 카카오 찾기로 이름을 그때 찾음. 결과(이름 · 주소 · 좌표)는 이 창에서만 쓰고 버림. 일정에 넣을 때 저장하는 것은 { src: 'kakao', kakaoId, q(우리가 찾은 말) }.
@@ -12950,53 +12950,95 @@ function placeIsKR(p) {
   if (g && (g.지역 === '국내' || g.지역 === '해외')) return g.지역 === '국내';
   return placeApp(p.row || p, g) === 'kakao';
 }
-/** 숙소 주소 → 찾을 때 붙일 지역. 위키미디어 · AI 로 나가는 값이라 시 · 군 · 구까지만. 도로 이름 · 번지 · 건물 · 동호수는 넣지 않고, 모르면 비움
- *  국내 = 아는 시도 · 시군구로 시작할 때 앞의 둘, 해외 = 쉼표로 나눈 가운데 조각의 뒤 둘(맨 앞은 집, 맨 뒤는 나라)에서 길 · 건물 이름을 뺀 것 */
+/** 숙소 주소 → 찾을 때 붙일 지역. 위키미디어 · AI 로 나가는 값이라 시 · 군 · 구까지만. 도로 이름 · 번지 · 건물 · 동호수 · 사람 이름은 넣지 않고, 모르면 비움
+ *  한글 = 아는 지역(국내 시도 · 시군구, 나라, 자주 가는 해외 도시)으로 시작할 때 앞의 둘, 로마자 = 쉼표로 나눈 가운데 조각의 뒤 둘(맨 앞은 집, 맨 뒤는 나라)에서 길 · 건물 이름을 빼고 우편번호를 뗀 것 */
 function areaOfAddr(a) {
-  const s = String(a || '').replace(/\([^)]*\)/g, ' '), words = x => x.split(/[\s,]+/).filter(w => w && !/\d/.test(w));
+  const s = String(a || '').slice(0, 300).replace(/\([^)]*\)/g, ' '), words = x => x.split(/[\s,]+/).filter(w => w && !/\d/.test(w));
   if (/[가-힣]/.test(s)) {
-    const w = words(s).filter(x => x !== '대한민국'), out = !KR_AREA.test(w[0] || '') && KO_LAND.test(w[0] || '');
-    if (!out && !KR_AREA.test(w[0] || '')) return '';
-    return clip([w[0], (out ? /^[가-힣]{1,5}[시도현부주]$/ : /^[가-힣]{1,5}[시군구]$/).test(w[1] || '') && !/[친식]구$/.test(w[1]) ? w[1] : ''].filter(Boolean).join(' '), 60);
+    const [x = '', y = ''] = words(s).filter(w => w !== '대한민국'), out = !KR_AREA.test(x) && (KO_LAND.test(x) || KO_CITY.test(x));
+    if (!out && !KR_AREA.test(x)) return '';
+    return (out ? isAbroad2(y) : /[시군구]$/.test(y) && KR_AREA.test(y)) ? x + ' ' + y : x;
   }
-  const p = s.split(',').map(x => x.trim());
-  return clip(p.slice(UNIT_EN.test(p[0]) ? 2 : 1, p.length > 2 ? -1 : undefined).slice(-2).filter(x => !/^\d{1,4}[a-z]?([-/]\d+)*\s|\s\d{1,3}[a-z]?$/i.test(x) && !STREET_EN.test(x)).map(x => words(x).join(' ')).filter(Boolean).join(', '), 60);
+  const p = s.split(',').map(x => x.replace(/\s+/g, ' ').trim()), post = p.length === 2 ? /\s\d+[a-z]?$/i.test(p[0]) : LAND_POST.test(p[p.length - 1]);
+  const mid = p.slice(UNIT_EN.test(p[0]) ? 2 : 1, p.length > 2 ? -1 : undefined).slice(-2);
+  return clip(mid.map((x, i) => {
+    const city = post && i === mid.length - 1 ? x.replace(POST_EN, '') : x; // 번지와 헷갈려서 우편번호는 도시가 오는 자리에서만, 그런 우편번호를 쓰는 나라이거나 앞 조각이 ‘길 이름 38’ 일 때만
+    return STREET_EN.test(x) || x.includes('@') || (city === x && /^\d{1,4}[a-z]?([-/]\d+)*\s|\s\d{1,3}[a-z]?$/i.test(x)) ? '' : words(city).join(' ');
+  }).filter(Boolean).join(', '), 60);
 }
-const KR_AREA = /^(((서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청?[남북]|전라?[남북]|경상?[남북]|제주)(특별자치|특별|광역)?[시도]?)|(수원|성남|의정부|안양|부천|광명|평택|동두천|안산|고양|과천|구리|남양주|오산|시흥|군포|의왕|하남|용인|파주|이천|안성|김포|화성|양주|포천|여주|연천|가평|양평|춘천|원주|강릉|동해|태백|속초|삼척|홍천|횡성|영월|평창|정선|철원|화천|양구|인제|고성|양양|청주|충주|제천|보은|옥천|영동|증평|진천|괴산|음성|단양|천안|공주|보령|아산|서산|논산|계룡|당진|금산|부여|서천|청양|홍성|예산|태안|전주|군산|익산|정읍|남원|김제|완주|진안|무주|장수|임실|순창|고창|부안|목포|여수|순천|나주|광양|담양|곡성|구례|고흥|보성|화순|장흥|강진|해남|영암|무안|함평|영광|장성|완도|진도|신안|포항|경주|김천|안동|구미|영주|영천|상주|문경|경산|군위|의성|청송|영양|영덕|청도|고령|성주|칠곡|예천|봉화|울진|울릉|창원|진주|통영|사천|김해|밀양|거제|양산|의령|함안|창녕|남해|하동|산청|함양|거창|합천|서귀포)[시군]?|(?!.*[친식입출]구$)[가-힣]{1,3}구)$/;
-const KO_LAND = /^(일본|중국|대만|홍콩|마카오|몽골|베트남|태국|필리핀|싱가포르|말레이시아|인도네시아|캄보디아|라오스|미얀마|인도|네팔|튀르키예|터키|미국|캐나다|멕시코|브라질|페루|호주|뉴질랜드|괌|영국|프랑스|독일|이탈리아|스페인|포르투갈|스위스|오스트리아|체코|헝가리|네덜란드|벨기에|그리스|크로아티아|이집트|모로코)$/;
+/** 해외 주소의 둘째 낱말: 아는 도시, 또는 시 · 도 · 부 · 구로 끝나는 네 글자부터(‘신주쿠구’). 세 글자는 사람 이름(‘이영시’)일 수 있고, 현 · 주로 끝나는 말은 이름(‘김도현’ · ‘이현주’)에 흔해서 아는 것만 */
+const isAbroad2 = w => KO_CITY.test(w) || /^(오타|고토|기타|주오|미나미|니시|신이|다안|중산|중정|나카|히가시)구$/.test(w) || (/^[가-힣]{3,5}[시도부구]$/.test(w) && !/[친식입출]구$/.test(w));
+const KR_AREA = new RegExp('^(((서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청?[남북]|전라?[남북]|경상?[남북]|제주)(특별자치|특별|광역)?[시도]?)|(수원|성남|의정부|안양|부천|광명|평택|동두천|안산|고양|과천|구리|남양주|오산|시흥|군포|의왕|하남|용인|파주|이천|안성|김포|화성|양주|포천|여주|연천|가평|양평|춘천|원주|강릉|동해|태백|속초|삼척|홍천|횡성|영월|평창|정선|철원|화천|양구|인제|고성|양양|청주|충주|제천|보은|옥천|영동|증평|진천|괴산|음성|단양|천안|공주|보령|아산|서산|논산|계룡|당진|금산|부여|서천|청양|홍성|예산|태안|전주|군산|익산|정읍|남원|김제|완주|진안|무주|장수|임실|순창|고창|부안|목포|여수|순천|나주|광양|담양|곡성|구례|고흥|보성|화순|장흥|강진|해남|영암|무안|함평|영광|장성|완도|진도|신안|포항|경주|김천|안동|구미|영주|영천|상주|문경|경산|군위|의성|청송|영양|영덕|청도|고령|성주|칠곡|예천|봉화|울진|울릉|창원|진주|통영|사천|김해|밀양|거제|양산|의령|함안|창녕|남해|하동|산청|함양|거창|합천|서귀포|강화|옹진|기장|달성|울주)[시군]?|'
+  + '(중|동|서|남|북|종로|용산|성동|광진|동대문|중랑|성북|강북|도봉|노원|은평|서대문|마포|양천|강서|구로|금천|영등포|동작|관악|서초|강남|송파|강동|영도|부산진|동래|해운대|사하|금정|연제|수영|사상|수성|달서|미추홀|연수|남동|부평|계양|제물포|영종|검단|광산|유성|대덕'
+  + '|장안|권선|팔달|영통|수정|중원|분당|만안|동안|상록|단원|덕양|일산동|일산서|처인|기흥|수지|원미|소사|오정|만세|효행|병점|동탄|상당|서원|흥덕|청원|동남|서북|완산|덕진|의창|성산|마산합포|마산회원|진해)구)$');
+const KO_LAND = /^(일본|중국|대만|타이완|홍콩|마카오|몽골|베트남|태국|필리핀|싱가포르|말레이시아|인도네시아|캄보디아|라오스|미얀마|인도|네팔|스리랑카|몰디브|튀르키예|터키|아랍에미리트|카타르|요르단|이스라엘|우즈베키스탄|카자흐스탄|러시아|미국|캐나다|멕시코|쿠바|브라질|페루|칠레|아르헨티나|볼리비아|호주|뉴질랜드|피지|괌|사이판|영국|아일랜드|프랑스|독일|이탈리아|스페인|포르투갈|스위스|오스트리아|체코|슬로바키아|슬로베니아|폴란드|헝가리|네덜란드|벨기에|룩셈부르크|덴마크|스웨덴|노르웨이|핀란드|아이슬란드|그리스|크로아티아|몰타|모나코|이집트|모로코|케냐|탄자니아|남아프리카공화국)$/;
+/** 나라 없이 적을 때가 많은 해외 도시와 지역 (모르는 곳은 비움) */
+const KO_CITY = new RegExp('^((도쿄|오사카|교토|후쿠오카|삿포로|오키나와|나고야|고베|요코하마|나라|히로시마|가나자와|나가사키|가고시마|구마모토|오이타|미야자키|벳푸|유후인|하코네|가마쿠라|닛코|나하|이시가키|미야코지마|기타큐슈|시모노세키|마쓰야마|다카마쓰|구라시키|오카야마|돗토리|다카야마|시즈오카|아타미|가루이자와|나가노|니가타|센다이|아오모리|하코다테|오타루|비에이|후라노|노보리베츠|신주쿠|시부야|아사쿠사|긴자|우메다|난바|도톤보리'
+  + '|베이징|북경|상하이|칭다오|시안|청두|충칭|광저우|선전|항저우|쑤저우|난징|다롄|하얼빈|옌지|장자제|장가계|구이린|하이난|싼야|타이베이|타이페이|가오슝|타이중|타이난|지우펀|화롄|컨딩|침사추이|하노이|호찌민|호치민|다낭|호이안|나트랑|냐짱|달랏|푸꾸옥|하롱|하롱베이|사파|무이네|하이퐁|방콕|치앙마이|치앙라이|푸켓|파타야|끄라비|크라비|코사무이|후아힌|아유타야|빠이|세부|보라카이|마닐라|보홀|팔라완|엘니도|클락|막탄|라푸라푸|바기오|다바오|발리|자카르타|우붓|꾸따|족자카르타|롬복|쿠알라룸푸르|코타키나발루|페낭|랑카위|말라카|조호르바루|씨엠립|시엠립|시엠레아프|프놈펜|비엔티안|루앙프라방|방비엥|양곤|울란바토르|델리|뉴델리|뭄바이|카트만두|포카라|두바이|아부다비|도하|이스탄불|카파도키아|안탈리아|앙카라|타슈켄트|알마티|블라디보스토크|모스크바'
+  + '|하와이|호놀룰루|와이키키|마우이|오아후|뉴욕|맨해튼|브루클린|로스앤젤레스|샌프란시스코|라스베이거스|라스베가스|시애틀|시카고|보스턴|워싱턴|마이애미|올랜도|샌디에이고|밴쿠버|토론토|몬트리올|퀘벡|밴프|캘거리|칸쿤|멕시코시티|쿠스코|리마|상파울루|리우데자네이루|부에노스아이레스|시드니|멜버른|브리즈번|골드코스트|케언스|퍼스|애들레이드|오클랜드|퀸스타운|크라이스트처치|로토루아|웰링턴'
+  + '|런던|에든버러|맨체스터|리버풀|옥스퍼드|더블린|파리|니스|리옹|마르세유|스트라스부르|보르도|로마|밀라노|피렌체|베네치아|베니스|나폴리|시칠리아|토스카나|포지타노|소렌토|아말피|마드리드|바르셀로나|세비야|그라나다|톨레도|발렌시아|마요르카|이비자|리스본|포르투|베를린|뮌헨|프랑크푸르트|함부르크|쾰른|드레스덴|하이델베르크|빈|비엔나|잘츠부르크|할슈타트|인스브루크|취리히|인터라켄|루체른|체르마트|제네바|그린델발트|베른|프라하|체스키크룸로프|부다페스트|암스테르담|로테르담|브뤼셀|브뤼헤|겐트|아테네|산토리니|미코노스|두브로브니크|자그레브|스플리트|코펜하겐|스톡홀름|오슬로|베르겐|헬싱키|레이캬비크|바르샤바|크라쿠프|탈린|카이로|룩소르|마라케시|카사블랑카|케이프타운|나이로비)(시|시티|섬)?'
+  + '|도쿄도|홋카이도|(교토|오사카)부|(아오모리|이와테|미야기|아키타|야마가타|후쿠시마|이바라키|도치기|군마|사이타마|지바|치바|가나가와|니가타|도야마|이시카와|후쿠이|야마나시|나가노|기후|시즈오카|아이치|미에|시가|효고|나라|와카야마|돗토리|시마네|오카야마|히로시마|야마구치|도쿠시마|가가와|에히메|고치|후쿠오카|사가|나가사키|구마모토|오이타|미야자키|가고시마|오키나와)현'
+  + '|(하와이|뉴욕|워싱턴)주|(캘리포니아|플로리다|텍사스|네바다|애리조나|유타|콜로라도|오리건|알래스카|조지아|매사추세츠|퀸즐랜드|빅토리아|태즈메이니아|뉴사우스웨일스|온타리오|앨버타|바이에른)주?)$');
 const STREET_EN = /\b(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|way|court|close|gardens?|crescent|terrace|rue|via|viale|piazza|corso|calle|carrer|avenida|avinguda|rua|jalan|jl|jln|soi|house|towers?|residences?|condo(minium)?|apartments?|apt|flat|unit|room|suite|floor|block|building|bldg|mansions?|heights|villas?|hotel|hostel|resort|inn)\b|(strasse|straße|str\.|gasse|allee|weg|straat|gracht|laan)(\s|$)/i;
-/** 장소 칸에 이름이 아니라 주소를 적었는지(도로명 · 지번 · 동호수 · 영어 · 일본 · 중국 주소): 주소면 ‘사진과 후기’를 두지 않아 위키미디어 · AI 로 나가지 않음.
- *  모양으로만 보는 것이라 다 가리지는 못함: 못 알아본 주소는 사람이 버튼을 누르면 이름처럼 나감(개인정보 안내에 적어 둠), 드물게 이름을 주소로 봄(‘브라운스톤 101동’) */
-function isAddr(t) {
-  const s = String(t || '').normalize('NFKC').replace(NAME_NUM, ' ').trim();
-  if (ADDR_ALL.some(re => re.test(s))) return true;
-  const p = s.replace(/^((no\.?|#)\s*)?(\d+[a-z]?),?\s/i, '$3 ').split(/[,，]/).map(x => x.trim()).filter(Boolean);
-  return p.some(x => ADDR_EN.some(re => re.test(x))) || (p.length > 1 && (p.some(x => UNIT_EN.test(x)) || /^\d+[a-z]?\s+(via|calle|carrer|rua)\s/i.test(p[0])));
+/** 도시 앞에 적는 우편번호 가운데 번지처럼 보이는 것: 1010 Wien · 1016 GV Amsterdam · 110 00 Praha · 1100-053 Lisboa (다섯 자리는 번지로 보지 않아 그대로 둠), 도시 뒤의 105 63 */
+const POST_EN = /^(\d{4}-\d{3}|\d{3} \d{2}|\d{4}( [A-Z]{2}(?= ))?) (?=\D)|\s\d{3} \d{2}$/;
+const LAND_POST = /^(austria|österreich|switzerland|schweiz|suisse|liechtenstein|luxembourg|belgium|belgique|belgië|(the )?netherlands|holland|denmark|danmark|norway|norge|sweden|sverige|hungary|magyarország|czechia|czech republic|slovakia|slovenia|greece|portugal|bulgaria|latvia|cyprus|(the )?philippines|australia|new zealand|south africa)$/i;
+/** 장소 칸에 적은 글이 주소인지, 모양으로만 봄. 식 하나로 가르면 넓힐 때는 이름을 가리고 좁힐 때는 주소를 놓쳐서 셋으로 나눔
+ *  2 = 틀림없는 주소: ‘사진과 후기’를 두지 않음 · 1 = 주소일 수도 있는 글(‘연남동 223’ · ‘베이커리 1983’): 창은 열되 위키미디어에는 보내지 않음 · 0 = 이름
+ *  그래도 못 알아보는 주소가 있음(개인정보 안내에 적어 둠). 앞 200자만 보고, 그보다 긴 글은 이름이 아니라서 1 */
+function addrKind(t) {
+  const raw = String(t || ''), s = raw.slice(0, 200).normalize('NFKC').slice(0, 200).replace(NAME_NUM, ' ').trim(), hit = (l, x) => l.some(re => re.test(x));
+  const p = s.replace(/^((no\.?|#)\s*)?(\d+[a-z]?),?\s/i, '$3 ').split(/[,，]/).map(x => x.trim()).filter(Boolean), many = p.length > 1;
+  if (hit(ADDR_SURE, s.replace(NICK_ROAD, ' ')) || p.some(x => hit(ADDR_SURE_EN, x)) || (many && (p.some(x => UNIT_EN.test(x)) || /^\d+[a-z]?\s+(via|calle|carrer|rua|jalan|jln?\.?)\s/i.test(p[0])))) return 2;
+  if (ADDR_IN_GU.test(s) && s.split(/[\s,()]+/).some(w => /[가-힣]읍$/.test(w) || (/[시군구]$/.test(w) && KR_AREA.test(w)))) return 2; // ‘해운대구 중동 1394’: 시군구를 같이 적었으면 가게 이름이 아님
+  return raw.length > 200 || hit(ADDR_MAYBE, s) || p.some(x => hit(ADDR_MAYBE_EN, x)) || (many && ADDR_HEAD_EN.test(p[0])) ? 1 : 0;
 }
-/** 숫자가 붙지만 이름인 것(isAddr 가 먼저 뺌): 걷기 길의 코스 번호, ‘로’ · ‘리’로 끝나는 보통 낱말, 주소가 곧 이름인 건물 */
+const isAddr = t => addrKind(t) === 2;
+/** 숫자가 붙지만 이름인 것(addrKind 가 먼저 뺌): 걷기 길의 코스 번호, ‘로’ · ‘리’로 끝나는 보통 낱말과 도시, 주소가 곧 이름인 건물, 드라이브 길 */
 const NAME_NUM = new RegExp(['서울로\\s*7017', '[가-힣]+[로길]\\s*\\d+(-\\d+)?\\s*(코스|구간)', '(올레|둘레|자락|바우|갈맷|버선|산책|순례|해파랑|남파랑|서해랑|평화누리)길\\s*\\d+(-\\d+)?',
-  '(산책|탐방|등산|메트|레트|히어|비스트|마에스트)로\\s*\\d+', '(^|[\\s,(])((통|진|제|미|경|유|프)로|파리)\\s*\\d+(-\\d+)?', '(거|동아|항아|병아|개구|보따|메아|울타)리\\s*\\d+(-\\d+)?',
-  '\\b(10 downing|221b baker|20 fenchurch) street', '\\b432 park avenue', '\\b7[\\s-]?eleven\\b'].join('|'), 'gi');
-const ADDR_ALL = [
-  /[가-힣][로길]\s*(\d+(번|[가-하])?길\s*)?(지하\s*)?\d+(-\d+)?(?=[\s,()]|$)|[가-힣][로길]\s*\d+(번|[가-하])?길(?=[\s,()]|$)/, // 도로명
-  /([가-힣]{2}\d?[동리]|\d가)\s*(산\s*)?\d{2,}(?=[\s,()]|$)|([가-힣]\d?[동리]|\d가)\s*(산\s*)?\d+(-\d+(?=[\s,()]|$)|번지)/, // 지번 (‘을지로 3가’는 아님)
-  /\d\s*동\s*\d+\s*호|\d{3,}\s*[동호](?=[\s,()]|$)|\d층\s*\d{3,}|(빌라|아파트|오피스텔|맨션|연립|원룸|고시원|기숙사)\s*([가-하a-z]동\s*)?(지하\s*)?[a-z]?\d{3,}(?=[\s,()]|$)/i, // 동호수 (‘남산 1호 터널’은 아님)
-  /(^|[^\d-])\d{1,3}-\d{1,3}-\d{1,4}(?![\d-])|丁目\s*\d|\d番地|\d番\s*\d+号|[一-龥]\s*\d+-\d+|[路街道巷弄]\s*\d+\s*[号號](?![店线線楼館])/, // 일본 · 중국
+  '(산책|탐방|등산|메트|레트|히어|비스트|마에스트|피콜|몬테)로\\s*\\d+', '(^|[\\s,(])((통|진|제|미|경|유|프|헬|솔|볼|탈|파|마|새|홀|구|삿포|카이)로|파리|발리|나폴리|카프리|델리|뉴델리)\\s*\\d+(-\\d+)?', '(거|동아|항아|병아|개구|보따|메아|울타)리\\s*\\d+(-\\d+)?',
+  '\\b(10 downing|221b baker|20 fenchurch) street', '\\b432 park avenue', '\\b7[\\s-]?eleven\\b', '\\b9/11\\b', '\\b\\d+[\\s-]mile (scenic )?(drive|road)'].join('|'), 'gi');
+/** 가게와 거리의 별명으로도 쓰는 길 이름: 번호가 붙어도 틀림없는 주소로는 안 봄 */
+const NICK_ROAD = /(리단|가로수|오솔|숲|꽃|해안|바닷|골목|밤|기찻|돌담|김광석)길\s*\d+(-\d+)?/g;
+const HOMES = '아파트|빌라|오피스텔|맨션|연립|원룸|고시원|기숙사';
+const ADDR_SURE = [
+  /[가-힣][로길]\s*(\d+(번|[가-하])?길\s*)?(지하\s*)?(?!(1[89]|20)\d\d(?![\d-]))\d+(-\d+)?(?=\s*([,()]|$)|\s+(지하\s*)?[a-z]?\d+\s*[층동호])|[가-힣][로길]\s*\d+(번|[가-하])?길(?=\s*([,()\d]|$))/i, // 도로명 (연도 같은 번호 ‘을지로 1953’ 은 가게 이름일 수 있음)
+  /([가-힣]\d?[동리]|\d가)\s*(산\s*\d+(-\d+)?(?=[\s,()]|$)|\d+-\d+(?=[\s,()]|$)|(산\s*)?(?!1번지)\d+(-\d+)?번지)/, // 지번: 하이픈 · 산 · 번지 (‘을지로 3가’ · ‘명동 1번지’ 는 아님)
+  new RegExp('\\d\\s*동\\s*\\d+\\s*호|\\d{3,}\\s*[동호](?=[\\s,()]|$)|\\d층\\s*\\d{3,}|(' + HOMES + ')\\s*([가-하a-z]동\\s*)?(지하\\s*)?([a-z]?\\d{3,}|[a-z]\\d{2}\\s*호)(?=[\\s,()]|$)', 'i'), // 동호수 (‘남산 1호 터널’ 은 아님)
+  /丁目\s*\d|\d番地|\d番\s*\d+号|[一-龥]\s*\d+-\d+|[路街道巷弄段]\s*\d+\s*[号號](?![店线線楼館])|\d[\s-]*chome[\s-]*\d|초메\s*\d+(-\d+)?(?=[\s,()]|$)/i, // 일본 · 중국
+  /(^|\s)[가-힣]{1,6}[시구도현]\s(.*[^\d-])?\d{1,3}-\d{1,3}-\d{1,4}(?=[\s,()]|$)|^\d{1,3}-\d{1,3}-\d{1,4}\s+[a-z].*,/i, // 오사카시 주오구 … 1-2-3 · 1-2-3 Shibuya, Tokyo
+  /^(via|viale|vicolo|corso|calle|carrer|avenida|avinguda|passeig|rua|rue)\s[^,\d]+,\s*\d+/i, // Calle Mayor, 5
 ];
-const ADDR_EN = [ // 쉼표로 나눈 조각마다
-  /^\d+[a-z]?([-/]\d+[a-z]?)*\s+((rue|soi)\s|\S.*\s(street|avenue|ave|road|rd|boulevard|blvd|drive|lane|ln|soi|crescent|terrace)\b(?!\s+(food|market|art|cafe|kitchen|bar|house|stall|festival)\b)|\S.*\s(st|dr|way|court|ct|close|gardens)\.?$)/i, // 12 Secret Rd
-  /^(via|viale|vicolo|piazza|piazzale|corso|calle|carrer|avenida|avinguda|plaza|paseo|passeig|rua|rue|jalan|jln?\.?)\s+\S.*\s\d{1,4}([-/]?[a-z\d]+)?$/i, // Via Roma 12
-  /(strasse|straße|str\.|gasse|allee|platz|weg|straat|gracht|laan)\s+\d{1,4}[a-z]?$|\S\s+(street|road|rd|avenue|ave|boulevard|blvd|lane)\s+\d{1,3}[a-z]?$/i, // Hauptstrasse 5
+const ADDR_SURE_EN = [ // 쉼표로 나눈 조각마다
+  /^\d+[a-z]?([-/]\d+[a-z]?)*\s+((rue|soi)\s+\S|\S.*\s(street|avenue|ave|road|rd|boulevard|blvd|drive|lane|ln|soi|crescent|terrace|parkway|st|dr|way|court|ct|close|gardens)\.?(\s+([nsew]|[ns][ew]))?(\s+(apt|unit|suite|room|floor|#)\.?\s*#?\d.*)?$)/i, // 12 Secret Rd
+  /^(via|viale|vicolo|corso|calle|carrer|c\/|avenida|avinguda|passeig|rua|rue|jalan|jln?\.?)\s+\S.*\s(no\.?\s*)?(?!(1[89]|20)\d\d$)\d{1,4}([-/]?[a-z\d]+)?$/i, // Via Roma 12
+  /\S\s?(strasse|straße|str\.|gasse|allee|platz|weg|straat|gracht|laan)\s+\d{1,4}[a-z]?(-\d+[a-z]?)?$/i, // Hauptstrasse 5
 ];
+const ADDR_IN_GU = /([가-힣]\d?동|(?!토리|러리|커리|밀리|요리)[가-힣]리|\d가|[로길])\s*(산\s*)?\d+(-\d+)?(?=\s*([,()]|$))/;
+const ADDR_MAYBE = [
+  /[가-힣][로길]\s*(\d+(번|[가-하])?길\s*)?(지하\s*)?\d+(-\d+)?(길)?(?=[\s,()]|$)/, /([가-힣]\d?동\s*(산\s*)?\d|([가-힣]리|\d가)\s*(산\s*)?\d\d)\d*(-\d+)?(?=[\s,()]|$)|\d번지|[가-힣]\s*\d{1,4}-\d{1,4}(?=[\s,()]|$)/, // 도로명 · 지번 모양에 다른 말이 붙음
+  new RegExp('(' + HOMES + '|주공|단지|래미안|푸르지오|힐스테이트|롯데캐슬|편한세상|아이파크|더샵|자이(?!언|후))[가-힣]{0,8}\\s*(지하\\s*)?[a-z]?\\d{1,4}\\s*[동호층]?(?=[\\s,()]|$)', 'i'), // 아파트 이름 + 12동
+  /(^|[^\d-])\d{1,3}-\d{1,3}-\d{1,4}(?![\d-])|(애비뉴|에비뉴|스트리트|로드|불러바드)\s*\d{2,}(?=[\s,()]|$)|#\s?\d{2,}/, // 1-2-3 카페
+];
+const ADDR_MAYBE_EN = [
+  /^\d+[a-z]?([-/]\d+[a-z]?)*\s+(\S.*\s(street|avenue|ave|road|rd|boulevard|blvd|drive|lane|ln|soi|crescent|terrace)\b(?!\s+(food|market|art|cafe|kitchen|bar|house|stall|festival)\b)|(via|viale|corso|calle|carrer|rua|avenida|jalan|jln?\.?|avenue|boulevard|quai)\s+\S)/i, // 12 Secret Street Honolulu · 12 Jalan Alor
+  /\S\s+(street|road|rd|avenue|ave|boulevard|blvd|lane|drive)\s+\d{1,4}[a-z]?$|^(via|viale|corso|calle|carrer|rua|rue|avenida|passeig|paseo|piazza|piazzale|plaza)\s+\S.*\s\d{1,4}$|^platz\s+\d{1,4}$/i, // Jonker Street 88 · Plaza Mayor 5
+  /(^|\s)(moo|lot|blk|block|purok|quan|phuong|p\.?\s?o\.? box)\.?\s*\d|(^|\s)(brgy|barangay)\b|(^|\s)(unit|apt|room|flat|suite|residences?|condo(minium)?|apartments?|mansions?|villas?|tower)\.?\s+#?\d{3,}|\d\/f\b|\bno\.?\s*\d+$/i,
+];
+const ADDR_HEAD_EN = /^[a-z]?\d+[a-z]?([-/]\d+[a-z]?)*\s+[a-z\u00c0-\u1ef9]|^(?!(pier|terminal|taipei|studio|tower|gate|route|highway|level|building|landmark|platform|hotel|hall)\b)[^,\d]+\s\d{1,4}[a-z]?$/i; // 쉼표 앞 조각: 24 Tran Phu · Damrak 1
 const UNIT_EN = /^(apt|apartment|flat|unit|room|suite)\.?\s*#?\d+[a-z]?$/i;
-/** 이미 있는 행 → 장소 (일정 = 장소 칸, 숙소 = 숙소 이름, 투어 = 투어 이름). 볼 이름이 없으면 null */
+/** 이미 있는 행 → 장소 (일정 = 장소 칸, 숙소 = 숙소 이름, 투어 = 투어 이름). 볼 이름이 없거나 틀림없는 주소면 null, 주소일 수도 있으면 애매: true */
 function placeOfRow(tab, r) {
   if (!r) return null;
-  const place = String((tab === '일정' ? r.장소 : tab === '숙소' ? r.숙소명 : r.투어명) || '').trim(); if (!place || isAddr(place)) return null; // 주소는 바깥(위키미디어 · AI)에 묻지 않음, 지도 앱 버튼은 그대로
-  const g = geoOf(r), base = { row: r, tab, 위치: g, 분류: tab === '일정' ? r.분류 || '' : tab, ...(tab === '일정' && r.영어이름 ? { 영어이름: clip(r.영어이름, 80) } : {}), ...(g && g.kakaoId ? { kakaoId: g.kakaoId } : {}), ...(g && g.placeId ? { placeId: g.placeId } : {}) };
+  const place = String((tab === '일정' ? r.장소 : tab === '숙소' ? r.숙소명 : r.투어명) || '').trim(); if (!place) return null;
+  const t = tab === '일정' ? String(r.제목 || '').trim() : '', rec = t.length > 1 && place.length > t.length && place.endsWith(` ${t}`), area = rec ? place.slice(0, -t.length).trim() : ''; // 추천에서 넣은 일정: 장소 = ‘지역 이름’, 제목 = 이름
+  const known = area && area.split(/[\s,]+/).filter(Boolean).every(w => KR_AREA.test(w) || KO_LAND.test(w) || KO_CITY.test(w));
+  // 추천에서 온 것은 이어 붙인 글(‘나폴리 50 칼로’)이 아니라 이름과 지역을 따로 봄. 지역인지 모르는 말이면(‘비밀로’ + ‘161’) 이은 글도. 영어이름이 있으면 추천이 준 글 그대로라(제목 · 장소를 고치면 비움) 사람이 적은 주소가 아님
+  const kind = tab === '일정' && r.영어이름 ? 0 : Math.max(rec ? addrKind(t) : 0, rec ? addrKind(area) : 0, known ? 0 : addrKind(place));
+  if (kind === 2) return null; // 주소는 바깥(위키미디어 · AI)에 묻지 않음, 지도 앱 버튼은 그대로
+  const g = geoOf(r), base = { row: r, tab, ...(kind ? { 애매: true } : {}), 위치: g, 분류: tab === '일정' ? r.분류 || '' : tab, ...(tab === '일정' && r.영어이름 ? { 영어이름: clip(r.영어이름, 80) } : {}), ...(g && g.kakaoId ? { kakaoId: g.kakaoId } : {}), ...(g && g.placeId ? { placeId: g.placeId } : {}) };
   if (tab === '숙소') return { ...base, 이름: place, 지역: areaOfAddr(r.주소) };
-  const t = String(r.제목 || '').trim(); // 추천에서 넣은 일정: 장소 = ‘지역 이름’, 제목 = 이름. 제목 줄에는 적힌 그대로(보임)
-  return tab === '일정' && t.length > 1 && place.length > t.length && place.endsWith(` ${t}`) ? { ...base, 이름: t, 지역: place.slice(0, -t.length).trim(), 보임: place } : { ...base, 이름: place, 지역: '' };
+  return rec ? { ...base, 이름: t, 지역: area, 보임: place } : { ...base, 이름: place, 지역: '' };
 }
 /** 일정 · 예약 카드 링크 줄의 버튼 (지도 앱 버튼 옆) */
 const placeBtn = (tab, r) => { const p = placeOfRow(tab, r); return p ? `<button type="button" class="mapb" data-action="place" data-sheet="${esc(tab)}" data-id="${esc(r.id)}" aria-haspopup="dialog" aria-label="${esc(p.보임 || p.이름)} 사진과 후기"><span>${icon('image', 'sm')}사진과 후기</span></button>` : ''; };
@@ -13115,6 +13157,8 @@ function openPlace(p, { onAdd = null, foot = 'plan' } = {}) {
   const ov = openOverlay(inner, { label: title, cls: 'placeov', onClose: () => { ctl.abort(); if (ov._mv && ov._mv.kk) ov._mv.kk.destroy(); if (watcher) watcher.destroy(); if (unmount) unmount(); } });
   const o = overlays[overlays.length - 1], see = ov.querySelector('[data-pl-see]');
 
+  /* 위키미디어의 사진과 소개. 주소일 수도 있는 글은 보내지 않고 한 줄만 (국내는 위에 카카오 안내가 이미 있음) */
+  const wiki = quiet => { if (!p.애매) paintWiki(see, { ...p, 국내: kr }, ctl.signal, quiet); else if (!quiet) see.querySelector('[data-pl-tx]').innerHTML = '<p class="pl-none">주소일 수 있어서 사진은 찾지 않았어요.</p>'; };
   /* 국내: 카카오맵 장소 화면 */
   const frame = (id, q) => { // q 없음 = 저장된 장소 ID 로 바로 연 것: 없어진 곳이면 카카오 오류 화면뿐이라 이름으로 찾는 링크를 같이 둠
     found = q ? { src: 'kakao', kakaoId: id, q } : null;
@@ -13133,7 +13177,7 @@ function openPlace(p, { onAdd = null, foot = 'plan' } = {}) {
   };
   const none = msg => {
     see.innerHTML = `<div class="pl-scroll"><p class="pl-none">${esc(msg)}</p><div class="maps">${outLink(mapURL.kakao(full), 'pin', '카카오맵에서 찾기')}${outLink(naverURL(full), 'link', '네이버 블로그 후기')}</div><div data-pl-ph></div><div data-pl-tx></div></div>`;
-    paintWiki(see, { ...p, 국내: true }, ctl.signal, true);
+    wiki(true);
   };
   if (kakao && /^\d{1,30}$/.test(String(p.kakaoId || ''))) frame(String(p.kakaoId), '');
   else if (kakao && PL_PICK.has(pk)) { const c = PL_PICK.get(pk); results = c.list; frame(c.x.id, c.x.q); }
@@ -13147,7 +13191,7 @@ function openPlace(p, { onAdd = null, foot = 'plan' } = {}) {
   } else {
     const g = kr ? '' : `${mapURL.google(full)}${p.placeId ? `&query_place_id=${encodeURIComponent(p.placeId)}` : ''}`;
     see.innerHTML = `<div class="pl-scroll"><div data-pl-ph></div>${kr ? outLink(mapURL.kakao(full), 'map', '카카오맵에서 보기', 'btn block') : outLink(g, 'map', p.kind === 'dest' ? '구글 지도에서 보기' : '구글 지도에서 별점과 후기 보기', 'btn block')}<div data-pl-tx></div></div>`;
-    paintWiki(see, { ...p, 국내: kr }, ctl.signal);
+    wiki(false);
   }
 
   const tab = k => {
