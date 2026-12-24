@@ -592,6 +592,68 @@ export async function placeFlow(h) {
   check(pv4.includes('이름은 일정이나 예약에 적은 글 그대로예요') && pv4.includes('모두 알아보지는 못해요'), '개인정보 안내: 적은 글이 그대로 나가고 주소를 모두 가려내지는 못한다고 적음', pv4);
   await N.evaluate(() => closeOverlay());
   await wikiMore({ N, wiki, wmOf, closeP, openP, check, shown, shotsAt });
+
+  /* ══════════ 14. 아이폰 사파리(26.2 전): Navigation API 가 없고, iframe 이 history 를 쌓으면 바깥 history.state 가 null ══════════ */
+  await N.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await goTab(N, 'plan');
+  await N.evaluate(() => {
+    window.__alive = true;
+    window.__nav = Object.getOwnPropertyDescriptor(window, 'navigation'); Object.defineProperty(window, 'navigation', { value: undefined, configurable: true });
+    // 흉내: 이 페이지가 마지막으로 쌓거나 옮긴 뒤에 history 가 길어졌으면 iframe 이 쌓은 것 → state 는 null
+    const real = Object.getOwnPropertyDescriptor(History.prototype, 'state'), push = history.pushState.bind(history), put = history.replaceState.bind(history);
+    let len = history.length; const mark = () => { len = history.length; };
+    Object.defineProperty(history, 'state', { configurable: true, get: () => (history.length > len ? null : real.get.call(history)) });
+    history.pushState = (...a) => { push(...a); mark(); }; history.replaceState = (...a) => { put(...a); mark(); };
+    window.addEventListener('popstate', mark, true);
+    window.__wkOff = () => { window.removeEventListener('popstate', mark, true); delete history.state; delete history.pushState; delete history.replaceState; Object.defineProperty(window, 'navigation', window.__nav); };
+  });
+  const openKr = async () => { // 장소 창을 열고 가짜 화면이 세 번 옮겨 다닐 때까지
+    len = await N.evaluate(() => history.length);
+    await N.evaluate(() => { document.querySelector('#view .tl-w[data-pid="pl-kr"] [data-action="place"]').click(); });
+    await frameOn(); await N.waitForFunction(() => overlays[overlays.length - 1].pushed);
+    for (let i = 0; i < 40 && !(N.frames().some(f => f.url().endsWith('3001?p2'))); i++) await sleep(100);
+    await sleep(200);
+  };
+  const here = () => N.evaluate(() => ({ n: overlays.length, st: JSON.stringify(history.state), hub: S.hub, trip: S.trip, tab: S.tab, y: Math.round(scrollY), alive: !!window.__alive, wait: skipPops || !!backDone }));
+  const calm = (h, y) => h.n === 0 && h.st === '{"g":1}' && !h.hub && h.trip === gid && h.tab === 'plan' && h.y === y && h.alive && !h.wait;
+  // 앞의 확인들이 모임을 바로 바꿔 열어 history 에 모임 항목이 겹쳐 있음 → 지금 자리를 내 모임으로 삼고 다시 열어 [내 모임, 모임] 으로
+  await N.evaluate(id => { showHub(); history.replaceState(null, ''); openGroup(id, { tab: 'plan' }); }, gid);
+  await N.waitForFunction(() => !S.hub && S.tab === 'plan' && history.state && history.state.g && document.querySelector('#view .tl-w[data-pid="pl-kr"]'));
+  await N.evaluate(() => window.scrollTo(0, 120)); await sleep(200);
+  const y0 = (await here()).y;
+  await openKr();
+  const inKr = await here();
+  check(inKr.n === 1 && inKr.st === 'null', '흉내: 장소 화면 안에서 옮겨 다니면 바깥 history.state 가 null', inKr);
+  await closeP();
+  const sf1 = await here();
+  check(calm(sf1, y0), '사파리: 닫으면 쌓인 항목을 한 번에 건너 모임 자리로 돌아옴 (화면 · 스크롤 그대로)', sf1);
+  await rounds('사파리:');
+  // 장소 창 위에 폼: ‘뒤로’는 폼만
+  await openKr();
+  await N.evaluate(() => openForm('일정', 'pl-none')); await N.waitForFunction(() => overlays.length === 2 && overlays[1].pushed); await sleep(400);
+  await back();
+  const sf2 = await here();
+  check(sf2.n === 1 && !sf2.hub && sf2.alive, '사파리: 장소 창 위의 폼에서 ‘뒤로’는 폼만 닫음', sf2);
+  await closeP();
+  const sf3 = await here();
+  check(calm(sf3, y0), '사파리: 이어서 장소 창을 닫아도 모임 화면 그대로', sf3);
+  // 폼 위에 장소 창: 닫으면 폼은 그대로
+  await N.evaluate(() => openForm('일정', 'pl-none')); await N.waitForFunction(() => overlays.length === 1 && overlays[0].pushed); await sleep(400);
+  await openKr();
+  await N.evaluate(() => closeOverlay()); await N.waitForFunction(() => !backDone); await sleep(400);
+  const sf4 = await here();
+  await back();
+  const sf5 = await here();
+  check(sf4.n === 1 && sf4.st === '{"ov":1}' && sf4.alive && calm(sf5, y0), '사파리: 폼 위의 장소 창을 닫으면 폼은 그대로, ‘뒤로’ 한 번에 폼만 닫힘', { sf4, sf5 });
+  // 닫자마자 내 모임 → 다시 연 모임에서 ‘뒤로’ 한 번에 내 모임
+  await openKr();
+  await N.evaluate(() => { closeOverlay(); goHub(); }); await N.waitForFunction(() => S.hub && !backDone); await sleep(300);
+  await N.evaluate(id => openGroup(id, { tab: 'plan' }), gid); await sleep(300);
+  const sf6 = await here();
+  await back();
+  const sf7 = await here();
+  check(!sf6.hub && sf6.st === '{"g":1}' && sf7.hub && sf7.alive, '사파리: 닫자마자 내 모임으로 가도 history 가 밀리지 않음 (다시 연 모임에서 ‘뒤로’ 한 번에 내 모임)', { sf6, sf7 });
+  check(await N.evaluate(id => { window.__wkOff(); openGroup(id, { tab: 'plan' }); return typeof navigation.back === 'function'; }, gid), '흉내 끝');
   await N.close(); await V.close();
   await ctx.close(); await ctx2.close();
 }
