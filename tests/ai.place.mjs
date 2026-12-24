@@ -381,6 +381,7 @@ export async function aiPlace(X) {
   const asked = [];
   for (const [n, a] of [['오사카성', '오사카'], ['오사카성', ''], ['오사카성', '오사카, 일본'], ['중앙시장', '통영'], ['중앙시장', '강릉'], ['중앙시장', ''], ['중앙시장', '통영'], ['부산식당', '부산'], ['부산식당', '서울']]) asked.push(await askRv(n, a));
   check('같은 곳의 후기는 지역 칸이 비어도 한 번만 묻고, 지역이 다른 같은 이름은 따로 물음', asked.join() === '1,0,0,1,1,1,0,1,1', asked);
+  await reviewByTrip({ check, D, askRv, closeAll, sleep });
   await closeAll();
   // 정기 모임: 지난번에 간 곳은 다시 넣을 수 있음
   section('AI 장소 추천: 간단 모임에서 예전에 간 곳');
@@ -407,4 +408,21 @@ export async function aiPlace(X) {
   await shot(page, '67-hub-empty-360');
   mock.clearScript(); mock.setMode('ok');
   await page.close(); await ctx.close();
+}
+
+/** 후기 요약을 기억하는 키: 같은 모임에서는 지역을 다르게 적어도 한 번만 묻고, 다른 모임에는 보이지 않음 */
+async function reviewByTrip({ check, D, askRv, closeAll, sleep }) {
+  const run = async l => { const out = []; for (const [n, a] of l) out.push(await askRv(n, a)); return out.join(); };
+  const a = await run([['무명국수', '오사카'], ['무명국수', '일본 오사카'], ['무명국수', '오사카시'], ['무명국수', '교토'], ['성당 앞 카페', '프랑스 파리'], ['성당 앞 카페', '미국 파리']]);
+  check('‘오사카’, ‘일본 오사카’, ‘오사카시’는 같은 지역, 다른 도시와 다른 나라는 따로 물음', a === '1,0,0,1,1,1', a);
+  await closeAll();
+  const was = await D(() => S.trip);
+  await D(() => openGroup('3월 정기 모임')); await sleep(400);
+  const b = await run([['부산식당', ''], ['무명국수', '오사카'], ['부산식당', '부산']]);
+  check('다른 모임을 열면 먼저 모임에서 받은 요약이 보이지 않음', b === '1,1,0', b);
+  await closeAll();
+  await D(id => openGroup(id), was); await sleep(400);
+  const c = await run([['부산식당', ''], ['무명국수', '오사카시']]);
+  check('돌아오면 그 모임의 요약 그대로', c === '0,0', c);
+  await closeAll();
 }

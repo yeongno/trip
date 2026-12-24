@@ -211,7 +211,7 @@ export async function placeFlow(h) {
   await frameOn();
   const st = await shown();
   const ks = async () => { const out = []; for (const f of N.frames()) if (f.url().startsWith(`${mode.mapOrigin}/kakao.html`)) out.push(...await f.evaluate(() => (window.__kk ? window.__kk.ks.map(k => k.q) : [])).catch(() => [])); return out; };
-  check(st.src.endsWith('/2001') && st.text.includes('다른 곳 보기') && st.text.includes('부산 가짜구'), '숙소 카드: 이름 + 주소의 지역으로 찾아, 이름이 같은 곳 중 그 지역인 곳을 바로 엶 · ‘다른 곳 보기’', st);
+  check(st.src.endsWith('/2001') && st.text.includes('다른 곳 보기') && st.text.includes('부산'), '숙소 카드: 이름 + 주소의 지역으로 찾아, 이름이 같은 곳 중 그 지역인 곳을 바로 엶 · ‘다른 곳 보기’', st);
   check(!(await ks()).length && !(await N.$('iframe.kk-f')), '찾은 뒤 지도 사이트 iframe 은 치움');
   await tap(N, '.ov.open [data-pl-other]');
   await N.waitForSelector('.ov.open .pp-r');
@@ -405,7 +405,7 @@ export async function placeFlow(h) {
   await N.waitForFunction(() => { const o = document.querySelector('.ov.open'); return o && o.querySelector('[data-pl-ph]') && !o.querySelector('.pl-ph-wait'); });
   await tap(N, '.ov.open [data-pl-tab="sum"]');
   const ad = { rv: await N.evaluate(() => window.__rv.calls.at(-1)), q: decodeURIComponent(JSON.stringify(wiki.log.map(x => x.q))) };
-  check(ad.rv.name === '지민이네 집' && ad.rv.area === '서울 가짜구' && ad.q.includes('지민이네 집') && !/비밀로|161|101동|1203/.test(ad.q), '숙소 주소: 위키미디어 요청과 후기 요약에는 시 · 구까지만', ad);
+  check(ad.rv.name === '지민이네 집' && ad.rv.area === '서울' && ad.q.includes('지민이네 집') && !/비밀로|161|101동|1203/.test(ad.q), '숙소 주소: 위키미디어 요청과 후기 요약에는 시 · 구까지만 (없는 구 이름은 빼고)', ad);
   await closeP();
   const ar = await N.evaluate(() => ({
     area: ['서울 강남구 테헤란로 123, 101동 1202호 (역삼동)', '서울 비밀아파트 101동 1203호', '비밀아파트 101동 1203호', '강원특별자치도 강릉시 가짜길 5', '12-3 Example St, Honolulu', '12 Rue X, 75001 Paris, France', '12 Rue Example Paris', 'Unit 5, 12 Secret Rd, Honolulu, HI 96815', 'Lahug, Cebu City, Cebu, Philippines'].map(areaOfAddr).join('|'),
@@ -414,6 +414,8 @@ export async function placeFlow(h) {
     btn: [placeBtn('일정', { id: 'x', 제목: '집들이', 장소: '비밀로 161, 101동 1203호' }), placeBtn('일정', { id: 'x', 제목: '점심', 장소: '을지로 3가' }) ? 'y' : ''],
   }));
   check(ar.area === '서울 강남구|서울||강원특별자치도 강릉시|Honolulu|Paris||Honolulu|Cebu City, Cebu' && ar.addr.every(Boolean) && !ar.name.some(Boolean) && ar.btn.join() === ',y', '주소에서는 지역만 · 장소 칸이 주소면 ‘사진과 후기’ 버튼을 두지 않음 (역 · 거리 이름은 그대로)', ar);
+
+  await placeWords({ ...h, N, mode, wiki, closeP, frameOn, shown });
 
   /* ══════════ 8-3. 추천 → 일정에 넣기 → 일정에서 다시 열기: 같은 사진 · 같은 요약 ══════════ */
   await N.evaluate(d1 => { window.__added = []; openPlace({ 이름: '무명탑', 지역: '파리', 영어이름: 'Eiffel Tower', 국내: false, 날짜: d1, kind: 'place' }, { onAdd: r => window.__added.push(r) }); }, d1);
@@ -591,4 +593,44 @@ export async function placeFlow(h) {
   await N.evaluate(() => closeOverlay());
   await N.close(); await V.close();
   await ctx.close(); await ctx2.close();
+}
+
+/* ══════════ 주소일 수도 있는 글: 창은 열리고, 위키미디어에는 보내지 않음 (placeFlow 의 8-2 뒤, 후기 요약은 가짜) ══════════ */
+async function placeWords({ N, mode, wiki, check, tap, shotsAt, noSideScroll, sleep, closeP, frameOn, shown }) {
+  const btn = await N.evaluate(() => ['연남동 223', '베이커리 1983', '커피팩토리 671', '성수동 101 카페', '1-2-3 카페', '주공아파트 12동', '비밀로 161', '마포구 연남동 223', '한빛빌라 B01호', '100 Queen St W, Toronto'].map(x => (placeBtn('일정', { id: 'x', 제목: '들르기', 장소: x }) ? 'y' : 'n')).join(''));
+  check(btn === 'yyyyyynnnn', '주소일 수도 있는 글에는 ‘사진과 후기’가 있고, 틀림없는 주소에는 없음', btn);
+  const openRow = (tab, r, more = {}) => N.evaluate((tab, r, more) => { openPlace({ ...placeOfRow(tab, r), ...more }); }, tab, r, more);
+  const view = () => N.evaluate(() => { const o = document.querySelector('.ov.open'); return { none: [...o.querySelectorAll('.pl-none')].map(x => x.innerText), wait: !!o.querySelector('.pl-ph-wait'), links: [...o.querySelectorAll('.pl-scroll a')].map(a => [a.innerText.trim(), decodeURIComponent(a.href)]), car: !!o.querySelector('.pl-car') }; });
+  // 해외
+  wiki.log.length = 0;
+  await openRow('일정', { id: 'x', 제목: '아침', 장소: '베이커리 1983' }, { 국내: false });
+  await N.waitForSelector('.ov.open .pl-none');
+  await sleep(600);
+  const a = await view();
+  check(!wiki.log.length && !a.wait && !a.car && a.none.join() === '주소일 수 있어서 사진은 찾지 않았어요.' && a.links.length === 1 && a.links[0][0] === '구글 지도에서 별점과 후기 보기' && a.links[0][1].includes('베이커리 1983'), '해외의 애매한 글: 위키미디어 요청 0번, 구글 지도 링크와 한 줄', { a, log: wiki.log });
+  await noSideScroll(N, '장소 창(애매한 글, 해외)');
+  await shotsAt(N, 'place-words-out', 360, 640); await shotsAt(N, 'place-words-out', 390, 844);
+  await tap(N, '.ov.open [data-pl-tab="sum"]');
+  check(await N.evaluate(() => JSON.stringify(window.__rv.calls.at(-1))) === JSON.stringify({ name: '베이커리 1983', area: '' }) && !wiki.log.length, '후기 요약 칸은 그대로 있음 (누를 때만 나감)');
+  await closeP();
+  // 국내: 카카오에서 못 찾음 → 안내와 링크만, 찾으면 카카오 화면
+  await openRow('일정', { id: 'x', 제목: '들르기', 장소: '연남동 223' }, { 국내: true });
+  await N.waitForSelector('.ov.open .pl-none', { timeout: 20000 });
+  await sleep(600);
+  const b = await view();
+  check(!wiki.log.length && b.none.length === 1 && b.none[0].startsWith('카카오맵에서 찾지 못했어요') && b.links.map(x => x[0]).join() === '카카오맵에서 찾기,네이버 블로그 후기', '국내의 애매한 글: 카카오에서 못 찾아도 위키미디어로 넘어가지 않음', { b, log: wiki.log });
+  await noSideScroll(N, '장소 창(애매한 글, 국내)');
+  await shotsAt(N, 'place-words-kr', 360, 640); await shotsAt(N, 'place-words-kr', 390, 844);
+  await closeP();
+  await openRow('투어', { id: 'x', 투어명: '커피팩토리 671', 날짜: '' }, { 국내: true, kakaoId: '6001' });
+  await frameOn();
+  check((await shown()).src.endsWith('/6001') && !wiki.log.length, '국내: 저장된 장소면 카카오맵 화면이 열림');
+  await closeP();
+  // 추천에서 넣은 일정: 이어 붙인 글(‘나폴리 50 칼로’)이 아니라 이름으로 판단 → 사진도 찾음
+  await openRow('일정', { id: 'x', 제목: '50 칼로', 장소: '나폴리 50 칼로' }, { 국내: false });
+  for (let i = 0; i < 40 && !wiki.log.length; i++) await sleep(100);
+  check(JSON.stringify(wiki.log.map(x => x.q)).includes('50 칼로 (나폴리)'), '추천에서 넣은 ‘나폴리 50 칼로’는 이름이라 위키미디어에서 찾음', wiki.log.length);
+  await N.waitForFunction(() => !document.querySelector('.ov.open .pl-ph-wait'), { timeout: 20000 });
+  await closeP();
+  wiki.log.length = 0;
 }

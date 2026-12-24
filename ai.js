@@ -2775,10 +2775,15 @@ function reviewParts(text) {
 }
 const siteOf = u => { try { return new URL(u).hostname.replace(/^(www|m)\./, ''); } catch (e) { return ''; } };
 const reviews = new Set(); // 떠 있는 후기 칸 (AI 설정이 바뀌면 다시 그림)
-/** 받은 요약을 기억하는 키. 이름에 지역이 이미 들어 있으면(‘오사카성’과 오사카) 지역이 있든 없든 같은 곳: 추천에서 본 곳을 일정에서 다시 열 때 또 묻지 않게. 지역이 이름에 없으면 지역마다 따로 */
+/** 받은 요약을 기억하는 키 = 모임 | 이름 | 지역 | 나라. 모임마다 따로라 다른 여행의 요약이 보이지 않음.
+ *  지역은 낱말마다 ‘시 · 도’ 같은 끝말을 떼고 나라 이름은 따로 둠(‘일본 오사카’ = ‘오사카시’ = ‘오사카’), 이름에 이미 든 지역은 뺌(‘오사카성’은 지역이 비어도 같은 곳: 추천에서 본 곳을 일정에서 다시 열 때 또 묻지 않게).
+ *  나라를 안 적은 쪽은 이름과 지역이 같은 요약이 하나일 때 그것을 이어 씀. 나라가 서로 다르면 따로 */
 function reviewKey(name, area) {
-  const key = v => safe(() => nameKey(v), str(v)), n = key(name), a = key(String(area).split(',')[0]);
-  return `${n}|${a.length > 1 && n.includes(a) ? '' : key(area)}`;
+  const key = v => safe(() => nameKey(v), str(v)), n = key(name), land = w => safe(() => (wmLand(w) || {}).code, '') || '';
+  const ws = str(area).split(/[\s,，/]+/).filter(Boolean), city = ws.filter(w => !land(w)), own = city.length ? ws.map(land).find(Boolean) || '' : '';
+  const left = (city.length ? city : ws).map(w => safe(() => areaWords(w)[0], '') || key(w)).filter(w => w && !(w.length > 1 && n.includes(w))).join(' ');
+  const head = `${tripKey()}|${n}|${left}|`, same = [...reviewMem.keys()].filter(k => k.startsWith(head) && (!own || k === head + own || k === head));
+  return same.includes(head + own) || same.length !== 1 ? head + own : same[0];
 }
 /** 장소 창의 ‘후기 요약’ 칸. 되돌려 준 함수를 부르면 멈추고 정리 */
 function mountReview(el, opt) {
