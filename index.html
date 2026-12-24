@@ -2191,6 +2191,8 @@ const KINDS = {
 const kindOf = g => (g && KINDS[g.kind] ? g.kind : 'trip');
 const isMeet = g => kindOf(g) !== 'trip'; // 간단 모임 · 행사
 const gWord = g => (g ? KINDS[kindOf(g)].noun : '모임'); // 문장에 쓰는 말: ‘여행’ · ‘모임’
+/** 문장에서 이 모임을 부르는 말: ‘강릉 여행’ · ‘동창 모임’ (이름이 이미 그 말로 끝나면 두 번 붙이지 않음) */
+function gCall(g) { const w = gWord(g), n = String((g && g.이름) || '').trim(); return !n ? w : n.endsWith(w) ? n : `${n} ${w}`; }
 const modLabel = (k, g) => ((MODULES[k].labels || {})[kindOf(g)] || MODULES[k].label);
 const modDesc = (k, g) => ((MODULES[k].descs || {})[kindOf(g)] || MODULES[k].desc);
 const kindModules = kind => Object.keys(MODULES).filter(k => MODULES[k].kinds.includes(kind));
@@ -3207,13 +3209,13 @@ function applyTrips(force) {
   }
   for (const id of [...FB.rowDocs.keys()]) if (!mine.has(id)) FB.rowDocs.delete(id);
   for (const id of [...FB.loaded]) if (!mine.has(id)) FB.loaded.delete(id);
-  if (before && !mine.has(before.id) && !FB.quiet.has(before.id)) toast(`${before.이름 || gWord(before)} ${gWord(before)}이 지워졌거나 멤버에서 빠졌어요.`, { ms: 5000 });
+  if (before && !mine.has(before.id) && !FB.quiet.has(before.id)) toast(`${gCall(before)}이 지워졌거나 멤버에서 빠졌어요.`, { ms: 5000 });
   if (FB.joinTo && mine.has(FB.joinTo)) {
     const t = next.find(x => x.id === FB.joinTo);
     FB.joinTo = '';
     S.trip = t.id; S.hub = false; S.landed = true; S.tab = 'home'; savePrefs(); setSessOpen(t.id); changed = true;
     window.scrollTo({ top: 0 });
-    if (!FB.welcome) toast(`${t.이름 || gWord(t)} ${gWord(t)}에 참여했어요.`); // 이름 정하기 중이면 그 화면이 알려 줌
+    if (!FB.welcome) toast(`${gCall(t)}에 참여했어요.`); // 이름 정하기 중이면 그 화면이 알려 줌
   }
   ensureTrip();
   S.lastSync = Date.now(); S.error = '';
@@ -4035,6 +4037,7 @@ function inverseOps(ops, before) {
       if (!prev) return;
       const rec = {};
       Object.keys(op.record || {}).filter(k => !STAMP_KEYS.includes(k) && !NO_WRITE.includes(k) && k !== 'id' && k !== '여행').forEach(k => { rec[k] = prev[k] ?? ''; });
+      if (op.sheet === '여행' && '환율자동' in rec && typeof rec.환율자동 !== 'boolean') rec.환율자동 = fxAuto({ ...prev, 지역: '해외' }); // 칸이 없던 예전 여행: 빈 글자는 규칙이 받지 않음(validFx) → 그때 뜻하던 값으로
       if ('첨부' in rec) { const all = attOf(prev); rec.첨부 = all.filter(a => !ATT_GONE.has(a.id)); lostAtt += all.length - rec.첨부.length; } // 뺀 첨부는 파일이 지워져서 못 살림
       if (Object.keys(rec).length) inv.push({ action: 'update', sheet: op.sheet, id: op.id, record: rec });
     } else if (prev) {
@@ -5905,10 +5908,12 @@ function stayCard(r) {
     ${statusTag(r.상태)}</button>${bkLinks(r, '', (url ? `<a class="mapb bk-map" data-stay-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(name)} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>`
     : app ? `<a class="mapb bk-map" data-addr-map href="${esc(mapURL[app](addr))}" target="_blank" rel="noopener noreferrer" aria-label="${MAP_APP[app]}에서 ${esc(addr)} 찾기"><span>${icon('pin', 'sm')}${MAP_APP[app]}</span></a>` : '') + placeBtn('숙소', r))}</div>`;
 }
+/** 역 · 터미널 이름: 좁으면 낱말 사이에서 끊기게 끊을 자리(wbr)를 넣음 */
+const apName = s => esc(s).replace(/(?<=\S)(고속버스|시외버스|버스|여객선|렌터카)?(터미널|하우스)/g, '<wbr>$1<wbr>$2');
 /** 교통: 모든 수단이 탑승권 모양 (본문: 구간, 출발 → 도착, 편명 · 좌석 · 담당, 꼬리: 날짜, 상태). 아래 링크 줄: 예약번호 복사, 국내 예매 */
 function airCard(r) {
   const d = pd(r.날짜), m = modeOf(r), mn = modeName(r), fly = mn === '비행기', ad = arrDay(r), hid = m.hide || [];
-  const end = (place, time, what, day = '') => `<span class="ap"><b>${esc(place || '미정')}</b><small class="num">${time || day ? esc([day && mdShort(day), time].filter(Boolean).join(' ')) : m.free ? '' : `${what} 시간 미정`}</small></span>`;
+  const end = (place, time, what, day = '') => `<span class="ap"><b>${fly ? esc(place || '미정') : apName(place || '미정')}</b><small class="num">${time || day ? esc([day && mdShort(day), time].filter(Boolean).join(' ')) : m.free ? '' : `${what} 시간 미정`}</small></span>`;
   const where = fly || r.출발지 || r.도착지 || r.출발시각 || r.도착시각 || ad;
   const seat = r.좌석 && !hid.includes('좌석') ? `좌석 ${r.좌석}` : '', who = !m.free ? bkWho(r) : r.예약담당 ? `담당 ${whoName(curTrip(), r.예약담당)}` : '';
   const ref = r.예약번호 && !hid.includes('예약번호') ? String(r.예약번호) : '';
@@ -6015,15 +6020,16 @@ function fxUsed(g, cur) {
   return S.data.비용.filter(c => mine(c) && normCur(c.통화) === cur).length
     + BK_TABS.reduce((n, t) => n + S.data[t].filter(r => mine(r) && bkPriced(r) && normCur(r.통화) === cur && !bkCostOf(t, r)).length, 0);
 }
-/** 원이 아닌 통화로 적은 금액(비용 + 정산에 아직 없는 예약 가격)의 수. 국내로 바꾸기 전에 봄 (fxUsed 와 달리 어떤 외화든) */
+/** 원이 아닌 통화로 적은 금액(비용 + 정산에 아직 없는 예약 가격 + 투어의 예전 페소 칸)의 수. 국내로 바꾸기 전에 봄 (fxUsed 와 달리 어떤 외화든) */
 function fxForeign(g) {
   const mine = r => r.여행 === g.여행, out = r => !['', '원'].includes(normCur(r.통화));
   return S.data.비용.filter(c => mine(c) && out(c)).length
-    + BK_TABS.reduce((n, t) => n + S.data[t].filter(r => mine(r) && bkPriced(r) && out(r) && !bkCostOf(t, r)).length, 0);
+    + BK_TABS.reduce((n, t) => n + S.data[t].filter(r => mine(r) && bkPriced(r) && out(r) && !bkCostOf(t, r)).length, 0)
+    + S.data.투어.filter(r => mine(r) && num(r['인당 현장(페소)']) > 0).length;
 }
 /** 여행 고치기 폼에 보일 값: 칸이 없는 예전 여행은 해외 · 남겨 둔 통화. 처음부터 국내였던 여행을 해외로 바꾸면 새 여행처럼 달러 · 자동 */
 function fxFormShow(g) {
-  const kept = isCurCode(g.외화), fresh = regionOf(g) === '국내' && !kept && g.외화 === '';
+  const kept = isCurCode(g.외화), fresh = regionOf(g) === '국내' && !kept && g.외화 === '' && !(num(g.환율) > 0); // 환율이 남아 있으면 처음부터 국내였던 여행이 아님
   return { ...g, 지역: regionOf(g), 외화: kept ? g.외화 : fresh ? FX_DEFAULT : 'PHP', ...(fresh ? { 환율자동: true } : {}) };
 }
 /** 설정의 여행 정보 줄: 국내 · 해외와 현지 통화 (저장된 지역이 있을 때만) */
@@ -7389,6 +7395,12 @@ function modeDefault(g) {
   const last = rowsOf('항공').slice().sort((a, b) => at(b) - at(a))[0];
   return last ? modeName(last) : isDom(g) ? '기차' : '비행기';
 }
+/** 새 교통의 구간: 지하철 · 택시는 현지 이동(기타), 그 밖은 아직 없는 쪽(가는 편 → 오는 편), 둘 다 있으면 현지 이동. 렌터카는 구간 칸이 없어서 세지 않음 */
+function legDefault(mode) {
+  if (mode === '지하철' || mode === '택시') return '기타';
+  const has = k => rowsOf('항공').some(r => r.구간 === k && !['지하철', '택시', '렌터카'].includes(modeName(r)));
+  return !has('가는 편') ? '가는 편' : !has('오는 편') ? '오는 편' : '기타';
+}
 function unitRowHTML(u) {
   return `<div class="unit-row"><input class="unit-name" name="unit" autocomplete="off" value="${esc(u.name)}" placeholder="예: 지민" aria-label="단위 이름">
     <div class="stepper" data-stepper="" data-min="1"><button type="button" data-step="-1" aria-label="인원 줄이기">−</button><output>${u.n}</output><button type="button" data-step="1" aria-label="인원 늘리기">+</button></div>
@@ -7484,7 +7496,7 @@ function defaults(sheet, preset = {}) {
   }
   // 새 숙소 · 항공 · 투어의 날짜: 일정과 같게 여행 기간 안으로 (보던 날 → 여행 중이면 오늘 → 여행 첫날)
   if (BK_TABS.includes(sheet) && !isMeet(trip)) { const d = planDayDefault(trip); if (sheet === '숙소') rec.체크인 = d; else rec.날짜 = d; }
-  if (sheet === '항공') rec.수단 = modeDefault(trip);
+  if (sheet === '항공') { rec.수단 = preset.수단 || modeDefault(trip); rec.구간 = legDefault(rec.수단); }
   if (sheet === '숙소') rec.체크아웃 = addDays(preset.체크인 || rec.체크인, 1); // 쌍인 날짜: 끝이 시작보다 앞서지 않게 (체크인 다음 날)
   if (sheet === '여행' && ctx.kind === 'trip') { rec.종료일 = preset.시작일 || ''; rec.환율자동 = true; } // 새 여행: 날짜는 비워 둠(고르면 짝을 맞춤) · 외화 달러(def) · 환율 자동
   if (sheet === '투어') rec.인원 = headCount(trip) || '';
@@ -7576,11 +7588,12 @@ function openForm(sheet, id, preset) {
         if (tpl) createFromTemplate(rec, tpl); else createRow('여행', rec);
         openGroup(key);
         const aiDraft = !tpl && window.AI && typeof AI.draft === 'function' && AI.isReady(); // 빈 모임: 한 줄 설명으로 첫 내용을 AI 가 제안 (적용은 사용자가)
-        toast(tpl && tplCount(tpl) ? `${rec.이름} ${word}을 만들었어요. 템플릿의 ${tplCount(tpl)}도 넣었어요.` : `${rec.이름} ${word}을 만들었어요.`,
+        toast(tpl && tplCount(tpl) ? `${gCall(rec)}을 만들었어요. 템플릿의 ${tplCount(tpl)}도 넣었어요.` : `${gCall(rec)}을 만들었어요.`,
           aiDraft ? { ms: 9000, action: { label: 'AI로 초안 채우기', fn: () => AI.draft() } } : { ms: 3500 });
         return;
       }
       if (sheet === '일정') rec.순서 = orderFor(rec.날짜, rec.시간, null, isHeld(rec));
+      if (sheet === '일정' && preset && preset.영어이름 && rec.제목 === preset.제목 && rec.장소 === preset.장소) rec.영어이름 = preset.영어이름; // 장소 창에서 온 폼 (addPlace)
       closeOverlay();
       if (att) attSend(att); // 행을 만든 다음에 (같은 기기의 쓰기는 순서대로 감)
       if (sheet === '일정') { if (isRule(rec.반복) && !isHeld(rec)) { createSeries(rec); return; } delete rec.반복; } // 반복: 첫 회차 + 앞으로의 회차를 한 묶음으로
@@ -7606,6 +7619,7 @@ function openForm(sheet, id, preset) {
       }
       if ((sheet === '공지' || sheet === '공유') && Object.keys(changes).length) changes.수정됨 = '예'; // 고친 시각은 수정시각(서버 시각)에 저절로
       if (sheet === '일정' && ('날짜' in changes || '시간' in changes || '보류' in changes)) { const o = orderFor(rec.날짜, rec.시간, cur, isHeld(rec)); if (o !== num(cur.순서)) changes.순서 = o; }
+      if (sheet === '일정' && cur.영어이름 && ('제목' in changes || '장소' in changes)) changes.영어이름 = ''; // 다른 곳이 됐으면 예전 이름으로 사진을 찾지 않게
       if (att && att.removed.size) changes.첨부 = attOf(cur).filter(a => !att.removed.has(a.id)); // 뺀 첨부: 행에서 빼고, 저장되면 그 파일도 지움 (attDrops)
       closeOverlay();
       if (att) attSend(att); // 새 첨부는 한 장씩 올리면서 행에 더함 (다른 칸 저장과 따로)
@@ -7625,7 +7639,7 @@ function openForm(sheet, id, preset) {
     const linked = BK_TABS.includes(sheet) ? bkCostOf(sheet, cur) : null; // 이 예약에서 나온 정산 비용
     const nAtt = att ? attOf(cur).length : 0; // 첨부는 행과 같이 지워지고 되돌리기로 살아나지 않음
     const ok = await confirmDialog(wholeTrip
-      ? { title: `${name} ${word}을 지울까요?`, message: `안의 내용과 사진이 모두 지워지고 되돌릴 수 없어요. 멤버들의 화면에서도 사라져요.`, ok: `${word} 지우기`, danger: true }
+      ? { title: `${gCall(cur)}을 지울까요?`, message: `안의 내용과 사진이 모두 지워지고 되돌릴 수 없어요. 멤버들의 화면에서도 사라져요.`, ok: `${word} 지우기`, danger: true }
       : { title: '삭제할까요?', message: `${name}${josa(name, '을', '를')} 삭제해요.${sheet === '여행' ? ` ${word} 정보만 지워지고 일정, 비용 같은 내용은 이 기기에 남아요.` : sheet === '일정' && rowsOf('참석').some(r => r.일정id === cur.id) ? ' 이 일정의 참석 응답도 함께 지워져요.'
         : linked ? ` 정산의 비용 ${money(num(linked.금액), linked.통화)}도 함께 지워져요.` : link ? ` ${LABEL[link.tab]} 예약의 가격도 함께 지워져요.` : ''}${nAtt ? ` 첨부 ${nAtt}개도 함께 지워지고, 첨부는 되돌릴 수 없어요.` : ''}`, ok: '삭제', danger: true });
     if (!ok) return;
@@ -7961,6 +7975,8 @@ function syncOptIf(form) {
 function bindFormUI(form, { follow = false } = {}) {
   bindDatePairs(form, follow);
   syncMode(form);
+  const legIn = form.querySelector('input[name="구간"]'), modeIn = form.querySelector('input[name="수단"]');
+  let legAuto = follow && !!legIn && !!modeIn && legIn.value === legDefault(modeIn.value); // 새 교통: 구간을 직접 고르기 전까지 수단을 따라감
   form.addEventListener('click', e => {
     const sw = e.target.closest('[data-sw]');
     if (sw) {
@@ -7988,6 +8004,8 @@ function bindFormUI(form, { follow = false } = {}) {
       clearInvalid(input.closest('.field'));
       if (name === '통화') setMoneyCur(form, opt.dataset.v);
       $$(`.when[data-when="${CSS.escape(name)}"]`, form).forEach(w => { w.hidden = !w.dataset.whenV.split('|').includes(opt.dataset.v); });
+      if (name === '구간') legAuto = false;
+      if (name === '수단' && legAuto) { legIn.value = legDefault(opt.dataset.v); $$('[data-choice="구간"] .opt', form).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === legIn.value))); }
       if (name === '수단') syncMode(form);
       if (name === '날짜' || name === '반복주기') syncRepeat(form);
       return;
@@ -10074,7 +10092,7 @@ function frAfterTrips(list) {
     for (const id of ids) {
       if (FR.seen.has(id) || !FR.asked.includes(id)) continue;
       const t = list.find(x => x.id === id);
-      toast(`${t.이름 || gWord(t)} ${gWord(t)}에 들어갔어요.`, { ms: 4500 });
+      toast(`${gCall(t)}에 들어갔어요.`, { ms: 4500 });
       setAsked(id, false);
     }
   }
@@ -11330,7 +11348,7 @@ function tplFrom(raw, id) {
     modules: modules.length ? modules : KINDS[kind].modules.slice(),
     bar: (Array.isArray(x.bar) ? x.bar : []).filter(m => allowed.includes(m)).slice(0, 4),
     prep: (Array.isArray(x.prep) ? x.prep : []).map(p => ({ t: clip(p && p.t, 80), g: clip(p && p.g, 30) })).filter(p => p.t).slice(0, 100),
-    plans: (Array.isArray(x.plans) ? x.plans : []).map(p => ({ d: Number.isInteger(p && p.d) && p.d >= 0 && p.d <= 60 ? p.d : 0, t: /^\d{2}:\d{2}$/.test((p && p.t) || '') ? p.t : '', title: clip(p && p.title, 60), place: clip(p && p.place, 80), c: PLAN_CATS.includes(p && p.c) ? p.c : '' })).filter(p => p.title).slice(0, 60),
+    plans: (Array.isArray(x.plans) ? x.plans : []).map(p => ({ d: Number.isInteger(p && p.d) && p.d >= 0 && p.d <= 60 ? p.d : 0, t: /^\d{2}:\d{2}$/.test((p && p.t) || '') ? p.t : '', title: clip(p && p.title, 60), place: clip(p && p.place, 80), c: PLAN_CATS.includes(p && p.c) ? p.c : '', ...(p && p.c === '이동' && Object.hasOwn(MODES, p.m) ? { m: p.m } : {}) })).filter(p => p.title).slice(0, 60),
     at: tsToMs(x.at),
   };
 }
@@ -11359,7 +11377,7 @@ function buildTemplate(g, name, withContent) {
     .map(r => ({ t: clip(r.할일, 80), g: clip(groupName(r), 30) })).slice(0, 100);
   const plans = hasMod(g, 'plan') ? planRows().filter(r => pd(r.날짜)).sort(planSort) : [];
   const base = pd(g.시작일) ? g.시작일 : (plans[0] || {}).날짜;
-  out.plans = base ? plans.map(r => ({ d: diffDays(base, r.날짜), t: /^\d{2}:\d{2}$/.test(r.시간 || '') ? r.시간 : '', title: clip(r.제목, 60), place: clip(r.장소, 80), c: PLAN_CATS.includes(r.분류) ? r.분류 : '' }))
+  out.plans = base ? plans.map(r => ({ d: diffDays(base, r.날짜), t: /^\d{2}:\d{2}$/.test(r.시간 || '') ? r.시간 : '', title: clip(r.제목, 60), place: clip(r.장소, 80), c: PLAN_CATS.includes(r.분류) ? r.분류 : '', ...(r.분류 === '이동' && Object.hasOwn(MODES, r.수단) ? { m: r.수단 } : {}) }))
     .filter(p => p.d >= 0 && p.d <= 60 && p.title).slice(0, 60) : [];
   return out;
 }
@@ -11445,7 +11463,7 @@ function createFromTemplate(rec, t) {
   const rows = [];
   if (mods.includes('prep')) t.prep.forEach(p => rows.push({ tab: '준비', rec: normRow('준비', { id: uid('준비'), 여행: key, 할일: p.t, 그룹: p.g, 담당: '', 상태: '미완', 기한: '', 메모: '' }) }));
   if (mods.includes('plan')) {
-    t.plans.forEach((p, i) => rows.push({ tab: '일정', rec: normRow('일정', { id: uid('일정'), 여행: key, 날짜: pd(rec.시작일) ? addDays(rec.시작일, p.d) : '', 시간: p.t, 제목: p.title, 장소: p.place, 분류: kind === 'trip' ? (p.c || '기타') : '', 메모: '', 순서: i + 1 }) }));
+    t.plans.forEach((p, i) => rows.push({ tab: '일정', rec: normRow('일정', { id: uid('일정'), 여행: key, 날짜: pd(rec.시작일) ? addDays(rec.시작일, p.d) : '', 시간: p.t, 제목: p.title, 장소: p.place, 분류: kind === 'trip' ? (p.c || '기타') : '', ...(kind === 'trip' && p.m ? { 수단: p.m } : {}), 메모: '', 순서: i + 1 }) }));
   }
   const group = normRow('여행', rec);
   return runOps([{ action: 'create', sheet: '여행', id: group.id, record: group }].concat(rows.map(x => ({ action: 'create', sheet: x.tab, id: x.rec.id, record: x.rec }))), { label: '템플릿으로 만들기' });
@@ -12584,7 +12602,7 @@ const settleDoneHTML = () => `<section class="settle all-done" data-key="st-done
  *   제목으로만 찾음(위키백과 검색은 없는 곳에 엉뚱한 답을 줌), 커먼즈는 이름으로 찾고 좌표는 거르는 데만(좌표만으로 찾으면 근처의 다른 것이 나옴). */
 /* WM-CORE:start */
 const WM = { q: Promise.resolve(), ok: false, one: new Map(), thumb: new Map() };
-const WM_IMG = /^https:\/\/(upload|thumb)\.wikimedia\.org\//, WM_LINK = /^https:\/\/([a-z-]+\.)+(wikipedia|wikimedia|creativecommons|kogl)\.(org|or\.kr)\//;
+const WM_IMG = /^https:\/\/(upload|thumb)\.wikimedia\.org\//, WM_LINK = /^https:\/\/([a-z-]+\.)*(wikipedia\.org|wikimedia\.org|creativecommons\.org|kogl\.or\.kr)\//; // 응답에 든 주소는 이 곳들만 링크로
 const wmNetOk = () => navigator.onLine !== false && (!navigator.webdriver || new URLSearchParams(location.search).has('photos'));
 /** 이름 비교용: 띄어쓰기 · 문장 부호 빼고 소문자로 */
 const nameKey = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -12646,7 +12664,7 @@ function wmPic(title, ii) {
   if (!WM_IMG.test(src || '') || !/^https:\/\/commons\.wikimedia\.org\//.test((ii && ii.descriptionurl) || '') || !lic) return null;
   if (!by && !/^(public domain|pd|cc0)/i.test(lic)) return null;
   const lu = String((m.LicenseUrl && m.LicenseUrl.value) || '').replace(/^http:/, 'https:');
-  return { src, page: ii.descriptionurl, by, lic, licUrl: /^https:\/\//.test(lu) ? lu : '', title, w: num(ii.thumbwidth), h: num(ii.thumbheight) };
+  return { src, page: ii.descriptionurl, by, lic, licUrl: WM_LINK.test(lu) ? lu : '', title, w: num(ii.thumbwidth), h: num(ii.thumbheight) };
 }
 const WM_II = { iiprop: 'url|size|extmetadata', iiextmetadatafilter: 'Artist|LicenseShortName|LicenseUrl' };
 /** 파일 이름들 → 사진 정보 (한 번에 50개까지) */
@@ -12694,7 +12712,7 @@ async function wmPlace(p, signal, onIntro = () => { }) {
     const c = (x.coordinates || [])[0], at = c ? { lat: c.lat, lng: c.lon } : await wmCoord(x, signal);
     if (wmHere(x, p, at)) { pg = x; ref = at; break; }
   }
-  onIntro(pg && pg.extract ? { text: pg.extract, url: pg.fullurl, title: pg.title } : null);
+  onIntro(pg && pg.extract ? { text: pg.extract, url: WM_LINK.test(pg.fullurl || '') ? pg.fullurl : `https://ko.wikipedia.org/wiki/${encodeURIComponent(pg.title)}`, title: pg.title } : null);
   const enT = en || (pg && pg.langlinks && pg.langlinks[0] && pg.langlinks[0].title) || '';
   let img = pg && pg.pageimage, enPg = null;
   const own = p.위치 && !ref && geoSrc(p.위치) === 'free' && hasLL(p.위치) ? llOf(p.위치) : null; // 구글 · 카카오 좌표는 쓰지 않음
@@ -12739,16 +12757,27 @@ function placeIsKR(p) {
   if (g && (g.지역 === '국내' || g.지역 === '해외')) return g.지역 === '국내';
   return placeApp(p.row || p, g) === 'kakao';
 }
-/** 숙소 주소 → 찾을 때 붙일 지역 (국내 = 앞의 시 · 군까지, 해외 = 쉼표로 나눈 뒤의 둘) */
-const areaOfAddr = a => { const s = String(a || '').trim(); if (!s) return ''; return clip(/[가-힣]/.test(s) && !s.includes(',') ? s.split(/\s+/).slice(0, 2).join(' ') : s.split(/\s*,\s*/).slice(-3, -1).join(', ') || s, 60); };
+/** 숙소 주소 → 찾을 때 붙일 지역. 위키미디어 · AI 로 나가는 값이라 시 · 군 · 구까지만(국내 = 앞의 둘, 해외 = 쉼표로 나눈 뒤의 둘). 도로 이름 · 번지 · 건물 · 동호수는 넣지 않고, 모르면 비움 */
+function areaOfAddr(a) {
+  const s = String(a || '').replace(/\([^)]*\)/g, ' '), words = x => x.split(/[\s,]+/).filter(w => w && !/\d/.test(w));
+  if (/[가-힣]/.test(s)) {
+    const w = words(s).filter(x => x !== '대한민국'), end = w.findIndex((x, i) => !/[시도군구]$/.test(x) && (i > 0 || x.length > 3 || /[로길동]$/.test(x)));
+    return clip(w.slice(0, Math.min(2, end < 0 ? 2 : end)).join(' '), 60);
+  }
+  const p = s.split(',').map(x => words(x).join(' '));
+  return clip(p.slice(1, p.length > 2 ? -1 : undefined).slice(-2).filter(x => x && !STREET_EN.test(x)).join(', '), 60);
+}
+const STREET_EN = /\b(st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|rue|via|calle|jalan|jl|soi)\b/i;
+/** 장소 칸에 이름이 아니라 주소를 적었는지: 도로명 + 번호 · 지번 · 동호수 · 영어 주소 (‘을지로 3가’ · ‘종로3가역’ · ‘강남역 2번 출구’는 아님) */
+const isAddr = t => /[가-힣](로|길)\s*(\d+번?길\s*)?(지하\s*)?\d+(-\d+)?(?=[\s,(]|$)|[가-힣][동리가]\s*(산\s*)?\d+(-\d+|번지)|\d+\s*(동|호)(?=[\s,)]|$)/.test(t) || (/^\d+(-\d+)?[a-z]?,?\s/i.test(t) && STREET_EN.test(t));
 /** 이미 있는 행 → 장소 (일정 = 장소 칸, 숙소 = 숙소 이름, 투어 = 투어 이름). 볼 이름이 없으면 null */
 function placeOfRow(tab, r) {
   if (!r) return null;
-  const place = String((tab === '일정' ? r.장소 : tab === '숙소' ? r.숙소명 : r.투어명) || '').trim(); if (!place) return null;
+  const place = String((tab === '일정' ? r.장소 : tab === '숙소' ? r.숙소명 : r.투어명) || '').trim(); if (!place || isAddr(place)) return null; // 주소는 바깥(위키미디어 · AI)에 묻지 않음, 지도 앱 버튼은 그대로
   const g = geoOf(r), base = { row: r, tab, 위치: g, 분류: tab === '일정' ? r.분류 || '' : tab, ...(g && g.kakaoId ? { kakaoId: g.kakaoId } : {}), ...(g && g.placeId ? { placeId: g.placeId } : {}) };
   if (tab === '숙소') return { ...base, 이름: place, 지역: areaOfAddr(r.주소) };
   const t = String(r.제목 || '').trim(); // 추천에서 넣은 일정: 장소 = ‘지역 이름’, 제목 = 이름. 제목 줄에는 적힌 그대로(보임)
-  return tab === '일정' && t.length > 1 && place.length > t.length && place.endsWith(` ${t}`) ? { ...base, 이름: t, 지역: place.slice(0, -t.length).trim(), 보임: place } : { ...base, 이름: place, 지역: '' };
+  return tab === '일정' && t.length > 1 && place.length > t.length && place.endsWith(` ${t}`) ? { ...base, 이름: t, 지역: place.slice(0, -t.length).trim(), 보임: place, ...(r.영어이름 ? { 영어이름: clip(r.영어이름, 80) } : {}) } : { ...base, 이름: place, 지역: '' };
 }
 /** 일정 · 예약 카드 링크 줄의 버튼 (지도 앱 버튼 옆) */
 const placeBtn = (tab, r) => { const p = placeOfRow(tab, r); return p ? `<button type="button" class="mapb" data-action="place" data-sheet="${esc(tab)}" data-id="${esc(r.id)}" aria-haspopup="dialog" aria-label="${esc(p.보임 || p.이름)} 사진과 후기"><span>${icon('image', 'sm')}사진과 후기</span></button>` : ''; };
@@ -12756,15 +12785,16 @@ const placeFull = p => { const n = String(p.이름 || '').trim(), a = String(p.�
 /** 이 장소가 이미 일정(보류 포함)에 있으면 그 행 */
 const placeRow = p => { const ks = [nameKey(p.이름), nameKey(placeFull(p))]; return ks[0] ? rowsOf('일정').find(r => ks.includes(nameKey(r.제목)) || ks.includes(nameKey(r.장소))) || null : null; };
 const canAddPlace = () => { const g = curTrip(); return !!g && !S.hub && hasMod(g, 'plan') && canEdit(g, 'plan'); };
-/** 장소를 일정에 넣기. hold: 보류에 담기 · date(또는 p.날짜)가 여행 기간 안이면 바로 저장(되돌리기) · 날짜가 없으면 일정 폼을 채워 엶.
+/** 장소를 일정에 넣기. hold: 보류에 담기 · date(사람이 고른 날) 또는 여행 기간 안의 p.날짜(AI 가 말한 날)면 바로 저장(되돌리기) · 날짜가 없으면 일정 폼을 채워 엶.
  *  결과: { id, held, date } | null(넣지 않음 · 권한 없음 · 폼을 그냥 닫음) */
 async function addPlace(p, { hold = false, date = '' } = {}) {
   const g = curTrip(), name = clip(p && p.이름, 80);
   if (!g || S.hub || !hasMod(g, 'plan') || !name) return null;
   if (!canEdit(g, 'plan')) { toast(denyMsg(g, 'plan')); return null; }
-  const days = tripDays(g), day = [date, p.날짜].find(d => pd(d) && (days.includes(d) || (!days.length && d >= TODAY))) || '';
+  const days = tripDays(g), ok = d => days.includes(d) || (!days.length && d >= TODAY);
+  const day = pd(date) && (isMeet(g) || !days.length || days.includes(date)) ? date : pd(p.날짜) && ok(p.날짜) ? p.날짜 : ''; // date = 사람이 고른 날: 모임이나 날짜 없는 여행이면 어느 날이든
   const geo = geoOf(p), id = uid('일정');
-  const rec = { id, 제목: name, 장소: clip(placeFull(p), 100), 분류: PLAN_CATS.includes(p.분류) ? p.분류 : '기타', 메모: clip(p.왜, 300), 위치: geo || '' };
+  const rec = { id, 제목: name, 장소: clip(placeFull(p), 100), 분류: PLAN_CATS.includes(p.분류) ? p.분류 : '기타', 메모: clip(p.왜, 300), 위치: geo || '', ...(p.영어이름 ? { 영어이름: clip(p.영어이름, 80) } : {}) }; // 영어이름: 나중에 다시 열 때 같은 사진을 찾게 (폼 · AI 에는 없는 칸)
   if (hold || day) {
     const row = normRow('일정', { ...rec, 여행: S.trip, 날짜: hold ? '' : day, 시간: '', ...(hold ? { 보류: '예' } : {}), 순서: orderFor(hold ? '' : day, '', null, hold) });
     const okd = await runOps([{ action: 'create', sheet: '일정', id, record: row }], { undo: { msg: hold ? '보류에 담았어요.' : `${md(day, false)} 일정에 넣었어요.` } });
@@ -12822,14 +12852,14 @@ function wmLead(text) {
   return clip(out, 260);
 }
 /** 위키 쪽: 사진은 box 의 [data-pl-ph], 소개는 [data-pl-tx] 에. 사진이 없으면 사진 칸을 두지 않음 */
-async function paintWiki(box, p, signal) {
-  const k = `${placeKey(p)}|${p.kind || ''}`, name = String(p.이름).trim();
+async function paintWiki(box, p, signal, quiet = false) { // quiet: 못 찾았다는 말을 위에서 이미 했을 때
+  const k = `${placeKey(p)}|${p.kind === 'dest' ? 'dest' : ''}`, name = String(p.이름).trim();
   let st = WM.one.get(k) || null, intro = st && st.intro;
   const draw = done => {
     if (signal.aborted) return;
     const ph = (st && st.photos) || [];
     box.querySelector('[data-pl-ph]').innerHTML = ph.length ? wmCarHTML(ph, name) : done ? '' : `<div class="pl-wait pl-ph-wait" role="status"><span class="spin"></span>사진을 찾는 중이에요</div>`;
-    box.querySelector('[data-pl-tx]').innerHTML = `${intro ? `<div class="pl-intro"><p>${esc(wmLead(intro.text))}</p>${outLink(intro.url, 'link', '위키백과에서 더 보기')}</div>` : done && !ph.length ? `<p class="pl-none">${navigator.onLine === false ? '인터넷에 연결하면 사진을 볼 수 있어요.' : '이곳의 사진과 소개를 찾지 못했어요.'}</p>` : ''}`;
+    box.querySelector('[data-pl-tx]').innerHTML = `${intro ? `<div class="pl-intro"><p>${esc(wmLead(intro.text))}</p>${outLink(intro.url, 'link', '위키백과에서 더 보기')}</div>` : done && !ph.length && !quiet ? `<p class="pl-none">${navigator.onLine === false ? '인터넷에 연결하면 사진을 볼 수 있어요.' : '이곳의 사진과 소개를 찾지 못했어요.'}</p>` : ''}`;
     const tr = box.querySelector('.car-track'), n = box.querySelector('[data-count]');
     if (tr && n) tr.addEventListener('scroll', () => { n.textContent = `${Math.min(ph.length, Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)) + 1)} / ${ph.length}`; }, { passive: true });
   };
@@ -12841,17 +12871,19 @@ async function paintWiki(box, p, signal) {
   if (WM.ok) WM.one.set(k, st); // 받지 못한 것은 기억하지 않음 (다시 열면 다시 찾음)
   draw(true);
 }
+/** ‘어느 곳인가요?’에서 고른 곳: 같은 곳을 다시 열 때 다시 묻지 않게. 카카오가 준 이름 · 주소가 들어 있어서 이 화면을 여는 동안 메모리에만 (저장하지 않음) */
+const PL_PICK = new Map();
 /** 장소 창. foot: 'plan'(일정에 넣기 · 보류에 담기) | 'none' | { label, run } · onAdd(결과): 넣은 뒤 */
 function openPlace(p, { onAdd = null, foot = 'plan' } = {}) {
   const name = String((p && p.이름) || '').trim(); if (!name) return;
-  const kr = placeIsKR(p), kakao = kr && p.kind !== 'dest', full = placeFull(p), title = p.보임 || name;
+  const kr = placeIsKR(p), kakao = kr && p.kind !== 'dest', full = p.kind === 'dest' && !kr && p.나라 ? `${p.나라} ${name}` : placeFull(p), title = p.보임 || name;
   const review = !!(window.AI && typeof AI.mountReview === 'function');
   const mine = p.row || (foot === 'plan' ? placeRow(p) : null);
   const plan = foot === 'plan' && !mine && canAddPlace();
   const footHTML = plan ? `<button type="button" class="btn ghost" data-pl-add="hold">보류에 담기</button><button type="button" class="btn primary" data-pl-add="plan">일정에 넣기</button>`
     : foot && foot.label ? `<button type="button" class="btn primary" data-pl-run>${esc(foot.label)}</button>`
     : foot === 'plan' && mine && !p.row ? `<p class="pl-in">${icon('check', 'sm')}<span>${isHeld(mine) ? '보류에 담겨 있어요' : pd(mine.날짜) ? `${md(mine.날짜, false)} 일정에 있어요` : '일정에 있어요'}</span></p>` : '';
-  const sub = [p.보임 ? '' : p.지역, p.kind === 'dest' ? p.나라 : p.분류].map(x => String(x || '').trim()).filter(Boolean);
+  const sub = [p.보임 ? '' : p.지역, p.kind === 'dest' ? p.나라 : p.분류].map(x => String(x || '').trim()).filter((x, i, a) => x && a.indexOf(x) === i);
   const inner = `<div class="sheet-grab"><span></span></div>
     <div class="sheet-h pl-h"><div class="pl-t"><h3>${esc(title)}</h3>${sub.length ? `<p>${sub.map(x => `<span>${esc(x)}</span>`).join('')}</p>` : ''}</div><button class="x" data-close aria-label="닫기">${icon('x')}</button></div>
     ${review ? `<div class="pl-tabs"><div class="seg" role="tablist" aria-label="${esc(title)}">${[['see', '사진과 후기'], ['sum', '후기 요약']].map(([k, t], i) => `<button type="button" role="tab" id="pl-tab-${k}" data-pl-tab="${k}" aria-controls="pl-${k}" aria-selected="${!i}">${t}</button>`).join('')}</div></div>` : ''}
@@ -12859,6 +12891,7 @@ function openPlace(p, { onAdd = null, foot = 'plan' } = {}) {
     ${review ? '<div class="pl-pane sheet-b" id="pl-sum" role="tabpanel" aria-labelledby="pl-tab-sum" data-pl-sum hidden></div>' : ''}
     ${kakao ? '<div class="pl-kk" aria-hidden="true" inert><div class="map-c"></div></div>' : ''}${footHTML ? `<div class="sheet-f">${footHTML}</div>` : ''}`;
   const ctl = new AbortController();
+  const pk = `${S.trip || ''}|${placeKey(p)}`;
   let found = null, results = [], unmount = null, watcher = null;
   const ov = openOverlay(inner, { label: title, cls: 'placeov', onClose: () => { ctl.abort(); if (ov._mv && ov._mv.kk) ov._mv.kk.destroy(); if (watcher) watcher.destroy(); if (unmount) unmount(); } });
   const o = overlays[overlays.length - 1], see = ov.querySelector('[data-pl-see]');
@@ -12868,7 +12901,7 @@ function openPlace(p, { onAdd = null, foot = 'plan' } = {}) {
     found = q ? { src: 'kakao', kakaoId: id, q } : null;
     const url = `https://place.map.kakao.com/${encodeURIComponent(id)}`;
     if (navigator.onLine === false) { none('인터넷에 연결하면 사진과 후기를 볼 수 있어요.'); return; }
-    see.innerHTML = `<div class="pl-bar">${results.length > 1 ? `<button type="button" class="mapb" data-pl-other><span>${icon('search', 'sm')}다른 곳 보기</span></button>` : ''}${outLink(url, 'share', '새 창으로 열기')}</div><div class="pl-frame"><div class="pl-wait" role="status"><span class="spin"></span>카카오맵을 여는 중이에요</div></div>`;
+    see.innerHTML = `<div class="pl-bar">${results.length > 1 ? `<button type="button" class="mapb" data-pl-other><span>${icon('search', 'sm')}다른 곳 보기</span></button>` : ''}${outLink(url, 'out', '새 창으로 열기')}</div><div class="pl-frame"><div class="pl-wait" role="status"><span class="spin"></span>카카오맵을 여는 중이에요</div></div>`;
     const f = document.createElement('iframe'), box = see.querySelector('.pl-frame');
     f.title = `카카오맵 ${title}`; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.allow = 'clipboard-write; web-share; fullscreen';
     f.addEventListener('load', () => { const w = box.querySelector('.pl-wait'); if (w) w.remove(); }, { once: true });
@@ -12881,9 +12914,10 @@ function openPlace(p, { onAdd = null, foot = 'plan' } = {}) {
   };
   const none = msg => {
     see.innerHTML = `<div class="pl-scroll"><p class="pl-none">${esc(msg)}</p><div class="maps">${outLink(mapURL.kakao(full), 'pin', '카카오맵에서 찾기')}${outLink(naverURL(full), 'link', '네이버 블로그 후기')}</div><div data-pl-ph></div><div data-pl-tx></div></div>`;
-    paintWiki(see, { ...p, 국내: true }, ctl.signal);
+    paintWiki(see, { ...p, 국내: true }, ctl.signal, true);
   };
   if (kakao && /^\d{1,30}$/.test(String(p.kakaoId || ''))) frame(String(p.kakaoId), '');
+  else if (kakao && PL_PICK.has(pk)) { const c = PL_PICK.get(pk); results = c.list; frame(c.x.id, c.x.q); }
   else if (kakao) {
     see.innerHTML = '<div class="pl-scroll"><div class="pl-wait" role="status"><span class="spin"></span>카카오맵에서 찾는 중이에요</div></div>';
     kkFind(ov, p).then(r => {
@@ -12901,7 +12935,7 @@ function openPlace(p, { onAdd = null, foot = 'plan' } = {}) {
     $$('[data-pl-tab]', ov).forEach(b => b.setAttribute('aria-selected', String(b.dataset.plTab === k)));
     see.hidden = k !== 'see';
     const sum = ov.querySelector('[data-pl-sum]'); sum.hidden = k !== 'sum';
-    if (k === 'sum' && !unmount) unmount = AI.mountReview(sum, { name: title, area: [p.보임 ? '' : p.지역, p.나라].map(x => String(x || '').trim()).filter(Boolean).join(', ') }) || (() => { });
+    if (k === 'sum' && !unmount) unmount = AI.mountReview(sum, { name, area: [p.지역, p.나라].map(x => String(x || '').trim()).filter((x, i, a) => x && a.indexOf(x) === i).join(', ') }) || (() => { });
     // 요약을 보는 동안의 안드로이드 ‘뒤로’: 안 보이는 iframe 이 아니라 이 창이 닫히게
     if (watcher) { watcher.destroy(); watcher = null; }
     if (k === 'sum' && o.framed && window.CloseWatcher) { try { watcher = new CloseWatcher(); watcher.onclose = () => { watcher = null; if (!o.closed) closeOverlay(); }; } catch (e) { watcher = null; } }
@@ -12912,9 +12946,11 @@ function openPlace(p, { onAdd = null, foot = 'plan' } = {}) {
     if (d.plTab) tab(d.plTab);
     else if (d.plStep) { const tr = b.closest('.car').querySelector('.car-track'); tr.scrollBy({ left: num(d.plStep) * tr.clientWidth, behavior: 'smooth' }); }
     else if ('plOther' in d) pick();
-    else if (d.plI) { const x = results[+d.plI]; if (x) frame(x.id, x.q); }
+    else if (d.plI) { const x = results[+d.plI]; if (x) { PL_PICK.set(pk, { x, list: results }); frame(x.id, x.q); } }
     else if ('plRun' in d) { closeOverlay(); setTimeout(foot.run, 340); }
     else if (d.plAdd) {
+      const dup = placeRow(p); // 창을 연 사이 다른 사람이 넣었으면 두 줄이 되지 않게
+      if (dup) { closeOverlay(); toast(isHeld(dup) ? '이미 보류에 담겨 있어요.' : '이미 일정에 있어요.'); return; }
       const q = found ? { ...p, 위치: found } : p; // 카카오에서 확인한 곳이면 장소 ID 와 우리가 찾은 말만
       closeOverlay(); // 창을 닫은 다음에: 알림(되돌리기)이나 일정 폼이 이 창 위에 뜨지 않게
       setTimeout(async () => { const r = await addPlace(q, { hold: d.plAdd === 'hold' }); if (r && onAdd) onAdd(r); }, 340);

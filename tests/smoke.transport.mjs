@@ -77,6 +77,14 @@ export async function transportFlow(h) {
   await tap(P, '#fab');
   await sheetReady(P, '.ov.open .mode-g');
   check(await P.$eval('.ov.open .sheet-h h3', el => el.textContent.trim()) === '교통 추가' && await val('수단') === '비행기', '추가 버튼은 ‘교통 추가’, 처음 수단은 마지막으로 적은 것(비행기)');
+  // 구간의 처음 값: 가는 편이 이미 있으면 오는 편, 지하철 · 택시는 현지 이동. 직접 고르면 수단을 바꿔도 그대로
+  const leg = async () => [await val('구간'), await P.$eval('.ov.open [data-choice="구간"] .opt[aria-pressed="true"]', b => b.dataset.v)].join();
+  const lg = [await leg()];
+  for (const m of ['택시', '기차', '지하철', '자동차']) { await pick(m); lg.push(await leg()); }
+  await P.evaluate(() => document.querySelector('.ov.open [data-choice="구간"] .opt[data-v="가는 편"]').click());
+  await pick('택시'); lg.push(await leg());
+  check(lg.join('|') === '오는 편,오는 편|기타,기타|오는 편,오는 편|기타,기타|오는 편,오는 편|가는 편,가는 편', '새 교통의 구간: 가는 편이 있으면 오는 편, 택시 · 지하철은 현지 이동, 직접 고른 구간은 그대로', lg);
+  await pick('비행기');
   const order = await P.$$eval('.ov.open form [name]', els => els.map(e => e.name));
   check(order.slice(0, 13).join() === '수단,구간,날짜,출발시각,도착날짜,도착시각,출발지,도착지,편명,좌석,예약번호,예약담당,상태' && await val('도착날짜') === '', '칸 순서: 수단 → 구간 → 출발 → 도착 → 곳 → 번호 → 좌석 → 예약번호 → 담당 → 상태, 도착 날짜는 비어 있음', order);
   await P.type('.ov.open input[name="편명"]', '번호1');
@@ -103,7 +111,7 @@ export async function transportFlow(h) {
   const tid = await P.evaluate(() => rowsOf('항공').find(r => r.편명 === '빠른 101').id);
   const t1 = await saved(tid, f => f.금액 === 50000, '기차 저장');
   const c1 = await saved(`cost-${tid}`, f => f.예약탭 === '항공', '기차 비용');
-  check(t1.수단 === '기차' && t1.좌석 === '7호차 12A' && t1.예약번호 === 'PNRSECRET9' && t1.도착날짜 === '' && c1.분류 === '교통' && c1.항목 === '가는 편 빠른 101', '기차: 표는 항공 그대로 · 도착 날짜는 비운 채 · 연결 비용의 분류는 교통, 항목은 가는 편 빠른 101', { t1, c1 });
+  check(t1.수단 === '기차' && t1.좌석 === '7호차 12A' && t1.예약번호 === 'PNRSECRET9' && t1.도착날짜 === '' && c1.분류 === '교통' && t1.구간 === '오는 편' && c1.항목 === '오는 편 빠른 101', '기차: 표는 항공 그대로 · 도착 날짜는 비운 채 · 구간은 아직 없는 오는 편 · 연결 비용의 분류는 교통, 항목은 오는 편 빠른 101', { t1, c1 });
   const mode = async (id, m) => { await P.evaluate(id => openForm('항공', id), id); await sheetReady(P, '.ov.open .mode-g'); await pick(m); await save(); };
   await mode(tid, '비행기');
   await saved(`cost-${tid}`, f => f.분류 === '항공', '분류 따라감');
@@ -192,6 +200,38 @@ export async function transportFlow(h) {
   check(await P.evaluate(d0 => [...document.querySelectorAll(`#day-${d0} .tl .c-이동 use`)].map(u => u.getAttribute('href')).join(), d0) === '#i-bus', '일정 줄의 이동 아이콘이 고른 수단으로');
   await noSideScroll(P, '일정(교통 줄)', false);
   await shotsAt(P, 'transport-plan', 360, 780);
+
+  /* ══════════ 7-2. 긴 터미널 이름 · 템플릿의 이동 수단 · 모임을 부르는 말 ══════════ */
+  await P.evaluate(d3 => {
+    const mk = o => createRow('항공', { 여행: S.trip, 구간: '기타', 출발시각: '09:00', 도착시각: '11:40', 도착날짜: '', 날짜: d3, 예약담당: '', 상태: '미완', 메모: '', ...o });
+    mk({ id: 'tr-l1', 수단: '버스', 편명: '고속버스', 출발지: '동서울종합터미널', 도착지: '강릉시외고속버스터미널' });
+    mk({ id: 'tr-l2', 수단: '배', 편명: '쾌속선', 출발지: '강릉항 여객선터미널', 도착지: '강릉역렌터카하우스' });
+  }, d3);
+  await settled(P);
+  await P.evaluate(() => { S.seg = '항공'; setTab('book'); });
+  await P.waitForSelector('#view .bk.air[data-id="tr-l2"]');
+  /** 이름이 화면에서 몇 줄로, 어디서 끊기는지 (글자마다의 자리) */
+  const broken = () => P.evaluate(() => ['tr-l1', 'tr-l2'].flatMap(id => [...document.querySelectorAll(`#view .bk.air[data-id="${id}"] .ap b`)].map(b => {
+    let out = '', top = null; const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) for (let i = 0; i < w.currentNode.length; i++) { const r = document.createRange(); r.setStart(w.currentNode, i); r.setEnd(w.currentNode, i + 1); const y = Math.round(r.getBoundingClientRect().top); if (top !== null && y > top + 4) out += '/'; top = y; out += w.currentNode.data[i]; }
+    return out;
+  })));
+  for (const w of [360, 390]) {
+    await P.setViewport({ width: w, height: 780, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const br = await broken();
+    check(br.every(t => t.split('/').every(x => /(종합|시외|고속버스|여객선|터미널|렌터카|하우스|강릉항|강릉역)\s*$/.test(x))), `${w}px: 터미널과 역 이름이 낱말 사이에서만 끊김`, br);
+  }
+  await noSideScroll(P, '긴 터미널 이름 카드', false);
+  await P.evaluate(() => { document.querySelectorAll('#toasts > *').forEach(t => t.remove()); document.querySelector('#view .bk.air[data-id="tr-l1"]').scrollIntoView({ block: 'center' }); });
+  await shotsAt(P, 'transport-terminal', 360, 780);
+  const tk = await P.evaluate(async () => {
+    const t = tplFrom(JSON.parse(JSON.stringify(buildTemplate(curTrip(), '이동 틀', true))), 't1'), key = uid('여행'), old = tplFrom({ kind: 'trip', plans: [{ d: 0, title: '이상한 값', c: '이동', m: '__proto__' }, { d: 0, title: '식사', c: '식사', m: '버스' }] }, 't2');
+    await createFromTemplate({ 이름: '틀로 만든 여행', kind: 'trip', modules: t.modules, 시작일: TODAY, 종료일: TODAY, 인원: '', 멤버: '', ...ownerFields(), id: key, 여행: key }, t);
+    return { p: t.plans.filter(p => p.title === '셔틀'), rows: S.data.일정.filter(r => r.여행 === key && r.제목 === '셔틀').map(r => `${r.분류}:${r.수단}`), bad: old.plans.map(p => 'm' in p), call: [gCall({ 이름: '강릉 여행' }), gCall({ 이름: '강릉' }), gCall({ 이름: '동창 모임', kind: 'meetup' }), gCall({ 이름: '생일', kind: 'event' }), gCall({ 이름: '' })].join('|') };
+  });
+  check(tk.p.length && tk.p.every(p => p.c === '이동' && p.m === '버스') && tk.rows.length === tk.p.length && tk.rows.every(x => x === '이동:버스') && !tk.bad.some(Boolean), '템플릿: 이동 일정의 수단이 저장되고, 만든 모임에도 이어짐 (모르는 값과 이동이 아닌 일정은 버림)', tk);
+  check(tk.call === '강릉 여행|강릉 여행|동창 모임|생일 모임|여행', '모임을 부르는 말: 이름이 이미 여행이나 모임으로 끝나면 두 번 붙이지 않음', tk.call);
+  await settled(P);
 
   /* ══════════ 8. 캘린더 파일 ══════════ */
   const ics = await P.evaluate(() => groupEvents(curTrip()).filter(e => /^(tr-|air-)/.test(e.uid)).map(e => ({ uid: e.uid.split('.')[0], title: e.title, date: e.date, time: e.time, alarm: e.alarm || 0, desc: e.desc })));

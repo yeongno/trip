@@ -270,6 +270,7 @@ try {
   check('안내: 무엇이 전송되는지', setText.includes('질문과 지금 보는 모임의 켜 둔 기능 내용이 고른 AI 회사로 전송돼요.'));
   const setMore = setText;
   check('안내: 피드·모임 목록은 AI가 요청할 때만 · 영수증 사진은 내가 보낼 때만 · 그 밖의 사진·이메일·계정은 안 보냄', setMore.includes('피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 글자로 보내요.') && setMore.includes('영수증 사진은 내가 고르고 보내기를 누를 때만 그 한 장을 보내요.') && setMore.includes('그 밖의 사진, 이메일, 계정 정보는 보내지 않아요.'), setMore);
+  check('안내: 여행지 추천은 적은 질문만 보내고 모임 이름·날짜·인원은 AI가 요청할 때만', setText.includes('적은 질문만 보내고, 모임 이름과 날짜, 인원은 AI가 요청할 때만 보내요.'));
   check('안내: AI는 제안만, 적용은 내가', setText.includes('AI는 제안만 하고, 데이터는 내가 적용을 눌러야 바뀌어요.'));
   check('안내: 키는 이 기기에만 저장', setText.includes('키는 이 기기(브라우저)에만 저장돼요'));
   check('Account 가 없으면 계정 저장 토글이 보이지 않음', !(await page.$(`${SET} .ai-sync`)));

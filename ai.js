@@ -886,7 +886,7 @@ function buildDigest(chat) {
     });
     const stray = plans.filter(r => !dset.has(r.날짜));
     if (stray.length) { if (!meet) plan.push('여행 기간 밖이거나 날짜가 없는 일정'); stray.forEach(r => plan.push(`${pline(r)}${str(r.날짜) ? ` (${dlabel(r.날짜)})` : meet ? ' (날짜 미정)' : ''}`)); }
-    const geoN = plans.filter(r => safe(() => !!geoOf(r), false)).length; // 지도 위치는 수만 (좌표는 보내지 않음)
+    const geoN = plans.filter(r => safe(() => { const x = geoOf(r); return !!x && x.src !== 'kakao'; }, false)).length; // 지도 위치는 수만 (좌표는 보내지 않음). 카카오 위치는 수에도 넣지 않음: 수가 늘었는지로 카카오에서 찾았는지가 드러남
     if (held.length) plan.push(`보류 ${held.length}건 (날짜 없이 담아 둔 것, 날마다의 일정 · 다음 일정에서 빠짐): ${held.map(r => `${tag('일정', r)}${clip(r.제목, 60) || '(제목 없음)'}`).join(', ')}`);
     if (on('숙소') && rowsIn('숙소').some(r => isYMD(r.체크인) && isYMD(r.체크아웃))) plan.push('숙소는 일정 화면에도 체크인 · 숙소 · 체크아웃 줄로 저절로 보임 (아래 숙소 표에서 나온 것, 일정 행이 아님)');
     if ((on('항공') && rowsIn('항공').some(r => isYMD(r.날짜))) || (on('투어') && rowsIn('투어').some(r => isYMD(r.날짜)))) plan.push('교통 · 투어도 일정 화면의 그 날짜(출발 시각 · 시작 시간 자리, 도착 날짜가 다르면 그날에도)에 줄로 저절로 보임 (아래 교통 · 투어 표에서 나온 것, 일정 행이 아님)');
@@ -1408,6 +1408,7 @@ function buildOps(chunk) {
       const cur = S.data[tab].find(r => r.id === c.id);
       const changes = { ...c.fields };
       if ((tab === '공지' || tab === '공유') && c.op === 'update' && cur.수정됨 !== '예') changes.수정됨 = '예'; // 앱의 폼과 같게: 고친 글 표시
+      if (tab === '일정' && cur.영어이름 && ('제목' in changes || '장소' in changes)) changes.영어이름 = ''; // 앱의 폼과 같게: 다른 곳이 됐으면 예전 영어 이름으로 사진을 찾지 않음
       if (tab === '여행' && '환율' in changes) Object.assign(changes, { 환율자동: false, 환율시각: '' }); // 앱의 폼과 같게: 환율을 직접 넣으면 자동은 꺼짐
       if (tab === '일정' && ('날짜' in changes || '시간' in changes || '보류' in changes)) {
         const o = orderFor('날짜' in changes ? changes.날짜 : cur.날짜, '시간' in changes ? changes.시간 : cur.시간, cur, str('보류' in changes ? changes.보류 : cur.보류) === '예');
@@ -1449,10 +1450,11 @@ const oneLine = (v, n) => (typeof v === 'string' || typeof v === 'number' ? clea
 const NO_FACT = /별점|평점|영업\s*시간|\d[\d,.]*\s*[만천백]?\s*원(?!형|색|주|통)|\d(\.\d)?\s*점(?![가-힣])|[₩$€¥£₱฿]\s*\d|\d{1,2}\s*시(부터|까지|에 (열|닫))/;
 const whyText = v => oneLine(v, 400).split(/(?<=[.!?])\s+/).filter(x => !NO_FACT.test(x)).join(' ').slice(0, 160);
 const isTrue = v => v === true || v === 'true' || v === '예';
+// 국내 칸이 없으면 칸째 뺌: 페이지의 placeIsKR 이 여행 지역으로 판단
 function readPlaces(args) {
   const g = curG(), days = safe(() => tripDays(g), []) || [], cats = planCats(), seen = new Set();
   return (Array.isArray(args.places) ? args.places : []).slice(0, CAP.places * 2).filter(isObj).map(x => {
-    const p = { 이름: oneLine(x.이름, 60), 현지이름: oneLine(x.현지이름, 60), 영어이름: oneLine(x.영어이름, 80), 지역: oneLine(x.지역, 40), 국내: isTrue(x.국내), 분류: cats.includes(x.분류) ? x.분류 : '기타', 왜: whyText(x.왜), 걸리는시간: oneLine(x.걸리는시간, 24), 날짜: okDate(x.날짜) && days.includes(x.날짜) ? x.날짜 : '', kind: 'place' };
+    const p = { 이름: oneLine(x.이름, 60), 현지이름: oneLine(x.현지이름, 60), 영어이름: oneLine(x.영어이름, 80), 지역: oneLine(x.지역, 40), ...(x.국내 == null || x.국내 === '' ? {} : { 국내: isTrue(x.국내) }), 분류: cats.includes(x.분류) ? x.분류 : '기타', 왜: whyText(x.왜), 걸리는시간: oneLine(x.걸리는시간, 24), 날짜: okDate(x.날짜) && days.includes(x.날짜) ? x.날짜 : '', kind: 'place' };
     if (NO_FACT.test(p.걸리는시간)) p.걸리는시간 = '';
     return p;
   }).filter(p => { const k = p.이름.replace(/\s+/g, '').toLowerCase(); return k && !seen.has(k) && seen.add(k); }).slice(0, CAP.places);
@@ -1761,8 +1763,7 @@ const CSS = `
 .ai-rv .wait{display:flex;align-items:center;gap:var(--s2);min-height:44px;font-size:var(--fs-14)}
 .ai-rv .wait .ai-act{margin-left:auto}
 .ai-rv h4{margin:0 0 var(--s1);font-size:var(--fs-14);font-weight:700}
-.ai-rv ul{margin:0;padding:0 0 0 1.2em;list-style:disc;font-size:var(--fs-16);line-height:1.5}
-.ai-rv ul li{margin:2px 0}
+.ai-rv ul{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none;font-size:var(--fs-16);line-height:1.5}
 .ai-rv .src{padding-top:var(--s2);border-top:1.5px solid var(--line)}
 .ai-rv .src a{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:var(--s1) 0;color:var(--accent);font-size:var(--fs-14);line-height:1.4;overflow-wrap:anywhere;text-decoration:none}
 .ai-rv .src a b{font-weight:600;text-decoration:underline;text-underline-offset:2px}
@@ -2095,10 +2096,15 @@ function cardHTML(m, ci, busy) {
   return `<section class="ai-prop" data-card="${m.idx}-${ci}" aria-label="변경 제안 ${card.n}"><div class="cp-h">${I.list()}<b>변경 제안</b><span class="cp-n">${card.changes.length}건</span></div>
     <p class="cp-sum">${h(card.summary)}</p><ul class="cp-list">${rows}</ul>${foot}</section>`;
 }
-/** 넣은 곳: 일정에 아직 있으면 그 줄의 지금 날짜로 (되돌렸거나 지웠으면 다시 넣을 수 있게) */
+const placedRow = it => (it.done && rowsIn('일정').find(x => x.id === it.done.id)) || null; // 이 목록에서 넣은 행 (되돌렸거나 지웠으면 없음)
+const sameRow = it => (tabEnabled(curG(), '일정') ? safe(() => placeRow(it.p), null) : null); // 이름이나 장소가 같은, 이미 있는 행
+/** 넣은 곳: 일정에 아직 있으면 그 줄의 지금 날짜로. 여기서 넣지 않았어도 같은 곳이 이미 있으면 그렇다고 (되돌렸거나 지웠으면 다시 넣을 수 있게 빈 글자) */
 function placedText(it) {
-  const r = it.done && rowsIn('일정').find(x => x.id === it.done.id);
-  if (!r) return '';
+  const r = placedRow(it);
+  if (!r) {
+    const x = sameRow(it);
+    return !x ? '' : str(x.보류) === '예' ? '보류에 담겨 있음' : isYMD(x.날짜) ? `${safe(() => md(x.날짜, false), x.날짜)} 일정에 있음` : '일정에 있음';
+  }
   return isYMD(r.날짜) && str(r.보류) !== '예' ? `${safe(() => md(r.날짜, false), r.날짜)} 일정에 넣음` : '보류에 담음';
 }
 const canPlace = () => { const g = curG(); return !!g && safe(() => typeof addPlace, '') === 'function' && tabEnabled(g, '일정') && mayTab(g, '일정'); };
@@ -2129,26 +2135,42 @@ function dayPick(it) {
   const d0 = it.day || (g && isYMD(g.시작일) && g.시작일 >= t ? g.시작일 : t);
   return `<input type="date" class="f" data-ai-day value="${h(d0)}" aria-label="넣을 날짜">`;
 }
-function placed(chat, set, it, r) {
+function placed(it, r) {
   if (!r || !r.id) return;
-  it.done = { id: String(r.id) }; it.pick = false;
-  const t = placedText(it) || (r.held ? '보류에 담음' : '일정에 넣음');
-  note(chat, `추천한 곳 중 ‘${it.p.이름}’: 사용자가 직접 ${t}.`);
+  it.done = { id: String(r.id) }; it.pick = false; // 모델에게는 다음 질문을 보낼 때의 상태로 알림 (placedNotes)
   stick = false; repaint();
 }
-async function addTo(chat, set, it, opt) {
+/** 추천에서 넣은 곳의 지금 상태 가운데 아직 알리지 않은 것 (넣고 되돌린 것은 말하지 않고, 알린 뒤에 되돌렸으면 바로잡음) */
+function placedNotes(chat) {
+  const out = [];
+  chat.msgs.forEach(m => (m.places || []).forEach(set => set.items.forEach(it => {
+    if (!it.done) return;
+    const t = placedRow(it) ? placedText(it) : '', was = it.told || '';
+    if (t === was) return;
+    out.push(`추천한 곳 중 ‘${it.p.이름}’: ${!t ? '앞서 넣었던 것이 지금은 일정에 없음' : was ? `지금은 ${t}` : `사용자가 직접 ${t}`}.`);
+    it.told = t;
+  })));
+  return out;
+}
+async function addTo(set, it, opt) {
   if (it.busy || set.trip !== tripKey() || !canPlace()) return;
   it.busy = true; stick = false; repaint();
   let r = null;
   try { r = await addPlace({ ...it.p }, opt); } catch (e) { say('일정에 넣지 못했어요. 다시 해 주세요.', { type: 'error' }); }
   it.busy = false;
-  if (r) placed(chat, set, it, r); else repaint();
+  if (r) placed(it, r); else repaint();
 }
 /** 여행지 → 대화를 닫고 새 여행 폼 (장소 창에서 눌렀으면 그 창이 먼저 닫힌 뒤에). 창이 하나씩 닫힐 때까지 기다림 */
 function makeTrip(p, wait) {
   let n = 0;
   const step = () => {
-    if (chatOv && n++ < 4) { closeOverlay(); setTimeout(step, 340); return; }
+    if (chatOv && n++ < 4) {
+      const el = chatOv;
+      closeOverlay();
+      // 닫히는 동안 두 번째 누르기가 뒤의 모임 카드로 통과하지 않게: 창은 누르기를 받아 삼키고 안의 것만 막음
+      if (el.inert) { el.inert = false; [...el.children].forEach(c => { c.inert = true; }); }
+      setTimeout(step, 340); return;
+    }
     if (typeof openForm === 'function') openForm('여행', null, { kind: 'trip', 이름: p.여행이름, 지역: p.국내 ? '국내' : '해외', ...(p.국내 ? { 외화: '' } : p.통화 ? { 외화: p.통화 } : {}) });
   };
   setTimeout(step, wait || 0);
@@ -2202,7 +2224,7 @@ function emptyHTML() {
   const quick = Q.filter(c => (write || !c[2]) && (!c[3] || tabEnabled(g, c[3])) && (c[3] !== '공지' || safe(() => canManage(g), true) !== false)); // 공지 초안은 주인·관리자에게만
   // 지금 켜진 기능만 (행사에는 투표가 없는 등 종류·설정마다 다름)
   return `<div class="ai-empty"><div class="big">${I.spark()}</div>
-    <h4>${name ? `${h(name)} ${h(w)}, 무엇이든 물어보세요` : '무엇이든 물어보세요'}</h4>
+    <h4>${name ? `${h(safe(() => gCall(g), name))}, 무엇이든 물어보세요` : '무엇이든 물어보세요'}</h4>
     <p>${name ? `${write ? '바꿀 것은 제안만 하고 적용은 내가 눌러요.' : `지금 ${h(w)}의 내용을 보고 답해요.`}` : '모임을 열면 그 모임의 내용을 보고 답해요.'}</p>
     ${write && g && nearlyEmpty(g) ? `<button type="button" class="ai-chip w ai-draftgo" data-ai="draft">${I.wand()}<span>AI로 초안 채우기<small>한 줄 설명으로 ${h(draftLabels(g))} 첫 내용을 제안해요</small></span></button>` : ''}
     <div class="ai-quick">${quick.map(c => chipHTML(c, Q.indexOf(c))).join('')}</div></div>`;
@@ -2255,6 +2277,16 @@ function paint() {
   if (ta && ta.placeholder !== ph) ta.placeholder = ph;
   paintBar(); paintFoot();
   if (stick) toBottom(); else list.scrollTop = top;
+  jumpState();
+}
+/** 추천이 붙은 답: 맨 아래가 아니라 그 답의 처음(글과 첫 추천)이 보이게. 사용자가 이미 위로 넘겼으면 그대로 둠 */
+function paintAnswer(m) {
+  const top = stick && m.places.length > 0;
+  if (top) stick = false;
+  paint();
+  if (!top) return;
+  const l = q('[data-ai-list]'), r = [...l.querySelectorAll('.ai-msg')].pop();
+  if (r) l.scrollTop += r.getBoundingClientRect().top - l.getBoundingClientRect().top - 8;
   jumpState();
 }
 const repaint = () => { if (chatOv) paint(); };
@@ -2336,7 +2368,7 @@ async function answer(chat) { // 마지막이 사용자 말인 대화에 답을 
       if (round >= MAX_CALLS) { m.stop = 'loop'; break; }
       st.calls = r.calls;
       r.calls.forEach(c => { const res = runTool(chat, m, c); st.results.push({ id: c.id, name: c.name, out: res.out, isError: !!res.isError }); });
-      paint();
+      if (chatOv && curChat() === chat) paintAnswer(m);
       if (ctrl.signal.aborted) { m.stop = 'aborted'; break; }
     }
   } catch (e) {
@@ -2347,7 +2379,7 @@ async function answer(chat) { // 마지막이 사용자 말인 대화에 답을 
     }
   }
   m.live = false; chat.busy = false; chat.ctrl = null;
-  if (chatOv && curChat() === chat) paint();
+  if (chatOv && curChat() === chat) paintAnswer(m);
 }
 // extra: { kind, send(실제로 보낼 글), image, caption } — 초안 · 영수증
 function send(text, extra) {
@@ -2358,7 +2390,7 @@ function send(text, extra) {
   // 지난 제안의 결과(적용·취소)와 아직 누르지 않은 제안을 이번 메시지 앞에 붙여 모델에게 알린다
   const wait = [];
   chat.msgs.forEach(x => (x.cards || []).forEach(c => { if (!c.told && c.changes.some(ch => ch.st === 'pending')) { c.told = true; wait.push(`제안 #${c.n}(${c.summary})은 아직 사용자가 적용하지 않았어요 (카드가 화면에 남아 있음).`); } }));
-  const notes = chat.notes.concat(wait).join('\n');
+  const notes = chat.notes.concat(placedNotes(chat), wait).join('\n');
   chat.notes = []; chat.places = false;
   chat.msgs.push({ role: 'user', text: v, notes, ...(extra || {}) });
   answer(chat);
@@ -2583,14 +2615,14 @@ function open() {
         const { set, it } = itemOf(a);
         if (!it) break;
         const p = { ...it.p };
-        if (set.dest) openPlace({ 이름: p.이름, 지역: p.나라, 나라: p.나라, 국내: p.국내, 영어이름: p.영어이름, 왜: p.왜, 걸리는시간: p.추천기간, kind: 'dest' }, { foot: { label: '이 여행 만들기', run: () => makeTrip(p, 340) } });
-        else openPlace(p, canPlace() && !placedText(it) ? { onAdd: r => placed(chat, set, it, r) } : { foot: 'none' });
+        if (set.dest) openPlace({ 이름: p.이름, 나라: p.나라, 국내: p.국내, 영어이름: p.영어이름, 왜: p.왜, 걸리는시간: p.추천기간, kind: 'dest' }, { foot: { label: '이 여행 만들기', run: () => makeTrip(p, 340) } });
+        else openPlace(p, canPlace() && (sameRow(it) || !placedText(it)) ? { onAdd: r => placed(it, r) } : { foot: 'none' });
         break;
       }
       case 'pl-add': {
         const { set, it } = itemOf(a);
         if (!it || a.disabled) break;
-        if (it.p.날짜) { addTo(chat, set, it, { date: it.p.날짜 }); break; }
+        if (it.p.날짜) { addTo(set, it, { date: it.p.날짜 }); break; }
         const was = it.pick;
         set.items.forEach(x => { x.pick = false; });
         it.pick = !was; stick = false; paint();
@@ -2601,10 +2633,10 @@ function open() {
         const { set, it } = itemOf(a), d = a.parentElement.querySelector('[data-ai-day]');
         if (!it || a.disabled) break;
         if (!d || !okDate(d.value)) { say('날짜를 골라 주세요.'); break; }
-        addTo(chat, set, it, { date: d.value });
+        addTo(set, it, { date: d.value });
         break;
       }
-      case 'pl-hold': { const { set, it } = itemOf(a); if (it && !a.disabled) addTo(chat, set, it, { hold: true }); break; }
+      case 'pl-hold': { const { set, it } = itemOf(a); if (it && !a.disabled) addTo(set, it, { hold: true }); break; }
       case 'pl-poll': {
         const { set } = itemOf(a);
         if (set) openPollForm({ kind: '선택', 질문: set.items.every(x => x.p.분류 === '식사') ? '어디서 먹을까요?' : '어디로 갈까요?', 선택지: set.items.map(x => x.p.이름) });
@@ -2759,7 +2791,7 @@ function mountReview(el, opt) {
     else if (err) box.innerHTML = `<div class="ai-err" role="alert"><div class="m">${pico('alert')}<span>${h(err.message)}</span></div><div class="acts">${err.retry ? `<button type="button" class="ai-act go" data-rv="go">${pico('refresh', 'sm')}다시 시도</button>` : ''}${err.set ? `<button type="button" class="ai-act" data-rv="set">${I.key('sm')}AI 설정</button>` : ''}</div></div>`;
     else if (mem) {
       const again = st === 'ok' ? `<button type="button" class="btn text" data-rv="go">${pico('refresh', 'sm')}다시 찾기</button>` : '';
-      box.innerHTML = mem.parts.length ? `${mem.parts.map(x => (x.title ? `<section><h4>${h(x.title)}</h4><ul>${x.lines.map(l => `<li>${h(l)}</li>`).join('')}</ul></section>` : `<p>${h(x.lines[0])}</p>`)).join('')}
+      box.innerHTML = mem.parts.length ? `${mem.parts.map(x => (x.title ? `<section><h4>${h(x.title)}</h4><ul role="list">${x.lines.map(l => `<li>${h(l)}</li>`).join('')}</ul></section>` : `<p>${h(x.lines[0])}</p>`)).join('')}
         <section class="src"><h4>출처</h4>${mem.sources.map(src).join('')}</section>
         <p class="fine">웹 글을 AI가 요약했어요. 틀릴 수 있어요.</p>${again}` : `<p role="status">믿을 만한 후기를 찾지 못했어요</p>${again}`;
     }
@@ -2829,7 +2861,7 @@ function openSettings(opt) {
       ['lock', `<span data-ai-where>${h(where)}</span>`],
       ['send', '<span data-ai-sent>질문과 지금 보는 모임의 켜 둔 기능 내용이 고른 AI 회사로 전송돼요.</span>'],
       ['image', '피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 글자로 보내요. 영수증 사진은 내가 고르고 보내기를 누를 때만 그 한 장을 보내요. 그 밖의 사진, 이메일, 계정 정보는 보내지 않아요.'],
-      ['pin', '<b>추천</b>내 모임에서 여행지를 추천받을 때는 적은 질문만 보내고 모임 내용은 보내지 않아요.'],
+      ['pin', '<b>추천</b>내 모임에서 여행지를 추천받을 때는 적은 질문만 보내고, 모임 이름과 날짜, 인원은 AI가 요청할 때만 보내요.'],
       ['search', '<b>웹 후기 요약</b>누를 때만 장소 이름과 지역을 Claude나 OpenAI로 보내고, 그 AI가 웹을 검색해요. 검색 요금이 조금 더 들어요.'],
       write && ['edit', 'AI는 제안만 하고, 데이터는 내가 적용을 눌러야 바뀌어요.'],
       ['wallet', '요금은 각자의 AI 계정에 청구돼요.'],

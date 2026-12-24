@@ -1536,6 +1536,11 @@ describe('통화 · 환율 (모임 문서 외화 · 환율 · 환율자동 · �
     await assertFails(setDoc(group(db('carol'), 'g-bad'), { ...base, 외화: 'dollar' }));
     await assertFails(setDoc(group(db('carol'), 'g-bad2'), { ...base, 환율자동: 'yes' }));
   });
+  test('환율자동 칸이 없던 여행의 되돌리기: 빈 글자는 거부 · 예전에 뜻하던 값(false)이면 통화 · 환율과 같이 통과', async () => {
+    await assertSucceeds(updateDoc(group(db('bob')), { 외화: 'JPY', 환율: '', 환율시각: '', 환율자동: true }));
+    await assertFails(updateDoc(group(db('bob')), { 외화: '', 환율: 24.5, 환율시각: '', 환율자동: '' }));
+    await assertSucceeds(updateDoc(group(db('bob')), { 외화: '', 환율: 24.5, 환율시각: '', 환율자동: false }));
+  });
   test('국내 · 해외(지역): 아는 값만 · 되돌리기의 빈 글자 · 새 여행에 같이 · 멤버는 정산과 모임 정보 권한이 모두 있어야', async () => {
     await assertSucceeds(updateDoc(group(db('bob')), { 지역: '국내' }));
     await assertSucceeds(updateDoc(group(db('dave')), { 지역: '해외', 외화: 'USD', 환율: '', 환율시각: '', 환율자동: true }));
@@ -1585,6 +1590,12 @@ describe('일정의 보류 (보류 = 예 면 날짜 없이)', () => {
     await assertSucceeds(updateDoc(row(db('alice'), 'h1'), st('alice', { 보류: '', 날짜: '2027-01-15', 순서: 3 })));
     await assertSucceeds(updateDoc(row(db('bob'), 'h1'), st('bob', { 보류: '예' })));
     await assertSucceeds(setDoc(row(db('bob'), 'h2'), plan({ 날짜: '2027-01-14', 보류: '' })));
+  });
+  test('추천에서 넣은 일정: 영어이름 칸이 붙어도 만들고, 비우고, 되돌린다', async () => {
+    await assertSucceeds(setDoc(row(db('bob'), 'en1'), plan({ 날짜: '2027-01-14', 영어이름: 'Test Tower' })));
+    await assertSucceeds(updateDoc(row(db('alice'), 'en1'), st('alice', { 제목: '다른 곳', 영어이름: '' })));
+    await assertSucceeds(updateDoc(row(db('bob'), 'en1'), st('bob', { 제목: '가고 싶은 곳', 영어이름: 'Test Tower' })));
+    await assertFails(setDoc(row(db('carol'), 'en2'), st('carol', { tab: '일정', 제목: 'x', 영어이름: 'Test Tower' })));
   });
   test('모르는 값 · 참거짓 · 일정이 아닌 표 · 비멤버는 거부', async () => {
     await assertFails(setDoc(row(db('bob'), 'h3'), plan({ 보류: '아니오' })));

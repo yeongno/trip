@@ -17,7 +17,7 @@ const file = (name, ll, m, index = 1, width = 3000) => ({ pageid: index, ns: 6, 
   imageinfo: [{ width, height: Math.round(width * 0.7), thumburl: `https://upload.wikimedia.org/test/${encodeURIComponent(name)}`, thumbwidth: 500, thumbheight: 350, url: `https://upload.wikimedia.org/full/${encodeURIComponent(name)}`, descriptionurl: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(name)}`, extmetadata: m }] });
 const TOWER = [48.8583, 2.2945];
 const KO = {
-  '에펠탑': { extract: '에펠탑은 테스트로 적은 소개 글이다. 두 번째 문장이다.', coordinates: [{ lat: TOWER[0], lon: TOWER[1] }], pageimage: 'Tower_main.jpg', langlinks: [{ lang: 'en', title: 'Eiffel Tower' }] },
+  '에펠탑': { extract: '에펠탑은 테스트로 적은 소개 글이다. 두 번째 문장이다.', coordinates: [{ lat: TOWER[0], lon: TOWER[1] }], fullurl: 'javascript:alert(1)', pageimage: 'Tower_main.jpg', langlinks: [{ lang: 'en', title: 'Eiffel Tower' }] },
   '다낭': { extract: '다낭은 베트남의 도시로 쓰는 시험용 글이다.', coordinates: [{ lat: 16.05, lon: 108.2 }], pageimage: 'Danang_map.png', langlinks: [{ lang: 'en', title: 'Da Nang' }] },
   '별빛다방': { extract: '별빛다방은 미국의 커피 회사이다.', pageimage: 'HQ.jpg' }, // 좌표가 없고 지역이 다름 → 쓰지 않음
 };
@@ -29,7 +29,7 @@ const SEARCH = [
   file('Tower old.jpg', [48.858, 2.294], meta('', 'Public domain'), 4),
   file('Tower map.jpg', TOWER, meta('사진가 라', 'CC0'), 5), // 지도 그림
   file('Tower tiny.jpg', TOWER, meta('사진가 마', 'CC0'), 6, 400),
-  file('Tower park.jpg', [48.856, 2.298], meta('사진가 바', 'CC0'), 7),
+  file('Tower park.jpg', [48.856, 2.298], meta('사진가 바', 'CC0', 'https://phish.example/login'), 7),
 ];
 
 /** 이 페이지의 위키미디어 · 카카오 장소 화면 요청을 가짜로 끝냄 (smoke.map.mjs 의 mode.extra). 받은 것은 log 에 */
@@ -193,6 +193,12 @@ export async function placeFlow(h) {
   await tap(N, '.ov.open .pp-r[data-pl-i="1"]');
   await frameOn();
   check((await shown()).src.endsWith('/2002') && await N.evaluate(() => document.querySelectorAll('.pl-frame iframe').length) === 1, '고르면 그 장소 화면으로 바뀜 (iframe 은 하나)');
+  check(await N.$eval('.ov.open .pl-bar a use', u => u.getAttribute('href')) === '#i-out', '‘새 창으로 열기’는 바깥 링크 그림 (공유 그림이 아님)');
+  await closeP();
+  await tap(N, '#view [data-key="bk-pl-stay"] [data-action="place"]');
+  await frameOn();
+  const again = await shown();
+  check(again.src.endsWith('/2002') && again.text.includes('다른 곳 보기') && !(await N.$('iframe.kk-f')) && !(await N.evaluate(() => JSON.stringify(localStorage))).includes('가짜시 해안로'), '다시 열면 찾지도 묻지도 않고 고른 곳을 바로 엶 · 기기에 저장하지 않음', again);
   await closeP();
   await tap(N, '#view .seg [data-k="투어"], #view [data-book="투어"]').catch(() => { });
   await N.evaluate(() => { const b = [...document.querySelectorAll('#view .seg button')].find(x => x.textContent.includes('투어')); if (b) b.click(); });
@@ -209,8 +215,8 @@ export async function placeFlow(h) {
   await N.waitForFunction(() => document.querySelector('.ov.open') && document.querySelector('.ov.open').textContent.includes('카카오맵에서 찾지 못했어요. 이름이 다르거나 없어진 곳일 수 있어요.'));
   const nl = await N.$$eval('.ov.open .pl-scroll a', as => as.map(a => decodeURIComponent(a.href)));
   check(nl.some(u => u.startsWith('https://map.kakao.com/') && u.includes('부산 없는식당')) && nl.includes('https://search.naver.com/search.naver?ssc=tab.blog.all&query=부산 없는식당 후기'), '없으면: 한 줄 + 카카오맵 검색 + 네이버 블로그 후기 링크', nl);
-  await N.waitForFunction(() => document.querySelector('.ov.open').textContent.includes('이곳의 사진과 소개를 찾지 못했어요'));
-  check(!(await N.$('.ov.open .car')), '사진이 없으면 사진 칸을 두지 않음');
+  await N.waitForFunction(() => { const o = document.querySelector('.ov.open'); return o.querySelector('[data-pl-ph]') && !o.querySelector('.pl-ph-wait'); });
+  check(wiki.log.length > 0 && !(await N.$('.ov.open .car')) && (await N.$$('.ov.open .pl-none')).length === 1 && !(await shown()).text.includes('이곳의 사진과 소개를 찾지 못했어요'), '사진도 없으면 사진 칸을 두지 않고, 못 찾았다는 말은 한 번만');
   await shotsAt(N, 'place-none', 390, 844);
   await closeP();
   mode.kakaoFail = true; N.offline = true; // 일부러 낸 401 · 429 는 콘솔 오류로 세지 않음
@@ -230,6 +236,7 @@ export async function placeFlow(h) {
   const ph = await N.evaluate(() => { const o = overlays[0].el; return { cap: [...o.querySelectorAll('.slide')].map(s => [s.querySelector('figcaption').innerText.replace(/\s+/g, ' ').trim(), s.querySelector('figcaption a') && s.querySelector('figcaption a').href, s.querySelector(':scope > a').href, s.querySelector(':scope > a').target]), intro: o.querySelector('.pl-intro p').textContent, more: o.querySelector('.pl-intro a').href, g: o.querySelector('.btn.block').href, gt: o.querySelector('.btn.block').textContent.trim(), sub: [...o.querySelectorAll('.pl-t p span')].map(x => x.textContent), foot: [...o.querySelectorAll('.sheet-f button')].map(b => b.textContent), ok: [...o.querySelectorAll('.slide img')].slice(0, 2).every(i => i.naturalWidth > 0), blur: getComputedStyle(o.querySelector('.slide img')).filter }; });
   check(ph.cap.length === 4 && ph.cap[0][0] === '사진가 가 CC BY-SA 4.0' && ph.cap[0][1] === 'https://creativecommons.org/licenses/by-sa/4.0' && ph.cap[1][0].includes('사진가 나') && ph.cap.every(c => c[2].startsWith('https://commons.wikimedia.org/wiki/File:') && c[3] === '_blank'),
     '사진마다 만든 이와 라이선스 · 누르면 커먼즈 원본 · 대표 사진 먼저', ph.cap);
+  check(!JSON.stringify(ph.cap).includes('phish') && ph.cap.some(c => c[0] === '사진가 바 CC0' && !c[1]) && !ph.more.startsWith('javascript'), '위키미디어 · 라이선스 사이트가 아닌 주소는 링크로 쓰지 않음', { cap: ph.cap, more: ph.more });
   check(!ph.cap.some(c => /Vegas|nobody|map|tiny/.test(c[2])), '다른 곳에서 찍은 사진, 저작자를 모르는 CC BY 사진, 지도 그림, 작은 그림은 뺌');
   check(ph.ok && ph.blur === 'none', '사진이 흐리지 않게 보임', ph.blur);
   check(ph.intro.startsWith('에펠탑은') && ph.more.startsWith('https://ko.wikipedia.org/wiki/') && ph.gt === '구글 지도에서 별점과 후기 보기' && ph.g === `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('파리 에펠탑')}&query_place_id=gp-tower`, '한국어 위키백과 소개와 더 보기 · 구글 지도에서 별점과 후기 보기', ph);
@@ -325,16 +332,81 @@ export async function placeFlow(h) {
   check(await N.evaluate(() => window.__rv.off) === 1, '창을 닫으면 mountReview 가 준 정리 함수를 한 번');
   await N.evaluate(() => { const r = placeOfRow('일정', { id: 'x', 제목: '하늘시장 별관', 장소: '대구 하늘시장 별관' }); openPlace(r); });
   await tap(N, '.ov.open [data-pl-tab="sum"]');
-  check(await N.evaluate(() => JSON.stringify(window.__rv.calls.at(-1)) === JSON.stringify({ name: '대구 하늘시장 별관', area: '' }) && document.querySelector('.ov.open .pl-t h3').textContent === '대구 하늘시장 별관'), '일정에서 열면 적힌 장소 그대로 (제목 줄 · 후기 요약)');
+  check(await N.evaluate(() => JSON.stringify(window.__rv.calls.at(-1)) === JSON.stringify({ name: '하늘시장 별관', area: '대구' }) && document.querySelector('.ov.open .pl-t h3').textContent === '대구 하늘시장 별관'), '일정에서 열면 제목 줄은 적힌 장소 그대로, 후기 요약은 추천에서 열 때와 같은 이름과 지역');
   await frameOn();
   check((await shown()).src.endsWith('/4002'), '장소 칸이 ‘지역 이름’이면 나눠서 카카오에서 찾음');
   await closeP();
 
+  /* ══════════ 8-2. 상세 주소는 위키미디어 · 후기 요약에 가지 않음 ══════════ */
+  wiki.log.length = 0;
+  await N.evaluate(() => openPlace(placeOfRow('숙소', { id: 'x', 숙소명: '지민이네 집', 주소: '서울 가짜구 비밀로 161, 101동 1203호' })));
+  await N.waitForFunction(() => { const o = document.querySelector('.ov.open'); return o && o.querySelector('[data-pl-ph]') && !o.querySelector('.pl-ph-wait'); });
+  await tap(N, '.ov.open [data-pl-tab="sum"]');
+  const ad = { rv: await N.evaluate(() => window.__rv.calls.at(-1)), q: decodeURIComponent(JSON.stringify(wiki.log.map(x => x.q))) };
+  check(ad.rv.name === '지민이네 집' && ad.rv.area === '서울 가짜구' && ad.q.includes('지민이네 집') && !/비밀로|161|101동|1203/.test(ad.q), '숙소 주소: 위키미디어 요청과 후기 요약에는 시 · 구까지만', ad);
+  await closeP();
+  const ar = await N.evaluate(() => ({
+    area: ['서울 강남구 테헤란로 123, 101동 1202호 (역삼동)', '서울 비밀아파트 101동 1203호', '비밀아파트 101동 1203호', '강원특별자치도 강릉시 가짜길 5', '12-3 Example St, Honolulu', '12 Rue X, 75001 Paris, France', '12 Rue Example Paris', 'Unit 5, 12 Secret Rd, Honolulu, HI 96815', 'Lahug, Cebu City, Cebu, Philippines'].map(areaOfAddr).join('|'),
+    addr: ['테헤란로 12길 5', '테헤란로12길 5-3', '비밀로 161', '서울 가짜구 비밀로 161, 101동 1203호', '가짜동 123-4', '가짜아파트 101동', '12-3 Example St, Honolulu'].map(isAddr),
+    name: ['을지로 3가', '종로3가역', '강남역 2번 출구', '에펠탑', '5th Avenue', '63빌딩', '올레길 7코스'].map(isAddr),
+    btn: [placeBtn('일정', { id: 'x', 제목: '집들이', 장소: '비밀로 161, 101동 1203호' }), placeBtn('일정', { id: 'x', 제목: '점심', 장소: '을지로 3가' }) ? 'y' : ''],
+  }));
+  check(ar.area === '서울 강남구|서울||강원특별자치도 강릉시|Honolulu|Paris||Honolulu|Cebu City, Cebu' && ar.addr.every(Boolean) && !ar.name.some(Boolean) && ar.btn.join() === ',y', '주소에서는 지역만 · 장소 칸이 주소면 ‘사진과 후기’ 버튼을 두지 않음 (역 · 거리 이름은 그대로)', ar);
+
+  /* ══════════ 8-3. 추천 → 일정에 넣기 → 일정에서 다시 열기: 같은 사진 · 같은 요약 ══════════ */
+  await N.evaluate(d1 => { window.__added = []; openPlace({ 이름: '무명탑', 지역: '세부 시티', 영어이름: 'Eiffel Tower', 국내: false, 날짜: d1, kind: 'place' }, { onAdd: r => window.__added.push(r) }); }, d1);
+  await N.waitForSelector('.ov.open .pl-car', { timeout: 20000 });
+  await tap(N, '.ov.open [data-pl-tab="sum"]');
+  await tap(N, '.ov.open [data-pl-tab="see"]');
+  await tap(N, '.ov.open [data-pl-add="plan"]');
+  await N.waitForFunction(() => S.pending === 0 && window.__added.length === 1);
+  const eid = await N.evaluate(() => window.__added[0].id), er = await row(eid);
+  check(er.영어이름 === 'Eiffel Tower' && er.장소 === '세부 시티 무명탑' && er.날짜 === d1, '넣은 일정에 영어이름이 같이 남음', er);
+  wiki.log.length = 0;
+  const reopen = () => N.evaluate(id => openPlace({ ...placeOfRow('일정', S.data.일정.find(r => r.id === id)), 국내: false }), eid);
+  await reopen();
+  await N.waitForSelector('.ov.open .pl-car');
+  await tap(N, '.ov.open [data-pl-tab="sum"]');
+  const same = await N.evaluate(() => window.__rv.calls.slice(-2).map(c => JSON.stringify(c)));
+  check(!wiki.log.length && same[0] === same[1] && same[0] === JSON.stringify({ name: '무명탑', area: '세부 시티' }), '일정에서 다시 열어도 요청 없이 같은 사진, 후기 요약도 같은 이름과 지역(받은 요약을 이어 씀)', same);
+  await closeP();
+  await N.evaluate(() => WM.one.clear());
+  await reopen();
+  await N.waitForSelector('.ov.open .pl-car', { timeout: 20000 });
+  check(wiki.log.some(x => JSON.stringify(x.q).includes('Eiffel Tower')), '앱을 새로 연 뒤에도 영어이름으로 같은 사진을 찾음');
+  await closeP();
+  await N.evaluate(id => openForm('일정', id), eid);
+  await sheetReady(N, '.ov.open form input[name="제목"]');
+  check(!(await N.$('.ov.open [name="영어이름"]')) && !(await N.$eval('.ov.open .sheet', e => e.textContent)).includes('Eiffel') && await N.evaluate(() => !fieldsFor('일정', curTrip()).some(f => f.k === '영어이름')), '영어이름은 일정 폼에 보이지 않음 (AI 가 쓰는 칸 목록에도 없음)');
+  await N.$eval('.ov.open input[name="제목"]', e => { e.value = '다른 탑'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await tap(N, '.ov.open [data-save]');
+  await N.waitForFunction(id => S.pending === 0 && !overlays.length && S.data.일정.find(r => r.id === id).제목 === '다른 탑', {}, eid);
+  check((await row(eid)).영어이름 === '', '제목이나 장소를 고치면 영어이름은 비움');
+  // 날짜가 없어서 폼으로 넣을 때도
+  await N.evaluate(() => { window.__p = addPlace({ 이름: '무명탑 둘', 지역: '세부 시티', 영어이름: 'Eiffel Tower' }); });
+  await sheetReady(N, '.ov.open form input[name="제목"]');
+  await tap(N, '.ov.open [data-save]');
+  const e2 = await row((await N.evaluate(() => window.__p)).id);
+  check(e2.영어이름 === 'Eiffel Tower' && e2.제목 === '무명탑 둘', '폼을 거쳐 넣어도 영어이름이 남음', e2);
+  await N.waitForFunction(() => !overlays.length && !document.querySelector('.ov') && S.pending === 0);
+  // 창을 연 사이 다른 사람이 같은 곳을 넣음
+  await N.evaluate(d1 => { window.__added = []; openPlace({ 이름: '겹치는 탑', 지역: '세부 시티', 국내: false, 날짜: d1 }, { onAdd: r => window.__added.push(r) }); }, d1);
+  await N.waitForSelector('.ov.open [data-pl-add="plan"]');
+  await N.evaluate(d1 => createRow('일정', { id: 'pl-dup', 날짜: d1, 시간: '', 제목: '겹치는 탑', 분류: '기타', 장소: '', 메모: '', 순서: 30 }), d1);
+  await tap(N, '.ov.open [data-pl-add="plan"]');
+  await hasToast(N, '이미 일정에 있어요.');
+  await sleep(600);
+  check(await N.evaluate(() => !overlays.length && !window.__added.length && S.data.일정.filter(r => r.제목 === '겹치는 탑').length === 1), '창을 연 사이 같은 곳이 생겼으면 두 줄로 넣지 않음');
+
   /* ══════════ 9. 여행지(dest) + foot 단추 ══════════ */
-  await N.evaluate(() => { window.__run = 0; openPlace({ 이름: '다낭', 나라: '베트남', 국내: false, kind: 'dest' }, { foot: { label: '이 여행 만들기', run: () => { window.__run = overlays.length + 1; } } }); });
+  await N.evaluate(() => { window.__run = 0; openPlace({ 이름: '다낭', 지역: '베트남', 나라: '베트남', 국내: false, kind: 'dest' }, { foot: { label: '이 여행 만들기', run: () => { window.__run = overlays.length + 1; } } }); });
   await N.waitForSelector('.ov.open .pl-car .slide:nth-child(2)', { timeout: 20000 });
-  const de = await N.evaluate(() => ({ sub: document.querySelector('.ov.open .pl-t p').textContent, g: document.querySelector('.ov.open .btn.block').textContent.trim(), f: [...document.querySelectorAll('.ov.open .sheet-f button')].map(b => b.textContent) }));
-  check(de.sub === '베트남' && de.g === '구글 지도에서 보기' && de.f.join() === '이 여행 만들기', '여행지: 문서에 실린 사진 · 나라 · 받은 단추 하나', de);
+  const de = await N.evaluate(() => ({ sub: document.querySelector('.ov.open .pl-t p').textContent, g: document.querySelector('.ov.open .btn.block').textContent.trim(), href: document.querySelector('.ov.open .btn.block').href, f: [...document.querySelectorAll('.ov.open .sheet-f button')].map(b => b.textContent) }));
+  check(de.sub === '베트남' && de.g === '구글 지도에서 보기' && de.f.join() === '이 여행 만들기', '여행지: 문서에 실린 사진 · 나라(한 번만) · 받은 단추 하나', de);
+  check(de.href.endsWith(encodeURIComponent('베트남 다낭')), '해외 여행지의 구글 지도 검색어에는 나라가 붙음', de.href);
+  await tap(N, '.ov.open [data-pl-tab="sum"]');
+  check(await N.evaluate(() => JSON.stringify(window.__rv.calls.at(-1))) === JSON.stringify({ name: '다낭', area: '베트남' }), '여행지의 후기 요약에도 나라는 한 번만');
+  await tap(N, '.ov.open [data-pl-tab="see"]');
   await sleep(300);
   await N.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove()));
   await shotsAt(N, 'place-dest', 390, 844);
@@ -370,6 +442,16 @@ export async function placeFlow(h) {
   await V.waitForSelector('.ov.open .btn.block');
   check(!(await V.$('.ov.open .sheet-f')) && await V.evaluate(() => addPlace({ 이름: '몰래' }, { hold: true })) === null, '보기 전용: 장소 창은 보이고 넣기 버튼은 없음 · addPlace 도 null');
   check(!mode.kkMain.filter(u => !u.includes('place.map')).length, '카카오 스크립트는 앱 페이지에서 받지 않음', mode.kkMain);
+  /* ══════════ 11. 사람이 고른 날: 간단 모임은 모임 날짜 밖 · 지난 날이어도 그날로 ══════════ */
+  const mid = await mkGroup(N, { 이름: '날짜 모임', kind: 'meetup', 시작일: ymdOff(10) });
+  await N.waitForFunction(id => !FB.fresh.has(id) && S.pending === 0, {}, mid);
+  await N.evaluate(() => { while (overlays.length) closeOverlay(); });
+  await sleep(400);
+  await N.evaluate(id => openGroup(id), mid);
+  await N.waitForFunction(id => S.trip === id && !S.hub && FB.loaded.has(id), {}, mid);
+  const picked = await N.evaluate(async (a, b) => { const out = []; for (const d of [a, b]) out.push(await addPlace({ 이름: `고른 날 ${d}`, 국내: true }, { date: d })); return { out, n: overlays.length, rows: rowsOf('일정').map(r => r.날짜).sort() }; }, ymdOff(40), ymdOff(-20));
+  check(!picked.n && picked.out.map(x => x && x.date).join() === [ymdOff(40), ymdOff(-20)].join() && picked.rows.join() === [ymdOff(-20), ymdOff(40)].join(), '모임 날짜 밖이나 지난 날을 골라도 폼 없이 고른 날로 바로 저장', picked);
+  await N.waitForFunction(() => S.pending === 0);
   await N.close(); await V.close();
   await ctx.close(); await ctx2.close();
 }

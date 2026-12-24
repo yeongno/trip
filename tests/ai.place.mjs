@@ -131,6 +131,14 @@ export async function aiPlace(X) {
   const body = JSON.stringify(q[0].body), lu = q[0].body.messages[q[0].body.messages.length - 1].content;
   check('다음 질문 앞의 앱 알림: 무엇을 어디에 넣었는지', /<앱_알림>/.test(lu) && lu.includes('‘시라오 전망대’: 사용자가 직접 1월 14일 일정에 넣음') && lu.includes('보류에 담음'), lu);
   check('요청 본문에 사진 주소 · 카카오 장소 ID · 찾은 말이 없음', !/wikimedia|THUMBMARK|99887766|KAKAOQMARK|kakaoId/.test(body));
+  const geo = await D(() => { const r = rowsOf('일정').filter(x => !isHeld(x) && geoOf(x)); return { all: r.length, kk: r.filter(x => geoOf(x).src === 'kakao').length }; });
+  const geoSays = Number((/지도 위치를 고른 일정 (\d+)건/.exec(q[0].body.system) || [0, 0])[1]);
+  check('요약의 지도 위치 수에 카카오 위치는 없음 (카카오에서 찾았는지가 드러나지 않게)', geo.kk > 0 && geoSays === geo.all - geo.kk, { geo, geoSays });
+  // 알린 뒤에 지우면 다음 질문에서 바로잡음
+  await D(() => deleteRow('일정', 'pl-1')); await sleep(200);
+  n0 = mock.requests.length; mock.script([{ text: '네.' }]); await u.ask('하나 뺐어');
+  const lu2 = posts(n0)[0].body.messages.slice(-1)[0].content;
+  check('알린 뒤에 일정에서 지우면 다음 알림이 바로잡음 (바뀌지 않은 곳은 다시 말하지 않음)', lu2.includes('‘시라오 전망대’: 앞서 넣었던 것이 지금은 일정에 없음') && !lu2.includes('보류에 담음'), lu2);
   // 하던 대화 뒤에 다시 열면 아래에 추천 질문
   await closeAll();
   await D(() => AI.suggestPlaces()); await page.waitForSelector(CHAT, { timeout: T }); await sleep(600);
@@ -161,6 +169,46 @@ export async function aiPlace(X) {
     check(`${pid}: 추천 도구 왕복 → 목록 2곳 · 답이 이어짐`, q.length === 2 && s && s.rows.length === 2 && b.text.includes('골라 봤어요') && !mock.requests.some(x => x.echoError) && !/THUMBMARK/.test(JSON.stringify(q[1].body)), { s, b });
     await closeAll();
   }
+
+  section('AI 장소 추천: 이미 있는 곳 · 국내 칸이 없는 추천 · 넣고 되돌리기 · 첫 추천이 보임');
+  await setCfg('anthropic', ['anthropic']); await openCebu(page);
+  await D(() => createRow('일정', { id: 'plan-dup', 날짜: '2027-01-14', 시간: '', 제목: '이미 있는 폭포', 분류: '투어', 장소: 'DUP', 메모: '', 순서: 90 }));
+  await D(() => createRow('일정', { id: 'plan-dup2', 날짜: '', 시간: '', 제목: '담아 둔 시장', 분류: '투어', 장소: '', 메모: '', 보류: '예', 순서: 91 }));
+  await u.openChat();
+  await page.setViewport({ ...VIEW, width: 360, height: 640 }); await sleep(300);
+  const MANY = ['이미 있는 폭포', '담아 둔 시장', '되돌릴 카페', '넷째 해변', '다섯째 공원', '여섯째 박물관'].map((x, i) => ({ 이름: x, 지역: '세부 시티', ...(i === 3 ? { 국내: 'false' } : i === 4 ? { 국내: '' } : {}), 분류: '투어', 왜: '바람을 쐬며 한 바퀴 돌아보기 좋은 곳이에요.', 걸리는시간: '1시간', 날짜: i === 1 ? '' : '2027-01-14' }));
+  mock.script([{ text: '동선에 맞는 곳으로 골랐어요.', calls: [{ name: 'suggest_places', args: { places: MANY } }] }, { text: '첫날은 가볍게 돌아보세요.' }]);
+  await u.ask('여섯 곳 추천해 줘'); await sleep(400);
+  const inView = () => D(() => { const l = document.querySelector('.ov.ai-chat [data-ai-list]'), L = l.getBoundingClientRect(), m = [...l.querySelectorAll('.ai-msg')].pop(), f = m.querySelector('.ai-pl').getBoundingClientRect(), t = m.querySelector('.ai-md').getBoundingClientRect(); return { list: [L.top, L.bottom], text: [t.top, t.bottom], first: [f.top, f.bottom], jump: !document.querySelector('.ov.ai-chat [data-ai="jump"]').hidden, more: l.scrollHeight - l.clientHeight - l.scrollTop }; });
+  let iv = await inView();
+  check('360x640: 추천이 끝나면 답 글과 첫 추천이 다 보이고 ‘맨 아래로’ 버튼이 있음', iv.text[0] >= iv.list[0] && iv.first[1] <= iv.list[1] && iv.jump && iv.more > 100, iv);
+  await shot(page, '52-first-pick-360x640');
+  s = (await sets())[0];
+  check('이미 일정이나 보류에 있는 곳은 그렇다고 적고 더하기가 없음', s.rows[0].includes('1월 14일 일정에 있음') && s.rows[1].includes('보류에 담겨 있음') && s.adds === 4, s);
+  const tapAt = i => D(k => document.querySelectorAll('.ov.ai-chat [data-ai="pl-open"]')[k].click(), i).then(() => sleep(420)).then(() => D(() => { const x = window.__open.pop(); return { ...x, kr: placeIsKR(x.p), trip: curTrip().지역 || '' }; }));
+  const o0p = await tapAt(0); await D(() => closeOverlay()); await sleep(420);
+  check('이미 있는 곳도 장소 창은 기본 아래 줄로 엶 (페이지가 ‘일정에 있어요’를 보여 줌)', o0p.onAdd && o0p.foot === undefined, o0p);
+  await D(() => updateRow('여행', curTrip().id, { 지역: '국내' })); await sleep(200);
+  const o2p = await tapAt(2); await D(() => closeOverlay()); await sleep(420);
+  const o3p = await tapAt(3); await D(() => closeOverlay()); await sleep(420);
+  const o4p = await tapAt(4); await D(() => closeOverlay()); await sleep(420);
+  check('국내 칸이 없거나 비면 칸째 빼서 여행 지역으로 판단 · 적혀 있으면 그대로', !('국내' in o2p.p) && o2p.kr === true && !('국내' in o4p.p) && o4p.kr === true && o3p.p.국내 === false && o3p.kr === false, [o2p, o3p, o4p]);
+  await D(() => updateRow('여행', curTrip().id, { 지역: '해외' })); await sleep(200);
+  // 넣고 되돌린 것은 알리지 않음
+  await D(() => { window.__n0 = window.__add.length; [...document.querySelectorAll('.ov.ai-chat .ai-pls li')][2].querySelector('[data-ai="pl-add"]').click(); }); await sleep(300);
+  const mid = (await sets())[0].rows[2];
+  await D(() => deleteRow('일정', `pl-${window.__add.length}`)); await sleep(200);
+  n0 = mock.requests.length; mock.script([{ text: '네.' }]); await u.ask('다음은?');
+  const lu3 = posts(n0)[0].body.messages.slice(-1)[0].content;
+  check('넣었다가 되돌린 곳은 모델에게 넣었다고 알리지 않음', mid.includes('1월 14일 일정에 넣음') && !lu3.includes('일정에 넣음') && !lu3.includes('되돌릴 카페'), { mid, lu3 });
+  await D(() => { ['plan-dup', 'plan-dup2'].forEach(id => deleteRow('일정', id)); });
+  // 이름이 ‘여행’으로 끝나면 첫 화면에 종류를 또 붙이지 않음
+  await u.newChat();
+  await D(() => updateRow('여행', curTrip().id, { 이름: '강릉 바다 여행' })); await sleep(100);
+  await closeAll(); await u.openChat();
+  const h0 = await u.text(`${CHAT} .ai-empty h4`);
+  check('이름이 ‘여행’으로 끝나는 모임의 첫 화면에 ‘여행 여행’이 없음', h0 === '강릉 바다 여행, 무엇이든 물어보세요', h0);
+  await closeAll(); await D(() => updateRow('여행', curTrip().id, { 이름: '세부' })); await page.setViewport(VIEW);
 
   /* ═════════ 여행지 추천 (내 모임) ═════════ */
   section('AI 여행지 추천: 내 모임에서 (이전 여행과 섞이지 않음)');
@@ -205,7 +253,7 @@ export async function aiPlace(X) {
   // 줄 → 여행지 창 → 이 여행 만들기
   await D(() => document.querySelectorAll('.ov.ai-chat [data-ai="pl-open"]')[1].click()); await sleep(420);
   op = await D(() => window.__open.pop());
-  check('여행지 줄 → openPlace({ kind: dest }, { foot: 이 여행 만들기 })', op.p.kind === 'dest' && op.p.이름 === '후쿠오카' && op.p.지역 === '일본' && op.p.국내 === false && op.foot.label === '이 여행 만들기', op);
+  check('여행지 줄 → openPlace({ kind: dest }, { foot: 이 여행 만들기 }) · 나라는 한 칸에만(‘일본 일본’ 이 되지 않게)', op.p.kind === 'dest' && op.p.이름 === '후쿠오카' && op.p.나라 === '일본' && !('지역' in op.p) && op.p.국내 === false && op.foot.label === '이 여행 만들기', op);
   await D(() => window.__last.foot.run());
   await page.waitForFunction(() => window.__forms.length > 0, { timeout: T }); await sleep(500);
   let fm = await D(() => ({ a: window.__forms.pop(), n: overlays.length, chat: !!document.querySelector('.ov.ai-chat'), name: document.querySelector('.ov.open form [name="이름"]').value }));
@@ -221,6 +269,16 @@ export async function aiPlace(X) {
     check(i === 0 ? '국내 여행지 → 지역 국내 · 외화 비움' : '표에 없는 통화는 버림 → 외화 칸 없이', fm.p.지역 === want.지역 && (i === 0 ? fm.p.외화 === '' : !('외화' in fm.p)), fm);
     await closeAll();
   }
+  // 빠르게 두 번: 두 번째 누르기가 닫히는 대화 뒤의 모임 카드로 가지 않음
+  await D(() => AI.suggestTrip()); await page.waitForSelector(CHAT, { timeout: T }); await sleep(420);
+  const at2 = await D(() => { const b = document.querySelector('.ov.ai-chat [data-ai="tr-make"]'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, c = document.querySelector('#view [data-action="open-group"]'); c.style.cssText = `position:fixed;left:0;top:${y - 60}px;width:100%;height:120px;z-index:5`; window.__forms = []; return { x, y }; });
+  await page.touchscreen.tap(at2.x, at2.y); await sleep(150);
+  const under = await D(({ x, y }) => { const e = document.elementFromPoint(x, y), ch = document.querySelector('.ov.ai-chat'); const p = [ch, ch && ch.style.display]; if (ch) ch.style.display = 'none'; const b = document.elementFromPoint(x, y); if (ch) ch.style.display = p[1]; return { hit: e && e.className, card: !!(b && b.closest('[data-action="open-group"]')), closing: !!ch && !ch.classList.contains('open') }; }, at2);
+  await page.touchscreen.tap(at2.x, at2.y);
+  await page.waitForFunction(() => window.__forms.length > 0, { timeout: T }); await sleep(450);
+  const dbl = await D(() => ({ hub: S.hub, forms: window.__forms.length, ov: overlays.length }));
+  check('‘이 여행 만들기’를 빠르게 두 번 눌러도 뒤의 모임이 열리지 않고 새 여행 폼 하나', under.closing && under.card && dbl.hub && dbl.forms === 1 && dbl.ov === 1, { under, dbl });
+  await closeAll(); await D(() => render());
   await openCebu(page); await u.openChat();
   check('다시 여행을 열면 그 여행의 대화 그대로 (추천 대화와 따로)', (await u.text(CHAT)).includes('CEBUANSWER') && !(await u.text(CHAT)).includes('후쿠오카'));
   n0 = mock.requests.length; mock.script([{ text: 'ok' }]); await u.ask('이어서');
@@ -251,6 +309,7 @@ export async function aiPlace(X) {
   await settled(); v = await rv(); q = posts(n0);
   check('pause_turn: 받은 차례를 그대로 되돌려 이어 받음 (요청 2번)', q.length === 2 && !q.some(x => x.echoError) && q[1].body.messages.length === 2 && q[1].body.messages[1].role === 'assistant' && JSON.stringify(q[0].body.tools) === JSON.stringify(q[1].body.tools), q.map(x => x.echoError));
   check('요약: 세 묶음 · 별점 줄 없음 · 따옴표 없음 · 검색 전에 한 말 없음', v.secs.join() === '좋은 점,아쉬운 점,알아 둘 점,출처' && v.text.includes('해 질 무렵 풍경이') && !/별점|4\.8|“|BEFOREMARK|CITEDTEXT/.test(v.text), v);
+  check('요약 줄에 점 글머리가 없고 소제목과 줄 간격으로 나뉨 · 화면 읽기에는 목록 그대로', await D(() => [...document.querySelectorAll('.ai-rv ul')].length === 3 && [...document.querySelectorAll('.ai-rv ul')].every(l => { const c = getComputedStyle(l); return c.listStyleType === 'none' && c.paddingLeft === '0px' && parseFloat(c.rowGap) >= 8 && l.getAttribute('role') === 'list' && l.previousElementSibling.tagName === 'H4'; })));
   check('출처: https 만 · 제목과 사이트 · 새 창(noopener noreferrer) · HTML 은 글자로', v.links.length === 2 && v.links[0].href === RES[0].url && v.links[0].t.includes('<b>x</b>') && v.links[0].t.includes('blog.example.com') && v.links[1].t.includes('travel.example.org') && v.links.every(a => a.rel === 'noopener noreferrer' && a.target === '_blank'), v.links);
   check('‘틀릴 수 있어요’ 한 줄과 다시 찾기', v.text.includes('웹 글을 AI가 요약했어요. 틀릴 수 있어요.') && v.btns.join() === '다시 찾기');
   check('누르는 곳 44px 이상 · 넘침 없음', !(await small('.ai-rv')).length && await D(() => { const b = document.querySelector('.ai-rv'); return b.scrollWidth <= b.clientWidth; }), await small('.ai-rv'));

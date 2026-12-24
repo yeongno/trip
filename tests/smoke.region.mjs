@@ -74,6 +74,8 @@ export async function regionFlow(h) {
   await shotsAt(H, 'region-form-home', 360, 640);
   await noSideScroll(H, '새 여행 폼 (국내)');
   await tap(H, '.ov.open [data-save]');
+  await H.waitForFunction(() => [...document.querySelectorAll('#toasts .toast')].some(t => t.textContent.includes('강릉 여행을 만들었어요.')));
+  ok('만들기 알림: ‘강릉 여행을 만들었어요’ (여행 여행이 아님)');
   const gid = await H.waitForFunction(() => !S.hub && curTrip() && curTrip().이름 === '강릉 여행' && curTrip().id).then(x => x.jsonValue());
   await settled(H);
   await H.waitForFunction(() => members(curTrip()).includes('Hana'), { timeout: 20000 });
@@ -272,6 +274,42 @@ export async function regionFlow(h) {
   await saveForm(H);
   const o3 = await until(async () => { const f = await doc(oid); return f.지역 === '해외' ? f : null; }, '예전 여행을 다시 해외로');
   check(!('외화' in o3) && o3.환율 === 24.5 && !('환율자동' in o3), '다시 해외로: 지역만 바뀜', o3);
+  // 투어의 예전 칸(인당 현장 페소)만 있어도 외화로 적은 금액 → 국내로 못 바꿈
+  await H.evaluate(() => createRow('투어', { id: 'rg-old', 투어명: '예전 투어', 날짜: '', 인원: 4, '인당 현장(페소)': 3000, 예약담당: '', 상태: '완료', 메모: '' }));
+  await settled(H);
+  await H.evaluate(() => openForm('여행', curTrip().id));
+  await sheetReady(H, '.ov.open [data-choice="지역"]');
+  await tap(H, OPT('국내'));
+  await sleep(200);
+  const b2 = await regionUI(H);
+  check(b2.on === '해외' && b2.err.includes('외화로 적은 금액이 1건'), '투어의 예전 페소 칸도 외화로 적은 금액으로 셈', b2);
+  await closeSheets(H);
+  await H.evaluate(() => deleteRow('투어', 'rg-old'));
+  await settled(H);
+  // 환율자동 칸이 없던 여행: 통화와 자동 받기를 바꾸고 되돌리기 → 규칙이 받는 값으로 돌아감 → 국내 → 해외여도 페소와 환율 그대로
+  mode.fail = true; H.offline = true; // 일부러 끊은 환율 요청
+  await H.evaluate(() => openForm('여행', curTrip().id));
+  await sheetReady(H, '.ov.open [data-choice="지역"]');
+  await H.select('.ov.open select[name="외화"]', 'JPY');
+  await tap(H, '.ov.open [data-sw="환율자동"]');
+  await clearToasts(H);
+  await tap(H, '.ov.open [data-save]');
+  await until(async () => { const f = await doc(oid); return f.외화 === 'JPY' && f.환율자동 === true; }, '엔 · 자동으로');
+  await H.evaluate(() => { [...document.querySelectorAll('#toasts .toast button')].find(x => x.textContent.includes('되돌리기')).click(); });
+  const u5 = await until(async () => { const f = await doc(oid); return f.외화 === '' ? f : null; }, '통화 되돌리기');
+  await settled(H);
+  check(u5.환율 === 24.5 && u5.환율자동 === false && await H.evaluate(() => fxOf(curTrip()) === 'PHP' && !fxAuto(curTrip()) && !document.querySelector('#toasts .toast.error')), '로그인 모드의 되돌리기: 통화 · 환율 · 자동이 같이 예전 뜻으로 (거절되지 않음)', u5);
+  for (const v of ['국내', '해외']) {
+    await H.evaluate(() => openForm('여행', curTrip().id));
+    await sheetReady(H, '.ov.open [data-choice="지역"]');
+    await tap(H, OPT(v));
+    await saveForm(H);
+    await until(async () => (await doc(oid)).지역 === v, `되돌린 여행을 ${v}로`);
+  }
+  const u6 = await doc(oid);
+  check(u6.환율 === 24.5 && u6.환율자동 === false && u6.외화 !== 'USD' && await H.evaluate(() => fxOf(curTrip()) === 'PHP'), '되돌린 뒤 국내 → 해외: 달러에 페소 환율이 붙지 않고 페소 24.5 그대로', u6);
+  await sleep(300);
+  mode.fail = false; H.offline = false;
   const beforeKr = mode.log.length;
 
   /* ══════════ 10. 정산이 관리자만인 모임의 멤버는 지역을 못 바꿈 ══════════ */
