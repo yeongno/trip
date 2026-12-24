@@ -6,6 +6,7 @@
 //   AI_SITE_DIR         index.html · ai.js 가 있는 폴더 (기본: 저장소 루트 = 실제 앱). 페이지는 늘 127.0.0.1 의 ?demo(개발용 데모)로 연다
 //                       (index.html 에 실제 Firebase 설정이 있어도 서버에 붙지 않음). ?noconfig 로 열면 설정을 비운 index.html 을 줌.
 //                       예시 데이터(세부 여행 + 간단 모임)는 앱에 없어서 tests/fixtures/seed.mjs 를 페이지마다 넣어 줌.
+//   AI_ONLY=place       장소 · 여행지 추천과 후기 요약(ai.place.mjs)만 (개발 중 빨리 볼 때, 완료 기준은 전체)
 //   AI_SHOTS_DIR        스크린샷 저장 폴더 (기본: tests/shots, 파일 이름은 ai- 로 시작)
 //   CHROME_PATH         Chrome 실행 파일
 //   PUPPETEER_CORE_DIR  tests/node_modules 에 puppeteer-core 가 없을 때, node_modules 를 가진 폴더
@@ -22,6 +23,7 @@ import { startMock, TEXT, MODELS } from './ai-mock.mjs';
 import { seedPage } from './fixtures/seed.mjs';
 import { BLOCK_REAL_HOSTS, guardBrowser, guardPage, guardSummary, realHits } from './guard.mjs';
 import { ai4b } from './ai.4b.mjs';
+import { aiPlace } from './ai.place.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SITE = path.resolve(process.env.AI_SITE_DIR || path.join(HERE, '..'));
@@ -215,8 +217,11 @@ async function openCebu(page) {
 }
 const NO_SAMPLING = o => !['temperature', 'top_p', 'top_k', 'thinking', 'reasoning', 'topP', 'topK'].some(k => o && k in o);
 
+const PX = () => ({ browser, newPage, ui, site, mock, KEYS, check, section, shot, sleep, until, T, CHAT, SET, openCebu, VIEW });
 let fatal = null;
 try {
+  if (process.env.AI_ONLY === 'place') await aiPlace(PX());
+  else {
   const ctx = browser.defaultBrowserContext();
   const page = await newPage(ctx);
   const u = ui(page);
@@ -227,7 +232,7 @@ try {
   section('키 없는 상태');
   await page.goto(URL0, { waitUntil: 'load' });
   await page.waitForFunction(() => window.AI && typeof AI.open === 'function', { timeout: T });
-  check('window.AI 가 open · openSettings · settingsRowHTML · isReady · draft · receipt · proposeTabs 를 내놓음 (바꿀 수 없음)', await page.evaluate(() => ['open', 'openSettings', 'settingsRowHTML', 'isReady', 'draft', 'receipt', 'proposeTabs'].every(k => typeof AI[k] === 'function') && Object.keys(AI).length === 7 && Object.isFrozen(AI)));
+  check('window.AI 가 open · openSettings · settingsRowHTML · isReady · draft · receipt · proposeTabs · suggestPlaces · suggestTrip · canReview · mountReview 를 내놓음 (바꿀 수 없음)', await page.evaluate(() => ['open', 'openSettings', 'settingsRowHTML', 'isReady', 'draft', 'receipt', 'proposeTabs', 'suggestPlaces', 'suggestTrip', 'canReview', 'mountReview'].every(k => typeof AI[k] === 'function') && Object.keys(AI).length === 11 && Object.isFrozen(AI)));
   check('데모(권한 없음): AI 가 제안할 수 있는 표에 일정 · 준비 · 모임 정보(여행)', await page.evaluate(() => { const t = AI.proposeTabs(); return t.includes('일정') && t.includes('준비') && t.includes('여행'); }));
   // 테스트 예시는 모임이 둘(세부 여행 + 간단 모임)이라 ‘내 모임’에서 시작: AI 버튼은 모임 안에서만
   check('내 모임 화면에서는 AI 버튼이 숨겨짐', await page.evaluate(() => S.hub && document.querySelector('[data-action="ai-open"]').hidden));
@@ -299,16 +304,16 @@ try {
 
   /* ═════════ 3. 대화 — Anthropic ═════════ */
   section('대화 · 스트리밍 (Claude)');
-  check('연결 뒤: isReady() true · 빠른 질문 5개 · 모델 칩', await page.evaluate(() => AI.isReady()) && (await u.count(`${CHAT} .ai-chip`)) === 5 && (await u.text(`${CHAT} .ai-model`)).trim() === 'Claude Opus 5.5', await u.text(`${CHAT} .ai-model`));
+  check('연결 뒤: isReady() true · 빠른 질문 8개 · 모델 칩', await page.evaluate(() => AI.isReady()) && (await u.count(`${CHAT} .ai-chip`)) === 8 && (await u.text(`${CHAT} .ai-model`)).trim() === 'Claude Opus 5.5', await u.text(`${CHAT} .ai-model`));
   const chips = await page.$$eval(`${CHAT} .ai-chip`, a => a.map(b => b.textContent.trim()));
-  check('빠른 질문 글자 (제안용 1개 포함)', ['일정 빈틈 찾아줘', '준비물 빠진 것 점검', '정산 결과 쉽게 설명', '남은 할 일 정리', '준비물 체크리스트 만들어줘'].every((c, i) => chips[i] === c), chips);
+  check('빠른 질문 글자 (장소 추천 3개가 앞, 제안용 1개 포함)', ['가볼 만한 곳', '맛집', '비 올 때 갈 곳', '일정 빈틈 찾아줘', '준비물 빠진 것 점검', '정산 결과 쉽게 설명', '남은 할 일 정리', '준비물 체크리스트 만들어줘'].every((c, i) => chips[i] === c), chips);
   const comp = await page.$eval(TA, el => ({ fs: parseFloat(getComputedStyle(el).fontSize), h: el.getBoundingClientRect().height, send: el.closest('form').querySelector('.ai-send').getBoundingClientRect().height }));
   check('입력칸: 글자 16px 이상 · 입력칸과 보내기 버튼 44px 이상', comp.fs >= 16 && comp.h >= 44 && comp.send >= 44, comp);
   await shot(page, '04-chat-empty');
 
   // 글자가 조금씩 늘어나는지: 쓰는 중인 말풍선의 길이를 계속 기록
   await page.evaluate(() => { window.__lens = []; window.__samp = setInterval(() => { const b = document.querySelector('.ov.ai-chat .ai-msg.live .ai-md'); if (b && !b.querySelector('.ai-dots')) window.__lens.push(b.textContent.length); }, 15); });
-  await u.click(`${CHAT} .ai-chip`);
+  await u.click(`${CHAT} .ai-chip:nth-child(4)`);
   await page.waitForSelector('.ov.ai-chat .ai-msg.bot', { timeout: T });
   check('보내는 동안 보내기 버튼이 “중단”으로 바뀜', await page.$eval('.ov.ai-chat .ai-send', b => b.classList.contains('stop') && b.textContent.includes('중단')).catch(() => false));
   await u.idle();
@@ -326,7 +331,7 @@ try {
   check('Anthropic 요청: POST /v1/messages + x-api-key · anthropic-version · 브라우저 직접 호출 헤더 · JSON', H['x-api-key'] === KEYS.anthropic && H['anthropic-version'] === '2026-10-21' && H['anthropic-dangerous-direct-browser-access'] === 'true' && /application\/json/.test(H['content-type']) && !H.authorization && !H.cookie, { v: H['anthropic-version'], ct: H['content-type'] });
   check('Anthropic 본문: model · max_tokens · stream:true · system(글자) · messages[user]', B.model === 'claude-opus-5-5' && B.max_tokens === 8192 && B.stream === true && typeof B.system === 'string' && Array.isArray(B.messages) && B.messages.length === 1 && B.messages[0].role === 'user' && typeof B.messages[0].content === 'string' && B.messages[0].content.includes('비어 있는'), { ...B, system: '(생략)', tools: '(생략)' });
   check('샘플링 값·생각 설정을 보내지 않음', NO_SAMPLING(B) && Object.keys(B).sort().join() === 'max_tokens,messages,model,stream,system,tools', Object.keys(B));
-  check('Anthropic 도구: read_feed · list_groups · propose_changes (input_schema · eager_input_streaming)', B.tools.map(t => t.name).join() === 'read_feed,list_groups,propose_changes' && B.tools.every(t => t.input_schema && t.input_schema.type === 'object' && t.eager_input_streaming === true && t.description) && B.tools[2].description.includes('준비: 할일*(글자)') && !JSON.stringify(B.tools).includes('멤버(글자)'), B.tools.map(t => Object.keys(t)));
+  check('Anthropic 도구: read_feed · list_groups · propose_changes · suggest_places (input_schema · eager_input_streaming)', B.tools.map(t => t.name).join() === 'read_feed,list_groups,propose_changes,suggest_places' && B.tools.every(t => t.input_schema && t.input_schema.type === 'object' && t.eager_input_streaming === true && t.description) && B.tools[2].description.includes('준비: 할일*(글자)') && !JSON.stringify(B.tools).includes('멤버(글자)'), B.tools.map(t => Object.keys(t)));
   const sys = B.system;
   const must = ['세부', '2027-01-13 (수) ~ 2027-01-17 (일)', '4박 5일', '민아, 세윤', '출국 (밤 비행)', '오슬롭', '모알보알', '골드호핑', '리조트 체크인', '공항 도착', '13:00', '오슬롭 + 모알보알', '항공권', '3,053,297원', '24,000페소', '이심 (eSIM)', '수화물 구매', '출국 전 구매', 'STAYMARK 리조트', 'FLIGHTMARK123', '세윤네 → 민아네 700,517원', '오늘 날짜: 2027-01-05 (화)', '출발 8일 전', '환율: 입력 안 됨', '한국어'];
   check('여행 요약에 지금 여행의 일정·예약·비용·정산·준비가 들어 있음', must.every(s => sys.includes(s)), must.filter(s => !sys.includes(s)));
@@ -412,7 +417,7 @@ try {
   /* ═════════ 5. 오류 안내 ═════════ */
   section('오류 안내 (Claude)');
   await u.newChat();
-  check('새 대화: 내용이 지워지고 빠른 질문이 다시 나옴', (await u.count(`${CHAT} .ai-msg`)) === 0 && (await u.count(`${CHAT} .ai-chip`)) === 5);
+  check('새 대화: 내용이 지워지고 빠른 질문이 다시 나옴', (await u.count(`${CHAT} .ai-msg`)) === 0 && (await u.count(`${CHAT} .ai-chip`)) === 8);
   const errCases = [
     ['401', 'err', '키가 올바르지 않아요', { set: true }],
     ['403', 'err', '권한이 없어요', { set: true }],
@@ -538,14 +543,14 @@ try {
       const b = r.body;
       check('OpenAI 요청: POST /v1/responses + Authorization: Bearer · JSON', r.headers.authorization === `Bearer ${KEYS.openai}` && /application\/json/.test(r.headers['content-type']) && !r.headers['x-api-key'] && !r.headers.cookie);
       check('OpenAI 본문: model · instructions · input[{role,content}] · stream:true · store:false · max_output_tokens', b.model === 'gpt-6.2-sol' && typeof b.instructions === 'string' && Array.isArray(b.input) && b.input.map(m => m.role).join() === 'user,assistant,user' && b.input[1].content === TEXT.ok && b.stream === true && b.store === false && b.max_output_tokens === 8192 && NO_SAMPLING(b) && Object.keys(b).sort().join() === 'input,instructions,max_output_tokens,model,store,stream,tools', Object.keys(b));
-      check('OpenAI 도구: function · name · parameters · strict:false', b.tools.length === 3 && b.tools.every(t => t.type === 'function' && t.parameters && t.parameters.type === 'object' && t.strict === false) && b.tools.map(t => t.name).join() === 'read_feed,list_groups,propose_changes', b.tools.map(t => Object.keys(t)));
+      check('OpenAI 도구: function · name · parameters · strict:false', b.tools.length === 4 && b.tools.every(t => t.type === 'function' && t.parameters && t.parameters.type === 'object' && t.strict === false) && b.tools.map(t => t.name).join() === 'read_feed,list_groups,propose_changes,suggest_places', b.tools.map(t => Object.keys(t)));
       check('OpenAI: 여행 요약은 instructions 로 · 피드/다른 여행 없음', must.every(s => b.instructions.includes(s)) && mustNot.every(s => !JSON.stringify(b).includes(s)), must.filter(s => !b.instructions.includes(s)));
     } else {
       r = lastReq('gemini', /streamGenerateContent$/);
       const b = r.body;
       check('Gemini 요청: POST /v1beta/models/{model}:streamGenerateContent?alt=sse + x-goog-api-key (주소에 key 없음)', r.path === '/v1beta/models/gemini-4-hydrogen:streamGenerateContent' && r.query.alt === 'sse' && Object.keys(r.query).join() === 'alt' && r.headers['x-goog-api-key'] === KEYS.gemini && !r.headers.authorization, { path: r.path, query: r.query });
       check('Gemini 본문: system_instruction.parts · contents[user/model] · generationConfig.maxOutputTokens', b.system_instruction && typeof b.system_instruction.parts[0].text === 'string' && b.contents.map(c => c.role).join() === 'user,model,user' && b.contents[1].parts[0].text === TEXT.ok && b.generationConfig.maxOutputTokens === 8192 && NO_SAMPLING(b.generationConfig) && Object.keys(b.generationConfig).join() === 'maxOutputTokens' && Object.keys(b).sort().join() === 'contents,generationConfig,system_instruction,tools', Object.keys(b));
-      check('Gemini 도구: tools[0].functionDeclarations · parametersJsonSchema', b.tools.length === 1 && b.tools[0].functionDeclarations.map(f => f.name).join() === 'read_feed,list_groups,propose_changes' && b.tools[0].functionDeclarations.every(f => f.parametersJsonSchema && f.parametersJsonSchema.type === 'object' && !f.parameters), b.tools);
+      check('Gemini 도구: tools[0].functionDeclarations · parametersJsonSchema', b.tools.length === 1 && b.tools[0].functionDeclarations.map(f => f.name).join() === 'read_feed,list_groups,propose_changes,suggest_places' && b.tools[0].functionDeclarations.every(f => f.parametersJsonSchema && f.parametersJsonSchema.type === 'object' && !f.parameters), b.tools);
       check('Gemini: 여행 요약은 system_instruction 으로 · 피드/다른 여행 없음', must.every(s => b.system_instruction.parts[0].text.includes(s)) && mustNot.every(s => !JSON.stringify(b).includes(s)));
     }
     const cases2 = [
@@ -811,7 +816,7 @@ try {
   await D(() => updateRow('여행', curTrip().id, { modules: ['plan', 'feed', 'money'] })); // 할 일 끄기
   await sleep(300);
   await u.openChat();
-  check('간단 모임 대화 화면: 모임 이름 · 종류에 맞는 빠른 질문 (꺼진 할 일 질문은 숨김)', (await u.text(`${CHAT} .ai-empty h4`)).includes('3월 정기 모임') && (await page.$$eval(`${CHAT} .ai-chip`, a => a.map(b => b.textContent.trim()).join('|'))) === '다음 일정 알려줘|더치페이 쉽게 설명');
+  check('간단 모임 대화 화면: 모임 이름 · 종류에 맞는 빠른 질문 (꺼진 할 일 질문은 숨김)', (await u.text(`${CHAT} .ai-empty h4`)).includes('3월 정기 모임') && (await page.$$eval(`${CHAT} .ai-chip`, a => a.map(b => b.textContent.trim()).join('|'))) === '다음 일정 알려줘|모일 장소 추천|더치페이 쉽게 설명');
   nCap = mock.requests.length;
   mock.script([
     { calls: [{ name: 'propose_changes', args: { summary: '숙소', changes: [{ op: 'create', tab: '숙소', fields: { 숙소명: 'X' } }] } }] },
@@ -1144,7 +1149,7 @@ try {
   await page.waitForFunction(() => window.AI, { timeout: T });
   check('새로고침 뒤에도 연결은 유지 (isReady)', await page.evaluate(() => AI.isReady()));
   await u.openChat();
-  check('새로고침하면 대화는 사라짐 (메모리에만 있었음)', (await u.count(`${CHAT} .ai-msg`)) === 0 && (await u.count(`${CHAT} .ai-chip`)) === 5 && (await u.text(`${CHAT} .ai-model`)).includes('Gemini 4 Hydrogen'));
+  check('새로고침하면 대화는 사라짐 (메모리에만 있었음)', (await u.count(`${CHAT} .ai-msg`)) === 0 && (await u.count(`${CHAT} .ai-chip`)) === 8 && (await u.text(`${CHAT} .ai-model`)).includes('Gemini 4 Hydrogen'));
   await u.click(`${CHAT} .sheet-h [data-close]`);
   await u.gone('.ov.ai-chat');
 
@@ -1288,6 +1293,8 @@ try {
   await nc.close();
   await ctx2b.close();
 
+  await aiPlace(PX());
+
   /* ═════════ 13. 가짜 서버로 돌리는 문은 localhost 에서만 ═════════ */
   section('?aimock 은 localhost/127.0.0.1 + 숫자 포트일 때만');
   const gateCases = [
@@ -1337,6 +1344,7 @@ try {
   check('페이지 오류(pageerror) 없음', pageErrors.length === 0, pageErrors);
   check(guardSummary(), !realHits.length, realHits);
   console.log(`# 콘솔 ${consoleLines.length}줄 (요청 실패 알림 포함), 가짜 서버가 받은 요청 ${mock.requests.length}건, 사전 요청(preflight) ${mock.preflights.length}건`);
+  } // AI_ONLY
 } catch (e) {
   fatal = e;
   console.log(`\nnot ok - 테스트가 중간에 멈춤: ${e && e.stack || e}`);
