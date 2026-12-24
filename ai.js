@@ -414,7 +414,8 @@ const ALL_TABS = WRITE_TABS.concat('여행');
 // 일정의 지도 위치(좌표)는 사람이 지도에서 직접 고른 것만 — 모델이 좌표를 지어내지 않게 (이름으로도 막음 GEO_KEYS)
 // 투어의 예전 칸(인당 선결제 · 인당 현장)은 정산에 안 들어가는 읽기용이라 제안하지 않음(가격은 금액 칸으로)
 // 일정의 반복(규칙)은 사람이 폼에서 — AI 는 반복 일정의 한 회차만 고치거나 지움(앱이 그 회차를 시리즈에서 빼고 건너뜀에 남김)
-const AI_BLOCKED = { 여행: ['멤버', '외화'], 공유: ['은행', '계좌번호', '예금주'], 비용: ['일정id'], 일정: ['위치', '반복'], 숙소: ['위치'], 투어: ['위치', '인당 선결제(원)', '인당 현장(페소)'] };
+// 여행의 국내 · 해외(지역)도: 바꾸면 통화 · 환율 · 지도가 같이 바뀌고, 외화 금액이 있으면 못 바꿔서 사람이 폼에서
+const AI_BLOCKED = { 여행: ['멤버', '외화', '지역'], 공유: ['은행', '계좌번호', '예금주'], 비용: ['일정id'], 일정: ['위치', '반복'], 숙소: ['위치'], 투어: ['위치', '인당 선결제(원)', '인당 현장(페소)'] };
 // 예약(숙소 · 항공 · 투어)의 가격에서 나온 비용: 이 칸들은 예약을 따라가서 비용으로는 못 바꿈(예약의 금액 · 통화 · 결제자 · 지불 · 이름 · 날짜를 고치는 제안으로). 나누기 · 대상 · 분류 · 메모는 됨
 const BK_LOCK_AI = ['항목', '금액', '통화', '결제자', '지불', '날짜'];
 const BK_TABS_AI = ['숙소', '항공', '투어'];
@@ -436,6 +437,7 @@ const LIST_TOOL = 'list_groups', LIST_ALIASES = ['list_groups', 'list_trips'];
 // 지금 모임의 종류·말·켜진 기능 (페이지에 모임 함수가 없으면 여행 하나로)
 const curG = () => safe(() => curTrip(), null);
 const gKind = g => safe(() => kindOf(g), 'trip') || 'trip';
+const homeTrip = g => safe(() => regionOf(g), '') === '국내'; // 국내 여행: 원만 씀(환율 칸도 제안 못 함) · 여권과 환전이 필요 없음
 const gNoun = g => safe(() => gWord(g), '여행') || '여행';
 const kindName = g => safe(() => KINDS[kindOf(g)].label, '여행') || '여행'; // 여행 · 간단 모임 · 행사
 const tabEnabled = (g, tab) => (g ? safe(() => tabOn(g, tab), true) !== false : true);
@@ -446,7 +448,8 @@ const tabLabel = (g, tab) => {
   return (tab === '비용' && mk && safe(() => modLabel(mk, g), '')) === '더치페이' ? '더치페이' : tab;
 };
 const pageFields = tab => safe(() => fieldsFor(tab, curG()), null) || safe(() => FIELDS[tab], null);
-const aiFields = tab => (pageFields(tab) || []).filter(f => !(AI_BLOCKED[tab] || []).includes(f.k));
+const aiFields = tab => (pageFields(tab) || []).filter(f => !(AI_BLOCKED[tab] || []).includes(f.k) && !(f.type === 'fxrate' && homeTrip(curG())))
+  .map(f => (f.type === 'fxrate' ? { ...f, when: undefined } : f)); // 환율의 when(지역)은 폼에서만: 지역 칸이 없는 예전 여행도 해외처럼
 const optVals = f => (f.options || []).map(o => (typeof o === 'string' ? o : o.v));
 const STAT = () => safe(() => STATUS, ['미완', '진행중', '완료']);
 function fieldSpec(f) {
@@ -498,11 +501,11 @@ const nearlyEmpty = g => !!g && contentCount(g) <= 2;
 function toolDefs() {
   const g = curG(), kind = gKind(g), w = gNoun(g);
   const tabs = editTabs(g).concat(mayTab(g, '여행') ? ['여행'] : []); // 내가 고칠 수 있는 것만 (권한)
-  const sig = `${kind}|${tabs.join()}`;
+  const sig = `${kind}|${safe(() => fxOf(g), '')}|${tabs.join()}`; // 외화: 통화 선택지 · 환율 칸이 모임마다 다름 (국내 여행은 빈 글자)
   if (TOOLS && TOOLS_SIG === sig) return TOOLS;
   TOOLS_SIG = sig;
   const canWrite = !!pageFields('일정') && typeof safe(() => commitBatch, null) === 'function' && tabs.length > 0;
-  const spec = tabs.map(t => `- ${t}: ${specLine(t)}${SPEC_NOTE[t] ? ` — ${SPEC_NOTE[t]}` : ''}`).join('\n');
+  const spec = tabs.map(t => `- ${t}: ${specLine(t)}${SPEC_NOTE[t] ? ` — ${homeTrip(curG()) ? SPEC_NOTE[t].replace('여권', '신분증') : SPEC_NOTE[t]}` : ''}`).join('\n');
   const names = tabs.filter(t => t !== '여행').map(t => (t === '준비' ? '준비(할 일)' : t === '공유' ? '공유(공유함)' : t)).join('·');
   const limited = tabs.filter(t => OPS[t] && t !== '여행');
   TOOLS = [
@@ -730,7 +733,8 @@ function buildDigest(chat) {
   const mem = safe(() => members(trip), []);
   const units = safe(() => tripUnits(trip), []);
   const rate = toNum(trip.환율);
-  const fxc = meet ? '' : safe(() => fxOf(trip), 'PHP') || 'PHP', fxn = safe(() => curName(fxc), '페소') || '페소';
+  const home = homeTrip(trip); // 국내 여행: 원만
+  const fxc = meet || home ? '' : safe(() => fxOf(trip), 'PHP') || 'PHP', fxn = safe(() => curName(fxc), '페소') || '페소';
   const cn = c => (c === '원' || !c ? '원' : safe(() => curName(c), c)); // 통화 코드 → 화면 이름
   const t0 = today();
   const info = [`종류: ${kindName(trip)}`, `이름: ${clip(name, 80)}`];
@@ -752,8 +756,9 @@ function buildDigest(chat) {
   const tm = on('비용') ? safe(() => teamUnits(trip), null) : null;
   if (tm) info.push(`정산 팀: ${tm.units.map(u => (u.team ? `${clip(u.name, 30)}(${(u.names || []).map(x => clip(x, 20)).join('·')})` : `${clip(u.name, 30)}(혼자)`)).join(' / ')} · 기본 나누기: ${tm.mode === '사람' ? '사람마다 한 몫(송금만 팀끼리)' : '팀마다 한 몫'} (팀 구성은 사람이 앱에서 정함)`);
   else if (on('비용') && units.length) info.push(meet && units.every(u => toNum(u.n) === 1) ? `더치페이: 멤버 ${units.length}명이 똑같이 나눔` : `정산 단위: ${units.map(u => `${clip(u.name, 30)} ${n0(u.n)}명`).join(', ')}`);
-  if (!meet) info.push(`현지 통화: ${fxn}(${fxc}) — 비용 · 예약 가격의 통화는 원 또는 ${fxc}`);
-  if (!meet && on('비용')) {
+  if (!meet && str(trip.지역)) info.push(home ? '지역: 국내, 통화는 원만' : '지역: 해외'); // 저장된 값이 있을 때만 (칸이 없는 예전 여행은 모름)
+  if (!meet && !home) info.push(`현지 통화: ${fxn}(${fxc}) — 비용 · 예약 가격의 통화는 원 또는 ${fxc}`);
+  if (!meet && !home && on('비용')) {
     const auto = safe(() => fxAuto(trip), false), at = toNum(trip.환율시각) ? safe(() => ymd(new Date(toNum(trip.환율시각))), '') : '';
     info.push(rate > 0 ? `환율: 1${fxn} = ${rate}원 (${auto ? `공개 환율 자동${at ? `, ${at} 기준` : ''}` : '멤버가 직접 넣은 값'})` : `환율: 입력 안 됨 (${fxn} 금액은 원화로 바꾸지 않음)`);
   }
@@ -1745,7 +1750,7 @@ const QUICK = [
   ['준비물 빠진 것 점검', '준비 목록을 보고 빠진 준비물이 없는지 점검해줘.', false, '준비'],
   ['정산 결과 쉽게 설명', '정산 결과를 누가 누구에게 얼마를 보내면 되는지 쉽게 설명해줘. 정산 팀이 있으면 팀끼리 보낼 돈과, 팀 안에서 각자 몫도 짧게.', false, '비용'],
   ['남은 할 일 정리', '아직 안 끝난 할 일과 예약을 급한 순서로 정리해줘.'],
-  ['준비물 체크리스트 만들어줘', '이 여행에 맞는 준비물 체크리스트를 만들어서 준비 목록에 추가하자고 제안해줘. 여권, 상비약처럼 사람마다 챙길 것은 각자 챙길 것으로 해 줘. 이미 있는 건 빼 줘.', true, '준비'],
+  ['준비물 체크리스트 만들어줘', '이 여행에 맞는 준비물 체크리스트를 만들어서 준비 목록에 추가하자고 제안해줘. 여권이나 신분증, 상비약처럼 사람마다 챙길 것은 각자 챙길 것으로 해 줘. 이미 있는 건 빼 줘.', true, '준비'],
   ['투표로 정할 것', '아직 정하지 않은 것 중에서 일행이 같이 고르면 좋을 것(식당, 투어 같은)을 찾아서 선택 투표를 만들자고 제안해줘. 선택지는 데이터에 있는 것만 써 줘.', true, '투표'],
 ];
 // 간단 모임: 날짜 투표 · 다음 모임 공지 · 더치페이
@@ -1772,7 +1777,7 @@ const DRAFT_EX = {
   meetup: ['매달 둘째 주 독서 모임', '격주 토요일 아침 풋살 모임'],
   event: ['친구 생일 파티, 10명 정도', '2박3일 동아리 MT'],
 };
-const draftEx = g => DRAFT_EX[gKind(g)] || DRAFT_EX.trip;
+const draftEx = g => { const ex = DRAFT_EX[gKind(g)] || DRAFT_EX.trip; return homeTrip(g) ? ex.slice().reverse() : ex; }; // 국내 여행이면 국내 예를 먼저
 /** 초안 요청: 화면에는 한 줄 설명만, 모델에게는 이 지시를 함께 */
 function draftPrompt(line) {
   const g = curG(), w = gNoun(g), meet = gKind(g) !== 'trip';
@@ -1780,7 +1785,8 @@ function draftPrompt(line) {
   const have = t => tabs.includes(t);
   const parts = [
     have('일정') && `- 일정: 뼈대만(제목·날짜, 시간·장소는 설명에 있을 때만). 날짜는 ${w} 날짜 안에서만 — ${w} 날짜가 정해지지 않았고 설명에도 없으면 일정은 빼고 날짜를 물어봐 주세요.`,
-    have('준비') && `- ${tabLabel(g, '준비')}: 챙길 것 체크리스트 (담당·기한은 비움${meet ? '' : ', 비슷한 것은 같은 그룹으로'}, 여권처럼 사람마다 챙길 것은 각자: "예")`,
+    have('준비') && `- ${tabLabel(g, '준비')}: 챙길 것 체크리스트 (담당·기한은 비움${meet ? '' : ', 비슷한 것은 같은 그룹으로'}, ${homeTrip(g) ? '신분증' : '여권'}처럼 사람마다 챙길 것은 각자: "예")`,
+    homeTrip(g) && '- 국내 여행이라 여권과 환전은 넣지 않아요.',
     have('공지') && `- 공지: 첫 안내 공지 초안 하나 (주인·관리자만 올릴 수 있어요)`,
     have('투표') && `- 투표: 날짜를 정해야 하면 날짜 투표 하나 (후보 날짜는 설명에서 알 수 있을 때만, 아니면 빼고 물어보기)`,
     have('공유') && '- 공유함: 설명에 나온 링크·장소만 (지어낸 주소·가게 이름 없이)',

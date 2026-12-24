@@ -74,15 +74,16 @@ service cloud.firestore {
       return ts is map && teamsShape(ts) && d.get('정산방식', '') in ['', '팀', '사람'];
     }
     // 정산 팀·정산방식을 바꾸는 쓰기: 모양 + 고친 사람(teamsBy = 나) · 시각(teamsAt = 이번 쓰기의 서버 시각) (최근 변경). 고친 사람만 따로 바꾸지도 못함 → 모임의 gatesOk
-    // 통화 · 환율(여행): 외화 = '' | ISO 코드(대문자 3글자, KRW 아님) · 환율 = '' | 0~100만 숫자(1 외화의 원) · 환율자동 = bool · 환율시각 = '' | 0 이상 숫자(제공처 갱신 시각 ms).
-    //   멤버 누구나(모임 정보처럼). 이 칸들이 바뀔 때만 한 번 봄(gatesOk, 식 개수 한도) · 정산 권한(perms.money)이 관리자만이면 멤버는 못 바꿈 · 조회 0
+    // 국내 · 해외와 통화 · 환율(여행): 지역 = '' | 국내 | 해외 (없으면 해외처럼, 빈 글자는 되돌리기) · 외화 = '' | ISO 코드(대문자 3글자, KRW 아님) · 환율 = '' | 0~100만 숫자(1 외화의 원) · 환율자동 = bool · 환율시각 = '' | 0 이상 숫자(제공처 갱신 시각 ms).
+    //   멤버 누구나(모임 정보처럼). 이 칸들이 바뀔 때만 한 번 봄(gatesOk, 식 개수 한도) · 정산 권한(perms.money)이 관리자만이면 멤버는 못 바꿈(지역은 모임 정보 권한도 있어야 함) · 조회 0
+    //   외화로 적은 금액이 남은 채 국내로 바꾸는 것은 규칙이 볼 수 없음(행 목록 조회 불가) → 화면이 막고, 남은 외화는 정산에서 따로 묶임
     function curCode(c) { return c is string && c.matches('[A-Z]{3}') && c != 'KRW'; }
     function validFx(d) {
       let c = d.get('외화', '');
       let r = d.get('환율', '');
       let t = d.get('환율시각', '');
       return (c == '' || curCode(c)) && (r == '' || (r is number && r >= 0 && r <= 1000000))
-        && d.get('환율자동', false) is bool && (t == '' || (t is number && t >= 0));
+        && d.get('지역', '') in ['', '국내', '해외'] && d.get('환율자동', false) is bool && (t == '' || (t is number && t >= 0));
     }
     // 비용 · 예약 가격 · 송금 표시의 통화: 원 · 예전 값 페소 · 외화 코드 (예약 가격은 비움도)
     function curOk(c) { return c in ['원', '페소'] || curCode(c); }
@@ -311,7 +312,7 @@ service cloud.firestore {
       }
       function gatesRest(d, b, ch) {
         return (!ch.hasAny(['teams', '정산방식', 'teamsBy', 'teamsAt']) || (validTeams(d) && d.get('teamsBy', '') == me() && d.get('teamsAt', null) == request.time))
-          && (!ch.hasAny(['외화', '환율', '환율자동', '환율시각']) || validFx(d))
+          && (!ch.hasAny(['지역', '외화', '환율', '환율자동', '환율시각']) || validFx(d))
           && (!ch.hasAny(['people']) || peopleOk(d, b))
           && (!ch.hasAny(['pn']) || pnOk(d, b))
           && (!ch.hasAny(['이름', '메모', '멤버']) || infoOk(d))
@@ -350,10 +351,10 @@ service cloud.firestore {
         return me() in adminsOf(b) && ch.hasOnly(['admins']) && adminsOf(d) == adminsOf(b).removeAll([me()]);
       }
       // 멤버: 역할 · 멤버 · 초대 · 기능 · 탭바 · 종류 · 들어오는 방법 · 권한 칸은 못 건드림. people · pn(자기 칸) · 새 소식 · 사진 장수는 보기 전용도 (모양은 위에서).
-      //   그 밖은 권한(perms)대로: 정산 팀 · 통화 · 환율 = money, 다음 일정 요약 = plan, 피드 토픽 = feed, 나머지 모임 정보 = info
+      //   그 밖은 권한(perms)대로: 정산 팀 · 통화 · 환율 = money, 국내 · 해외(지역) = money 와 info 둘 다, 다음 일정 요약 = plan, 피드 토픽 = feed, 나머지 모임 정보 = info
       function memberRest(g, ch) {
         return !ch.hasAny(['owner', 'admins', 'memberUids', 'inviteCode', 'modules', 'bar', 'kind', 'joinMode', 'passHash', 'passV', 'viewers', 'perms', 'joinRole', 'banned', 'inviteExp'])
-          && (!ch.hasAny(['teams', '정산방식', 'teamsBy', 'teamsAt', '외화', '환율', '환율자동', '환율시각']) || memberMay(g, 'money'))
+          && (!ch.hasAny(['teams', '정산방식', 'teamsBy', 'teamsAt', '지역', '외화', '환율', '환율자동', '환율시각']) || memberMay(g, 'money'))
           && (!ch.hasAny(['next']) || memberMay(g, 'plan'))
           && (!ch.hasAny(['토픽']) || memberMay(g, 'feed'))
           && (ch.hasOnly(['people', 'pn', 'activity', 'photoCount', 'photoLast', 'next', '토픽', 'teams', '정산방식', 'teamsBy', 'teamsAt', '외화', '환율', '환율자동', '환율시각'])

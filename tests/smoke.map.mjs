@@ -779,6 +779,9 @@ async function kakaoFlow(h, M, mode, { day2 }) {
   await sheetReady(M, '.ov.open input[name="pp-q"]');
   const side0 = await M.evaluate(() => [...document.querySelectorAll('.ov.open [data-pp-side]')].map(b => b.textContent + ':' + b.getAttribute('aria-selected')).join());
   check(side0 === '국내:false,해외:true', '카카오 키가 있으면 맨 위 ‘국내 · 해외’, 처음엔 이 모임 위치들의 대부분 쪽(해외)', side0);
+  // 지역을 정한 여행이면 위치들보다 지역이 먼저 (화면의 값만 잠깐 바꿔 봄 · 저장하지 않음)
+  const sides = await M.evaluate(() => { const g = curTrip(), was = g.지역, at = v => { g.지역 = v; return pickSide(null); }, out = [at('국내'), at('해외'), at('')].join(); if (was === undefined) delete g.지역; else g.지역 = was; return out; });
+  check(sides === '국내,해외,해외', '고르기 창의 처음 쪽: 국내 여행이면 국내, 해외 여행이면 해외, 지역이 없으면 전과 같음', sides);
   await M.waitForSelector('.ov.open .pp-res:not([hidden]) .pp-r');
   check(mode.log.some(u => u.includes('photon.komoot.io/api/')) && !await M.$('.ov.open iframe.kk-f'), '해외: Photon 찾기 · 카카오 iframe 없음');
   mode.log.length = 0;

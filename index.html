@@ -206,6 +206,8 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .opt.day{flex-direction:column;justify-content:center;gap:0;min-width:52px;padding:var(--s1) var(--s2);line-height:1.25}
 .opt.day small{font-size:var(--fs-12);font-weight:500}
 .opts + input[type=date]{margin-top:var(--s2)}
+.opts.two{display:grid;grid-template-columns:1fr 1fr} /* 둘 중 하나를 고르는 큰 칸 (국내 | 해외) */
+.opts.two .opt{min-height:56px;justify-content:center;border-radius:var(--r-ctl);font-weight:600;font-size:var(--fs-16)}
 /* 나누기 선택: 1.5px 테두리 묶음, 고름 = --ink 채움 + --bg 글자 */
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:var(--s4);border:1.5px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--surface);overflow:hidden}
 .seg button{min-height:44px;font-weight:600;font-size:var(--fs-14);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:var(--s2);border-left:1.5px solid var(--line)}
@@ -1934,15 +1936,17 @@ const FIELDS = {
   여행: [
     { k: '이름', label: '여행 이름', type: 'text', req: true, ph: '예: 도쿄 여행' },
     { k: '시작일', label: '출발일', type: 'date', noToday: true, hint: '정해지지 않았으면 비워 둬요. 하나만 고르면 다른 날도 같은 날로 맞춰요.' },
-    { k: '종료일', label: '귀국일', type: 'date', noToday: true },
+    { k: '종료일', label: '돌아오는 날', type: 'date', noToday: true },
     // 예전 칸(keep): 새 여행 폼에는 없고, 값이 있는 여행의 고치기 폼에만. 사람 수는 계정 멤버 + 이름만 있는 멤버로 셈(headCount)
     { k: '인원', label: '인원', type: 'count', min: 1, keep: true, hint: '함께하는 사람보다 많을 때만 그 수를 보여 줘요.' },
     { k: '멤버', label: '멤버 이름', type: 'text', ph: '예: 지민, 서준', keep: true, hint: '쉼표로 나눠요. 앱에 들어오지 않은 사람도 적어 두면 담당과 낸 사람으로 고를 수 있어요.' },
     { k: '정산단위', label: '나눠 내는 비율 (예전 칸)', type: 'units', keep: true, hint: '예전에 적은 비율이에요. 정산 화면에서 정산 팀으로 바꿀 수 있어요.' },
+    // 국내면 원만 씀(현지 통화 · 환율 칸이 없음). 새 여행은 아무것도 고르지 않은 채로, 칸이 없는 예전 여행의 고치기 폼은 해외가 눌린 채로(fxFormShow)
+    { k: '지역', label: '어디로 가나요', type: 'choice', ui: 'two', req: true, reqMsg: '국내인지 해외인지 골라 주세요.', options: [{ v: '국내', label: '국내', icon: 'car' }, { v: '해외', label: '해외', icon: 'plane' }], hint: '국내면 돈을 원으로만 적고 지도는 카카오맵으로 열어요. 해외면 현지 통화와 환율을 써요.' },
     // 현지 통화(ISO 코드, 새 여행은 USD) · 환율(1 외화의 원). 환율 칸에 자동 받기 스위치(환율자동)가 같이 있음
-    { k: '외화', label: '현지 통화', type: 'fxcur', def: 'USD', hint: '비용과 예약 가격을 원이나 이 통화로 적어요. 이 통화로 적은 금액이 있으면 먼저 그 금액을 고쳐야 바꿀 수 있어요.' },
-    { k: '환율', label: '환율', type: 'fxrate', ph: '예: 1350', hint: '자동으로 받기를 켜면 하루 한 번 갱신되는 공개 환율을 받아 와요. 직접 넣으면 자동이 꺼져요. 여행이 끝나면 그때 값으로 멈춰서 송금 금액이 바뀌지 않아요. 비워 두면 외화 금액을 원으로 바꾸지 않고 따로 정산해요.' },
-    { k: '메모', label: '메모', type: 'textarea', noNew: true }, // 새 여행 폼은 이름 · 날짜 · 현지 통화만
+    { k: '외화', label: '현지 통화', type: 'fxcur', def: 'USD', when: { 지역: ['해외'] }, hint: '비용과 예약 가격을 원이나 이 통화로 적어요. 이 통화로 적은 금액이 있으면 먼저 그 금액을 고쳐야 바꿀 수 있어요.' },
+    { k: '환율', label: '환율', type: 'fxrate', when: { 지역: ['해외'] }, ph: '예: 1350', hint: '자동으로 받기를 켜면 하루 한 번 갱신되는 공개 환율을 받아 와요. 직접 넣으면 자동이 꺼져요. 여행이 끝나면 그때 값으로 멈춰서 송금 금액이 바뀌지 않아요. 비워 두면 외화 금액을 원으로 바꾸지 않고 따로 정산해요.' },
+    { k: '메모', label: '메모', type: 'textarea', noNew: true }, // 새 여행 폼은 이름 · 날짜 · 국내/해외 · 현지 통화만
   ],
   일정: [
     { k: '제목', label: '제목', type: 'text', req: true, ph: '예: 박물관 관람' },
@@ -2254,8 +2258,11 @@ function normCur(v) {
   if (isCurCode(s.toUpperCase())) return s.toUpperCase();
   return Object.keys(FX).find(k => FX[k][0] === s) || '원';
 }
-/** 이 모임의 외화 코드 (간단 모임 · 행사는 '') */
-const fxOf = g => (!g || isMeet(g) ? '' : isCurCode(g.외화) ? g.외화 : 'PHP');
+/** 국내 · 해외: 여행이 아니면 '', 저장된 지역이 '국내'면 '국내', 나머지(칸이 없는 예전 여행 포함)는 '해외'. 돈 계산과 폼에만 씀
+ *  (화면 표시와 지도의 기본값은 저장된 g.지역 이 있을 때만: 칸이 없는 예전 국내 여행을 해외라고 부르지 않게) */
+const regionOf = g => (!g || isMeet(g) ? '' : g.지역 === '국내' ? '국내' : '해외');
+/** 이 모임의 외화 코드 (간단 모임 · 행사 · 국내 여행은 '' = 원만) */
+const fxOf = g => (regionOf(g) !== '해외' ? '' : isCurCode(g.외화) ? g.외화 : 'PHP');
 const curName = c => (!c || c === '원' ? '원' : c === '페소' ? '페소' : FX[c] ? FX[c][0] : c);
 const curDec = c => (FX[c] ? FX[c][1] : 0);
 const curSym = c => (FX[c] ? FX[c][2] : c);
@@ -2659,7 +2666,7 @@ function canEdit(g, mod) {
 const canEditTab = (g, tab) => ['참석', '송금'].includes(tab) || canEdit(g, TAB_MOD[tab] || 'info');
 const canInvite = g => canEdit(g, 'invite');
 /** 모임 문서의 칸 → 그 칸을 고치는 권한 (규칙 memberRest 와 같은 나눔) */
-const GROUP_MONEY_KEYS = ['teams', '정산방식', '외화', '환율', '환율자동', '환율시각'];
+const GROUP_MONEY_KEYS = ['teams', '정산방식', '지역', '외화', '환율', '환율자동', '환율시각'];
 const groupKeyMod = k => (GROUP_MONEY_KEYS.includes(k) ? 'money' : k === 'next' ? 'plan' : k === '토픽' ? 'feed' : 'info');
 /** 막힌 이유 한 줄 (알림) */
 function denyMsg(g, mod) {
@@ -4314,8 +4321,8 @@ function settlementLegacy(trip, costs) {
   const splitFor = c => { if (!splits.has(c.id)) splits.set(c.id, splitOf(trip, c, names)); return splits.get(c.id); };
   return settleLegacy({ units, costs, splitFor, ...fxArgs(trip) });
 }
-/** 정산에 넘길 통화 값: 환율(1 외화의 원) · 모임 외화 · 계산 단위. 간단 모임 · 행사는 원만 */
-const fxArgs = trip => ({ rate: trip && !isMeet(trip) ? num(trip.환율) : 0, fx: fxOf(trip) || '', minor: c => 10 ** curDec(c) });
+/** 정산에 넘길 통화 값: 환율(1 외화의 원) · 모임 외화 · 계산 단위. 간단 모임 · 행사 · 국내 여행은 원만 */
+const fxArgs = trip => ({ rate: fxOf(trip) ? num(trip.환율) : 0, fx: fxOf(trip) || '', minor: c => 10 ** curDec(c) });
 
 /* ═══ 정산 계산 — 화면과 상관없는 순수 함수만 (tests/settle.test.mjs 가 BEGIN~END 를 떼어 node 에서 돌림: 여기 안에서는 바깥 이름을 쓰지 않음) ═══ */
 /* SETTLE-CORE:BEGIN */
@@ -4349,13 +4356,14 @@ function parseUnits(s) {
 /**
  * 통화 묶음. 환율(rate, 1 외화의 원)이 있으면 원 + 모임 외화(fx)를 원으로 합친 묶음 하나, 없으면 원 · 외화를 따로.
  * fx 가 아닌 다른 외화(외화를 바꾸기 전에 적은 금액 등)는 섞지 않고 늘 따로. fx 를 주지 않으면(예전 호출) 원이 아닌 통화는 모두 그 외화('페소').
+ * fx 가 빈 글자면 원만 쓰는 모임(간단 모임 · 행사 · 국내 여행): 원 묶음 하나, 남아 있는 외화는 코드마다 따로, 환율은 보지 않음.
  * take(통화) = 이 묶음에 드는지, k = 계산 단위(센트가 있는 외화는 100 → 정수로 계산하고 결과를 다시 나눔, 원 · 환산 묶음은 1)
  */
 function curGroups(curs, rate, fx, minor) {
-  const isFx = c => c !== '원' && (!fx || c === fx);
+  const isFx = c => c !== '원' && fx !== '' && (!fx || c === fx);
   const k = c => Math.max(1, (minor && minor(c)) || 1);
   const rest = [...new Set(curs.filter(c => c !== '원' && !isFx(c)))];
-  const main = rate > 0 ? [{ cur: '원', conv: true, take: c => c === '원' || isFx(c), k: 1 }]
+  const main = fx === '' ? [{ cur: '원', take: c => c === '원', k: 1 }] : rate > 0 ? [{ cur: '원', conv: true, take: c => c === '원' || isFx(c), k: 1 }]
     : [{ cur: '원', take: c => c === '원', k: 1 }, { cur: fx || '페소', take: isFx, k: k(fx || '페소') }];
   return main.concat(rest.map(c => ({ cur: c, take: x => x === c, k: k(c) })));
 }
@@ -4520,7 +4528,7 @@ function splitOf(trip, c, unitNames) {
 }
 /** 낼 예정인 비용: 원 · 모임 외화(fx, 그 통화 cur) 합계 */
 function planned(trip = curTrip()) {
-  const rows = rowsOf('비용').filter(c => c.지불 === '예정'), cur = fxOf(trip) || 'PHP';
+  const rows = rowsOf('비용').filter(c => c.지불 === '예정'), cur = fxOf(trip);
   return { 원: sum(rows.filter(c => c.통화 === '원').map(c => num(c.금액))), fx: sum(rows.filter(c => c.통화 === cur).map(c => num(c.금액))), cur, rows };
 }
 /* 준비: '그룹' 열이 같은 행끼리 묶음. 할일이 빈 행은 그룹 자체(그 행의 담당 = 그룹 기본 담당) */
@@ -5128,7 +5136,7 @@ const HERO_WAVES = ''; // 예전 물결 그림 자리 (장식은 걷음)
 function heroTop(trip) {
   const ph = tripPhase(trip);
   let kicker = '날짜를 정해 주세요', big = '';
-  if (ph.phase === 'before') { kicker = '출국까지'; big = ph.d === 0 ? 'D-DAY' : `D-${ph.d}`; }
+  if (ph.phase === 'before') { kicker = regionOf(trip) === '국내' ? '출발까지' : '출국까지'; big = ph.d === 0 ? 'D-DAY' : `D-${ph.d}`; }
   else if (ph.phase === 'during') { kicker = '지금 여행 중'; big = `${ph.n}<small>일차</small>`; }
   else if (ph.phase === 'after') { kicker = '다녀온 여행'; big = `D+${ph.d}`; }
   const dates = pd(trip.시작일) ? rangeText(trip.시작일, trip.종료일) : '';
@@ -5820,7 +5828,7 @@ const FX_API = 'https://open.er-api.com/v6/latest/';
 const FX_SRC = 'https://www.exchangerate-api.com';
 const FX_STALE = 12 * 3600e3, FX_RETRY = 3600e3;
 const FX_NET = { busy: new Map(), err: {}, checked: new Map() };
-const fxAuto = g => !!g && !isMeet(g) && (g.환율자동 === true || (g.환율자동 !== false && !(num(g.환율) > 0)));
+const fxAuto = g => !!fxOf(g) && (g.환율자동 === true || (g.환율자동 !== false && !(num(g.환율) > 0)));
 const fxEnded = g => { const e = g && (g.종료일 || g.시작일); return !!pd(e) && e < TODAY; };
 const fxDue = g => fxAuto(g) && !fxEnded(g) && (!(num(g.환율) > 0) || !num(g.환율시각) || Date.now() - num(g.환율시각) > FX_STALE);
 const fxNetOk = () => navigator.onLine !== false && (!navigator.webdriver || new URLSearchParams(location.search).has('fx'));
@@ -5886,9 +5894,29 @@ function fxUsed(g, cur) {
   return S.data.비용.filter(c => mine(c) && normCur(c.통화) === cur).length
     + BK_TABS.reduce((n, t) => n + S.data[t].filter(r => mine(r) && bkPriced(r) && normCur(r.통화) === cur && !bkCostOf(t, r)).length, 0);
 }
+/** 원이 아닌 통화로 적은 금액(비용 + 정산에 아직 없는 예약 가격)의 수. 국내로 바꾸기 전에 봄 (fxUsed 와 달리 어떤 외화든) */
+function fxForeign(g) {
+  const mine = r => r.여행 === g.여행, out = r => !['', '원'].includes(normCur(r.통화));
+  return S.data.비용.filter(c => mine(c) && out(c)).length
+    + BK_TABS.reduce((n, t) => n + S.data[t].filter(r => mine(r) && bkPriced(r) && out(r) && !bkCostOf(t, r)).length, 0);
+}
+/** 여행 고치기 폼에 보일 값: 칸이 없는 예전 여행은 해외 · 남겨 둔 통화. 처음부터 국내였던 여행을 해외로 바꾸면 새 여행처럼 달러 · 자동 */
+function fxFormShow(g) {
+  const kept = isCurCode(g.외화), fresh = regionOf(g) === '국내' && !kept && g.외화 === '';
+  return { ...g, 지역: regionOf(g), 외화: kept ? g.외화 : fresh ? FX_DEFAULT : 'PHP', ...(fresh ? { 환율자동: true } : {}) };
+}
+/** 설정의 여행 정보 줄: 국내 · 해외와 현지 통화 (저장된 지역이 있을 때만) */
+const regionLine = g => (isMeet(g) || !g.지역 ? '' : g.지역 === '국내' ? '국내' : `해외, ${fxOf(g) === 'USD' ? '미국 달러' : curName(fxOf(g))}`);
+/** 이 여행을 국내로 바꿀 수 없는 이유 (없으면 '') */
+function regionStop(g) {
+  if (!canEdit(g, 'money')) return denyMsg(g, 'money');
+  if (MODE === 'live' && !FB.fresh.has(g.id) && !(FB.rowsTrip === g.id && FB.meta.rows && FB.loaded.has(g.id))) return '비용을 아직 받는 중이에요. 잠시 뒤에 다시 골라 주세요.'; // 행을 못 받았으면 외화가 있는지 모름
+  const n = fxForeign(g);
+  return n ? `외화로 적은 금액이 ${n}건 있어요. 원으로 고치거나 지운 뒤에 바꿀 수 있어요.` : '';
+}
 /** 여행 폼의 환율 칸: 자동으로 받기 스위치 + 1 외화 = ?원 + 상태 한 줄 + 출처 */
 function fxRateFieldHTML(f, v, rec) {
-  const g = rec || {}, cur = isCurCode(g.외화) ? g.외화 : 'PHP';
+  const g = { ...rec, 지역: '해외' }, cur = isCurCode(g.외화) ? g.외화 : 'PHP'; // 국내로 둔 여행에서도 해외로 바꿨을 때의 값을 미리 그림
   const auto = g.id ? fxAuto(g) : g.환율자동 !== false;
   const note = g.id ? fxNote(g) : '';
   return `<div class="field fx-f" data-fx-field>
@@ -5903,7 +5931,16 @@ function fxRateFieldHTML(f, v, rec) {
 const fxUsedMsg = (cur, n) => `${curName(cur)}${josa(curName(cur), '으로', '로')} 적은 금액이 ${n}건 있어서 바꿀 수 없어요. 그 금액을 원으로 고치거나 지운 뒤에 바꿔 주세요.`;
 /** 여행 폼: 현지 통화를 고르면 환율 칸의 단위를 바꾸고 예전 환율은 비움. 이미 그 통화로 적은 금액이 있으면 바꾸지 않고 이유 한 줄
  *  (외화 금액은 통화와 같이 있어야 뜻이 있어서, 통화만 바꾸면 페소 금액이 달러로 읽히는 일이 생김) */
-function bindFxForm(form, g) {
+function bindFxForm(form, g0) {
+  // 국내 · 해외: 바꿀 수 없으면 누르기 전 그대로 두고 이유 한 줄 (bindFormUI 의 .opt 보다 먼저 잡음)
+  form.addEventListener('click', e => {
+    const b = e.target.closest('[data-choice="지역"] .opt'); if (!b || !g0) return;
+    clearInvalid(b.closest('.field'));
+    if (b.dataset.v === regionOf(g0)) return;
+    const why = b.dataset.v === '국내' ? regionStop(g0) : canEdit(g0, 'money') ? '' : denyMsg(g0, 'money');
+    if (why) { e.stopImmediatePropagation(); markInvalid(form, '지역', why); }
+  }, true);
+  const g = g0 && { ...fxFormShow(g0), 지역: '해외' }; // 통화 · 환율 칸은 해외일 때의 값으로
   const sel = form.querySelector('select[name="외화"]');
   if (!sel) return;
   sel.addEventListener('change', () => {
@@ -5919,7 +5956,15 @@ function bindFxForm(form, g) {
   });
 }
 /** 여행 폼을 저장할 때 통화 · 환율 정리 (rec 를 고침). 바꿀 수 없으면 false */
-function fxFormRec(form, rec, g) {
+function fxFormRec(form, rec, g0) {
+  if (rec.지역 === '국내') { // 숨은 통화 · 환율 칸은 비어서 옴: 새 여행은 원만, 있는 여행은 남겨 둔 값 그대로(다시 해외로 바꾸면 이어짐)
+    const why = g0 && regionOf(g0) !== '국내' ? regionStop(g0) : '';
+    if (why) { markInvalid(form, '지역', why); return false; }
+    if (g0) ['외화', '환율', '환율시각', '환율자동'].forEach(k => { delete rec[k]; });
+    else Object.assign(rec, { 외화: '', 환율: '', 환율시각: '', 환율자동: false });
+    return true;
+  }
+  const g = g0 && { ...fxFormShow(g0), 지역: '해외' };
   if (!isCurCode(rec.외화)) rec.외화 = g ? fxOf(g) : FX_DEFAULT;
   const was = g ? fxOf(g) : '';
   if (g && rec.외화 !== was) { const n = fxUsed(g, was); if (n) { markInvalid(form, '외화', fxUsedMsg(was, n)); return false; } }
@@ -6064,7 +6109,7 @@ function viewMoney(trip) {
   });
   // 환율 (정산에 쓴 값과 그 기준 날짜, 자동이면 출처)
   const auto = fxAuto(trip), note = fxNote(trip);
-  html += `<section class="card fx-card" data-key="fx-rate"><button class="rate" data-action="edit-trip">
+  if (fx) html += `<section class="card fx-card" data-key="fx-rate"><button class="rate" data-action="edit-trip">
       <span class="ico">${esc(curSym(fx))}</span>
       <span class="body"><span class="t">${rate ? fxRateText(fx, rate, ' ') : auto ? '아직 환율이 없어요' : '환율 미입력'}</span>
       ${note ? `<span class="d">${esc(note)}</span>` : rate ? '' : `<span class="d">${auto ? '받으면' : '입력하면'} ${esc(fxN)} 금액 옆에 원화 환산액을 보여줘요.</span>`}</span>${icon('chev', 'chev')}</button>
@@ -6072,7 +6117,7 @@ function viewMoney(trip) {
   // 내역: 원 · 모임 외화 · (외화를 바꾸기 전에 적은) 다른 외화
   const won = costs.filter(c => c.통화 === '원').sort((a, b) => (a.지불 === b.지불 ? 0 : a.지불 === '예정' ? 1 : -1));
   const fxSort = (a, b) => (a.지불 === b.지불 ? 0 : a.지불 === '예정' ? -1 : 1);
-  const curs = [fx].concat([...new Set(costs.map(c => c.통화).filter(c => c !== '원' && c !== fx))]);
+  const curs = (fx ? [fx] : []).concat([...new Set(costs.map(c => c.통화).filter(c => c !== '원' && c !== fx))]);
   const costRow = c => {
     const cat = COST_CATS.includes(c.분류) ? c.분류 : '기타';
     const g = st.find(x => x.teams && x.byCost && x.byCost[c.id]);
@@ -6084,7 +6129,7 @@ function viewMoney(trip) {
   };
   // 가격은 있는데 정산에 없는 예약 (정산을 나중에 켰을 때 등): 조용한 제안 줄
   html += bkUnlHTML(bkUnlinked(trip));
-  if (won.length) html += `<h3 class="section-title"><b>원으로 낸 돈</b><span class="r num">${money(sum(won.filter(c => c.지불 === '완료').map(c => num(c.금액))), '원')}</span></h3>
+  if (won.length) html += `<h3 class="section-title"><b>${curs.length ? '원으로 낸 돈' : '낸 돈'}</b><span class="r num">${money(sum(won.filter(c => c.지불 === '완료').map(c => num(c.금액))), '원')}</span></h3>
     <section class="card flush" data-key="won-list"><div class="list">${won.map(costRow).join('')}</div>
     ${won.some(c => c.지불 === '예정') ? `<div class="group-total"><span>낼 예정</span><b class="num">${money(sum(won.filter(c => c.지불 === '예정').map(c => num(c.금액))), '원')}</b></div>` : ''}</section>`;
   curs.forEach(cur => {
@@ -6096,7 +6141,7 @@ function viewMoney(trip) {
     html += `<h3 class="section-title"><b>${esc(name)}${josa(name, '으로', '로')} 낸 돈</b><span class="r num">${money(planned + paid, cur)}</span></h3>
     <section class="card flush" data-key="fx-list-${esc(cur)}"><div class="list">${list.map(costRow).join('')}</div>
     ${list.length ? `<div class="group-total"><span>낼 예정 ${money(planned, cur)}, 낸 돈 ${money(paid, cur)}</span><b class="num">${r ? `약 ${fmt((planned + paid) * r)}원` : ''}</b></div>` : ''}
-    ${cur !== fx ? `<div class="note">${icon('alert')}<span>모임의 현지 통화가 아니라서 원으로 바꾸지 않고 따로 정산해요.</span></div>` : ''}</section>`;
+    ${cur !== fx ? `<div class="note">${icon('alert')}<span>${fx ? '모임의 현지 통화가 아니라서' : '국내 여행이라서'} 원으로 바꾸지 않고 따로 정산해요.</span></div>` : ''}</section>`;
   });
   return html;
 }
@@ -6365,10 +6410,10 @@ function viewPrep(trip) {
   const doing = items.filter(r => !isEach(r) && r.상태 === '진행중').length;
   const pct = items.length ? Math.round((done / items.length) * 100) : 0;
   const list = singles.slice().sort(todoSort).map(r => todoRow(r, null)).join('');
-  const meet = isMeet(trip);
+  const meet = isMeet(trip), home = regionOf(trip) === '국내';
   const singlesCard = singles.length
     ? `<section class="card" data-key="singles">${groups.length ? '<h2 class="card-h">개별 항목</h2>' : ''}<div class="list">${list}</div></section>`
-    : groups.length ? '' : `<section class="card" data-key="singles">${emptyBox('할 일이 없어요', meet ? '장소 예약, 연락 돌리기 같은 할 일을 적어요.' : '여권, 환전, 보험 같은 준비물을 적어요.')}</section>`;
+    : groups.length ? '' : `<section class="card" data-key="singles">${emptyBox('할 일이 없어요', meet ? '장소 예약, 연락 돌리기 같은 할 일을 적어요.' : home ? '신분증, 충전기, 상비약 같은 준비물을 적어요.' : '여권, 환전, 보험 같은 준비물을 적어요.')}</section>`;
   return `<section class="card" data-key="prep-sum"><div class="prog"><div class="ring" style="--p:${pct}"><b class="num">${pct}%</b></div>
       <div><div class="t">${esc(modLabel('prep', trip))} ${done}/${items.length} 완료</div><div class="d">${items.length - done ? `남은 일 ${items.length - done}개${doing ? `, 진행중 ${doing}개` : ''}` : items.length ? '모두 끝냈어요' : '할 일을 추가해 보세요'}</div></div></div>
       <form class="quick" data-form="quick" autocomplete="off"><input id="quick-input" name="quick" autocomplete="off" placeholder="할 일 빠르게 추가" enterkeyhint="done" aria-label="할 일 빠르게 추가"><button type="submit">추가</button></form></section>
@@ -6376,7 +6421,7 @@ function viewPrep(trip) {
     ${singlesCard}
     ${items.length ? tabHelp('prep', modLabel('prep', trip), [
       ['check', '동그라미를 누르면 완료로 표시해요. 진행중은 항목을 눌러 상태에서 골라요.'],
-      ['users', '<b>각자 챙길 것</b>여권처럼 모두가 따로 챙기는 것은 항목에서 각자 챙길 것을 켜요. 동그라미는 내 것만 체크하고, 오른쪽 숫자를 누르면 누가 챙겼는지 보여요.'],
+      ['users', `<b>각자 챙길 것</b>${home ? '신분증' : '여권'}처럼 모두가 따로 챙기는 것은 항목에서 각자 챙길 것을 켜요. 동그라미는 내 것만 체크하고, 오른쪽 숫자를 누르면 누가 챙겼는지 보여요.`],
       ['note', '그룹은 제목 아래 여러 항목을 묶어요. 그룹의 기본 담당은 담당이 빈 항목에 적용돼요.']]) : ''}`;
 }
 
@@ -6399,7 +6444,7 @@ function openGroupForm() {
   const fWho = { k: '담당', label: '기본 담당 (선택)', type: 'member', hint: '항목마다 따로 정할 수도 있어요.' };
   const body = `<form data-form="group" novalidate autocomplete="off">
       <label class="field"><span class="f-label">그룹 이름<i class="req">필수</i></span><input name="gname" maxlength="30" placeholder="예: 출발 전날 챙길 것" enterkeyhint="next" autocomplete="off"></label>
-      <label class="field"><span class="f-label">항목</span><textarea name="items" autocomplete="off" rows="5" placeholder="예: 환전&#10;여행자 보험"></textarea>${hintMark({ label: '항목', hint: '한 줄에 하나씩 적어요.' })}</label>
+      <label class="field"><span class="f-label">항목</span><textarea name="items" autocomplete="off" rows="5" placeholder="${regionOf(trip) === '국내' ? '예: 충전기&#10;상비약' : '예: 환전&#10;여행자 보험'}"></textarea>${hintMark({ label: '항목', hint: '한 줄에 하나씩 적어요.' })}</label>
       ${fieldHTML(fWho, '', {})}<button type="submit" hidden></button></form>`;
   const ov = openOverlay(sheetShell('새 그룹', body, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-save>만들기</button>`, formHelp('form-group', '새 그룹')), { label: '새 그룹' });
   const form = ov.querySelector('form');
@@ -6839,9 +6884,9 @@ function shareCardHTML(trip, r) {
     try { const u = new URL(url); host = `${u.hostname.replace(/^www\./, '')}${u.pathname !== '/' ? u.pathname : ''}`; } catch (e) { host = ''; }
     body = url ? `<a class="sh-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span>${esc(host.length > 48 ? `${host.slice(0, 47)}…` : host)}</span>${icon('out', 'sm')}</a>` : `<p class="sh-bad">${icon('alert', 'sm')}열 수 없는 주소예요</p>`;
   } else if (kind === '장소') {
-    const q = String(r.주소 || r.제목 || '').trim();
+    const q = String(r.주소 || r.제목 || '').trim(), rg = isMeet(trip) ? '' : trip.지역; // 국내 · 해외를 정한 여행은 맞는 지도 하나만
     body = `${r.주소 ? `<p class="sh-addr">${icon('pin', 'sm')}<span>${esc(r.주소)}</span></p>` : ''}
-      <div class="sh-maps"><a class="mapb" href="https://map.kakao.com/link/search/${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer"><span>${icon('pin', 'sm')}카카오맵</span></a><a class="mapb" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer"><span>${icon('pin', 'sm')}구글 지도</span></a></div>`;
+      <div class="sh-maps">${rg === '해외' ? '' : `<a class="mapb" href="https://map.kakao.com/link/search/${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer"><span>${icon('pin', 'sm')}카카오맵</span></a>`}${rg === '국내' ? '' : `<a class="mapb" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer"><span>${icon('pin', 'sm')}구글 지도</span></a>`}</div>`;
   } else if (kind === '계좌') {
     body = `<div class="sh-acct"><span class="body"><span class="t">${esc(r.은행 || '')} <b class="num">${esc(r.계좌번호 || '')}</b></span>${r.예금주 ? `<small>예금주 ${esc(r.예금주)}</small>` : ''}</span>
       <button class="btn text sm" data-action="copy-acct" data-text="${esc(r.계좌번호 || '')}">${icon('copy', 'sm')}복사</button>${helpBtn('sh-acct', '계좌', SHARE_ACCT_HELP, { ic: 'users', aria: '이 모임 사람 모두가 볼 수 있어요. 계좌 도움말' })}</div>
@@ -7076,7 +7121,7 @@ const formHelp = (key, title, extra = []) => helpBtn(key, title, b => {
 });
 function chipsHTML(f, v, opts, cls = '') {
   return `<div class="field" role="group" aria-label="${esc(f.label)}"><span class="f-label">${esc(f.label)}${f.req ? '<i class="req">필수</i>' : ''}</span>
-    <div class="opts" data-choice="${esc(f.k)}">${opts.map(o => `<button type="button" class="opt ${cls ? `s-${esc(o.v)}` : ''}" aria-pressed="${String(o.v) === String(v)}" data-v="${esc(o.v)}">${o.html || esc(o.label)}</button>`).join('')}</div>
+    <div class="opts${f.ui === 'two' ? ' two' : ''}" data-choice="${esc(f.k)}">${opts.map(o => `<button type="button" class="opt ${cls ? `s-${esc(o.v)}` : ''}" aria-pressed="${String(o.v) === String(v)}" data-v="${esc(o.v)}">${o.html || (o.icon ? icon(o.icon) : '') + esc(o.label)}</button>`).join('')}</div>
     <input type="hidden" name="${esc(f.k)}" value="${esc(v)}">${hintMark(f)}</div>`;
 }
 /** when: { 칸: [값…] } — 그 칸이 이 값일 때만 보이는 칸 (공유함 종류 · 회비 구분) */
@@ -7124,6 +7169,7 @@ function fieldInner(f, v, rec) {
           <button type="button" class="sw" role="switch" aria-checked="${on}" data-sw="${name}" data-on="${esc(onV)}" aria-labelledby="swl-${name}"><span></span></button></div>
           <input type="hidden" name="${name}" value="${on ? esc(onV) : ''}"></div>`;
       }
+      if (f.cur && curOpts(trip, v).length < 2) return `<input type="hidden" name="${name}" value="${esc(v || (rec && rec.id && bkPriced(rec) ? '' : '원'))}">`; // 원만 쓰는 여행(국내): 고를 것이 없음 (통화가 빈 예전 가격은 그대로)
       return chipsHTML(f, v, f.cur ? curOpts(trip, v) : optList(f), f.status ? 's' : '');
     }
     case 'status':
@@ -7281,6 +7327,8 @@ function defaults(sheet, preset = {}) {
   if (sheet === '일정' && !isMeet(trip)) rec.날짜 = planDayDefault(trip); // 보던 날 → (여행 중이면 오늘) → 여행 첫날 → 오늘
   // 간단 모임의 새 일정: 모임 날짜가 아직 오지 않았으면 그 날짜
   if (sheet === '일정' && isMeet(trip) && pd(trip.시작일) && trip.시작일 >= TODAY) rec.날짜 = trip.시작일;
+  // 새 여행의 미리 채우기(이름 · 지역 · 외화): 비었거나 모르는 값은 기본값 그대로
+  if (sheet === '여행') preset = Object.fromEntries(Object.entries(preset).filter(([k, v]) => v !== undefined && v !== '' && (k !== '지역' || ['국내', '해외'].includes(v)) && (k !== '외화' || isCurCode(v))));
   return { ...rec, ...preset };
 }
 
@@ -7309,8 +7357,9 @@ function openForm(sheet, id, preset) {
     : sheet === '숙소' && !isNew && String(cur.주소 || '').trim() ? `<div class="form-acts">${mapOneHTML(String(cur.주소).trim(), placeApp(cur), 'in-form')}</div>` : ''; // 숙소 주소: 위치를 안 골랐어도 지도 앱에서 찾기
   // 첨부(일정 · 숙소 · 항공 · 투어): 메모 아래. 새 항목은 id 를 미리 정해 두고 저장한 뒤에 올림 (attState)
   const att = ATT_TABS.includes(sheet) ? attState(sheet, cur, isNew, ro) : null;
+  const shown = sheet === '여행' && kind === 'trip' && !isNew ? fxFormShow(cur) : cur;
   const fieldsHTML = fields.map(f => (BK_TABS.includes(sheet) && f.k === '금액' ? `<h4 class="f-sec">비용</h4>` : '') // 예약의 가격 묶음: 구역 제목
-    + fieldHTML(f, f.type === 'repeat' ? seriesRule(cur) || '' : cur[f.k] ?? '', cur) // 반복: 시리즈의 규칙 (어느 회차를 열어도)
+    + fieldHTML(f, f.type === 'repeat' ? seriesRule(cur) || '' : shown[f.k] ?? '', shown) // 반복: 시리즈의 규칙 (어느 회차를 열어도)
     + (f.type === 'textarea' ? `<div class="maps memo-links" data-memo-links="${esc(f.k)}">${linksIn(cur[f.k]).map(linkBtn).join('')}</div>` : '') // 메모에 적은 주소: 눌러서 열기
     + (att && f.k === '메모' ? attFieldHTML(att) : '')).join('');
   const inner = `${note}${fieldsHTML}${att && !fields.some(f => f.k === '메모') ? attFieldHTML(att) : ''}`;
@@ -7343,7 +7392,7 @@ function openForm(sheet, id, preset) {
     if (att && att.add.some(x => x.status === 'busy')) { toast('첨부를 준비하는 중이에요. 잠시만요.'); return; }
     if (att && isNew) rec.id = att.rowId; // 첨부가 붙을 행 id (저장한 뒤에 올림)
     if (sheet === '여행') {
-      if (rec.시작일 && rec.종료일 && rec.종료일 < rec.시작일) { markInvalid(form, '종료일', '귀국일이 출발일보다 빨라요.'); return; }
+      if (rec.시작일 && rec.종료일 && rec.종료일 < rec.시작일) { markInvalid(form, '종료일', '돌아오는 날이 출발일보다 빨라요.'); return; }
       if (kind === 'trip' && !!rec.시작일 !== !!rec.종료일) { rec.시작일 = rec.시작일 || rec.종료일; rec.종료일 = rec.시작일; } // 하나만 골랐으면 같은 날로
     }
     if (sheet === '여행' && kind === 'trip' && !fxFormRec(form, rec, isNew ? null : cur)) return; // 통화 · 환율
@@ -7380,9 +7429,14 @@ function openForm(sheet, id, preset) {
       }
       if (sheet === '여행' && kind !== 'trip' && String(cur.종료일 ?? '') !== rec.종료일) changes.종료일 = rec.종료일;
       if (sheet === '여행' && kind === 'trip') { // 통화 · 환율: 칸이 없던 예전 여행의 기본값(PHP · 자동 여부)과 같으면 쓰지 않음
-        if (rec.외화 === fxOf(cur)) delete changes.외화;
-        if (rec.환율자동 !== fxAuto(cur)) changes.환율자동 = rec.환율자동;
-        if ('환율' in changes || '외화' in changes) changes.환율시각 = rec.환율시각;
+        if (rec.지역 === regionOf(cur)) delete changes.지역;
+        if (rec.지역 === '국내') { delete changes.외화; delete changes.환율; }
+        else {
+          const was = { ...cur, 지역: '해외' };
+          if (rec.외화 === fxOf(was)) delete changes.외화;
+          if (rec.환율자동 !== fxAuto(was)) changes.환율자동 = rec.환율자동;
+          if ('환율' in changes || '외화' in changes) changes.환율시각 = rec.환율시각;
+        }
       }
       if ((sheet === '공지' || sheet === '공유') && Object.keys(changes).length) changes.수정됨 = '예'; // 고친 시각은 수정시각(서버 시각)에 저절로
       if (sheet === '일정' && ('날짜' in changes || '시간' in changes || '보류' in changes)) { const o = orderFor(rec.날짜, rec.시간, cur, isHeld(rec)); if (o !== num(cur.순서)) changes.순서 = o; }
@@ -7888,7 +7942,7 @@ function readForm(form, fields) {
   for (const f of fields) {
     const el = form.querySelector(`[name="${CSS.escape(f.k)}"]`);
     if (el && el.closest('.when[hidden]')) continue;
-    if (f.req && !optOff(f, rec) && (rec[f.k] === '' || rec[f.k] === null)) { markInvalid(form, f.k, `${f.label}${josa(f.label, '을', '를')} ${f.type === 'member' ? '골라' : '입력해'} 주세요.`); return null; }
+    if (f.req && !optOff(f, rec) && (rec[f.k] === '' || rec[f.k] === null)) { markInvalid(form, f.k, f.reqMsg || `${f.label}${josa(f.label, '을', '를')} ${f.type === 'member' ? '골라' : '입력해'} 주세요.`); return null; }
     if (f.type === 'decimal' && rec[f.k] !== '' && typeof rec[f.k] !== 'number') { markInvalid(form, f.k, '숫자로 입력해 주세요.'); return null; }
     if (f.type === 'fxrate' && !rec.환율자동 && rec[f.k] !== '' && !(typeof rec[f.k] === 'number' && rec[f.k] > 0 && rec[f.k] < 1e6)) { markInvalid(form, f.k, '0보다 큰 숫자로 입력해 주세요.'); return null; }
     if (f.type === 'targets' && rec.나누기 === '직접' && !(Array.isArray(rec[f.k]) && rec[f.k].length)) { markInvalid(form, f.k, '나눌 팀이나 사람을 하나 이상 골라 주세요.'); return null; }
@@ -9196,7 +9250,7 @@ function openSettings() {
         live && canInvite(trip) && ['link', '<b>친구 초대</b>링크를 보내거나 친구 목록에서 골라 초대해요.'],
         live && ['lock', '<b>권한</b>새로 들어오는 사람과 기능마다 누가 고칠 수 있는지 정해요. 주인과 관리자가 바꿔요.'],
         live && ['eye', `<b>친구에게 보이기</b>내 친구가 친구의 모임에서 이 ${word}을 보고 들어오게 해요.`]])}
-      ${row('trip', KINDS[kind].icon, `${trip.이름}${String(trip.이름).endsWith(word) ? '' : ` ${word}`} 정보`, '').replace('class="set-row"', 'class="set-row set-name"')}
+      ${row('trip', KINDS[kind].icon, `${trip.이름}${String(trip.이름).endsWith(word) ? '' : ` ${word}`} 정보`, regionLine(trip)).replace('class="set-row"', 'class="set-row set-name"')}
       ${live ? (canInvite(trip) ? row('invite', 'link', '친구 초대', '') : '')
         + row('members', 'users', `함께하는 사람 ${(trip.memberUids || []).length}명`, names.join(', '))
         + row('perms', 'lock', '권한', permSummary(trip))
@@ -11318,11 +11372,12 @@ function openIcsSheet(fname, text, n) {
 }
 /** 지도 앱 주소: 공식 문서로 확인한 모양만 (카카오 map.kakao.com/link/search · 구글 maps/search/?api=1) */
 const mapURL = { kakao: q => `https://map.kakao.com/link/search/${encodeURIComponent(q)}`, google: q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` };
-/** 장소 글자로 찾을 지도 앱 하나: 위치가 있으면 그 위치(국내 = 카카오맵, 해외 = 구글 지도), 없으면 이 모임에서 고른 위치들로 짐작,
+/** 장소 글자로 찾을 지도 앱 하나: 위치가 있으면 그 위치(국내 = 카카오맵, 해외 = 구글 지도) → 여행에 저장된 지역 → 이 모임에서 고른 위치들로 짐작,
  *  그것도 없으면 간단 모임 · 행사는 카카오맵, 여행은 구글 지도 (해외 장소에 카카오맵 링크가 붙지 않게) */
 function placeApp(r, g = curTrip()) {
   const geo = geoOf(r);
   if (geo) return inKorea(geo) ? 'kakao' : 'google';
+  if (g && !isMeet(g) && g.지역) return g.지역 === '국내' ? 'kakao' : 'google';
   const geos = ['일정', '숙소', '투어'].flatMap(t => rowsOf(t).map(geoOf)).filter(Boolean);
   if (geos.length) return geos.filter(inKorea).length * 2 >= geos.length ? 'kakao' : 'google';
   return g && isMeet(g) ? 'kakao' : 'google';
@@ -11405,8 +11460,8 @@ const geoSrc = g => (!g ? '' : g.placeId ? 'google' : g.src === 'kakao' ? 'kakao
 const geoShown = (g, eng) => { const s = geoSrc(g); return !!s && (s === 'free' || s === eng); };
 /** 다른 지도에서 고른 곳이라 이 지도에 그리지 않는 줄의 짧은 안내 */
 const geoNote = g => ({ google: '구글 지도에서 고른 곳', kakao: '카카오맵에서 고른 곳' })[geoSrc(g)] || '';
-/** 하루 경로의 엔진: 그날 위치가 모두 국내이고 카카오 키가 있으면 카카오맵, 아니면 worldEngine */
-const dayEngine = geos => (kkKey() && geos.length && geos.every(inKorea) ? 'kakao' : worldEngine());
+/** 하루 경로의 엔진: 그날 위치가 모두 국내이고(위치가 없는 날은 국내로 정한 여행이면) 카카오 키가 있으면 카카오맵, 아니면 worldEngine */
+const dayEngine = geos => (kkKey() && (geos.length ? geos.every(inKorea) : regionOf(curTrip()) === '국내') ? 'kakao' : worldEngine());
 
 /* ── 국내 · 해외: 대한민국 안인지 (대략) ──
  * 육지 · 제주 · 서해 섬(백령도 · 가거도) · 울릉도 · 독도를 감싸고, 북한(휴전선 대략) · 쓰시마 · 규슈 · 중국은 빼는 다각형(위도, 경도) 안이면 국내.
@@ -11859,11 +11914,13 @@ const pinEl = (cls, n = '', label = '', plain = false) => {
  *   카카오는 결과 이름을 넣지 않고 사람이 적은 찾을 말을 넣음 (결과 이름으로 채우는 것도 저장으로 봄 · 카카오 답변 https://devtalk.kakao.com/t/local-api/151505)
  * 카카오 키가 있으면 맨 위 ‘국내 · 해외’: 국내 = 카카오 찾기 · 카카오맵, 해외 = 구글(키가 있으면) 또는 MapLibre + Photon. 고른 쪽은 모임마다 이 기기에 기억.
  * onFresh(위치): 열어 둔 위치가 30일이 지난 구글 좌표라 다시 받았을 때 (폼의 값만 바꿈) */
-/** 고르기 창이 처음 볼 쪽: 열어 둔 위치 → 이 모임에서 지난번에 고른 쪽 → 이 모임 위치들의 대부분 → 기기 언어 */
+/** 고르기 창이 처음 볼 쪽: 열어 둔 위치 → 국내로 정한 여행이면 국내 → 이 모임에서 지난번에 고른 쪽 → 해외로 정한 여행이면 해외 → 이 모임 위치들의 대부분 → 기기 언어 */
 function pickSide(cur) {
   if (cur) return geoSrc(cur) === 'kakao' ? '국내' : geoSrc(cur) === 'google' ? '해외' : inKorea(cur) ? '국내' : '해외';
-  const last = loadLS(`mapside:${S.trip}`, '');
+  const last = loadLS(`mapside:${S.trip}`, ''), g = curTrip(), rg = g && !isMeet(g) ? g.지역 : '';
+  if (rg === '국내') return rg;
   if (last === '국내' || last === '해외') return last;
+  if (rg === '해외') return rg;
   const gs = rowsOf('일정').concat(rowsOf('숙소')).map(geoOf).filter(Boolean);
   if (gs.length) return gs.filter(inKorea).length * 2 >= gs.length ? '국내' : '해외';
   return /^ko\b/i.test(navigator.language || '') ? '국내' : '해외';

@@ -329,6 +329,7 @@ try {
   check('Anthropic 도구: read_feed · list_groups · propose_changes (input_schema · eager_input_streaming)', B.tools.map(t => t.name).join() === 'read_feed,list_groups,propose_changes' && B.tools.every(t => t.input_schema && t.input_schema.type === 'object' && t.eager_input_streaming === true && t.description) && B.tools[2].description.includes('준비: 할일*(글자)') && !JSON.stringify(B.tools).includes('멤버(글자)'), B.tools.map(t => Object.keys(t)));
   const sys = B.system;
   const must = ['세부', '2027-01-13 (수) ~ 2027-01-17 (일)', '4박 5일', '민아, 세윤', '출국 (밤 비행)', '오슬롭', '모알보알', '골드호핑', '리조트 체크인', '공항 도착', '13:00', '오슬롭 + 모알보알', '항공권', '3,053,297원', '24,000페소', '이심 (eSIM)', '수화물 구매', '출국 전 구매', 'STAYMARK 리조트', 'FLIGHTMARK123', '세윤네 → 민아네 700,517원', '오늘 날짜: 2027-01-05 (화)', '출발 8일 전', '환율: 입력 안 됨', '한국어'];
+  check('지역 칸이 없는 예전 여행의 요약에는 지역 줄이 없음', !sys.includes('지역:'));
   check('여행 요약에 지금 여행의 일정·예약·비용·정산·준비가 들어 있음', must.every(s => sys.includes(s)), must.filter(s => !sys.includes(s)));
   const mustNot = ['FEEDMARK', 'COMMENTMARK', 'OTHERTRIPMARK', 'OTHERPLANMARK', 'OTHERMEMOMARK', '도쿄', 'trip-cebu', 'plan-01', 'post-smoke', 'stay-smoke'];
   check('피드 글 · 댓글 · 다른 여행 · 내부 id 는 보내지 않음', mustNot.every(s => !JSON.stringify(B).includes(s)), mustNot.filter(s => JSON.stringify(B).includes(s)));
@@ -796,6 +797,47 @@ try {
   await cardClick('apply');
   const tripNow = await D(() => { const t = curTrip(); return { 메모: t.메모, 환율: t.환율, 멤버: t.멤버, n: S.data.여행.length }; });
   check('여행 정보 수정 제안 → 적용하면 여행 메모·환율이 바뀜 (멤버·모임 수는 그대로: 세부 · 간단 모임 예시 · 테스트로 넣은 도쿄)', tripNow.메모 === 'TRIPMEMO 환율은 민아가 확인함' && tripNow.환율 === 24.5 && tripNow.멤버 === '민아, 세윤' && tripNow.n === 3, tripNow);
+  mock.clearScript();
+
+  /* ═════════ 8a. 국내 여행: 원만 · 지역과 환율은 제안 못 함 ═════════ */
+  section('국내 · 해외 (요약의 지역 줄 · 국내면 현지 통화와 환율 없음 · 제안 막기)');
+  await D(() => updateRow('여행', curTrip().id, { 지역: '국내' }));
+  nCap = mock.requests.length;
+  mock.script([
+    { calls: [{ name: 'propose_changes', args: { summary: '해외로', changes: [{ op: 'update', tab: '여행', fields: { 지역: '해외' } }] } }] },
+    { calls: [{ name: 'propose_changes', args: { summary: '환율', changes: [{ op: 'update', tab: '여행', fields: { 환율: 1300 } }] } }] },
+    { calls: [{ name: 'propose_changes', args: { summary: '달러 비용', changes: [{ op: 'create', tab: '비용', fields: { 항목: '점심', 금액: 10, 통화: 'USD' } }] } }] },
+    { text: '국내 여행이라 원만 써요.' },
+  ]);
+  bot = await u.ask('해외로 바꾸고 환율이랑 달러 비용 넣어줘');
+  const kq = chatPosts(nCap), ksys = kq[0].body.system, ktools = JSON.stringify(kq[0].body.tools);
+  check('국내 여행 요약: 지역 한 줄, 현지 통화 · 환율 줄은 없음', ksys.includes('지역: 국내, 통화는 원만') && !ksys.includes('현지 통화:') && !ksys.includes('환율: '), (ksys.match(/.*(지역|현지 통화|환율).*/g) || []).slice(0, 6));
+  check('국내 여행 도구: 환율 칸과 외화 선택지가 없고 예시는 신분증', !ktools.includes('환율(') && !ktools.includes('통화(원|') && ktools.includes('신분증처럼') && !ktools.includes('여권처럼'), ktools.slice(0, 200));
+  const kerrs = kq.slice(1, 4).map(x => lastResults('anthropic', x)[0] || { text: '' });
+  check('지역 · 환율 바꾸기와 외화 비용 제안은 도구 오류로 거절', kerrs.length === 3 && kerrs.every(x => x.err) && kerrs[0].text.includes('“지역” 칸이 없어요') && kerrs[1].text.includes('“환율” 칸이 없어요') && await D(() => curTrip().지역 === '국내' && curTrip().환율 === 24.5), kerrs);
+  await D(() => updateRow('여행', curTrip().id, { 지역: '해외' }));
+  nCap = mock.requests.length;
+  mock.script([{ text: '해외 여행이에요.' }]);
+  await u.ask('다시 해외로 바꿨어');
+  const oq = chatPosts(nCap)[0].body;
+  check('해외로 정한 여행 요약: 지역: 해외 + 현지 통화 · 환율, 도구에 환율 칸이 다시 있음', oq.system.includes('지역: 해외') && oq.system.includes('현지 통화: 페소(PHP)') && oq.system.includes('환율: 1페소 = 24.5원') && JSON.stringify(oq.tools).includes('환율('), (oq.system.match(/.*(지역|현지 통화|환율).*/g) || []).slice(0, 6));
+  await D(() => updateRow('여행', curTrip().id, { 지역: '' }));
+  // 국내 여행의 초안: 여권 · 환전을 넣지 말라는 지시, 예시도 국내 것이 먼저
+  await u.click(`${CHAT} .sheet-h [data-close]`);
+  await u.gone('.ov.ai-chat');
+  await D(() => { const id = uid('여행'); createRow('여행', { 이름: '강릉', kind: 'trip', 지역: '국내', 외화: '', 환율: '', 환율시각: '', 환율자동: false, 시작일: '2027-02-06', 종료일: '2027-02-07', 인원: '', 멤버: '민아, 세윤', 정산단위: '', 메모: '', 토픽: '', modules: KINDS.trip.modules.slice(), id, 여행: '강릉' }); openGroup('강릉'); });
+  await page.waitForFunction(() => S.trip === '강릉' && !S.hub, { timeout: T });
+  await D(() => { AI.draft(); });
+  await page.waitForSelector(`${CHAT} .ai-draft`, { visible: true, timeout: T });
+  await sleep(380); // 시트가 올라오는 동안에는 보내기 버튼이 화면 밖
+  const dex = await page.$eval(`${CHAT} .ai-chip.ex`, b => b.textContent.trim());
+  nCap = mock.requests.length;
+  mock.script([{ text: '초안이에요.' }]);
+  await u.ask('1박2일 강릉 친구 여행');
+  const dmsg = JSON.stringify(chatPosts(nCap)[0].body.messages);
+  check('국내 여행 초안: 여권과 환전은 넣지 말라는 지시 · 예시는 강릉 먼저', dex.includes('강릉') && dmsg.includes('국내 여행이라 여권과 환전은 넣지 않아요') && dmsg.includes('신분증처럼') && !dmsg.includes('여권처럼'), { dex, dmsg: dmsg.slice(0, 900) });
+  await D(() => { const id = curTrip().id; openGroup('세부'); deleteRow('여행', id); });
+  await page.waitForFunction(() => S.trip === '세부' && !S.data.여행.some(t => t.여행 === '강릉'), { timeout: T });
   mock.clearScript();
 
   /* ═════════ 8b. 간단 모임: 말투 · 꺼진 기능 · 원만 ═════════ */
