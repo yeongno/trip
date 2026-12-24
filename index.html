@@ -12615,35 +12615,37 @@ const settleDoneHTML = () => `<section class="settle all-done" data-key="st-done
  * 위키미디어: 키 없음. 이 창(또는 추천 목록)을 열 때만, 보내는 것은 장소 이름 · 지역 · 나라 이름(과 위키백과가 알려 준 그 영어 이름)뿐, 결과는 메모리에만. 자동화 브라우저(테스트)는 ?photos 가 있을 때만(테스트는 가짜 응답).
  *   제목으로만 찾음(위키백과 검색은 없는 곳에 엉뚱한 답을 줌), 커먼즈는 이름으로 찾고 좌표는 거르는 데만(좌표만으로 찾으면 근처의 다른 것이 나옴). */
 /* WM-CORE:start */
-const WM = { q: Promise.resolve(), ok: false, miss: 0, one: new Map(), thumb: new Map() };
+const WM = { q: Promise.resolve(), miss: 0, down: 0, one: new Map(), thumb: new Map() };
 const WM_IMG = /^https:\/\/(upload|thumb)\.wikimedia\.org\//, WM_LINK = /^https:\/\/([a-z-]+\.)*(wikipedia\.org|wikimedia\.org|creativecommons\.org|kogl\.or\.kr)\//; // 응답에 든 주소는 이 곳들만 링크로
 const wmNetOk = () => navigator.onLine !== false && (!navigator.webdriver || new URLSearchParams(location.search).has('photos'));
 /** 이름 비교용: 띄어쓰기 · 문장 부호 빼고 소문자로 */
 const nameKey = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 /** ‘제주특별자치도 서귀포시’ → [제주, 서귀포] (주소 · 소개 글에 그 지역이 나오는지 볼 때) */
 const areaWords = a => String(a || '').split(/[\s,，/]+/).map(w => nameKey(w).replace(/^(전라|경상|충청)(남|북)도?$/, (m, x, y) => x[0] + y).replace(/(특별자치도|특별자치시|광역시|특별시)$/, '').replace(/(.{2,})[도시군구읍면동]$/, '$1')).filter(w => w.length > 1);
-/** 위키미디어 API 한 번. 한 번에 하나씩(줄 서기) · 429/503 은 Retry-After 만큼 · 붐빔은 HTTP 200 + error 라서 조금 뒤 다시. 못 받으면 null */
+/** 위키미디어 API 한 번. 한 번에 하나씩(줄 서기) · 429/503 은 Retry-After 만큼 · 붐빔은 HTTP 200 + error 라서 조금 뒤 다시. 못 받으면 null.
+ *  다시 물어도 붐빔 · 429 · 503 이거나 답이 없으면(시간 초과) 10초 동안은 줄에 선 것과 이어지는 것을 보내지 않고 끝냄 (하나씩 끝까지 기다리면 몇십 초) */
 function wmGet(host, q, signal) {
   const run = async () => {
-    WM.ok = false;
+    const off = () => { WM.down = Date.now() + 10000; return null; };
+    if (Date.now() < WM.down) return null;
     const u = new URL(`https://${host}/w/api.php`);
     for (const [k, v] of Object.entries({ action: 'query', format: 'json', formatversion: '2', origin: '*', ...q })) u.searchParams.set(k, v);
     for (let i = 0; i < 3; i++) {
       if (!wmNetOk() || (signal && signal.aborted)) return null;
-      const ctl = new AbortController(), stop = () => ctl.abort(), timer = setTimeout(stop, 12000);
+      const ctl = new AbortController(), stop = () => ctl.abort(); let late = false; const timer = setTimeout(() => { late = true; stop(); }, 12000);
       if (signal) signal.addEventListener('abort', stop, { once: true });
       let wait = 1500 * (i + 1);
       try {
         const r = await fetch(u, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
-        if (r.status === 429 || r.status === 503) { wait = (Number(r.headers.get('retry-after')) || 5) * 1000 + 500; if (wait > 15000) return null; }
+        if (r.status === 429 || r.status === 503) { wait = (Number(r.headers.get('retry-after')) || 5) * 1000 + 500; if (wait > 15000) return off(); }
         else if (!r.ok) return null;
-        else { const j = await r.json(); if (!j.error) { WM.ok = true; return j; } }
-      } catch (e) { return null; } finally { clearTimeout(timer); if (signal) signal.removeEventListener('abort', stop); }
+        else { const j = await r.json(); if (!j.error) return j; }
+      } catch (e) { return late ? off() : null; } finally { clearTimeout(timer); if (signal) signal.removeEventListener('abort', stop); }
       if (i < 2) await sleep(wait);
     }
-    return null;
+    return off();
   };
-  const p = WM.q.then(run, run).then(j => { if (!j) WM.miss++; return j; }); // 마지막 요청이 됐는지(WM.ok) · 못 받은 수(WM.miss): 못 받은 것을 ‘없음’으로 기억하지 않게
+  const p = WM.q.then(run, run).then(j => { if (!j && !(signal && signal.aborted)) WM.miss++; return j; }); // 못 받은 수(창을 닫아서 그만둔 것은 빼고): 못 받은 것을 ‘없음’으로 기억하거나 말하지 않게
   WM.q = p.catch(() => { });
   return p;
 }
@@ -12694,7 +12696,13 @@ async function wmFiles(files, width, signal) {
 const kmBetween = (a, b) => { const R = Math.PI / 180, x = (b.lng - a.lng) * R * Math.cos((a.lat + b.lat) / 2 * R), y = (b.lat - a.lat) * R; return Math.sqrt(x * x + y * y) * 6371; };
 /* ── 지역으로 거르기: 이름이 같은 다른 곳(보라카이의 화이트 비치 ↔ 오키나와의 화이트 비치)이 나오지 않게 장소 문서와 사진이 그 지역에 있는지 봄 ── */
 const WM_CITY = 150, WM_WIDE = 400; // 지역 한가운데에서 이만큼까지(km): 도시(하루에 다녀오는 곳까지) · 주나 큰 섬(홋카이도 끝이 330)
-const WM_AKA = { 한국: 'KR', 타이완: 'TW', 중화민국: 'TW', 터키: 'TR', 중화인민공화국: 'CN', 잉글랜드: 'GB', 스코틀랜드: 'GB', 아메리카합중국: 'US', 버마: 'MM', 바티칸: 'VA', 체코공화국: 'CZ', turkey: 'TR', england: 'GB', scotland: 'GB', macau: 'MO', usa: 'US', uk: 'GB', southkorea: 'KR', czechrepublic: 'CZ', burma: 'MM' };
+/** 브라우저(Intl)의 이름 말고도 흔히 쓰는 나라 이름. ‘/’ 뒤는 읽을 때만 쓰고 글에서 찾지는 않음 (‘뉴사우스웨일스’의 웨일스, ‘Phuket’의 uk) */
+const WM_AKA = {
+  KR: '한국 남한 / korea', CN: '중화인민공화국', TW: '타이완 중화민국', MO: '마카우 macau', MN: '몽고', VN: '월남', TH: '타일랜드 타일란드 / 타이', MM: '버마 burma', SG: '싱가폴', MY: '말레이지아', IN: '인디아', TL: 'easttimor',
+  AU: '호주', NZ: '뉴질란드 뉴질렌드', US: '아메리카합중국 미합중국 / usa us', CA: '카나다', GU: '미국령괌 괌섬', MP: '/ 북마리아나 북마리아나연방',
+  GB: '잉글랜드 스코틀랜드 england scotland / 웨일스 웨일즈 북아일랜드 그레이트브리튼 wales northernireland greatbritain uk', FR: '불란서', IT: '이태리', ES: '에스파냐', PT: '포르투칼 포루투갈', NL: '네델란드 holland / 홀란드', CZ: '체코공화국 czechrepublic / czech', VA: '바티칸', LU: '룩셈부르그', IS: '아이슬랜드', MK: '/ 마케도니아 macedonia', BA: '보스니아 bosnia', CY: '사이프러스', BY: '벨로루시', RU: '러시아연방', GE: '그루지야',
+  TR: '터키 터어키 튀르키에 투르키예 turkey', AE: '아랍에미리트연합 / 에미리트 uae', SA: '사우디', KZ: '카자흐', UZ: '우즈벡 우즈베크', KG: '키르기스 키르기즈스탄', ZA: '남아공 남아프리카공화국', ET: '에디오피아', SZ: '스와질란드 swaziland', CI: '아이보리코스트 ivorycoast',
+};
 const WM_KIN = { HK: 'CN', MO: 'CN', GU: 'US', MP: 'US', PR: 'US' }, WM_TINY = /^(HK|MO|SG|GU|MP|MC|VA|SM|LI|LU|BN|MT|BH)$/; // 도시만 한 나라는 지역처럼 거리로 봄
 const wmEn = pg => ((pg && pg.langlinks && pg.langlinks[0]) || {}).title || '';
 /** 비교용: nameKey 에서 글자 위의 부호도 뺌 (Đà Nẵng = Da Nang) */
@@ -12703,11 +12711,12 @@ let wmLands = null;
 /** 나라 이름 → { code, names(비교용 이름들), en } | null. 이름은 브라우저가 아는 것(Intl) */
 function wmLand(name) {
   if (!wmLands) {
-    wmLands = new Map(); const by = new Map(), put = (k, c) => { if (k && !wmLands.has(k)) { wmLands.set(k, c); by.get(c).names.push(k); } };
+    wmLands = new Map(); const by = new Map(), put = (k, c, text = true) => { if (k && !wmLands.has(k)) { wmLands.set(k, c); if (text) by.get(c).names.push(k); } };
     try {
       const [ko, en] = ['ko', 'en'].map(l => new Intl.DisplayNames([l], { type: 'region', fallback: 'none' })), A = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
       for (const a of A) for (const b of A) { const c = a + b, k = ko.of(c), e = en.of(c); if (!k || !e || /^(EU|EZ|UN|QO|X.|ZZ)$/.test(c) || Intl.getCanonicalLocales(`und-${c}`)[0] !== `und-${c}`) continue; /* 없어진 나라 코드(VD → VN)는 뺌 */ const t = e.replace(/\s*\(.*\)$/, ''); by.set(c, { code: c, names: [], en: t }); put(wmKey(k.replace(/\s*\(.*\)$/, '')), c); put(wmKey(t), c); }
-      for (const [k, c] of Object.entries(WM_AKA)) if (by.has(c)) put(wmKey(k), c);
+      for (const [c, t] of Object.entries(WM_AKA)) if (by.has(c)) t.split('/').forEach((x, i) => x.split(' ').filter(Boolean).forEach(k => put(wmKey(k), c, !i)));
+      for (const [k, c] of Object.entries(WM_KIN)) if (by.has(k) && by.has(c)) by.get(c).names.push(...by.get(k).names); // 글에 ‘북마리아나 제도’라고만 적힌 사이판도 미국
     } catch (e) { /* 이름표가 없는 브라우저: 나라로는 거르지 못함 */ }
     wmLands.by = by;
   }
@@ -12720,16 +12729,23 @@ function wmInLand(pg, land) {
   if (cc) return cc === land.code || WM_KIN[cc] === land.code || WM_KIN[land.code] === cc;
   return land.names.some(n => t.includes(n)) || null;
 }
+/** 지역 문서가 어느 나라의 곳인지 (좌표의 나라 코드 → 설명과 소개 글에서 맨 먼저 나오는 ‘○○의 · ○○에’) */
+function wmLandOf(pg) {
+  wmLand('');
+  const cc = String(((pg.coordinates || [])[0] || {}).country || '').toUpperCase(); if (cc) return wmLands.by.get(cc) || null;
+  for (const m of `${pg.description || ''} ${String(pg.extract || '').slice(0, 400)}`.matchAll(/[가-힣]+/g)) { const l = wmLand(m[0]) || wmLand(m[0].replace(/(의|에|이|에서|에게|과|와|은|는)$/, '')); if (l) return l; }
+  return null;
+}
 /** 한국어 위키백과에서 지역 이름의 문서가 될 만한 제목들 (‘후쿠오카’는 동음이의 문서라서 ‘후쿠오카시’) */
 const wmAreaTitles = (b, land) => [...new Set([b, ...(/[a-z]/i.test(b) || wmLand(b) || (b.length > 2 && /[시군구현섬]$/.test(b)) || /...도$/.test(b) ? [] : ['시', '현', '섬', '주'].map(x => b + x)), land && /[가-힣]/.test(land.ko) && land.ko !== b && `${b} (${land.ko})`].filter(Boolean))];
 /** 지역 칸 읽기: ‘태국 방콕’ → 나라 태국 + 물어볼 제목들 [[태국 방콕 …], [방콕 …]] */
 function wmAsk(area, country) {
-  const raw = wmTitle(area), en = !/[가-힣]/.test(raw), part = raw.split(en ? /\s*[,/]\s*/ : /[\s,，/]+/).filter(Boolean);
+  const raw = wmTitle(area).replace(/(에서|의)?\s*(근교|인근|주변|외곽|당일치기)/g, ' $2').trim(), far = /근교|인근|주변|외곽|당일치기/.test(raw), en = !/[가-힣]/.test(raw), part = raw.split(en ? /\s*[,/]\s*/ : /[\s,，/]+/).filter(Boolean);
   const of = part.map(wmLand), own = wmLand(country) || of.find(x => x && !WM_TINY.test(x.code)) || of.find(Boolean);
   const land = own && own.code !== 'KR' && { ...own, ko: /[가-힣]/.test(country || '') ? wmTitle(country) : part.find((x, i) => of[i] && of[i].code === own.code && /[가-힣]/.test(x)) || '' };
-  const names = part.filter((x, i) => (!of[i] || WM_TINY.test(of[i].code)) && !/^(시티|시내|근교|인근|주변|일대|외곽|중심가?|지역)$/.test(x)); // 나라 이름과 ‘시내’ 같은 말은 뺌
-  const base = [...new Set([names.length === part.length || !en ? names.join(en ? ', ' : ' ') : '', ...(en ? names : names.slice().reverse()), raw].filter(x => x && !(wmLand(x) && !WM_TINY.test(wmLand(x).code))))].slice(0, 3);
-  return { land, en: en ? names[0] || '' : '', words: names.flatMap(areaWords).concat(names.map(wmKey)).filter(w => w.length > 1), titles: base.map(b => wmAreaTitles(b, land)) };
+  const names = part.filter((x, i) => (!of[i] || WM_TINY.test(of[i].code)) && !/^(시티|시내|근교|인근|주변|일대|외곽|당일치기|여행|공화국|중심가?|지역)$/.test(x)); // 나라 이름과 ‘시내’ 같은 말은 뺌
+  const base = [...new Set([names.length === part.length || !en ? names.join(en ? ', ' : ' ') : '', ...(en ? names : names.slice().reverse()), far ? '' : raw].filter(x => x && !(wmLand(x) && !WM_TINY.test(wmLand(x).code))))].slice(0, 3);
+  return { land, far, en: en ? names[0] || '' : '', words: names.flatMap(areaWords).concat(names.map(wmKey)).filter(w => w.length > 1), titles: base.map(b => wmAreaTitles(b, land)) };
 }
 /** 후보 문서(list, 첫 칸은 이름 그대로 물은 것) 가운데 그 지역: 나라와 국내 여부가 맞는 것, 좌표가 있는 것 먼저 (‘호찌민’은 사람, ‘호찌민시’가 도시), 그 이름이 보통 가리키는 것 먼저 (후쿠오카시 = Fukuoka, 오키나와시 = Okinawa City 라서 오키나와현) */
 function wmPick(list, land, kr) {
@@ -12744,7 +12760,7 @@ const wmWide = pg => { const c = (pg.coordinates || [])[0] || {}; return /^(adm1
 const wmPlain = t => String(t || '').replace(/\s*\(.*\)$/, '').trim(), wmBare = t => wmPlain(t).replace(/,.*$/, '');
 /** 지역 문서를 정함 → 지역 { land, pg, at, km, wide, en, words, dis } */
 function wmArea(ask, pages, kr) {
-  const a = { land: ask.land, asked: ask.titles.length > 0, pg: null, at: null, km: WM_CITY, wide: false, en: ask.en, words: ask.words, dis: '' };
+  const a = { land: ask.land, asked: ask.titles.length > 0, pg: null, at: null, km: WM_CITY, wide: false, far: ask.far, en: ask.en, words: ask.words, dis: '' };
   for (const ts of ask.titles) { const pg = wmPick(ts.map(t => pages.go.get(t)), a.land, kr); if (pg) { wmSetArea(a, pg); a.wide = a.wide || ts.some(t => { const x = pages.go.get(t); return x && wmWide(x); }); break; } if (ts === ask.titles[0]) a.dis = ts.map(t => pages.dis.get(t)).find(Boolean) || ''; }
   return a;
 }
@@ -12763,8 +12779,19 @@ async function wmSplit(dis, land, kr, signal) {
   if (!land && own.length > 1) { await wmCoord(own, signal); const at = own.map(wmLL).filter(Boolean); if (at.some(x => kmBetween(x, at[0]) > 300)) return null; } // 나라를 모르는데 여러 곳이면 고르지 않음
   return wmPick([null, ...own], land, kr);
 }
-/** 이 문서가 그 장소인지. 지역을 알면 거리로, 거리를 못 재면 소개 글에 그 지역이 나오는지, 나라만 알면 나라로. 확인할 것이 없으면 쓰지 않음(이름만 같은 다른 곳이 많음) */
-function wmHere(pg, p, area) {
+/** 어디에나 있는 이름(차이나타운, 중앙시장, 화이트 비치, 성 요셉 성당)인지: 이런 이름은 멀리 있는 것을 받지 않음 */
+const wmCommon = n => { const k = wmKey(n); return /^(성|세인트|산타?|상트|생트?|노트르담|성모).*(성당|교회|사원|광장)$/.test(k) || k.replace(/(차이나|코리아|재팬|올드|뉴|다운|워터프런트)?타운|구시가지?|신시가지|시가지|야?시장|대?성당|교회|사원|신사|사찰|모스크|박물관|미술관|기념관|도서관|동물원|식물원|수족관|국립|시립|주립|왕립|공원|정원|광장|거리|골목|시청|왕궁|궁전|성벽|요새|전망대|타워|등대|항구|부두|선착장|호수|폭포|온천|동굴|계곡|사막|해변|비치|해수욕장|산호섬|섬|아일랜드|라군|그로토|두오모|자유의여신상|대불|대관람차|센트럴|중앙|화이트|블루|블랙|레드|그린|골든|실버|롱|선셋|선라이즈|그랜드|로[열얄]|퀸즈?|킹스?|빅토리아|나이트|마켓|스트리트|파크|브리지|브릿지|다리|역사|자연사|현대|민속|[동서남북대소신구]/g, '').length < 2; };
+/** 지역 한가운데에서 몇 km 까지 그 장소로 볼지. ‘○○ 근교’는 넓게. pg: 이름이 같고 나라도 같은 한국어 문서는 넓게 (지역이 ‘룩소르’인 아부심벨), 사막 · 산맥은 문서의 좌표가 한가운데라 더 넓게 */
+function wmKm(p, area, pg = null) {
+  if (area.km !== WM_CITY || p.kind === 'dest' || wmCommon(p.이름)) return area.km;
+  const t = pg ? wmKey(wmPlain(pg.title)) : '', land = pg && area.pg && (area.land || wmLandOf(area.pg));
+  if (land && [p.이름, wmStrip(p.이름)].map(wmKey).some(k => k.length > 1 && t.startsWith(k)) && wmInLand(pg, land)) return /(사막|산맥)$/.test(t) ? 1500 : WM_WIDE;
+  return area.far ? WM_WIDE : area.km;
+}
+/** 이름과 나라는 맞는데 좌표가 없어서 아직 모르는 한국어 문서: 그것이 가리키는 영어 문서의 좌표로 봄 (지역이 ‘멜버른’인 그레이트 오션 로드) */
+const wmMaybe = (list, p, area) => list.find(x => x && !wmLL(x) && wmEn(x) && wmKm(p, area, x) > area.km) || null;
+/** 이 문서가 그 장소인지. same: 이 영어 문서를 가리키는 한국어 문서. 지역을 알면 거리로, 거리를 못 재면 소개 글에 그 지역이 나오는지, 나라만 알면 나라로. 확인할 것이 없으면 쓰지 않음(이름만 같은 다른 곳이 많음) */
+function wmHere(pg, p, area, same = null) {
   if (!pg) return false;
   const ll = wmLL(pg), own = wmOwn(p);
   if (ll && typeof p.국내 === 'boolean' && inKorea(ll) !== p.국내) return false;
@@ -12772,7 +12799,7 @@ function wmHere(pg, p, area) {
   const land = area.land ? wmInLand(pg, area.land) : null; if (land === false) return false;
   if (area.asked) {
     const t = wmHead(pg), hit = area.words.some(w => t.includes(w));
-    return ll && area.at ? kmBetween(ll, area.at) <= area.km || (area.wide && hit && kmBetween(ll, area.at) <= 1500) : hit || (!!ll && land === true);
+    return ll && area.at ? kmBetween(ll, area.at) <= wmKm(p, area, same && wmEn(same) === pg.title ? same : pg) || (area.wide && hit && kmBetween(ll, area.at) <= 1500) : hit || (!!ll && land === true);
   }
   return area.land ? land === true : p.kind === 'dest' || !!ll; // 지역도 나라도 모르면 좌표가 있는 문서만 (‘야시장’ 같은 일반 문서는 빼고)
 }
@@ -12786,26 +12813,30 @@ const wmPhotoName = f => /\.jpe?g$/i.test(f) && !WM_SKIP.test(f.replace(/^[^:]*:
 const WM_ARMY = /(^|[^a-z])(u\.?s\.?[ _](navy|marines?|army|air[ _]force|customs|sailors|department[ _]of[ _]defense)|usmc|uss[ _]|marines|navy|naval|helicopters?|warships?)/i;
 const WM_LATE = /(^|[^a-z])(governors?|mayors?|presidents?|ministers?|ambassadors?|ships?|troops|soldiers?|air[ _]base|ceremony|events?|exercises?|parade|propaganda|mugshot|manhole|coins?|baedeker|satellite|landsat|bus[ _]stop|hotels?|resorts?)(?![a-z])|(^|\D)1(8\d|9[0-6])\d(?!\d)/i;
 const WM_DULL = /(^|\D)1[0-7]\d\d(?!\d)|airport|aeroport|aeropuerto|hospital|stadium|school|(^|[^a-z])(ISS\d+|figures?|revolutionar(y|ies)|kings?|queens?|politicians?|poets?|writers?|protests?|elections?|match|banner|ali[ _]\d+)(?![a-z])/i; // 도시 · 나라 문서의 인물 · 시위 · 경기 · 위성 사진
-/** 사진 차례: 파일 이름이 거의 장소 이름뿐인 것 → 장소 이름이 든 것 → 나머지 → 뒤로 미룰 것. 군대 사진은 뺌 (장소 이름에 그 말이 있으면 그대로) */
+/** 옛 그림(1000~1700년대 연도가 든 파일 이름)인지. 카메라 번호(IMG 1523) · 그림 크기(1024px)는 연도가 아니고, 요즘 연도가 같이 있으면 요즘 사진 */
+const wmOld = t => /(^|\D)1[0-7]\d\d(?!\d|px|x\d)/i.test(String(t).replace(/(^|[^a-z])(img|dsc[nf]?|p|pict?|cimg|sam|imgp|photo|panoramio|no|nr)[ _.-]*\(?\d+/gi, '$1')) && !/(^|\D)(19[7-9]|20[0-4])\d(?!\d)/.test(t);
+const wmLate = t => WM_LATE.test(t) || wmOld(t);
+/** 사진 차례: 파일 이름이 거의 장소 이름뿐인 것 → 장소 이름이 든 것 → 지역 이름이 든 것 → 나머지 → 뒤로 미룰 것. 군대 사진은 뺌 (장소 이름에 그 말이 있으면 그대로) */
 function wmOrder(list, names, places = [], dest = false) {
   const keys = names.map(wmKey).filter(k => k.length > 1), also = places.map(wmKey).filter(k => k.length > 1), own = names.join(' ');
   const rank = x => {
-    if ((WM_LATE.test(x.title) || (dest && WM_DULL.test(x.title))) && !WM_LATE.test(own)) return 3;
-    const t = wmKey(x.title.replace(/^File:|\.\w+$|panoramio/gi, '')), k = keys.find(n => t.includes(n)); if (!k) return keys.length ? 2 : 0;
+    if ((wmLate(x.title) || (dest && WM_DULL.test(x.title))) && !WM_LATE.test(own)) return 4;
+    const t = wmKey(x.title.replace(/^File:|\.\w+$|panoramio/gi, '')), k = keys.find(n => t.includes(n)); if (!k) return !keys.length ? 0 : also.some(w => t.includes(w)) ? 2 : 3;
     return also.reduce((s, w) => s.replace(w, ''), t.replace(k, '')).replace(/\d/g, '').length > 10 ? 1 : 0;
   };
   return list.filter(x => !WM_ARMY.test(x.title) || WM_ARMY.test(own)).map((x, i) => ({ x, i, r: rank(x) })).sort((a, b) => a.r - b.r || a.i - b.i).map(o => o.x);
 }
 /** 커먼즈에서 찾은 사진 거르기 (좌표는 거르는 데만).
  *  ref(확인한 장소 좌표)가 있으면 그 km 안의 것. 좌표 없는 사진은 가까운 사진이 있고 먼 사진이 적을 때만 (지역 이름으로도 같이 찾았으면(both) 파일 이름에 장소 이름이 든 것도).
- *  ref 가 없으면 이름과 지역 이름으로 같이 찾은 결과(area): 지역 안에 있고 한곳에 모여 있어야 함. 좌표 없는 사진은 파일 이름에 장소 이름이 든 것만. 지역 좌표도 모르면 두 장 넘게 한곳에 모여 있을 때만 */
-function wmSift(pages, { ref = null, area = null, km = 3, kr, names = [], both = false }) {
+ *  ref 가 없으면 이름과 지역 이름으로 같이 찾은 결과(area): 지역 안에 있고 한곳에 모여 있어야 함. 좌표 없는 사진은 파일 이름에 장소 이름이 든 것만. 지역 좌표도 모르면 두 장 넘게 한곳에 모여 있을 때만.
+ *  장소 곁에서 찍었다고 확인하지 못했고 파일 이름에 장소도 지역도 없는 사진은 다른 것이 넉 장은 될 때 뺌 (베른 구시가지에 비엘) */
+function wmSift(pages, { ref = null, area = null, km = 3, reach = area ? area.km : 0, kr, names = [], both = false }) {
   const list = pages.map(p => { const ii = (p.imageinfo || [])[0]; return ii && ii.width >= 800 && wmPhotoName(p.title) ? { p, ii, c: wmLL(p) } : null; }).filter(Boolean);
   const geo = list.filter(x => x.c && (typeof kr !== 'boolean' || inKorea(x.c) === kr)), all = list.filter(x => x.c).length;
   let near, loose;
   if (ref) { near = geo.filter(x => kmBetween(x.c, ref) <= km); loose = near.length ? all - near.length <= all * 0.25 : both && !all; }
   else {
-    const inn = area.at ? geo.filter(x => kmBetween(x.c, area.at) <= area.km) : geo, r = Math.max(km, 10);
+    const inn = area.at ? geo.filter(x => kmBetween(x.c, area.at) <= reach) : geo, r = Math.max(km, 10);
     near = inn.map(x => inn.filter(y => kmBetween(x.c, y.c) <= r)).sort((a, b) => b.length - a.length)[0] || [];
     if (near.length < inn.length * 0.8 || (!near.length && (all || !area.at)) || (!area.at && near.length < 3)) return []; // 여기저기 흩어져 있거나 견줄 것이 없으면 흔한 이름
     loose = all - near.length <= all * 0.25;
@@ -12813,7 +12844,9 @@ function wmSift(pages, { ref = null, area = null, km = 3, kr, names = [], both =
   const keys = names.map(wmKey).filter(k => k.length > 1), words = names.map(n => (n.match(/[a-zÀ-ỹ]{3,}/gi) || []).map(wmKey).filter(w => !/^(the|and|of)$/.test(w)));
   const named = x => { const t = wmKey(x.p.title); return keys.some(k => t.includes(k)) || words.some(w => w.length > 1 && w.filter(y => t.includes(y)).length >= Math.max(2, w.length * 0.6)); };
   if (!ref && !list.some(x => named(x) && (!x.c || near.includes(x)))) return []; // 설명에 이름이 스쳤을 뿐인 사진들
-  return near.concat(loose ? list.filter(x => !x.c && (near.length && ref || named(x))) : []).map(x => wmPic(x.p.title, x.ii)).filter(Boolean);
+  const got = near.concat(loose ? list.filter(x => !x.c && (near.length && ref || named(x))) : []), places = area ? [...area.words, wmKey(area.en)].filter(w => w.length > 1) : [];
+  const sure = got.filter(x => (ref && x.c) || named(x) || places.some(w => wmKey(x.p.title).includes(w)));
+  return (sure.length > 3 ? sure : got).map(x => wmPic(x.p.title, x.ii)).filter(Boolean);
 }
 /** 이름(과 지역 이름)이 파일의 제목 · 설명 · 분류에 있는 사진 */
 const wmSearch = async (name, area, signal) => { const q = t => `"${t.replace(/["()]/g, ' ').replace(/\s+/g, ' ').trim()}"`; const j = await wmGet('commons.wikimedia.org', { generator: 'search', gsrnamespace: '6', gsrlimit: '30', gsrsearch: `filetype:bitmap ${q(name)}${area && !wmKey(name).includes(wmKey(area)) ? ` ${q(area)}` : ''}`, prop: 'imageinfo|coordinates', colimit: '50', ...WM_II, iiurlwidth: '500' }, signal); return ((j && j.query && j.query.pages) || []).sort((a, b) => a.index - b.index); };
@@ -12824,7 +12857,7 @@ const wmStrip = t => { let s = String(t || '').trim(); for (let i = 0; i < 2; i+
 const WM_KO = { prop: 'pageimages|coordinates|pageprops|info|description|extracts|langlinks', exintro: '1', explaintext: '1', exlimit: '20', lllang: 'en', lllimit: '50' }, WM_EN = { prop: 'pageimages|coordinates|pageprops|info|description|extracts', exintro: '1', explaintext: '1', exlimit: '20' };
 /** 장소 하나: 소개 글과 사진. onIntro(글) 이 먼저, 돌려주는 값은 사진 목록(12장까지) */
 async function wmPlace(p, signal, onIntro = () => { }) {
-  const ko = wmTitle(p.이름), en = wmTitle(p.영어이름), loc = wmTitle(p.현지이름), area = wmTitle(p.지역), dest = p.kind === 'dest', kr = p.국내, miss = WM.miss;
+  const ko = wmTitle(p.이름), en = wmTitle(p.영어이름), loc = wmTitle(p.현지이름), area = wmTitle(p.지역), dest = p.kind === 'dest', kr = p.국내;
   const ask = wmAsk(dest ? '' : area, p.나라), me = dest ? wmAsk(ko, p.나라).titles : [];
   const asks = [...new Set((dest ? [ko, ...me.flat()] : [area && `${ko} (${area})`, ko, wmStrip(ko), wmTitle(p.보임)]).filter(Boolean))];
   const pages = await wmPages('ko.wikipedia.org', [...new Set([...asks, ...ask.titles.flat()])], WM_KO, signal);
@@ -12838,14 +12871,14 @@ async function wmPlace(p, signal, onIntro = () => { }) {
   const intro = () => onIntro(pg && pg.extract ? { text: pg.extract, url: WM_LINK.test(pg.fullurl || '') ? pg.fullurl : `https://ko.wikipedia.org/wiki/${encodeURIComponent(pg.title)}`, title: pg.title } : null);
   intro();
   // 영어 제목: 확인한 한국어 문서가 가리키는 것 먼저 (‘조지아’의 영어이름 Georgia 는 동음이의 문서)
-  const at = x => { const ll = wmLL(x); return ll && !(A.at && !dest && A.km === WM_CITY && kmBetween(ll, A.at) > A.km) ? ll : null; }; // 글은 그 지역인데 좌표만 먼 문서(구엘 공원의 좌표가 세고비아)는 좌표를 믿지 않음
+  const at = x => { const ll = wmLL(x); return ll && !(A.at && !dest && A.km === WM_CITY && kmBetween(ll, A.at) > wmKm(p, A, pg)) ? ll : null; }; // 글은 그 지역인데 좌표만 먼 문서(구엘 공원의 좌표가 세고비아)는 좌표를 믿지 않음
   let ref = at(pg) || wmOwn(p), img = pg && (dest || wmLL(pg)) ? pg.pageimage : '', enPg = null;
-  const link = wmEn(pg), ens = link ? [link] : [...new Set([en, wmStrip(en)])].filter(Boolean), more = !dest && !ref && A.en && !A.at ? [A.en] : [];
+  const link = wmEn(pg), maybe = !pg && !dest ? wmMaybe(cand, p, A) : null, ens = link ? [link] : [...new Set([wmEn(maybe), en, wmStrip(en)])].filter(Boolean), more = !dest && !ref && A.en && !A.at ? [A.en] : [];
   if ((dest ? !pg : !img || !wmPhotoName(img) || !ref) && (ens.length || more.length)) {
     const l = await wmPages('en.wikipedia.org', [...new Set([...ens, ...more])], WM_EN, signal), x = more.length && l.go.get(A.en);
     if (x && wmPick([x], A.land, kr)) { wmSetArea(A, x); if (!pg && (pg = find())) { intro(); ref = at(pg); img = pg.pageimage || img; } } // 지역 좌표를 이제 알았으면 한국어 문서를 다시 봄
-    enPg = ens.map(t => l.get(t)).find(y => y && (link || (wmHere(y, p, A) && !(ref && wmLL(y) && kmBetween(ref, wmLL(y)) > 50)))) || null;
-    if (!pg && enPg && (pg = cand.find(x => wmEn(x) === enPg.title) || null)) intro(); // 확인한 영어 문서와 같은 것을 다룬 한국어 문서
+    enPg = ens.map(t => l.get(t)).find(y => y && (link || (wmHere(y, p, A, maybe) && !(ref && wmLL(y) && kmBetween(ref, wmLL(y)) > 50)))) || null;
+    if (!pg && enPg && (pg = cand.find(x => wmEn(x) === enPg.title) || null)) { intro(); if (wmLL(enPg)) img = pg.pageimage || ''; } // 확인한 영어 문서와 같은 것을 다룬 한국어 문서
     ref = ref || at(enPg); if (!img || !wmPhotoName(img)) img = enPg && (dest || wmLL(enPg)) ? enPg.pageimage : '';
   }
   const enT = link || (enPg && enPg.title) || wmStrip(en), names = [wmBare(enT), wmStrip(en), pg && pg.title, loc, ko, wmStrip(ko)].map(wmPlain).filter(Boolean);
@@ -12858,16 +12891,15 @@ async function wmPlace(p, signal, onIntro = () => { }) {
     const ns = [...new Set([names[0], loc, pg ? wmPlain(pg.title) : enT ? '' : wmStrip(ko)].filter(n => nameKey(n).length > 1))];
     const run = (ref ? [[ns[0], ''], near && [ns[0], near], ...ns.slice(1).map(n => [n, ''])] : near ? ns.map(n => [n, near]) : []).filter(x => x && x[0]).slice(0, 3);
     // 두 번째 · 세 번째 찾기는 사진이 모자랄 때만
-    for (const [i, [n, a]] of run.entries()) { if (all.length >= [1, 6, 4][i] || stop()) break; add(wmSift(await wmSearch(n, a, signal), { ref, area: A, km, kr, names, both: !!a })); }
+    for (const [i, [n, a]] of run.entries()) { if (all.length >= [1, 6, 4][i] || stop()) break; add(wmSift(await wmSearch(n, a, signal), { ref, area: A, km, reach: wmKm(p, A), kr, names, both: !!a })); }
   }
-  if (!ref && !dest && !WM_LATE.test(names.join(' ')) && !WM_ARMY.test(names.join(' ')) && all.every(x => WM_LATE.test(x.title) || WM_ARMY.test(x.title))) all.length = 0; // 군대 · 행사 사진뿐이면 쓰지 않음
+  if (!ref && !dest && !WM_LATE.test(names.join(' ')) && !WM_ARMY.test(names.join(' ')) && all.every(x => wmLate(x.title) || WM_ARMY.test(x.title))) all.length = 0; // 군대 · 행사 사진뿐이면 쓰지 않음
   // 문서의 대표 사진이 첫 장. 찾은 사진 가운데 있으면 다시 묻지 않음
   let lead = null;
   if (img && wmPhotoName(img) && !stop()) { const t = wmKey(`File:${img}`); lead = all.find(x => wmKey(x.title) === t) || [...(await wmFiles([img], 500, signal)).values()][0] || null; }
   const out = wmOrder(all.filter(x => !lead || x.page !== lead.page), dest && lead ? [] : names, [A.en, A.land && A.land.en], dest);
-  if (lead && wmOrder([lead], names).length) { if (WM_LATE.test(lead.title)) out.push(lead); else out.unshift(lead); }
-  if (WM.miss !== miss) WM.ok = false; // 하나라도 못 받았으면 기억하지 않게
-  return out.slice(0, 12);
+  if (lead && wmOrder([lead], names).length) { if (wmLate(lead.title)) out.push(lead); else out.unshift(lead); }
+  return out.every(x => wmOld(x.title)) ? [] : out.slice(0, 12); // 옛 그림뿐이면 비움
 }
 /** 여러 곳의 작은 대표 사진: 한국어 위키백과 제목 조회 한 번(20곳까지, 지역 문서도 같이) + 없는 곳은 영어 이름으로 한 번 + 사진의 저작자 · 라이선스 한 번. 화면에서만 기억 */
 async function placeThumbs(list) {
@@ -12879,26 +12911,31 @@ async function placeThumbs(list) {
   want.forEach(p => { if (!asks.has(ak(p))) asks.set(ak(p), wmAsk(p.kind === 'dest' ? '' : p.지역, p.나라)); });
   const mine = p => { const n = wmTitle(p.이름); return [...new Set(p.kind === 'dest' ? [n, ...wmAsk(n, p.나라).titles.flat()] : [n, p.지역 && wmTitle(`${n} (${p.지역})`), wmStrip(n)])].filter(Boolean); };
   const mix = ls => ls.flatMap((l, i) => l.map((t, j) => [j, i, t])).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]); // 줄마다 첫 칸 먼저 (한 번에 50개까지라 뒤쪽 후보가 잘려도 되게)
-  const all = [...want.values()], per = all.map(mine), at = mix([...asks.values()].map(a => a.titles[0] || [])), more = mix([...asks.values()].map(a => a.titles.slice(1).flat()));
-  const ko = await wmPages('ko.wikipedia.org', [...new Set([...per.map(l => l[0]), ...at.slice(0, asks.size), ...mix(per.map(l => l.slice(1))), ...at, ...more])].slice(0, 50), WM_KO);
+  // 장소 이름 → 지역 이름 그대로 (‘캘리포니아 샌프란시스코’는 샌프란시스코, 캘리포니아 다음에 붙여 쓴 것) → 나머지 장소 후보 → ‘시 · 현 · 섬 · 주’를 붙인 지역
+  const all = [...want.values()], per = all.map(mine), at = [...asks.values()].map(a => [...a.titles.slice(1), ...a.titles.slice(0, 1)]);
+  const titles = [...new Set([...per.map(l => l[0]), ...mix(at.map(l => l.map(t => t[0]))), ...mix(per.map(l => l.slice(1))), ...mix(at.map(l => mix(l.map(t => t.slice(1)))))])], cut = new Set(titles.slice(50));
+  const ko = await wmPages('ko.wikipedia.org', titles.slice(0, 50), WM_KO);
   const area = new Map([...asks].map(([k, a]) => [k, wmArea(a, ko, all.find(p => ak(p) === k).국내)]));
   const lost = [...area.entries()].find(([, a]) => a.asked && !a.pg && a.dis);
   if (lost) { const x = await wmSplit(lost[1].dis, lost[1].land, all.find(p => ak(p) === lost[0]).국내); if (x) wmSetArea(lost[1], x); }
-  const file = new Map(), pick = (k, p, l) => { if (file.has(k)) return; const pg = p.kind === 'dest' ? wmPick(l, area.get(ak(p)).land, p.국내) : l.find(x => wmLL(x) && wmHere(x, p, area.get(ak(p)))); /* 좌표가 없는 것(체인 회사)의 사진은 어느 지점인지 모름 */ if (pg && pg.pageimage && wmPhotoName(pg.pageimage) && !WM_ARMY.test(pg.pageimage)) file.set(k, pg.pageimage); };
+  const file = new Map(), shown = pg => { const n = wmKey(wmBare(wmEn(pg) || pg.title)), f = wmKey(pg.pageimage); return n.length > 3 && f.includes(n); };
+  const pick = (k, p, l, same) => { if (file.has(k)) return; const pg = p.kind === 'dest' ? wmPick(l, area.get(ak(p)).land, p.국내) : l.find(x => x && (wmLL(x) || (area.get(ak(p)).asked && shown(x))) && wmHere(x, p, area.get(ak(p)), same)); /* 좌표가 없는 것(체인 회사)의 사진은 어느 지점인지 모름: 글에 그 지역이 나오고 파일 이름이 그 장소일 때만 */ const f = pg && [same && wmEn(same) === pg.title && same.pageimage, pg.pageimage].find(x => x && wmPhotoName(x) && !wmOld(x) && !WM_ARMY.test(x)); if (f) file.set(k, f); };
   const koPass = () => want.forEach((p, k) => pick(k, p, mine(p).map(t => (p.kind === 'dest' ? ko.go.get(t) : ko.get(t)))));
   koPass();
   const docs = [...want].filter(([k, p]) => !file.has(k) && p.kind !== 'dest').flatMap(([, p]) => [...mine(p).map(t => ko.get(t)), area.get(ak(p)).pg]).filter(x => x && !wmLL(x));
   if (docs.length) { await wmCoord(docs); area.forEach(a => { if (a.pg) wmSetArea(a, a.pg); }); koPass(); } // 좌표가 없는 문서와 지역만 한 번에
-  const left = [...want].filter(([k]) => !file.has(k)), good = p => (p.kind === 'dest' ? null : mine(p).map(t => ko.get(t)).find(x => x && wmLL(x) && wmHere(x, p, area.get(ak(p))))), enOf = p => wmEn(good(p)) || wmTitle(p.영어이름); // 확인한 한국어 문서가 있으면 그것이 가리키는 영어 문서
+  const left = [...want].filter(([k]) => !file.has(k)), good = p => (p.kind === 'dest' ? null : mine(p).map(t => ko.get(t)).find(x => x && wmHere(x, p, area.get(ak(p)))) || wmMaybe(mine(p).map(t => ko.get(t)), p, area.get(ak(p)))), enOf = p => wmEn(good(p)) || wmTitle(p.영어이름); // 확인한 한국어 문서가 있으면 그것이 가리키는 영어 문서
   const names = left.map(([, p]) => enOf(p)).filter(Boolean), noAt = [...new Set(left.map(([, p]) => area.get(ak(p))).filter(a => a.en && !a.at))];
   if (names.length || noAt.length) {
     const en = await wmPages('en.wikipedia.org', [...new Set([...names, ...noAt.map(a => a.en)])].slice(0, 50), WM_EN);
     noAt.forEach(a => { const x = en.go.get(a.en); if (x && wmPick([x], a.land)) wmSetArea(a, x); });
     koPass();
-    left.forEach(([k, p]) => pick(k, p, [en.get(enOf(p))].filter(Boolean)));
+    left.forEach(([k, p]) => pick(k, p, [en.get(enOf(p))].filter(Boolean), good(p)));
   }
   const pics = await wmFiles([...new Set(file.values())], 250);
-  want.forEach((p, k) => { const x = pics.get(file.get(k)); const v = x ? { src: x.src, page: x.page, by: x.by, lic: x.lic, licUrl: x.licUrl } : null; out.set(k, v); if (WM.miss === miss) WM.thumb.set(k, v); });
+  want.forEach((p, k) => { const x = pics.get(file.get(k)); const v = x ? { src: x.src, page: x.page, by: x.by, lic: x.lic, licUrl: x.licUrl } : null; out.set(k, v);
+    const a = area.get(ak(p)), late = !v && (mine(p).some(t => cut.has(t)) || (a.asked && !a.pg && asks.get(ak(p)).titles.flat().some(t => cut.has(t)))); // 50개에 걸려 묻지 못한 것이 있으면 ‘없음’으로 기억하지 않음
+    if (WM.miss === miss && !late) WM.thumb.set(k, v); });
   return out;
 }
 /* WM-CORE:end */
@@ -13036,21 +13073,21 @@ function wmLead(text) {
 /** 위키 쪽: 사진은 box 의 [data-pl-ph], 소개는 [data-pl-tx] 에. 사진이 없으면 사진 칸을 두지 않음 */
 async function paintWiki(box, p, signal, quiet = false) { // quiet: 못 찾았다는 말을 위에서 이미 했을 때
   const k = `${placeKey(p)}|${p.kind === 'dest' ? 'dest' : ''}`, name = String(p.이름).trim();
-  let st = WM.one.get(k) || null, intro = st && st.intro;
+  let st = WM.one.get(k) || null, intro = st && st.intro, bad = false;
   const draw = done => {
     if (signal.aborted) return;
     const ph = (st && st.photos) || [];
     box.querySelector('[data-pl-ph]').innerHTML = ph.length ? wmCarHTML(ph, name) : done ? '' : `<div class="pl-wait pl-ph-wait" role="status"><span class="spin"></span>사진을 찾는 중이에요</div>`;
-    box.querySelector('[data-pl-tx]').innerHTML = `${intro ? `<div class="pl-intro"><p>${esc(wmLead(intro.text))}</p>${outLink(intro.url, 'link', '위키백과에서 더 보기')}</div>` : done && !ph.length && !quiet ? `<p class="pl-none">${navigator.onLine === false ? '인터넷에 연결하면 사진을 볼 수 있어요.' : '이곳의 사진과 소개를 찾지 못했어요.'}</p>` : ''}`;
+    box.querySelector('[data-pl-tx]').innerHTML = `${intro ? `<div class="pl-intro"><p>${esc(wmLead(intro.text))}</p>${outLink(intro.url, 'link', '위키백과에서 더 보기')}</div>` : ''}${done && !ph.length && !quiet && (!intro || bad) ? `<p class="pl-none">${navigator.onLine === false ? '인터넷에 연결하면 사진을 볼 수 있어요.' : bad ? '지금은 사진을 불러오지 못했어요.' : '이곳의 사진과 소개를 찾지 못했어요.'}</p>` : ''}`;
     const tr = box.querySelector('.car-track'), n = box.querySelector('[data-count]');
     if (tr && n) tr.addEventListener('scroll', () => { n.textContent = `${Math.min(ph.length, Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)) + 1)} / ${ph.length}`; }, { passive: true });
   };
   if (st || !wmNetOk()) { draw(true); return; }
   draw(false);
-  const photos = await wmPlace(p, signal, x => { intro = x; if (x) draw(false); }).catch(() => []);
+  const miss = WM.miss, photos = await wmPlace(p, signal, x => { intro = x; if (x) draw(false); }).catch(() => null);
   if (signal.aborted) return;
-  st = { intro, photos };
-  if (WM.ok) WM.one.set(k, st); // 받지 못한 것은 기억하지 않음 (다시 열면 다시 찾음)
+  st = { intro, photos }; bad = !photos || WM.miss !== miss;
+  if (!bad) WM.one.set(k, st); // 받지 못한 것은 기억하지 않음 (다시 열면 다시 찾음)
   draw(true);
 }
 /** ‘어느 곳인가요?’에서 고른 곳: 같은 곳을 다시 열 때 다시 묻지 않게. 카카오가 준 이름 · 주소가 들어 있어서 이 화면을 여는 동안 메모리에만 (저장하지 않음) */

@@ -68,7 +68,7 @@ export function fakePlaceServers(mode, png) {
     const p = u.searchParams, titles = (p.get('titles') || '').split('|').filter(Boolean);
     if (u.hostname === 'www.wikidata.org') return { query: { pages: titles.map(t => ({ title: t })) } };
     if (u.hostname === 'commons.wikimedia.org') {
-      if (p.get('generator') === 'search') { const l = FOUND(p.get('gsrsearch')); return l.length ? { query: { pages: l } } : {}; }
+      if (p.get('generator') === 'search') { const l = MORE(p.get('gsrsearch')) || FOUND(p.get('gsrsearch')); return l.length ? { query: { pages: l } } : {}; }
       return { query: { normalized: titles.map(t => ({ from: t, to: t.replace(/_/g, ' ') })), pages: titles.map(t => FILES[t.replace(/^File:/, '').replace(/ /g, '_')] || (/Far_beach|Seoul_night|Cape_park|Silver_gate/.test(t) ? file(t.replace(/^File:/, '').replace(/_/g, ' '), null, CC0) : { title: t.replace(/_/g, ' '), missing: true })) } };
     }
     if (p.get('generator') === 'images') return { query: { pages: /Da Nang/.test(titles[0]) ? [file('Danang bridge.jpg', null, meta('사진가 사', 'CC BY-SA 4.0', CC), 1), file('Danang beach.jpg', null, meta('사진가 아', 'CC0'), 2)] : [] } };
@@ -90,7 +90,7 @@ export function fakePlaceServers(mode, png) {
     const q = Object.fromEntries(u.searchParams), f = wiki.fail.shift();
     wiki.log.push({ host: u.hostname, q, referer: r.headers().referer || '', cookie: r.headers().cookie || '', method: r.method(), body: r.postData() || '', f });
     const headers = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'retry-after' };
-    if (f === 429) r.respond({ status: 429, contentType: 'text/plain', headers: { ...headers, 'retry-after': '1' }, body: 'slow down' });
+    if (f === 429 || f === 503) r.respond({ status: f, contentType: 'text/plain', headers: { ...headers, 'retry-after': '1' }, body: 'slow down' });
     else if (f === 500) r.respond({ status: 500, contentType: 'text/plain', headers, body: 'oops' });
     else r.respond({ status: 200, contentType: 'application/json', headers, body: JSON.stringify(f === 'busy' ? { error: { code: 'maxlag', info: 'Waiting' } } : wikiJSON(u)) });
     return true;
@@ -589,6 +589,102 @@ export async function placeFlow(h) {
   const pv4 = await helpText(N, '.ov.open [data-help="pv-4"]');
   check(pv4.includes('이름은 일정이나 예약에 적은 글 그대로예요') && pv4.includes('모두 알아보지는 못해요'), '개인정보 안내: 적은 글이 그대로 나가고 주소를 모두 가려내지는 못한다고 적음', pv4);
   await N.evaluate(() => closeOverlay());
+  await wikiMore({ N, wiki, wmOf, closeP, openP, check, shown, shotsAt });
   await N.close(); await V.close();
   await ctx.close(); await ctx2.close();
+}
+
+/* ══════════ 14. 위키미디어 사진: 나라 이름 · 근교 · 옛 그림 · 50개 한도 · 좌표 없는 문서 · 못 받았을 때 (가짜 문서와 파일은 여기서만 씀) ══════════ */
+const pic = name => ({ [name]: file(name.replace(/_/g, ' '), null, CC0) });
+Object.assign(FILES, pic('Rock_twelve.jpg'), pic('Water_fort.jpg'), pic('Sea_road.jpg'), pic('Sea_road_board.jpg'), pic('Elephant_Cape_01.jpg'), pic('Sand_Shrine_gate.jpg'), pic('HQ.jpg'), pic('Red_span.jpg'), pic('Twin_market.jpg'), pic('Far_dune.jpg'));
+const at = (lat, lon, more = {}) => ({ coordinates: [{ lat, lon, ...more }] }), en = title => ({ langlinks: [{ lang: 'en', title }] });
+Object.assign(KO, {
+  '버들': { extract: '버들은 캐나다의 섬이다.', ...at(70.4, -107.8, { country: 'CA' }), ...en('Willow Island') },
+  '버들주': { extract: '버들주는 오스트레일리아의 주이다.', ...at(-37, 144, { type: 'adm1st', dim: '100000', country: 'AU' }), ...en('Willow (state)') },
+  '열두바위': { extract: '열두바위는 바닷가의 바위이다.', ...at(-38.66, 143.1), pageimage: 'Rock_twelve.jpg', ...en('Rock Twelve') },
+  '물산성': { extract: '물산성은 프랑스의 섬이다.', ...at(48.636, -1.511), pageimage: 'Water_fort.jpg', ...en('Water Fort') }, // 파리에서 약 285km
+  '물산성 (먼 곳)': { extract: '물산성은 프랑스의 섬이다.', ...at(43.3, 5.4), pageimage: 'Water_fort.jpg' },
+  '돌담마을': { extract: '돌담마을은 벨기에의 마을이다.', ...at(50.4, 5.9), pageimage: 'Water_fort.jpg', ...en('Wall Village') }, // 약 310km, 다른 나라
+  '중앙시장': { extract: '중앙시장은 프랑스의 시장이다.', ...at(50.63, 3.06), pageimage: 'Twin_market.jpg', ...en('Twin Market') }, // 약 205km, 어디에나 있는 이름
+  '모래바다 사막': { extract: '모래바다 사막은 프랑스에 걸친 사막이다.', ...at(43.3, 5.4), pageimage: 'Far_dune.jpg', ...en('Sea Dune') }, // 약 660km
+  '큰바닷길': { extract: '큰바닷길은 프랑스의 도로이다.', pageimage: 'Sea_road.jpg', ...en('Great Sea Road') }, // 좌표는 영어 문서에만
+  '코끼리곶': { extract: '코끼리곶은 모래섬에 있는 경승지이다.', pageimage: 'Elephant_Cape_01.jpg', ...en('Elephant Cape') }, // 좌표가 어디에도 없음
+  '모래다방': { extract: '모래다방은 모래섬에서 시작한 커피 회사이다.', pageimage: 'HQ.jpg', ...en('Sand Coffee') },
+  '안개항': { extract: '안개항은 미국의 도시이다.', ...at(37.77, -122.42, { country: 'US' }), ...en('Fog Harbor') },
+  '붉은다리': { extract: '붉은다리는 다리이다.', ...at(37.82, -122.48), pageimage: 'Red_span.jpg', ...en('Red Span') },
+});
+Object.assign(EN, {
+  'Great Sea Road': { extract: 'The Great Sea Road is a road in France.', ...at(48.6, -1.4), pageimage: 'Sea_road_board.jpg' },
+  'Elephant Cape': { extract: 'Elephant Cape is a rock on Sandy Isle.', pageimage: 'Elephant_Cape_01.jpg' },
+  'Sand Shrine': { extract: 'Sand Shrine is a sacred space on Sandy Isle.', pageimage: 'Sand_Shrine_gate.jpg' },
+  'Old Keep': { extract: 'Old Keep is a castle in Paris.', ...at(48.85, 2.36) },
+});
+/** 이 묶음에서만 쓰는 커먼즈 찾기의 답 */
+function MORE(q) {
+  const near = [48.851, 2.361];
+  if (q.includes('"Old Keep"')) return [file('Siege of Old Keep, 1420.jpg', near, CC0, 1), file('Old Keep 1650.jpg', near, CC0, 2), ...(MORE.photo ? [file('Old Keep.jpg', near, CC0, 3)] : [])];
+  if (q.includes('"Moon Quarter"')) return [...[1, 2, 3, 4].map(i => file(`Moon Quarter ${i}.jpg`, i < 3 ? near : null, CC0, i + 1)), file('Paris roofs.jpg', near, CC0, 6), file('Elsewhere old town 5.jpg', near, CC0, 1), file('Elsewhere old town 6.jpg', null, CC0, 7)];
+  return null;
+}
+
+async function wikiMore({ N, wiki, wmOf, closeP, openP, check, shown, shotsAt }) {
+  // 나라 이름
+  const LAND = '호주:AU,오스트레일리아:AU,뉴질랜드:NZ,뉴질란드:NZ,UAE:AE,아랍에미리트:AE,아랍 에미리트:AE,아랍에미리트연합:AE,남아공:ZA,남아프리카 공화국:ZA,터키:TR,튀르키예:TR,타이완:TW,대만:TW,미국령 괌:GU,괌:GU,북마리아나:MP,북마리아나 제도:MP,영국:GB,잉글랜드:GB,스코틀랜드:GB,웨일스:GB,북아일랜드:GB,UK:GB,네델란드:NL,네덜란드:NL,포르투칼:PT,포르투갈:PT,이태리:IT,이탈리아:IT,체코:CZ,체코 공화국:CZ,싱가폴:SG,싱가포르:SG,말레이지아:MY,타일랜드:TH,태국:TH,몽고:MN,몽골:MN,버마:MM,미얀마:MM,우즈벡:UZ,사우디:SA,미합중국:US,USA:US,캐나다:CA,마카우:MO,홍콩:HK,바티칸 시국:VA,크로아티아:HR,러시아:RU,그루지야:GE,인도:IN,인도네시아:ID,한국:KR,대한민국:KR,일본:JP,중국:CN,베트남:VN,필리핀:PH,프랑스:FR,독일:DE,스페인:ES,스위스:CH,오스트리아:AT,그리스:GR,이집트:EG,모로코:MA,몰디브:MV'.split(',').map(x => x.split(':'));
+  const land = await N.evaluate(L => ({ bad: L.map(([n, c]) => [n, c, (wmLand(n) || {}).code || null]).filter(x => x[1] !== x[2]), none: ['사이판', '하와이', '발리', '방콕'].map(n => wmLand(n)),
+    text: [['북마리아나 제도의 섬이다', '미국'], ['Phuket is an island', '영국'], ['뉴사우스웨일스주의 도시', '영국'], ['타이베이의 산', '태국'], ['호주에서 가장 긴 길', '호주']].map(([t, n]) => wmInLand({ extract: t }, wmLand(n))),
+    ask: ['미국 사이판', '미국 괌', '남아공 케이프타운', '파리 근교', '파리근교', '파리에서 당일치기', '파리'].map(a => { const x = wmAsk(a, ''); return `${x.land ? x.land.code : '-'} ${x.titles.map(t => t[0]).join('/')} ${x.far}`; }) }), LAND);
+  check(!land.bad.length && land.none.every(x => x === null), `한국에서 쓰는 나라 이름 ${LAND.length}개를 알아봄 (호주 · UAE · 남아공 …), 사이판 · 하와이는 나라가 아님`, land);
+  check(land.text.join() === 'true,,,,true', '글에서 나라 찾기: 북마리아나는 미국, ‘Phuket’의 uk · 뉴사우스웨일스 · 타이베이는 영국 · 태국이 아님', land.text);
+  check(land.ask.join('|') === 'US 사이판/미국 사이판 false|US 괌/미국 괌 false|ZA 케이프타운/남아공 케이프타운 false|- 파리 true|- 파리 true|- 파리 true|- 파리 false', '지역 칸 읽기: 나라를 떼고, 근교 · 당일치기는 붙여 써도 앞의 도시로', land.ask);
+  const au = await wmOf({ 이름: '열두바위', 지역: '호주 버들' });
+  check(au.intro === '열두바위' && au.t[0] === 'Rock twelve.jpg', '‘호주 버들’은 캐나다의 버들이 아니라 버들주', au);
+  // 거리
+  const km = {}; for (const a of ['파리 근교', '파리에서 당일치기', '파리 인근', '파리']) km[a] = (await wmOf({ 이름: '물산성', 지역: a })).t[0];
+  check(Object.values(km).every(t => t === 'Water fort.jpg'), '도시에서 285km 떨어진 곳: 근교 · 당일치기 · 인근이면 받고, 도시만 적어도 이름과 나라가 맞으면 받음', km);
+  const no = {}; for (const [n, a] of [['돌담마을', '파리'], ['중앙시장', '파리'], ['중앙시장', '파리 근교'], ['물산성 (먼 곳)', '파리 근교']]) no[`${n}/${a}`] = await wmOf({ 이름: n, 지역: a });
+  check(Object.values(no).every(x => !x.t.length && !x.intro), '다른 나라의 것, 어디에나 있는 이름(중앙시장), 400km 를 넘는 것은 근교여도 받지 않음', no);
+  const sand = await wmOf({ 이름: '모래바다 사막', 지역: '파리' }), road = await wmOf({ 이름: '큰바닷길', 지역: '파리', 영어이름: 'Great Sea Road' });
+  check(sand.t[0] === 'Far dune.jpg' && road.intro === '큰바닷길' && road.t[0] === 'Sea road.jpg', '사막은 한가운데가 멀어도 받음 · 좌표가 없는 문서는 그것이 가리키는 영어 문서의 좌표로 보고 한국어 문서의 사진을 씀', { sand, road });
+  // 옛 그림
+  const old1 = await wmOf({ 이름: '옛성채', 지역: '파리', 영어이름: 'Old Keep' }); MORE.photo = true;
+  const old2 = await wmOf({ 이름: '옛성채', 지역: '파리', 영어이름: 'Old Keep' });
+  const yr = await N.evaluate(() => ['Fleet, 1420.jpg', 'Milano 1650.jpg', 'IMG 1523.jpg', 'P 1420.JPG', 'Castle 1024x768.jpg', '1280px-Castle.jpg', 'Castle built 1420, 2015.jpg', 'Castle 1885.jpg', 'Castle_(41420).jpg'].map(wmOld).join());
+  check(!old1.t.length && old2.t.length === 3 && old2.t[0] === 'Old Keep.jpg' && yr === 'true,true,false,false,false,false,false,false,false', '1000~1700년대 그림은 뒤로, 그것뿐이면 비움 · 카메라 번호와 그림 크기는 연도로 보지 않음', { old1, old2, yr });
+  // 이름 없는 사진
+  const moon = await wmOf({ 이름: '달동네길', 지역: '파리', 영어이름: 'Moon Quarter' });
+  check(moon.t.length === 5 && moon.t.at(-1) === 'Paris roofs.jpg' && !moon.t.some(t => /Elsewhere/.test(t)), '파일 이름에 장소도 지역도 없는 사진(다른 도시)은 빼고, 지역 이름만 있는 것은 뒤로', moon.t);
+  // 작은 사진: 창과 같은 판단
+  const thumbs = l => N.evaluate(async l => { const L = l.map(([이름, 지역, 영어이름 = '']) => ({ 이름, 지역, 영어이름, 국내: false })), m = await placeThumbs(L); return L.map(p => { const v = m.get(placeKey(p)); return [v ? decodeURIComponent(v.page.split('File:')[1]) : null, WM.thumb.has(placeKey(p))]; }); }, l);
+  const ts = await thumbs([['코끼리곶', '모래섬', 'Cape Elephant'], ['모래사당', '모래섬', 'Sand Shrine'], ['모래다방', '모래섬', ''], ['큰바닷길', '파리', 'Great Sea Road'], ['물산성', '파리 근교', ''], ['중앙시장', '파리 근교', '']]);
+  check(ts.map(x => x[0]).join() === 'Elephant Cape 01.jpg,Sand Shrine gate.jpg,,Sea road.jpg,Water fort.jpg,', '작은 사진: 좌표가 없어도 글에 그 지역이 나오고 파일 이름이 그 장소면 씀 (회사 본사 사진은 아님) · 근교와 먼 문서도 창과 같게', ts);
+  // 제목 50개 한도
+  wiki.log.length = 0;
+  const many = await thumbs([...Array.from({ length: 8 }, (_, i) => [`빈곳${i}`, `큰땅${i} 작은땅${i}`]), ['붉은다리', '서쪽땅 안개항']]);
+  check(wiki.log[0].q.titles.split('|').length === 50 && many.at(-1)[0] === 'Red span.jpg' && many.at(-1)[1], '지역이 모두 다른 목록: 붙이지 않은 지역 이름이 먼저라 마지막 곳의 지역(안개항)도 한도 안', { many, t: wiki.log[0].q.titles });
+  check(many.slice(0, 8).every(x => !x[0] && !x[1]), '한도에 걸려 확인하지 못한 곳은 ‘없음’으로 기억하지 않음', many);
+  const again = await thumbs([['빈곳3', '큰땅3 작은땅3']]);
+  check(!again[0][0] && again[0][1], '다시 물어서 다 확인하면 그때 기억함', again);
+  // 못 받았을 때
+  N.offline = true; wiki.log.length = 0; wiki.fail.push(503, 503, 503);
+  await openP({ 이름: '옛성채', 지역: '파리', 영어이름: 'Old Keep', 국내: false });
+  await N.waitForFunction(() => { const o = document.querySelector('.ov.open'); return o && o.querySelector('.pl-none'); }, { timeout: 20000 });
+  const f1 = await shown(), n1 = wiki.log.length;
+  check(f1.text.includes('지금은 사진을 불러오지 못했어요.') && !f1.text.includes('찾지 못했어요') && n1 === 3 && await N.evaluate(() => ![...WM.one.keys()].some(k => k.includes('옛성채'))), '503 이 이어지면 다음 요청은 보내지 않고 끝내고, 못 찾은 것이 아니라 못 불러왔다고 말함 (기억하지 않음)', { t: f1.text, n1 });
+  await shotsAt(N, 'place-wiki-down', 390, 844);
+  await closeP();
+  const quick = await thumbs([['붉은다리', '안개항']]);
+  check(!quick[0][0] && !quick[0][1] && wiki.log.length === n1, '잠깐은 작은 사진도 묻지 않음 (기억하지 않음)', quick);
+  await N.evaluate(() => { WM.down = 0; WM.one.clear(); });
+  await openP({ 이름: '옛성채', 지역: '파리', 영어이름: 'Old Keep', 국내: false });
+  await N.waitForSelector('.ov.open .pl-car');
+  check(!(await N.$('.ov.open .pl-none')), '조금 뒤에 다시 열면 다시 찾아서 보임');
+  await closeP();
+  const gone = async (p, n) => { // 앞의 n 개는 되고 그다음부터 503
+    await N.evaluate(() => { WM.down = 0; WM.one.clear(); }); wiki.fail.length = 0; wiki.fail.push(...Array(n).fill(null), 503, 503, 503);
+    await openP(p); await N.waitForFunction(() => { const o = document.querySelector('.ov.open'); return o && o.querySelector('[data-pl-ph]') && !o.querySelector('.pl-ph-wait'); }, { timeout: 20000 });
+    const r = await N.evaluate(() => { const o = document.querySelector('.ov.open'); return { intro: !!o.querySelector('.pl-intro'), none: (o.querySelector('.pl-none') || {}).textContent || '' }; }); await closeP(); return r;
+  };
+  const half = await gone({ 이름: '물산성', 지역: '파리', 국내: false }, 1);
+  check(half.intro && half.none === '지금은 사진을 불러오지 못했어요.', '소개 글만 받고 사진을 못 받았으면 소개 글과 그 한 줄', half);
+  wiki.fail.length = 0; await N.evaluate(() => { WM.down = 0; }); N.offline = false;
 }
