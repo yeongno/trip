@@ -103,6 +103,42 @@ export async function transportFlow(h) {
   check(help.includes('예약번호') && help.includes('모임 사람 모두가 봐요'), '폼 도움말: 예약번호는 모임 사람 모두가 봄', help);
   await closeSheets(P);
 
+  // 새 교통의 날짜: 오는 편이면 여행이 끝나는 날. 날짜를 직접 고르기 전까지 구간을 따라감 (저절로 바뀔 때도, 손으로 바꿀 때도)
+  const legPick = v => P.evaluate(v => document.querySelector(`.ov.open [data-choice="구간"] .opt[data-v="${v}"]`).click(), v);
+  const setDate = (k, v) => P.evaluate((k, v) => { const e = document.querySelector(`.ov.open [name="${k}"]`); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, k, v);
+  const legDate = async () => `${await val('구간')} ${await val('날짜')}`;
+  const newForm = async preset => { await P.evaluate(p => openForm('항공', null, p), preset || {}); await sheetReady(P, '.ov.open .mode-g'); };
+  const base = await P.evaluate(() => planDayDefault(curTrip()));
+  for (const region of ['', '국내', '해외']) {
+    await P.evaluate(r => { curTrip().지역 = r; }, region); // 이 화면의 값만 잠깐
+    await newForm();
+    const got = { 처음: await legDate() };
+    for (const m of ['기차', '택시', '버스', '지하철', '배', '렌터카', '자동차', '기타', '비행기']) { await pick(m); got[m] = await legDate(); }
+    const back = `오는 편 ${d3}`, here = `기타 ${base}`;
+    check(base === d0 && ['처음', '기차', '버스', '배', '자동차', '기타', '비행기'].every(m => got[m] === back) && got.택시 === here && got.지하철 === here && got.렌터카.endsWith(base) && await P.$eval('.ov.open [name="도착날짜"]', e => e.min) === d3,
+      `새 교통의 날짜(${region || '지역 칸 없음'}): 오는 편은 여행 끝나는 날, 현지 이동과 렌터카는 첫날`, got);
+    await closeSheets(P);
+  }
+  await P.evaluate(() => { delete curTrip().지역; });
+  await newForm();
+  const mv = [];
+  for (const v of ['가는 편', '기타', '오는 편']) { await legPick(v); mv.push(await legDate()); }
+  await setDate('도착날짜', d3); await legPick('가는 편'); mv.push(await legDate());
+  await setDate('도착날짜', ''); await legPick('오는 편'); await legPick('가는 편'); mv.push(await legDate());
+  await setDate('날짜', d1);
+  for (const v of ['오는 편', '기타']) { await legPick(v); mv.push(await legDate()); }
+  await pick('기차'); mv.push(await legDate());
+  check(mv.join('|') === [`가는 편 ${d0}`, `기타 ${d0}`, `오는 편 ${d3}`, `가는 편 ${d3}`, `가는 편 ${d0}`, `오는 편 ${d1}`, `기타 ${d1}`, `기타 ${d1}`].join('|'), '구간을 손으로 바꿔도 날짜가 따라감 · 도착 날짜를 적었거나 날짜를 직접 고쳤으면 그대로', mv);
+  await closeSheets(P);
+  await newForm({ 날짜: d1, 수단: '버스' });
+  await legPick('가는 편'); await legPick('오는 편');
+  check(await val('날짜') === d1 && await P.evaluate(() => legDay({ 종료일: '' }, '기차', '오는 편', 'B') === 'B'), '날짜를 정해서 연 폼은 그 날짜 그대로 · 종료일이 없는 여행은 처음 날짜 그대로');
+  await closeSheets(P);
+  await P.evaluate(() => openForm('항공', 'tr-old2')); await sheetReady(P, '.ov.open .mode-g');
+  await legPick('오는 편');
+  check(await val('날짜') === d1, '있는 교통을 고칠 때는 구간을 바꿔도 날짜는 그대로');
+  await closeSheets(P);
+
   /* ══════════ 3. 기차 저장 → 비용 분류, 수단을 바꾸면 분류도 ══════════ */
   await P.evaluate(d0 => openForm('항공', null, { 날짜: d0, 수단: '기차' }), d0);
   await sheetReady(P, '.ov.open .mode-g');

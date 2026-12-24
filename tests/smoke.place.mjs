@@ -122,7 +122,7 @@ export async function placeFlow(h) {
   await wandered(len);
   await sleep(400);
   const box = await N.evaluate(() => {
-    const ov = overlays[0].el, f = ov.querySelector('.pl-frame iframe'), r = f.getBoundingClientRect(), s = ov.querySelector('.sheet').getBoundingClientRect(), a = ov.querySelector('.pl-bar a'), ar = a.getBoundingClientRect();
+    const ov = overlays[0].el, f = ov.querySelector('.pl-frame iframe'), r = f.getBoundingClientRect(), s = ov.querySelector('.sheet').getBoundingClientRect(), a = ov.querySelector('.pl-bar a:last-child'), ar = a.getBoundingClientRect();
     const pts = [[r.left + 4, r.top + 4], [r.right - 4, r.top + 4], [r.left + r.width / 2, r.top + r.height / 2], [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4]].map(([x, y]) => document.elementFromPoint(x, y) === f);
     return { src: f.getAttribute('src'), sandbox: f.hasAttribute('sandbox'), title: f.title, w: r.width, vw: innerWidth, h: r.height, gap: Math.abs(s.bottom - r.bottom), pts, link: [a.textContent.trim(), a.href, a.target, a.rel], above: ar.bottom <= r.top + 0.5, foot: !!ov.querySelector('.sheet-f'), tabs: !!ov.querySelector('[role="tablist"]'), sheet: s.height / innerHeight };
   });
@@ -193,7 +193,7 @@ export async function placeFlow(h) {
   await tap(N, '.ov.open .pp-r[data-pl-i="1"]');
   await frameOn();
   check((await shown()).src.endsWith('/2002') && await N.evaluate(() => document.querySelectorAll('.pl-frame iframe').length) === 1, '고르면 그 장소 화면으로 바뀜 (iframe 은 하나)');
-  check(await N.$eval('.ov.open .pl-bar a use', u => u.getAttribute('href')) === '#i-out', '‘새 창으로 열기’는 바깥 링크 그림 (공유 그림이 아님)');
+  check(await N.$eval('.ov.open .pl-bar a:last-child use', u => u.getAttribute('href')) === '#i-out', '‘새 창으로 열기’는 바깥 링크 그림 (공유 그림이 아님)');
   await closeP();
   await tap(N, '#view [data-key="bk-pl-stay"] [data-action="place"]');
   await frameOn();
@@ -452,6 +452,81 @@ export async function placeFlow(h) {
   const picked = await N.evaluate(async (a, b) => { const out = []; for (const d of [a, b]) out.push(await addPlace({ 이름: `고른 날 ${d}`, 국내: true }, { date: d })); return { out, n: overlays.length, rows: rowsOf('일정').map(r => r.날짜).sort() }; }, ymdOff(40), ymdOff(-20));
   check(!picked.n && picked.out.map(x => x && x.date).join() === [ymdOff(40), ymdOff(-20)].join() && picked.rows.join() === [ymdOff(-20), ymdOff(40)].join(), '모임 날짜 밖이나 지난 날을 골라도 폼 없이 고른 날로 바로 저장', picked);
   await N.waitForFunction(() => S.pending === 0);
+  // 간단 모임: 지난 날에 간 곳은 ‘이미 있음’으로 보지 않음 (다시 넣을 수 있음), 앞으로의 일정과 보류는 봄
+  const meetSeen = await N.evaluate(async (past, next) => {
+    const p = { 이름: '단골 식당', 지역: '서울', 국내: true }, seen = () => { const r = placeRow(p); return r ? r.날짜 || '보류' : ''; };
+    const a = await addPlace(p, { date: past }), out = [seen()];
+    const b = await addPlace(p, { date: next }); out.push(seen());
+    deleteRow('일정', b.id); out.push(seen());
+    const c = await addPlace(p, { hold: true }); out.push(seen());
+    deleteRow('일정', c.id); deleteRow('일정', a.id); return out;
+  }, ymdOff(-20), ymdOff(40));
+  check(meetSeen.join('|') === `|${ymdOff(40)}||보류`, '정기 모임: 지난번에 간 곳은 다시 넣을 수 있고, 앞으로의 일정이나 보류에 있으면 있다고 함', meetSeen);
+  await N.waitForFunction(() => S.pending === 0 && !S.data.일정.some(r => r.제목 === '단골 식당') && FB.meta.rows && !FB.meta.rows.hasPendingWrites); // 지운 것까지 서버와 맞춰진 다음에
+  await N.evaluate(past => addPlace({ 이름: '단골 식당', 지역: '서울', 국내: false }, { date: past }), ymdOff(-20));
+  await N.evaluate(() => openPlace({ 이름: '단골 식당', 지역: '서울', 국내: false }));
+  await N.waitForSelector('.ov.open [data-pl-add="plan"]');
+  check(!(await shown()).text.includes('일정에 있어요'), '장소 창에도 넣기 버튼이 있음');
+  await closeP();
+
+  /* ══════════ 12. 영어이름: 이름에 지역이 들어 있거나 지역이 없는 추천, 반복 일정의 회차 ══════════ */
+  await N.waitForFunction(() => S.pending === 0);
+  await N.evaluate(id => openGroup(id), gid);
+  await N.waitForFunction(id => S.trip === id && !S.hub && FB.loaded.has(id), {}, gid);
+  for (const [이름, 지역] of [['오사카무명탑', '오사카'], ['이름뿐인 탑', '']]) {
+    const id = await N.evaluate(async (p, d1) => (await addPlace(p, { date: d1 })).id, { 이름, 지역, 영어이름: 'Eiffel Tower', 국내: false }, d1);
+    await N.waitForFunction(() => S.pending === 0);
+    check((await row(id)).장소 === 이름, `${이름}: 장소 칸은 이름뿐`);
+    await N.evaluate(id => { WM.one.clear(); openPlace({ ...placeOfRow('일정', S.data.일정.find(r => r.id === id)), 국내: false }); }, id);
+    await N.waitForSelector('.ov.open .pl-car', { timeout: 20000 });
+    ok(`${이름}: 일정에서 다시 열어도 영어이름으로 사진을 찾음`);
+    await closeP();
+  }
+  const sr = await N.evaluate(async d0 => {
+    const list = () => S.data.일정.filter(r => r.시리즈 === 'pl-rep').sort(byDate), en = () => list().map(r => r.영어이름 || '-').join();
+    const settle = async () => { while (S.pending) await new Promise(r => setTimeout(r, 50)); };
+    createSeries({ id: 'pl-rep', 날짜: d0, 시간: '', 제목: '무명탑', 분류: '자유', 장소: '세부 시티 무명탑', 메모: '', 위치: '', 영어이름: 'Eiffel Tower', 반복: ruleFrom(d0, '주', '') });
+    await settle(); const out = [en()];
+    runPlanOps([{ action: 'delete', sheet: '일정', id: 'pl-rep', record: null }, ...seriesSkipOps(list()[0])]); // 첫 회차만 지움 → 정의가 다음 회차로
+    await settle(); out.push(en());
+    const all = S.data.일정; S.data.일정 = all.filter(r => r.시리즈 !== 'pl-rep' || r === list()[0]); // 남은 회차가 하나뿐일 때의 다음 회차
+    out.push((seriesSkipOps(S.data.일정.find(r => r.시리즈 === 'pl-rep'))[0].record || {}).영어이름); S.data.일정 = all;
+    return out;
+  }, d0);
+  check(sr.join('|') === ['Eiffel Tower,Eiffel Tower,Eiffel Tower,Eiffel Tower', 'Eiffel Tower,Eiffel Tower,Eiffel Tower,Eiffel Tower', 'Eiffel Tower'].join('|'), '반복 일정: 모든 회차에 영어이름', sr);
+  const srRow = await N.evaluate(() => S.data.일정.filter(r => r.시리즈 === 'pl-rep').sort(byDate).map(r => r.id));
+  check((await row(srRow[2])).영어이름 === 'Eiffel Tower', '회차의 영어이름이 저장됨 (규칙이 막지 않음)');
+  await N.evaluate(id => openForm('일정', id), srRow[1]);
+  await sheetReady(N, '.ov.open form input[name="제목"]');
+  await N.$eval('.ov.open input[name="제목"]', e => { e.value = '다른 탑'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await tap(N, '.ov.open [data-save]');
+  await sheetReady(N, '.ov.open [data-scope="all"]');
+  await tap(N, '.ov.open [data-scope="all"]');
+  await N.waitForFunction(() => S.pending === 0 && !overlays.length && S.data.일정.filter(r => r.시리즈 === 'pl-rep' && r.제목 === '다른 탑').length === 3);
+  const sr2 = await N.evaluate(() => S.data.일정.filter(r => r.시리즈 === 'pl-rep').sort(byDate).map(r => r.영어이름 || '-').join());
+  check(sr2 === 'Eiffel Tower,-,-,-', '이후 모두 제목을 바꾸면 그 회차들의 영어이름도 비움 (앞 회차는 그대로)', sr2);
+  await N.waitForFunction(() => !document.querySelector('.ov'));
+
+  /* ══════════ 13. 저장된 장소 ID 로 바로 연 카카오 화면: 없어진 곳일 때 이름으로 찾는 링크 ══════════ */
+  const bar = () => N.evaluate(() => { const b = document.querySelector('.ov.open .pl-bar'), r = [...b.children].map(x => x.getBoundingClientRect()); return { t: [...b.children].map(x => x.textContent.trim()), href: (b.querySelector('a') || {}).href, rows: new Set(r.map(x => Math.round(x.top))).size, over: b.scrollWidth - b.clientWidth, small: r.filter(x => x.height < 43.5).length, cut: [...b.querySelectorAll('.mapb')].filter(x => x.scrollWidth > x.clientWidth + 1).length }; });
+  await N.evaluate(() => openPlace(placeOfRow('일정', S.data.일정.find(r => r.id === 'pl-kr')), { foot: 'none' }));
+  await frameOn();
+  await N.setViewport({ width: 360, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await sleep(300);
+  const b1 = await bar();
+  check(b1.t.join('|') === '카카오맵에서 찾기|새 창으로 열기' && b1.href === `https://map.kakao.com/link/search/${encodeURIComponent('달빛 전망대')}` && b1.rows === 1 && b1.over <= 0 && !b1.small && !b1.cut, '저장된 ID 로 열면 ‘카카오맵에서 찾기’ 링크가 하나 더 (360px 한 줄, 44px)', b1);
+  await noSideScroll(N, '장소 창(저장된 카카오 장소)');
+  await shotsAt(N, 'place-kr-saved', 360, 640); await shotsAt(N, 'place-kr-saved', 390, 844);
+  await closeP();
+  await openP({ 이름: '하늘시장 별관', 지역: '대구', 국내: true }, { foot: 'none' });
+  await frameOn();
+  check((await bar()).t.join('|') === '새 창으로 열기', '방금 찾아서 연 곳에는 그 링크가 없음', await bar());
+  await closeP();
+  await N.evaluate(() => openPrivacy());
+  await sheetReady(N, '.ov.open [data-help="pv-4"]');
+  const pv4 = await helpText(N, '.ov.open [data-help="pv-4"]');
+  check(pv4.includes('이름은 일정이나 예약에 적은 글 그대로예요') && pv4.includes('모두 알아보지는 못해요'), '개인정보 안내: 적은 글이 그대로 나가고 주소를 모두 가려내지는 못한다고 적음', pv4);
+  await N.evaluate(() => closeOverlay());
   await N.close(); await V.close();
   await ctx.close(); await ctx2.close();
 }

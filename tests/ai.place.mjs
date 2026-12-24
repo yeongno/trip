@@ -375,6 +375,25 @@ export async function aiPlace(X) {
   await page.click(`${SET} [data-ai="done"]`); await sleep(900); v = await rv();
   check('연결하고 돌아오면 바로 ‘웹 후기 요약하기’', v.btns.join() === '웹 후기 요약하기', v);
   await closeAll();
+  // 요약을 기억하는 키: 이름에 지역이 이미 들어 있으면 지역이 있든 없든 같은 곳 (일정에서 다시 열 때 또 묻지 않음), 지역이 다르면 따로
+  await setCfg('anthropic', ['anthropic']);
+  const askRv = async (name, area) => { const n = mock.requests.length; await mount(name, area); await sleep(300); const kept = !!(await D(() => document.querySelector('.ai-rv section'))); if (!kept) { mock.script([{ web: { results: RES, segs: GOOD } }]); await press('go'); await settled(); } return posts(n).length; };
+  const asked = [];
+  for (const [n, a] of [['오사카성', '오사카'], ['오사카성', ''], ['오사카성', '오사카, 일본'], ['중앙시장', '통영'], ['중앙시장', '강릉'], ['중앙시장', ''], ['중앙시장', '통영'], ['부산식당', '부산'], ['부산식당', '서울']]) asked.push(await askRv(n, a));
+  check('같은 곳의 후기는 지역 칸이 비어도 한 번만 묻고, 지역이 다른 같은 이름은 따로 물음', asked.join() === '1,0,0,1,1,1,0,1,1', asked);
+  await closeAll();
+  // 정기 모임: 지난번에 간 곳은 다시 넣을 수 있음
+  section('AI 장소 추천: 간단 모임에서 예전에 간 곳');
+  await D(() => openGroup('3월 정기 모임')); await sleep(400);
+  await D(() => { createRow('일정', { id: 'meet-old', 날짜: '2026-10-10', 시간: '', 제목: '단골 국수', 분류: '식사', 장소: '서울 단골 국수', 메모: '', 순서: 1 }); createRow('일정', { id: 'meet-new', 날짜: '2027-02-10', 시간: '', 제목: '다음 찻집', 분류: '식사', 장소: '', 메모: '', 순서: 1 }); });
+  await u.openChat();
+  mock.script([{ calls: [{ name: 'suggest_places', args: { places: ['단골 국수', '다음 찻집', '처음 가는 집'].map(x => ({ 이름: x, 지역: '서울', 국내: true, 분류: '식사', 왜: '모이기 좋아요.' })) } }] }, { text: '골라 봤어요.' }]);
+  await u.ask('모일 식당 추천해 줘'); await sleep(400);
+  s = (await sets())[0];
+  const dupBtn = await D(() => [...document.querySelectorAll('.ov.ai-chat .ai-pls li')].map(l => !!l.querySelector('[data-ai="pl-add"]')));
+  check('간단 모임: 지난 일정의 곳에는 더하기가 있고, 앞으로의 일정에 있는 곳에는 없음', dupBtn.join() === 'true,false,true' && !s.rows[0].includes('일정에 있음') && s.rows[1].includes('2월 10일 일정에 있음'), { dupBtn, rows: s.rows });
+  await shot(page, '68-meet-again');
+  await closeAll();
   // 키 없이 추천을 누르면 연결 안내
   await setCfg('anthropic', []);
   await D(() => AI.suggestTrip()); await page.waitForSelector(CHAT, { timeout: T }); await sleep(420);
