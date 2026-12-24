@@ -28,6 +28,7 @@ import { hubFlow } from './smoke.hub.mjs';
 import { attachFlow } from './smoke.attach.mjs';
 import { profileFlow } from './smoke.profile.mjs';
 import { regionFlow } from './smoke.region.mjs';
+import { transportFlow } from './smoke.transport.mjs';
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/';
 const SHOTS = join(dirname(fileURLToPath(import.meta.url)), 'shots');
@@ -388,7 +389,7 @@ guardBrowser(browser);
 let failed = null;
 try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
-  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
+  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region | transport: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = process.env.SMOKE_ONLY || '';
   if (!ONLY) {
 
@@ -1439,6 +1440,8 @@ try {
   if (!ONLY || ONLY === 'profile') await profileFlow(helpers);
   /* ══════════════════ 국내 · 해외 여행 (tests/smoke.region.mjs) ══════════════════ */
   if (!ONLY || ONLY === 'region') await regionFlow(helpers);
+  /* ══════════════════ 예약의 교통: 수단 아홉 · 도착 날짜 · 렌터카 · 이동 수단 (tests/smoke.transport.mjs) ══════════════════ */
+  if (!ONLY || ONLY === 'transport') await transportFlow(helpers);
 
   check(problems.length === 0, `콘솔 오류 없음${problems.length ? `\n  ${problems.join('\n  ')}` : ''}`);
   check(!realHits.length, `${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);

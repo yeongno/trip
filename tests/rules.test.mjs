@@ -1476,6 +1476,13 @@ describe('예약 가격 → 정산 (숙소 · 항공 · 투어의 금액 · 통�
     b3.delete(row(B, 'stay1')); b3.delete(row(B, 'cost1'));
     await assertSucceeds(b3.commit());
     await assertSucceeds(setDoc(row(db('bob'), 'air1'), st('bob', { tab: '항공', 구간: '가는 편', 날짜: '2027-01-13', 출발시각: '09:30', 금액: 0, 통화: '', 결제자: '', 지불: '' })));
+    // 교통(표 이름은 항공 그대로): 수단 · 도착날짜 · 좌석 · 예약번호 칸, 이동 일정의 수단. 비멤버 · 보기 전용이 아닌 규칙은 예전과 같음
+    const trainRow = { tab: '항공', 수단: '기차', 구간: '가는 편', 날짜: '2027-01-13', 도착날짜: '2027-01-14', 편명: 'KTX 101', 좌석: '7호차 12A', 예약번호: 'R1' };
+    await assertSucceeds(setDoc(row(db('bob'), 'air2'), st('bob', trainRow)));
+    await assertSucceeds(updateDoc(row(db('dave'), 'air2'), st('dave', { 수단: '버스', 예약번호: '' })));
+    await assertFails(setDoc(row(db('carol'), 'air3'), st('carol', trainRow)));
+    await assertFails(updateDoc(row(db('carol'), 'air2'), st('carol', { 수단: '배' })));
+    await assertSucceeds(setDoc(row(db('bob'), 'plan-mode'), st('bob', { tab: '일정', 날짜: '2027-01-13', 제목: '역으로', 분류: '이동', 수단: '지하철' })));
     await assertSucceeds(setDoc(row(db('bob'), 'tour1'), st('bob', { tab: '투어', 투어명: '스노클링', 날짜: '2027-01-14', 시간: '08:00', 금액: 120000, 통화: '원', 결제자: 'Dave', 지불: '예정' })));
     await assertSucceeds(setDoc(row(db('bob'), 'cost2'), cost({ 예약id: 'tour1', 예약탭: '투어', 분류: '투어' })));
     await assertSucceeds(setDoc(row(db('bob'), 'cost3'), cost({ 예약id: '', 예약탭: '' })));
