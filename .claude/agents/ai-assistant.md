@@ -32,16 +32,24 @@ description: 우리 모임 앱의 AI 영역 전담 — 제공사·모델 선택,
 - 추천: `suggest_places` 는 모임이 있을 때, `suggest_trips` 는 `_hub` 대화(내 모임)에서만. 결과는 `m.places` · 목록으로만, 넣기는 페이지의 `addPlace` · `openForm` · `openPollForm` 으로만. 추천 이유의 가격 · 별점 · 영업시간은 지운다. 작은 사진은 위키미디어 주소만.
 - 카카오에서 온 값(이름 · 주소 · 좌표 · 장소 ID · 찾았는지 여부)은 요약 · 노트 · 도구 결과 · 후기 요청 어디에도 넣지 않는다. 사진 주소도 모델에 보내지 않는다.
 - 후기 요약(`mountReview`)은 대화와 분리한 한 번짜리 호출: 누를 때만, 장소 이름과 지역만. Anthropic `web_search`(pause_turn 은 받은 content 그대로 이어서) · OpenAI `web_search` 만, Gemini 는 안내만. 출처가 없으면 보이지 않고, 메모리에만 두며 계정이 바뀌면 비운다. 기억의 키는 `reviewKey`(이름에 지역이 들어 있으면 지역이 있든 없든 같은 곳, 아니면 지역마다 따로: 같은 곳을 두 번 물어 요금이 나가지 않게).
+- 대화는 모임마다 여러 개, 이 기기의 IndexedDB `uritrip-chats` 에만. 새 칸을 저장하려면 `packChat` · `unpackChat` 두 곳에 이름을 적는다(객체를 통째로 넣지 않음). 넣지 않는 것: 사진 바이트 · 키 · `native` · `th` · 카카오 값 · `read_feed` · `list_groups` 의 결과(`keepOut`). 붙여 넣은 키는 `send` 에서 `hideKeys` 로 가린 다음 메모리 · 요청 · 저장에 넣는다. 되살릴 때 모양이 다르면 그 대화만 건너뛰고 기록은 지우지 않는다. 모양을 바꾸면 `REC_VER` 를 올리고 옛 버전을 읽는 길을 둔다.
+- 답을 받는 코드는 늘 자기 대화(`chat`)만 만지고 화면은 `isShown(chat)` 일 때만 그린다. `curG()` 를 읽는 일(system · 도구 · 적용)은 `here(chat)` 를 확인한 뒤 `withChat` 안에서 동기로. await 뒤에는 다시 확인한다. 지금 연 모임이 아니면 `stop: 'away'`.
+- IndexedDB 트랜잭션 안에서 await 하지 않는다. 읽고 비교하고 쓰기는 한 트랜잭션에서(두 창). 닫히는 순간(`pagehide`)에는 읽지 않고 `spill` 에 쓰기만(창마다 따로), 다음에 열 때 합친다. 합치기가 실패해도 읽은 대화는 보이게 읽기와 다른 트랜잭션으로.
+- 말이 아닌 칸(쓰다 만 글 · 이름 · 새 답 표시, `sideOf`)만 바뀌었으면 `ver` 를 올리지 말고 `soft` + `saveChat`: 저장된 기록의 그 칸만 고쳐 다른 창이 받는 답을 덮지 않는다. 다른 창이 받는 중(`chat.remote`, Web Locks)이면 보내기 · 다시 받기 · 적용 · 넣기를 `isAway` 로 막는다.
+- 다시 받기는 `answer(chat, 앞의 답)`: 새 글이나 도구가 오기 전에는 앞의 답을 지우지 않는다. 오기 시작하면 `had` 로 들고 있다가, 끊기거나 멈췄는데 앞의 답보다 모자라면(`poorer`) 되돌린다(받는 동안의 저장도 같은 기준). 적용 · 취소 · 넣은 것이 있는 답(`touched`)은 지우지 않고 ‘이어서 받기’.
+- 읽기 실패(`box.miss`)를 ‘대화 없음’으로 보이지 않는다.
+- 저절로 지우기 · 저절로 다시 부르기 · AI 로 제목 짓기 금지. 지우는 길은 `removeChat` · `clearBox` · `wipeChats` · `dropGroup` · `keepGroups` · `purgeOthers` 뿐이고, 받던 답이 되살리지 않게 `gen` · `epoch` 을 지킨다.
 - 내용을 지운 질문(영수증 사진)에서는 Anthropic 생각 블록도 빼고 보낸다(앞부분이 바뀌면 거절됨).
 - 표 이름 `항공` 의 화면 이름은 교통: '교통' · '교통N' 도 받고(`realTab` · `realRef`), 예약번호는 값도 있다는 사실도 보내지 않고 제안도 막는다(`AI_BLOCKED.항공`). 국내 여행이면 통화 · 환율 줄과 환율 칸이 없고 `지역` 은 제안 못 함.
 
 ## 체크리스트
+- [ ] 대화 저장 · 탭만 빠르게: `AI_ONLY=chats node tests/ai.smoke.mjs` (새로고침 · 받다가 닫힘 · 두 창 · 다른 모임 · 지우기, DB 에 있으면 안 되는 것 `DB_BANNED`), 저장 고장 · 다시 받기 · 키 가리기 · 키보드 높이는 `AI_ONLY=chats2`
 - [ ] 추천과 후기만 빠르게: `AI_ONLY=place node tests/ai.smoke.mjs`
 - [ ] `node --check ai.js`, 인라인 스크립트가 파싱됨
 - [ ] `node tests/ai.smoke.mjs` 통과(실제 `index.html` 데모 모드 + `tests/ai-mock.mjs`, 실제 키·실제 호출 없음): 키 연결·스트리밍·중단·오류 안내, 세 제공사의 읽기 도구 왕복·제안 카드·적용·취소·잘못된 제안·바뀐 행·피드 쓰기 거절·결과 알림, 간단 모임(종류별 요약·꺼진 기능 거절·원만), 키 유출·XSS·360~430px. 테스트 예시(`tests/fixtures/seed.mjs`, 페이지마다 `seedPage`)는 모임이 둘이라 ‘내 모임’에서 시작하니 모임 카드를 눌러 연 뒤 확인. 빠른 질문 · 초안 예시에 예시 데이터의 이름(민아 · 세윤 · 지호 등)을 넣지 않는다. 스크린샷(`tests/shots/ai-*`, 라이트/다크)을 눈으로 확인
 - [ ] 정산 팀(`ai.smoke` 8e): 요약의 팀 · 나누기, 팀 구성 바꾸기 거절, 모르는 대상 · 팀 이름 결제자 거절, 직접 고르기 제안 → 카드에 이름 → 참조로 저장
 - [ ] 4b(`tests/ai.4b.mjs`, 세 제공사마다): 영수증 사진 모양(가짜 서버가 문서 모양·JPEG 크기 확인) · 매번 확인 창 · 첫 요청 뒤 바이트 없음(다음 요청·저장소·화면) · 결제자 짐작 거절 · 초안 카드·적용 · 공지/공유함 고치기·지우기 · 투표 마감 · 투표하기/참석 대신 누르기 거절 · 종류별 빠른 질문. 제공사 사진 모양을 바꾸면 공식 문서를 다시 확인하고 가짜 서버의 `imageCheck`도 같이
-- [ ] 에뮬레이터: `firebase emulators:exec --only auth,firestore,hosting --project demo-uritrip "node tests/ai.live.mjs"` — 계정별 키 칸, 적용한 제안이 Firestore에 써지고 다른 멤버에게 보임, 새 간단 모임 초안 · 영수증 → 비용 행(사진 바이트 없음)
+- [ ] 에뮬레이터: `firebase emulators:exec --only auth,firestore,hosting --project demo-uritrip "node tests/ai.live.mjs"` — 계정별 키 칸, 적용한 제안이 Firestore에 써지고 다른 멤버에게 보임, AI 대화의 새로고침 · 로그아웃 · 다른 계정 · 나간 모임 · 오프라인 사본, 새 간단 모임 초안 · 영수증 → 비용 행(사진 바이트 없음)
 - [ ] `index.html`을 고쳤으면 Firebase 쪽 테스트(규칙 + `tests/smoke.mjs`)도 통과
 - [ ] 실제 키로 바꿀 때만 사용자가 직접 한 번씩 확인(제공사별 브라우저 CORS·도구 호출)
 - [ ] 작업 방식이 바뀌었으면 이 파일과 `CLAUDE.md`를 같이 고침

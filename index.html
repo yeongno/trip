@@ -101,24 +101,24 @@ a{color:inherit}
  * :where() 로 묶어 특이도를 0 으로 둠 → 부품마다의 규칙이 그대로 이김 */
 :where(.btn,.sbtn,.fab,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
   .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
-  .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
+  .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
   .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
-  .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,.check,
+  .ai-draftbar button,.ai-model,.ai-tab,.ai-tabs-b,.ai-cl-main,.ai-cl-more,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,.check,
   button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.av-o,button.acct,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note){
   min-width:44px;transition:background-color .12s,color .12s,border-color .12s,box-shadow .12s;-webkit-user-select:none;user-select:none}
 :where(.btn,.sbtn,.fab,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
   .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
-  .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
+  .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
   .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
-  .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,
+  .ai-draftbar button,.ai-model,.ai-tab,.ai-tabs-b,.ai-cl-main,.ai-cl-more,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,
   button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.av-o,button.acct,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note):active:not(:disabled){
   box-shadow:inset 0 0 0 999px var(--press)}
 @media (hover:hover) and (pointer:fine){
   :where(.btn,.sbtn,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
     .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
-    .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-new,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
+    .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
     .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
-    .ai-draftbar button,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,
+    .ai-draftbar button,.ai-model,.ai-tab,.ai-tabs-b,.ai-cl-main,.ai-cl-more,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,
     button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.av-o,button.acct,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note):hover:not(:disabled):not(:active){
     box-shadow:inset 0 0 0 999px var(--hover)}
 }
@@ -146,7 +146,7 @@ a{color:inherit}
 .btn .i{width:20px;height:20px}
 a.btn{text-decoration:none}
 /* 글자 버튼 모양 (작은 링크 · 더보기 · 줄 추가) */
-.add-line,.gate-link,.card-h .more,.hub-h .lnk,.cmp-who button,.ai-new,.ai-txt,.ai-link,.toast button,.gate-err .retry{
+.add-line,.gate-link,.card-h .more,.hub-h .lnk,.cmp-who button,.ai-txt,.ai-link,.toast button,.gate-err .retry{
   display:inline-flex;align-items:center;gap:var(--s1);min-height:44px;padding:0 var(--s2);border-radius:var(--r-ctl);font-size:var(--fs-14);font-weight:600;color:var(--accent);flex:none;white-space:nowrap;text-decoration:none}
 /* 아이콘 버튼 44×44, 테두리 없음 */
 .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.po-lock,.tm-del,.cm .del,.acct-x,.pw-eye,.ai-draftbar button,.swbar .x{
@@ -3042,18 +3042,24 @@ async function logout() {
   const waiting = syncState()[0] === 'saving' || (syncState()[0] === 'offline' && S.pending > 0);
   const ok = await confirmDialog({
     title: '로그아웃할까요?',
-    message: waiting ? '아직 서버에 올라가지 않은 변경이 있어요. 지금 로그아웃하면 그 변경은 사라져요.' : '이 기기에 남겨 둔 사본을 지우고 로그인 화면으로 돌아가요. 모임 내용은 그대로 남아 있어요.',
+    message: waiting ? '아직 서버에 올라가지 않은 변경이 있어요. 지금 로그아웃하면 그 변경과 이 기기의 AI 대화가 사라져요.' : '이 기기에 남겨 둔 사본과 AI 대화를 지우고 로그인 화면으로 돌아가요. 모임 내용은 그대로 남아 있어요.',
     ok: '로그아웃', danger: waiting,
   });
   if (!ok) return;
   fbStop();
   try { await FB.A.signOut(FB.auth); } catch (e) { toast('로그아웃하지 못했어요. 다시 눌러 주세요.', { type: 'error' }); fbStart(); return; }
+  await wipeAiChats(); // 다 지운 다음에 새로고침
   // 기기에 남은 사본(문서 캐시)까지 지우고 새로 시작
   try { await FB.F.terminate(FB.db); await FB.F.clearIndexedDbPersistence(FB.db); } catch (e) { /* 다른 탭이 쓰는 중이면 남을 수 있음 */ }
   location.reload();
 }
 
+/** 이 기기의 AI 대화(ai.js 의 IndexedDB)를 모두 지움. 끝나면(늦어도 3초) 풀림 */
+const wipeAiChats = () => (window.AI && AI.wipeChats ? AI.wipeChats() : Promise.resolve());
+/** 나갔거나 지운 모임의 AI 대화 */
+const dropAiChats = key => { if (window.AI && AI.dropGroup) AI.dropGroup(key); };
 function fbWipe() {
+  wipeAiChats();
   delLS('cache'); delLS('nick'); delLS('pic'); delLS('joined');
   S.data = normalizeAll({}); S.lastSync = 0; S.error = ''; S.pending = 0;
   FB.tripDocs = []; FB.tripsLoaded = false;
@@ -3074,13 +3080,14 @@ function onUser(user) {
   if (!user) {
     fbStop();
     FB.user = null; FB.loginBusy = ''; FB.checking = false; FB.welcome = null;
-    if (prev) fbWipe(); else delLS('cache');
+    if (prev) fbWipe(); else { delLS('cache'); wipeAiChats(); }
     renderGate();
     return;
   }
   if (user.uid === prev) { FB.user = user; return; }
   if (prev) { fbStop(); fbWipe(); }
   FB.user = user; FB.loginBusy = ''; FB.loginErr = null; FB.welcome = null; FB.checking = false;
+  if (window.AI && AI.signedIn) AI.signedIn(); // 다른 계정의 AI 대화가 이 기기에 남아 있으면 지움
   if (FB.viaGate) {
     // 로그인 화면에서 방금 로그인: 새 계정인지(이름 정하기를 보여 줄지) 확인할 때까지 시작 화면을 유지 (최대 6초)
     const j = pendingJoin();
@@ -3180,11 +3187,22 @@ function fbStart() {
       else setTimeout(() => { if (myUid() === uid && !FB.tripsLoaded) { FB.tripsLoaded = true; applyTrips(true); } }, 6000);
     }
     applyTrips(first);
+    aiKeepGroups();
   }, e => {
     if (myUid() !== uid) return;
     FB.tripsOff = null; S.error = fbMsg(e); renderSync();
     FB.tripsTimer = setTimeout(fbStart, Math.min(2000 * 2 ** FB.tripsRetry++, 30000));
   });
+}
+/** 내보내졌거나 다른 기기에서 나간 모임의 AI 대화 정리. 서버가 확인한 전체 목록일 때만 — 캐시 · 오프라인 · 아직 올라가지 않은 쓰기가 있으면 건너뜀 */
+let aiKept = '';
+function aiKeepGroups() {
+  const m = FB.meta.trips;
+  if (!m || m.fromCache || m.hasPendingWrites || FB.wiping || !(window.AI && AI.keepGroups)) return;
+  const ids = [...new Set(FB.tripDocs.map(d => d.id).concat([...FB.fresh], [...FB.deleting]))].sort(), k = `${myUid()}|${ids.join()}`; // 지우는 중인 것은 끝난 뒤에 (실패하면 남아야 함)
+  if (k === aiKept) return;
+  aiKept = k;
+  AI.keepGroups(ids);
 }
 /** 행 목록을 키 순서와 상관없이 비교할 수 있는 글자로 */
 function stableRows(rows) {
@@ -3523,7 +3541,7 @@ async function leaveTrip(id) {
   const t = groupById(id);
   FB.quiet.add(id);
   const ok = await fbDo(() => leaveWrites(id), `${gWord(t)}에서 나가지 못했어요`);
-  if (!ok) FB.quiet.delete(id);
+  if (!ok) FB.quiet.delete(id); else dropAiChats(id);
   return ok;
 }
 /** 공동 관리자 지정·해제 (주인만) */
@@ -3566,7 +3584,7 @@ async function deleteTrip(id) {
     FB.deleting.add(id); applyTrips(true);
     forgetPhotos(await deleteGroupDocs(id));
   }, `${gWord(t)}을 지우지 못했어요`).finally(() => { FB.deleting.delete(id); });
-  if (!ok) { FB.quiet.delete(id); resync(); }
+  if (!ok) { FB.quiet.delete(id); resync(); } else dropAiChats(id);
   return ok;
 }
 /* ── 보관함 (내 모임 화면 정리용, 나에게만): 로그인 모드는 users/{uid}.archived, 데모는 이 기기 ── */
@@ -7666,7 +7684,7 @@ function openForm(sheet, id, preset) {
       else if (sheet === '일정') deletePlan(cur.id);
       else if (BK_TABS.includes(sheet)) deleteBooking(sheet, cur.id);
       else if (link) deleteLinkedCost(cur);
-      else deleteRow(sheet, cur.id, { undo: { msg: '삭제했어요.' } });
+      else { if (sheet === '여행') dropAiChats(cur.여행); deleteRow(sheet, cur.id, { undo: { msg: '삭제했어요.' } }); }
     }, 30);
   });
 }
@@ -9528,7 +9546,7 @@ function openSettings() {
     if (act === 'reset') {
       const ok = await confirmDialog({ title: '이 기기 데이터를 지울까요?', message: '데모 모드에서 이 기기에 저장한 모임이 모두 지워져요.', ok: '지우기', danger: true });
       if (!ok) return;
-      setTimeout(() => { closeOverlay(); S.data = normalizeAll(testSeed() || {}); delLS('demoArchived'); UP.clear(); PhotoDB.clear(); persist(); render(); toast('이 기기 데이터를 지웠어요.'); }, 30);
+      setTimeout(() => { closeOverlay(); S.data = normalizeAll(testSeed() || {}); delLS('demoArchived'); UP.clear(); PhotoDB.clear(); wipeAiChats(); persist(); render(); toast('이 기기 데이터를 지웠어요.'); }, 30);
     }
   });
 }
@@ -11015,7 +11033,7 @@ function privacyHTML() {
       `<b>모임 내용</b>모임 정보와 각 기능에 적은 내용, 글, 댓글, 사진을 Google Cloud Firestore(서울 리전)에 저장해요. 사진은 긴 변 1080px로 줄여서 올려요.`,
       `<b>내 계정 문서</b>닉네임, 프로필 사진 주소, 보관함에 넣은 모임과 즐겨찾기한 모임 목록, 친구 코드, 보낸 요청 목록, 새 소식을 마지막으로 본 시각. <b>내 템플릿</b>(기능과 할 일, 일정 틀만 있고 날짜와 사람, 돈은 없음)은 나만 읽어요.`,
       `<b>친구</b>내 친구 목록(이름과 사진), 받은 친구 요청과 초대, 공개 프로필(닉네임과 사진 주소), 친구에게 보이게 한 모임의 카드.`,
-      `<b>이 기기</b>빨리 열기 위한 사본, 본 사진의 캐시, 화면 설정을 브라우저 저장소에 둬요. 인터넷 없이도 열리도록 앱 파일(화면, 프로그램, 글꼴, 아이콘)을 서비스 워커 캐시에 둬요. 모임 내용은 여기에 넣지 않아요. 로그아웃하면 사본과 사진 캐시를 지워요.`])}
+      `<b>이 기기</b>빨리 열기 위한 사본, 본 사진의 캐시, 화면 설정을 브라우저 저장소에 둬요. 인터넷 없이도 열리도록 앱 파일(화면, 프로그램, 글꼴, 아이콘)을 서비스 워커 캐시에 둬요. 모임 내용은 여기에 넣지 않아요. AI 도우미와 나눈 대화도 이 기기에만 저장해요. 로그아웃하면 사본과 사진 캐시, AI 대화를 지워요.`])}
     ${sec('pv-1', 'users', '누가 볼 수 있나요', '모임 내용은 그 모임의 멤버만 읽고 쓸 수 있어요.', [
       `모임 내용은 그 모임의 멤버만 읽고 쓸 수 있어요. 서버의 보안 규칙이 막아요. 항목마다 마지막으로 고친 사람과 시각이 남아서 멤버가 최근 변경에서 볼 수 있어요.`,
       `공유함에 적은 계좌번호 같은 정보도 그 모임 멤버 모두가 볼 수 있어요. 익명 투표는 화면에서 이름을 숨길 뿐, 기록에는 누가 골랐는지 계정이 남아요.`,
@@ -11029,6 +11047,7 @@ function privacyHTML() {
     ${sec('pv-2', 'spark', 'AI 도우미', 'AI에게 물어볼 때만 질문과 모임 내용이 내가 고른 AI 회사로 가요.', [
       `AI 키는 기본으로 이 기기에만, 계정마다 따로 저장돼요. 내 계정에 저장을 켰을 때만 내 계정의 비공개 문서에 올라가요.`,
       `AI에게 물어보면 질문과 지금 보는 모임의 켜 둔 기능 내용이 내가 고른 AI 회사(Anthropic, OpenAI, Google)로 바로 전송돼요. 피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 보내요. 이메일과 계정 정보, 공유함의 계좌번호는 보내지 않아요.`,
+      `<b>AI와 나눈 대화</b>이 기기의 브라우저 저장소에만 계정과 모임마다 따로 저장해요. 서버에는 올리지 않고 함께하는 사람에게도 보이지 않아요. 이어서 물으면 앞에서 나눈 대화도 AI 회사로 함께 보내요. AI가 읽은 피드 글과 댓글, 내 모임 목록은 저장하지 않지만 AI의 답에 적힌 내용은 남아요. 대화 목록에서 지울 수 있고, 로그아웃하거나 모임에서 나가면 그 대화를 지워요.`,
       `<b>추천</b>장소 추천도 위와 같은 내용을 보고 해요. 내 모임에서 여행지를 추천받을 때는 적은 질문만 보내고, 모임 이름과 날짜, 인원은 AI가 요청할 때만 보내요.`,
       `<b>웹 후기 요약</b>버튼을 누를 때만 장소 이름(일정이나 예약에 적은 글 그대로)과 지역을 Anthropic이나 OpenAI로 보내고, 그 회사가 웹을 검색해요. 모임 내용은 보내지 않고 결과는 저장하지 않아요.`,
       `<b>영수증 사진</b>내가 사진을 고르고 보내기를 누를 때만(매번 물어봐요) 그 한 장을 긴 변 1280px로 줄여 AI 회사로 보내요. 앱과 서버, 이 기기에 저장하지 않고 보낸 뒤에는 대화에서도 지워요. 피드 사진은 AI에게 보내지 않아요.`,
@@ -11139,7 +11158,7 @@ function openDeleteAccount() {
       <li>${icon('users')}<span><b>친구</b><small>친구 관계, 받은 요청과 초대, 보낸 요청, 친구 코드, 공개 프로필을 지워요</small></span></li>
       <li>${icon('user')}<span><b>내 계정 문서</b><small>닉네임, 보관함, 즐겨찾기, 내 템플릿, 계정에 저장한 설정을 지워요</small></span></li>
       <li>${icon('lock')}<span><b>로그인 계정</b><small>${esc(FB.user.email || 'Google 계정')}으로 만든 이 앱의 계정을 지워요. Google 계정은 그대로예요</small></span></li>
-      <li>${icon('refresh')}<span><b>이 기기</b><small>사본과 사진 캐시, AI 키를 지우고 로그인 화면으로 돌아가요</small></span></li></ul>
+      <li>${icon('refresh')}<span><b>이 기기</b><small>사본과 사진 캐시, AI 키와 AI 대화를 지우고 로그인 화면으로 돌아가요</small></span></li></ul>
     <label class="chk"><input type="checkbox" name="mine"><span>내가 쓴 글과 댓글, 사진도 지우기<small>끄면 ${p.leave.length ? '남는 모임의 ' : ''}내 글은 남고 마지막 닉네임(${esc(getMe())})으로 보여요.</small></span></label>
     <button class="btn ghost block gap-t" data-export>${icon('download', 'sm')}먼저 내 데이터 내보내기</button>`;
   const ov = openOverlay(sheetShell('회원 탈퇴', body, `<button class="btn ghost" data-close>취소</button><button class="btn danger solid" data-next>다음</button>`), { label: '회원 탈퇴' });
@@ -11245,6 +11264,7 @@ async function runWipe(opts, { onStep = () => { } } = {}) {
   if (last && last.email === email) delLS('last');
   try { sessionStorage.removeItem(OPEN_KEY); sessionStorage.setItem(BYE_KEY, '1'); } catch (e) { /* 안내만 못 보여 줌 */ }
   await PhotoDB.clear();
+  await wipeAiChats();
   try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch (e) { /* 다른 탭이 쓰는 중이면 남을 수 있음 */ }
   location.replace(`${location.pathname}${EMU ? '?emu' : ''}`); // 깨끗한 주소로 (초대·테스트 계정 같은 주소 정보 없이)
 }

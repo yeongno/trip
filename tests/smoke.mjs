@@ -391,8 +391,8 @@ let failed = null;
 try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
   // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region | transport | place: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
-  const ONLY = process.env.SMOKE_ONLY || '';
-  if (!ONLY) {
+  const ONLY = (process.env.SMOKE_ONLY || '').split(',').filter(Boolean), only = k => !ONLY.length || ONLY.includes(k); // 쉼표로 여러 개, main = 이 파일의 앞부분만
+  if (only('main')) {
 
   /* ── 로그인 화면 ── */
   const L = await open(ctxL, `${BASE}?emu`, 'login');
@@ -1412,39 +1412,39 @@ try {
   const quietDenied = async fn => { expectDenied++; try { return await fn(); } finally { await sleep(400); expectDenied--; } };
   const helpers = { browser, BASE, open, check, ok, tap, sheetReady, text, topText, helpText, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard, showCard, showFcard,
     shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied: deniedAs, quietDenied, authUser, SHOTS, join, png, mapServed };
-  if (!ONLY || ONLY === 'groups') await groupModules(helpers);
+  if (only('groups')) await groupModules(helpers);
   /* ══════════════════ 3단계: 친구 (tests/smoke.friends.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'friends') await friendsFlow(helpers);
+  if (only('friends')) await friendsFlow(helpers);
   /* ══════════════════ 4단계: 다듬기 (tests/smoke.polish.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'polish') await polishFlow(helpers);
+  if (only('polish')) await polishFlow(helpers);
   /* ══════════════════ 정산 팀 · 비용마다 나누는 방식 (tests/smoke.teams.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'teams') await teamsFlow(helpers);
+  if (only('teams')) await teamsFlow(helpers);
   /* ══════════════════ 일정 지도: 장소 고르기 · 하루 경로 · 길찾기 (tests/smoke.map.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'map') await mapFlow(helpers);
+  if (only('map')) await mapFlow(helpers);
   /* ══════════════════ 일정 순서 바꾸기: 끌기 · 메뉴 · 키보드 · 두 계정 (tests/smoke.order.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'order') await orderFlow(helpers);
+  if (only('order')) await orderFlow(helpers);
   /* ══════════════════ 숙소 지도 위치 · 숙소가 일정에 · 보류 (tests/smoke.plan2.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'plan2') await plan2Flow(helpers);
+  if (only('plan2')) await plan2Flow(helpers);
   /* ══════════════════ 예약 가격 → 정산 · 항공 · 투어가 일정에 (tests/smoke.bookcost.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'bookcost') await bookCostFlow(helpers);
+  if (only('bookcost')) await bookCostFlow(helpers);
   /* ══════════════════ 현지 통화 · 환율 자동으로 받기 (tests/smoke.currency.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'currency') await currencyFlow(helpers);
+  if (only('currency')) await currencyFlow(helpers);
   /* ══════════════════ 권한 · 참여 · 보안: 보기 전용 · 기능마다 관리자만 · 내보내며 막기 · 초대 기한 (tests/smoke.perms.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'perms') await permsFlow(helpers);
+  if (only('perms')) await permsFlow(helpers);
   /* ══════════════════ 3단계 새 기능: 여행의 투표 · 공지 · 공유함 · 각자 챙길 것 · 반복 일정 · 내 차례 · 담당은 멤버 키 (tests/smoke.modules2.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'modules2') await modules2Flow(helpers);
+  if (only('modules2')) await modules2Flow(helpers);
   /* ══════════════════ 내 모임: 종류 탭 · 즐겨찾기 (tests/smoke.hub.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'hub') await hubFlow(helpers);
+  if (only('hub')) await hubFlow(helpers);
   /* ══════════════════ 예약 비용 구역 · 일정 · 예약 첨부(사진 · PDF) · 메모와 주소 링크 (tests/smoke.attach.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'attach') await attachFlow(helpers);
+  if (only('attach')) await attachFlow(helpers);
   /* ══════════════════ 프로필(닉네임 · 사진) · 빈 화면 그림 · 스크롤바 (tests/smoke.profile.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'profile') await profileFlow(helpers);
+  if (only('profile')) await profileFlow(helpers);
   /* ══════════════════ 국내 · 해외 여행 (tests/smoke.region.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'region') await regionFlow(helpers);
+  if (only('region')) await regionFlow(helpers);
   /* ══════════════════ 예약의 교통: 수단 아홉 · 도착 날짜 · 렌터카 · 이동 수단 (tests/smoke.transport.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'transport') await transportFlow(helpers);
+  if (only('transport')) await transportFlow(helpers);
   /* ══════════════════ 장소 창: 사진과 후기 · 일정에 넣기 · iframe history (tests/smoke.place.mjs) ══════════════════ */
-  if (!ONLY || ONLY === 'place') await placeFlow(helpers);
+  if (only('place')) await placeFlow(helpers);
 
   check(problems.length === 0, `콘솔 오류 없음${problems.length ? `\n  ${problems.join('\n  ')}` : ''}`);
   check(!realHits.length, `${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);

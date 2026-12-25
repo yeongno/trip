@@ -139,10 +139,11 @@ export async function aiPlace(X) {
   n0 = mock.requests.length; mock.script([{ text: '네.' }]); await u.ask('하나 뺐어');
   const lu2 = posts(n0)[0].body.messages.slice(-1)[0].content;
   check('알린 뒤에 일정에서 지우면 다음 알림이 바로잡음 (바뀌지 않은 곳은 다시 말하지 않음)', lu2.includes('‘시라오 전망대’: 앞서 넣었던 것이 지금은 일정에 없음') && !lu2.includes('보류에 담음'), lu2);
-  // 하던 대화 뒤에 다시 열면 아래에 추천 질문
+  // 하던 대화가 있으면 새 대화에서 추천 질문
   await closeAll();
   await D(() => AI.suggestPlaces()); await page.waitForSelector(CHAT, { timeout: T }); await sleep(600);
-  check('하던 대화가 있으면 그대로 두고 맨 아래에 추천 질문을 보여 줌', (await u.count(`${CHAT} .ai-msg`)) > 2 && (await u.count(`${CHAT} .ai-chip`)) === 3);
+  check('하던 대화가 있으면 그대로 두고 새 대화에서 추천 질문을 보여 줌', (await u.count(`${CHAT} .ai-msg`)) === 0 && (await u.count(`${CHAT} .ai-chip`)) === 3 && (await u.count(`${CHAT} .ai-tab`)) === 2);
+  await u.click(`${CHAT} .ai-tab:nth-child(2)`); await page.waitForSelector(`${CHAT} .ai-pls`, { timeout: T }); await sleep(300);
   await closeAll();
 
   section('AI 장소 추천: 권한 없음 · 비었을 때 · 세 제공사');
@@ -161,7 +162,7 @@ export async function aiPlace(X) {
   await closeAll();
   for (const pid of ['openai', 'gemini']) {
     await setCfg(pid, [pid]); await openCebu(page);
-    await u.openChat();
+    await u.openChat(); await u.newChat();
     n0 = mock.requests.length;
     mock.script([{ calls: [{ name: 'suggest_places', args: { places: PLACES.slice(0, 2) } }] }, { text: '골라 봤어요.' }]);
     const b = await u.ask('맛집 추천');
@@ -174,7 +175,7 @@ export async function aiPlace(X) {
   await setCfg('anthropic', ['anthropic']); await openCebu(page);
   await D(() => createRow('일정', { id: 'plan-dup', 날짜: '2027-01-14', 시간: '', 제목: '이미 있는 폭포', 분류: '투어', 장소: 'DUP', 메모: '', 순서: 90 }));
   await D(() => createRow('일정', { id: 'plan-dup2', 날짜: '', 시간: '', 제목: '담아 둔 시장', 분류: '투어', 장소: '', 메모: '', 보류: '예', 순서: 91 }));
-  await u.openChat();
+  await u.openChat(); await u.newChat();
   await page.setViewport({ ...VIEW, width: 360, height: 640 }); await sleep(300);
   const MANY = ['이미 있는 폭포', '담아 둔 시장', '되돌릴 카페', '넷째 해변', '다섯째 공원', '여섯째 박물관'].map((x, i) => ({ 이름: x, 지역: '세부 시티', ...(i === 3 ? { 국내: 'false' } : i === 4 ? { 국내: '' } : {}), 분류: '투어', 왜: '바람을 쐬며 한 바퀴 돌아보기 좋은 곳이에요.', 걸리는시간: '1시간', 날짜: i === 1 ? '' : '2027-01-14' }));
   mock.script([{ text: '동선에 맞는 곳으로 골랐어요.', calls: [{ name: 'suggest_places', args: { places: MANY } }] }, { text: '첫날은 가볍게 돌아보세요.' }]);

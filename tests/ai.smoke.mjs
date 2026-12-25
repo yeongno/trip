@@ -7,6 +7,7 @@
 //                       (index.html 에 실제 Firebase 설정이 있어도 서버에 붙지 않음). ?noconfig 로 열면 설정을 비운 index.html 을 줌.
 //                       예시 데이터(세부 여행 + 간단 모임)는 앱에 없어서 tests/fixtures/seed.mjs 를 페이지마다 넣어 줌.
 //   AI_ONLY=place       장소 · 여행지 추천과 후기 요약(ai.place.mjs)만 (개발 중 빨리 볼 때, 완료 기준은 전체)
+//   AI_ONLY=chats       대화 여러 개 · 이 기기에 저장(ai.chats.mjs · ai.chats2.mjs)만 (chats2 = 뒤의 것만: 저장 고장 · 다시 받기 · 두 창 · 키)
 //   AI_SHOTS_DIR        스크린샷 저장 폴더 (기본: tests/shots, 파일 이름은 ai- 로 시작)
 //   CHROME_PATH         Chrome 실행 파일
 //   PUPPETEER_CORE_DIR  tests/node_modules 에 puppeteer-core 가 없을 때, node_modules 를 가진 폴더
@@ -24,6 +25,8 @@ import { seedPage } from './fixtures/seed.mjs';
 import { BLOCK_REAL_HOSTS, guardBrowser, guardPage, guardSummary, realHits } from './guard.mjs';
 import { ai4b } from './ai.4b.mjs';
 import { aiPlace } from './ai.place.mjs';
+import { aiChats, chatDump, DB_BANNED } from './ai.chats.mjs';
+import { aiChats2 } from './ai.chats2.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SITE = path.resolve(process.env.AI_SITE_DIR || path.join(HERE, '..'));
@@ -171,16 +174,16 @@ function ui(page) {
     await idle();
     return lastBot();
   };
-  const openChat = async () => { await click('[data-action="ai-open"]'); await page.waitForSelector(CHAT, { timeout: T }); await sleep(380); };
+  const openChat = async () => { await click('[data-action="ai-open"]'); await page.waitForSelector(CHAT, { timeout: T }); await page.waitForFunction(() => document.querySelector('.ov.ai-chat [data-ai-list]').childElementCount, { timeout: T }); await sleep(380); };
   const openSetFromChat = async () => { await click(`${CHAT} [data-ai="settings"]`); await page.waitForSelector(SET, { timeout: T }); await sleep(380); };
   const closeSet = async () => { await click(`${SET} [data-ai="done"]`); await gone('.ov.ai-set'); await sleep(120); };
-  const newChat = async () => {
-    if (!(await page.$(`${CHAT} [data-ai="new"]:not([hidden])`))) return;
+  const newChat = async () => { // 하던 대화는 그대로 두고 새 대화로 (저장된 대화가 없으면 이미 빈 대화)
+    await page.waitForFunction(() => { const l = document.querySelector('.ov.ai-chat [data-ai-list]'); return l && l.childElementCount; }, { timeout: T });
+    if (!(await page.$(`${CHAT} [data-ai-tabs]:not([hidden])`))) return;
     await click(`${CHAT} [data-ai="new"]`);
-    await page.waitForSelector('.ov.open [data-ok]', { visible: true, timeout: T }); await sleep(380);
-    await click('.ov.open [data-ok]');
     await page.waitForFunction(() => !document.querySelector('.ov.ai-chat .ai-msg'), { timeout: T });
-    await gone('[data-ok]'); await sleep(120);
+    if (await page.$('.ov.open [data-ok]')) throw new Error('새 대화에 확인 창이 나옴');
+    await sleep(120);
   };
   const connect = async (pid, key) => {
     await click(`${SET} [data-ai-prov="${pid}"]`);
@@ -221,6 +224,8 @@ const PX = () => ({ browser, newPage, ui, site, mock, KEYS, check, section, shot
 let fatal = null;
 try {
   if (process.env.AI_ONLY === 'place') await aiPlace(PX());
+  else if (process.env.AI_ONLY === 'chats') { await aiChats(PX()); await aiChats2(PX()); }
+  else if (process.env.AI_ONLY === 'chats2') await aiChats2(PX());
   else {
   const ctx = browser.defaultBrowserContext();
   const page = await newPage(ctx);
@@ -232,7 +237,7 @@ try {
   section('키 없는 상태');
   await page.goto(URL0, { waitUntil: 'load' });
   await page.waitForFunction(() => window.AI && typeof AI.open === 'function', { timeout: T });
-  check('window.AI 가 open · openSettings · settingsRowHTML · isReady · draft · receipt · proposeTabs · suggestPlaces · suggestTrip · canReview · mountReview 를 내놓음 (바꿀 수 없음)', await page.evaluate(() => ['open', 'openSettings', 'settingsRowHTML', 'isReady', 'draft', 'receipt', 'proposeTabs', 'suggestPlaces', 'suggestTrip', 'canReview', 'mountReview'].every(k => typeof AI[k] === 'function') && Object.keys(AI).length === 11 && Object.isFrozen(AI)));
+  check('window.AI 가 open · openSettings · settingsRowHTML · isReady · draft · receipt · proposeTabs · suggestPlaces · suggestTrip · canReview · mountReview 와 대화 정리 넷을 내놓음 (바꿀 수 없음)', await page.evaluate(() => ['open', 'openSettings', 'settingsRowHTML', 'isReady', 'draft', 'receipt', 'proposeTabs', 'suggestPlaces', 'suggestTrip', 'canReview', 'mountReview', 'signedIn', 'wipeChats', 'dropGroup', 'keepGroups'].every(k => typeof AI[k] === 'function') && Object.keys(AI).length === 15 && Object.isFrozen(AI)));
   check('데모(권한 없음): AI 가 제안할 수 있는 표에 일정 · 준비 · 모임 정보(여행)', await page.evaluate(() => { const t = AI.proposeTabs(); return t.includes('일정') && t.includes('준비') && t.includes('여행'); }));
   // 테스트 예시는 모임이 둘(세부 여행 + 간단 모임)이라 ‘내 모임’에서 시작: AI 버튼은 모임 안에서만
   check('내 모임 화면에서는 AI 버튼이 숨겨짐', await page.evaluate(() => S.hub && document.querySelector('[data-action="ai-open"]').hidden));
@@ -419,7 +424,7 @@ try {
   /* ═════════ 5. 오류 안내 ═════════ */
   section('오류 안내 (Claude)');
   await u.newChat();
-  check('새 대화: 내용이 지워지고 빠른 질문이 다시 나옴', (await u.count(`${CHAT} .ai-msg`)) === 0 && (await u.count(`${CHAT} .ai-chip`)) === 8);
+  check('새 대화: 확인 창 없이 빈 대화와 빠른 질문 · 앞 대화는 탭에 남음', (await u.count(`${CHAT} .ai-tab`)) === 2 && (await u.count(`${CHAT} .ai-msg`)) === 0 && (await u.count(`${CHAT} .ai-chip`)) === 8);
   const errCases = [
     ['401', 'err', '키가 올바르지 않아요', { set: true }],
     ['403', 'err', '권한이 없어요', { set: true }],
@@ -495,12 +500,12 @@ try {
   section('화면 키보드 (visualViewport)');
   await page.evaluate(() => { const vv = window.visualViewport; Object.defineProperty(vv, 'height', { configurable: true, get: () => 470 }); vv.dispatchEvent(new Event('resize')); });
   await sleep(150);
-  const kb = await page.evaluate(() => { const ov = document.querySelector('.ov.ai-chat'), ta = ov.querySelector('textarea'), sb = ov.querySelector('.ai-send'); return { h: Math.round(ov.getBoundingClientRect().height), kb: ov.classList.contains('kb'), taBottom: Math.round(ta.getBoundingClientRect().bottom), sendBottom: Math.round(sb.getBoundingClientRect().bottom), headTop: Math.round(ov.querySelector('.sheet-h').getBoundingClientRect().top) }; });
+  const kb = await page.evaluate(() => { const ov = document.querySelector('.ov.ai-chat'), ta = ov.querySelector('textarea'), sb = ov.querySelector('.ai-send'); return { h: Math.round(ov.getBoundingClientRect().height), kb: ov.classList.contains('ai-kb'), taBottom: Math.round(ta.getBoundingClientRect().bottom), sendBottom: Math.round(sb.getBoundingClientRect().bottom), headTop: Math.round(ov.querySelector('.sheet-h').getBoundingClientRect().top) }; });
   check('키보드가 올라오면(보이는 높이 470px) 화면이 그 높이에 맞춰지고 입력칸이 보임', kb.h === 470 && kb.kb && kb.taBottom <= 470 && kb.sendBottom <= 470 && kb.headTop >= 0, kb);
   await shot(page, '08-chat-keyboard-open', { dark: false });
   await page.evaluate(() => { const vv = window.visualViewport; delete vv.height; vv.dispatchEvent(new Event('resize')); });
   await sleep(150);
-  check('키보드가 내려가면 원래 높이로', await page.evaluate(() => { const ov = document.querySelector('.ov.ai-chat'); return Math.round(ov.getBoundingClientRect().height) === window.innerHeight && !ov.classList.contains('kb'); }));
+  check('키보드가 내려가면 원래 높이로', await page.evaluate(() => { const ov = document.querySelector('.ov.ai-chat'); return Math.round(ov.getBoundingClientRect().height) === window.innerHeight && !ov.classList.contains('ai-kb'); }));
 
   /* ═════════ 8. OpenAI · Gemini ═════════ */
   for (const pid of ['openai', 'gemini']) {
@@ -1217,7 +1222,9 @@ try {
   await u.gone('.ov.ai-chat');
   check('뒤로 가기로 대화 화면이 닫히고 페이지는 그대로', (await page.evaluate(() => !!window.AI && !document.querySelector('.ov'))) && page.url().includes('aimock='));
 
-  // 새로고침: 설정은 남고 대화는 사라짐
+  // 새로고침: 설정도 대화도 남음. 대화는 IndexedDB 에만
+  const dump = await chatDump(page);
+  check('IndexedDB 의 대화 기록: 있어야 할 말은 있고, 사진 바이트 · 키 전체 · 제공사 원본 블록 · 사진 주소는 없음', dump.chats > 3 && dump.text.includes('오류 확인') && !DB_BANNED.test(dump.text) && !hasKey(dump.text), { n: dump.chats, bad: (DB_BANNED.exec(dump.text) || [])[0] });
   const lsAll = await page.evaluate(() => Object.keys(localStorage).map(k => `${k}=${localStorage.getItem(k)}`).join('\n'));
   check('대화 내용은 localStorage 어디에도 없음', !['두 번째 질문', '오류 확인', '세부 여행 일정을 살펴봤어요', '느린 답', '점검용 답'].some(s => lsAll.includes(s)));
   check('키는 localStorage 의 ai 항목에만 있음', await page.evaluate(ks => Object.keys(localStorage).filter(k => ks.some(key => localStorage.getItem(k).includes(key))).join() === 'uritrip:v1:ai', Object.values(KEYS)));
@@ -1226,7 +1233,7 @@ try {
   await page.waitForFunction(() => window.AI, { timeout: T });
   check('새로고침 뒤에도 연결은 유지 (isReady)', await page.evaluate(() => AI.isReady()));
   await u.openChat();
-  check('새로고침하면 대화는 사라짐 (메모리에만 있었음)', (await u.count(`${CHAT} .ai-msg`)) === 0 && (await u.count(`${CHAT} .ai-chip`)) === 8 && (await u.text(`${CHAT} .ai-model`)).includes('Gemini 4 Hydrogen'));
+  check('새로고침해도 하던 대화가 그대로 이어짐', (await u.count(`${CHAT} .ai-msg`)) > 0 && (await u.count(`${CHAT} .ai-chip`)) === 0 && (await u.text(`${CHAT} .ai-model`)).includes('Gemini 4 Hydrogen'));
   await u.click(`${CHAT} .sheet-h [data-close]`);
   await u.gone('.ov.ai-chat');
 
@@ -1299,7 +1306,7 @@ try {
   await desk.goto(URL0, { waitUntil: 'load' });
   await desk.waitForFunction(() => window.AI, { timeout: T });
   await openCebu(desk);
-  await d.openChat();
+  await d.openChat(); await d.newChat();
   const sheetW = await desk.$eval('.ov.ai-chat .sheet', s => { const r = s.getBoundingClientRect(); return { w: Math.round(r.width), center: Math.round(r.left + r.width / 2) }; });
   check('PC 에서는 가운데 480px 폭', sheetW.w === 480 && Math.abs(sheetW.center - 640) <= 1, sheetW);
   await desk.click(TA);
@@ -1371,6 +1378,8 @@ try {
   await ctx2b.close();
 
   await aiPlace(PX());
+  await aiChats(PX());
+  await aiChats2(PX());
 
   /* ═════════ 13. 가짜 서버로 돌리는 문은 localhost 에서만 ═════════ */
   section('?aimock 은 localhost/127.0.0.1 + 숫자 포트일 때만');
@@ -1416,7 +1425,7 @@ try {
   const byProv = pid => mock.requests.filter(q => q.provider === pid);
   const crossed = ['anthropic', 'openai', 'gemini'].flatMap(pid => byProv(pid).filter(q => Object.values(KEYS).some(k => k !== KEYS[pid] && JSON.stringify(q.headers).includes(k))));
   check('한 제공사의 키가 다른 제공사 요청에 실리지 않음', crossed.length === 0, crossed.map(q => q.path));
-  check('요청 본문(여행 요약·대화)에 키가 없음', !mock.requests.some(q => hasKey(JSON.stringify(q.body || ''))));
+  check('요청 본문(여행 요약·대화)에 키가 없음 (질문에 붙여 넣은 것도)', !mock.requests.some(q => hasKey(JSON.stringify(q.body || ''))));
   check('콘솔 출력 어디에도 키 전체가 없음', !consoleLines.some(l => hasKey(l)), consoleLines.filter(l => hasKey(l)).length);
   check('페이지 오류(pageerror) 없음', pageErrors.length === 0, pageErrors);
   check(guardSummary(), !realHits.length, realHits);

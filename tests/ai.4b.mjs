@@ -377,6 +377,7 @@ export async function ai4b(X) {
   mock.script([{ text: '낸 사람은 누구예요?', calls: [{ name: 'propose_changes', args: { summary: '영수증', changes: [{ op: 'create', tab: '비용', fields: { 항목: 'FORMRCPT 커피', 금액: 12000, 분류: '카페' } }] } }] }, { text: '카드에서 적용해 주세요.' }]);
   await pickFile('.ov.open [data-receipt]', RCPT);
   await consentOpen();
+  check('비용 폼에서 시작한 영수증은 하던 대화가 아니라 새 대화에서', (await botCount()) === 0 && (await u.count(`${CHAT} .ai-tab`)) > 1);
   const formGone = await page.evaluate(() => !document.querySelector('.ov.open form[data-form="edit"]') && !!document.querySelector('.ov.ai-chat.open'));
   check('폼에서 사진을 고르면 폼은 닫히고 AI 대화 위에 보낼지 묻는 창', formGone);
   const before0 = await botCount();
