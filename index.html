@@ -28,6 +28,8 @@
   --danger:#C4362E; --danger-soft:#FBEAE8; --on-danger:#FFFFFF;
   --ok:#157F55; --ok-soft:#EDF7F2; --warn:#9A5B00; --warn-soft:#FBF0DC;
   --on-ok:#FFFFFF; --knob:#FFFFFF;
+  /* 전체 동선의 날마다 색 (7일마다 돌려 씀, 글자는 --on-accent): 이웃한 날은 색각 이상에서도 구분되게 잰 값 */
+  --day-1:#1F4FD1; --day-2:#836E04; --day-3:#6D3F82; --day-4:#188461; --day-5:#7F3E02; --day-6:#2177A6; --day-7:#A64A57;
   --press:rgba(20,32,51,.10); --hover:rgba(20,32,51,.05);
   --scrim:rgba(13,21,34,.5);
   --shadow-float:0 8px 24px rgba(20,32,51,.18);
@@ -50,6 +52,7 @@
     --danger:#FF6B5F; --danger-soft:#3A1D20; --on-danger:#0D1522;
     --ok:#3CC88A; --ok-soft:#123528; --warn:#F2B541; --warn-soft:#38290C;
     --on-ok:#0D1522; --knob:#EDF1F6;
+    --day-1:#7096FF; --day-2:#8C962C; --day-3:#A36BC2; --day-4:#24B69D; --day-5:#C46730; --day-6:#0594C6; --day-7:#C95F82;
     --press:rgba(237,241,246,.12); --hover:rgba(237,241,246,.06);
     --scrim:rgba(0,0,0,.6);
     --shadow-float:0 8px 24px rgba(0,0,0,.5);
@@ -64,6 +67,7 @@
   --danger:#FF6B5F; --danger-soft:#3A1D20; --on-danger:#0D1522;
   --ok:#3CC88A; --ok-soft:#123528; --warn:#F2B541; --warn-soft:#38290C;
   --on-ok:#0D1522; --knob:#EDF1F6;
+  --day-1:#7096FF; --day-2:#8C962C; --day-3:#A36BC2; --day-4:#24B69D; --day-5:#C46730; --day-6:#0594C6; --day-7:#C95F82;
   --press:rgba(237,241,246,.12); --hover:rgba(237,241,246,.06);
   --scrim:rgba(0,0,0,.6);
   --shadow-float:0 8px 24px rgba(0,0,0,.5);
@@ -100,14 +104,14 @@ a{color:inherit}
  * 누르는 것은 모두 같은 눌림(배경 한 단계) · 마우스 올림 · 꺼짐 · 초점(2px --accent 바깥선)을 씀.
  * :where() 로 묶어 특이도를 0 으로 둠 → 부품마다의 규칙이 그대로 이김 */
 :where(.btn,.sbtn,.fab,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
-  .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
+  .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.rt-dh,.rt-more,.rt-days button,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
   .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
   .ai-draftbar button,.ai-model,.ai-tab,.ai-tabs-b,.ai-cl-main,.ai-cl-more,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,.check,
   button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.av-o,button.acct,.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note){
   min-width:44px;transition:background-color .12s,color .12s,border-color .12s,box-shadow .12s;-webkit-user-select:none;user-select:none}
 :where(.btn,.sbtn,.fab,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
-  .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
+  .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.rt-dh,.rt-more,.rt-days button,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
   .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
   .ai-draftbar button,.ai-model,.ai-tab,.ai-tabs-b,.ai-cl-main,.ai-cl-more,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,
@@ -115,7 +119,7 @@ a{color:inherit}
   box-shadow:inset 0 0 0 999px var(--press)}
 @media (hover:hover) and (pointer:fine){
   :where(.btn,.sbtn,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
-    .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.pp-r,
+    .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.rt-dh,.rt-more,.rt-days button,.pp-r,
     .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
     .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
     .ai-draftbar button,.ai-model,.ai-tab,.ai-tabs-b,.ai-cl-main,.ai-cl-more,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,
@@ -1693,6 +1697,17 @@ body[data-ro~="info"] [data-action="edit-trip"],body[data-ro~="dues"] [data-acti
 .map-box .kk-f{position:absolute;inset:0;width:100%;height:100%;border:0;display:block} /* 카카오맵: 따로 된 사이트의 iframe (핀 · 선은 그 페이지가 같은 토큰 색으로) */
 .pp-side{margin:0 0 var(--s3)}
 .rt-map{height:42vh;height:42dvh;min-height:200px}
+.rt-days:not([hidden]) + .rt-map{height:38vh;height:38dvh} /* 날짜 줄이 있으면 그만큼 낮게: 작은 폰에서도 목록이 보이게 */
+@media (max-height:700px){.rt-days:not([hidden]) + .rt-map:not(.whole){height:32vh;height:32dvh}} /* 하루 보기는 아래에 길찾기 줄도 있어서 더 낮게 */
+/* 눕힌 폰: 위아래로는 목록이 한 줄도 안 남아서 지도를 왼쪽, 나머지를 오른쪽에 */
+@media (max-height:480px) and (min-width:560px){
+  .ov.mapov .sheet:has(.rt-map:not([hidden])){display:grid;grid-template:auto auto minmax(0,1fr) auto / minmax(0,1fr) minmax(0,1fr);max-width:960px;height:100vh;height:100dvh;max-height:none;padding-right:env(safe-area-inset-right);border-radius:0}
+  .ov.mapov .sheet:has(.rt-map:not([hidden]))>*{grid-column:2;min-width:0}
+  .ov.mapov .sheet:has(.rt-map)>.sheet-h{grid-row:1}.ov.mapov .sheet:has(.rt-map)>.rt-days{grid-row:2}.ov.mapov .sheet:has(.rt-map)>.sheet-b{grid-row:3}.ov.mapov .sheet:has(.rt-map)>.sheet-f{grid-row:4} /* 날짜 줄이 없어도 목록과 단추가 제자리에 */
+  .ov.mapov .sheet:has(.rt-map)>.sheet-grab{display:none}
+  .ov.mapov .sheet>.rt-map:not([hidden]){grid-area:1/1/-1/2;height:auto;min-height:0;border-block:0;border-right:1.5px solid var(--line)}
+  .ov.mapov .sheet>.rt-map.failed{align-self:start;border-right:0}
+}
 .pp-map{flex:1 1 auto;min-height:180px}
 .map-st{position:absolute;z-index:3;left:var(--s3);right:var(--s3);top:var(--s3);margin:0;padding:var(--s2) var(--s3);border-radius:var(--r-ctl);background:var(--surface);border:1.5px solid var(--line);color:var(--ink);font-size:var(--fs-14);line-height:1.5}
 .map-box.failed{height:auto;min-height:0;flex:none;touch-action:auto}
@@ -1702,13 +1717,20 @@ body[data-ro~="info"] [data-action="edit-trip"],body[data-ro~="dues"] [data-acti
 .map-box .maplibregl-ctrl.maplibregl-ctrl-attrib{font-size:var(--fs-11);line-height:1.5;background:var(--surface);color:var(--muted)}
 .map-box .maplibregl-ctrl.maplibregl-ctrl-attrib a{color:var(--ink)}
 /* 핀: 번호(같은 순서) · 고른 것은 --ink. 보이는 30px, 누르는 곳은 44px */
-.mk{display:grid;place-items:center;width:30px;height:30px;padding:0;border-radius:50%;background:var(--accent);color:var(--on-accent);border:2px solid var(--surface);font-size:var(--fs-14);font-weight:700;line-height:1;cursor:pointer}
+.mk{display:grid;place-items:center;width:30px;height:30px;padding:0;border-radius:50%;background:var(--pin,var(--accent));color:var(--on-accent);border:2px solid var(--surface);font-size:var(--fs-14);font-weight:700;line-height:1;cursor:pointer}
 .mk::before{content:"";position:absolute;inset:-7px;border-radius:50%}
 .mk .i{width:18px;height:18px}
+.mk.sm{width:26px;height:26px;font-size:var(--fs-12)} /* 전체 동선: 조금 작게, 누르는 곳은 그대로 44px */
+.mk.sm::before{inset:-9px}
+.mk.sm .i{width:16px;height:16px}
 .mk.on{width:36px;height:36px;background:var(--ink);color:var(--bg);font-size:var(--fs-16)}
 .mk.stay{background:var(--surface);color:var(--ink);border-color:var(--ink)}
 .mk.stay.on{background:var(--ink);color:var(--bg);border-color:var(--surface)}
 .maplibregl-marker.mk.on{z-index:2}
+/* 밑에 다른 핀이 가려져 있음: 뒤에 한 장 더 비침 */
+.mk.pile{box-shadow:4px -4px 0 -2px var(--pin,var(--accent)),4px -4px 0 0 var(--surface)}
+.mk.stay.pile{box-shadow:4px -4px 0 -2px var(--surface),4px -4px 0 0 var(--ink)}
+.mk.on.pile{box-shadow:4px -4px 0 -2px var(--ink),4px -4px 0 0 var(--surface)}
 .map-box.gm .mk{position:relative} /* 구글 핀(AdvancedMarkerElement 안의 글자): 넓힌 누르는 곳(::before)이 핀 기준으로 */
 .mk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rt-list{list-style:none;margin:0;padding:0}
@@ -1716,7 +1738,7 @@ body[data-ro~="info"] [data-action="edit-trip"],body[data-ro~="dues"] [data-acti
 .rt-row:first-child{border-top:0}
 .rt-main{flex:1;min-width:0;display:flex;align-items:flex-start;gap:var(--s3);min-height:56px;padding:var(--s3) var(--s2);text-align:left;border-radius:var(--r-ctl)}
 .rt-row.on .rt-main{background:var(--accent-soft)}
-.rt-n{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:var(--fs-14);font-weight:700}
+.rt-n{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--pin,var(--accent));color:var(--on-accent);font-size:var(--fs-14);font-weight:700}
 .rt-row.on .rt-n{background:var(--ink);color:var(--bg)}
 .rt-row.none .rt-n{background:none;border:1.5px dashed var(--line-strong)}
 .rt-n.st,.rt-row.none .rt-n.st{background:var(--surface);color:var(--ink);border:1.5px solid var(--ink)}
@@ -1725,10 +1747,39 @@ body[data-ro~="info"] [data-action="edit-trip"],body[data-ro~="dues"] [data-acti
 .rt-row.stay .rt-b .t{display:flex;align-items:center;gap:var(--s2);font-weight:500}
 .rt-b{min-width:0;display:flex;flex-direction:column;gap:2px}
 .rt-b .t{font-weight:600;font-size:var(--fs-16);line-height:1.25}
+.rt-row:not(.stay) .stay-k{margin-right:var(--s2);vertical-align:1px}
 .rt-b .d{display:flex;flex-wrap:wrap;gap:0 var(--s2);font-size:var(--fs-13);color:var(--muted);line-height:1.5}
 .rt-row .mapb{flex:none}
 .rt-note{margin:var(--s2) 0 0;font-size:var(--fs-13);color:var(--muted);line-height:1.5}
 .rt-empty{padding:var(--s4) 0;color:var(--muted)}
+/* 경로 창의 날 고르기: [전체] 는 왼쪽에 붙박이, [1일차] [2일차] … 만 가로로 넘김. 점 = 그날의 색(핀 · 선과 같음), 지도에 놓을 곳이 없는 날은 빈 점 */
+.rt-days{flex:none;display:flex;gap:6px;padding:var(--s1) var(--s4) var(--s3) 0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding:0 var(--s5) 0 88px}
+.rt-whole{position:sticky;left:0;z-index:1;flex:none;display:flex;padding:0 var(--s2) 0 var(--s4);background:var(--surface);border-right:1.5px solid var(--line)}
+.rt-days::-webkit-scrollbar{display:none}
+.rt-days[hidden]{display:none}
+.rt-days button{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 var(--s3);border:1.5px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--surface);color:var(--ink);font-size:var(--fs-14);font-weight:600;white-space:nowrap}
+.rt-days button.today{border-color:var(--accent);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.rt-days button[aria-selected="true"]{box-shadow:none;background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.rt-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--pin,var(--accent))}
+.rt-dot.none{background:none;border:1.5px solid var(--line-strong)}
+.rt-days button[aria-selected="true"] .rt-dot:not(.none){box-shadow:0 0 0 2px var(--bg)}
+/* 전체 동선의 목록: 날마다 묶음 (제목 줄은 읽는 동안 위에 붙어 있음) */
+.rt-day{padding-bottom:var(--s3)}
+.rt-day h4{position:sticky;top:0;z-index:1;margin:0;background:var(--surface);font-size:inherit}
+.rt-dh{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:44px;padding:0 var(--s2);border-radius:var(--r-ctl);font-size:var(--fs-14);font-weight:700}
+.rt-dh .rt-dot{margin:0 9px} /* 아래 번호 동그라미(28px)의 가운데에 */
+.rt-dh small{margin-left:calc(-1 * var(--s1));font-size:var(--fs-13);font-weight:500;color:var(--muted)}
+.rt-dh .rt-now{color:var(--accent)}
+.rt-dh .i{margin-left:auto;color:var(--muted)}
+.rt-day .rt-row{scroll-margin:48px 0 var(--s2)}
+.rt-day .rt-main{min-height:52px;padding:var(--s2)}
+.rt-more{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:44px;padding:0 var(--s2);border-radius:var(--r-ctl);font-size:var(--fs-13);font-weight:500;color:var(--muted)}
+.rt-more .i{width:28px;height:18px}
+.rt-miss{display:flex;align-items:flex-start;gap:var(--s2);margin:var(--s1) var(--s2) var(--s2);font-size:var(--fs-13);line-height:1.5;color:var(--muted)}
+.rt-miss .i{flex:none;margin-top:1px}
+.rt-miss[hidden],.map-box[hidden],.ov.mapov .sheet-f[hidden]{display:none}
+.ov.mapov .sheet:has(.sheet-f[hidden]) .sheet-b{padding-bottom:calc(var(--s4) + env(safe-area-inset-bottom))}
+.plan-all{display:flex;justify-content:flex-end;margin:var(--s1) 0 calc(-1 * var(--s3))}
 .ov.mapov .sheet-f a.btn{flex:1;text-decoration:none}
 .pp-top{flex:none;display:flex;flex-direction:column;max-height:45%;padding:0 var(--s4) var(--s3)}
 .pp-q{display:flex;align-items:center;gap:var(--s2);flex:none;height:48px;padding:0 var(--s3);border:1.5px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--surface);transition:border-color .12s}
@@ -5869,11 +5920,12 @@ function viewPlan(trip) {
   const help = helpBtn('plan', '일정', [
     ['grip', '<b>순서 바꾸기</b>손잡이를 끌거나 눌러서 위로, 아래로 옮겨요. 시간이 정해진 일정끼리는 시간 순서대로 놓여요.'],
     ['pause', '<b>보류</b>날짜를 정하지 않은 일정을 맨 아래에 담아 둬요. 일정에 넣기를 누르면 날짜를 골라 넣어요.'],
-    ['map', '<b>지도로 보기</b>지도에서 고른 장소가 있는 날은 그날 동선을 지도로 봐요.'],
+    ['map', `<b>지도로 보기</b>지도에서 고른 장소가 있는 날은 그날 동선을 지도로 봐요. ${meet && kindOf(trip) === 'meetup' ? '' : '전체 동선에서는 모든 날을 날마다 다른 색으로 이어서 봐요.'}`],
     ['calendar', `<b>캘린더로 내보내기</b>휴대폰 캘린더에 ${esc(w)} 일정을 한 번에 넣어요.`]], { label: '일정 도움말' });
   const ics = `<div class="plan-foot" data-key="pl-ics">${plans.some(p => pd(p.날짜)) || pd(trip.시작일) ? `<button class="btn text" data-action="ics-all">${icon('calendar', 'sm')}캘린더로 내보내기</button>` : ''}${aiBtn}${help}</div>`;
 
-  return (days.length > 1 ? strip : '<div class="days-gap"></div>') + sections + undatedHTML + heldHTML(held) + ics; // 날짜가 하나면 날짜 줄은 생략
+  const all = routeAllOk(trip) ? `<div class="plan-all" data-key="pl-all"><button class="btn text sm" data-action="route" data-date="${ROUTE_ALL}">${icon('map', 'sm')}전체 동선</button></div>` : '';
+  return (days.length > 1 ? strip : '<div class="days-gap"></div>') + all + sections + undatedHTML + heldHTML(held) + ics; // 날짜가 하나면 날짜 줄은 생략
 }
 /** 일정 화면 아래 ‘보류’ 묶음: 접고 펼 수 있음(이 기기에 모임마다 기억) · 손잡이로 순서 · 줄마다 ‘일정에 넣기’ */
 const heldOpen = () => !(loadLS('heldClosed', {})[S.trip]);
@@ -11650,7 +11702,7 @@ const planItem = (r, grip = false) => {
  *   → 키가 있으면 구글을 못 불러와도 MapLibre 로 바꾸지 않고 한 줄 안내(찾기는 Photon) · 키가 없으면 placeId 가 있는 위치는 그리지 않음
  *   → 구글에서 고른 곳은 {lat, lng, placeId, at} 만 저장(이름 · 주소는 고르기 창에서 보여 주기만), 30일이 지난 좌표는 구글 지도를 열 때 placeId 로 다시 받아 조용히 저장
  * 구글: 공식 동적 로더(inline bootstrap, v=weekly · language=ko · region=KR)를 지도를 처음 열 때 한 번. Firebase SDK 와 같은 Google 출처라 같은 신뢰 범위.
- *   지도 = google.maps.Map + 번호 핀 AdvancedMarkerElement(지도 ID 필요, 예전 Marker 는 2024-02 부터 deprecated) + Polyline(--accent 직선).
+ *   지도 = google.maps.Map + 번호 핀 AdvancedMarkerElement(지도 ID 필요, 예전 Marker 는 2024-02 부터 deprecated) + Polyline(직선, 날마다 색).
  *   장소 찾기 = Places API (New) AutocompleteSuggestion(창 하나에 세션 토큰 하나, 고르면 Place.fetchFields 로 끝남 · 다음 찾기는 새 토큰)
  *     · 고를 때만 fetchFields(['formattedAddress', 'location']) = Place Details Essentials. 이름은 자동완성의 mainText(무료) — displayName 은 Pro 라 안 씀.
  *   지도를 누르면: 구글 장소(아이콘)면 기본 정보 창을 막고(stop) 그 placeId 로 이름 · 주소 · 좌표(displayName 이 있어 Pro), 아니면 Geocoder 역검색.
@@ -11763,15 +11815,15 @@ function gmLib(name) {
   try { gmBoot(); } catch (e) { return Promise.reject(e); }
   return Promise.race([google.maps.importLibrary(name), new Promise((_, rej) => setTimeout(() => rej(new Error('google timeout')), GM_WAIT))]);
 }
-/** 구글 지도 만들기 (실패하면 null → 한 줄 안내). 색은 만들 때만 정할 수 있어서(colorScheme) 라이트/다크가 바뀌면 다시 만듦 */
-async function gmMake(box, view, mv) {
+/** 구글 지도 만들기 (실패하면 null → 한 줄 안내). live: 라이브러리를 받는 사이 다른 엔진으로 옮겼으면 false → 만들지 않음(남의 칸에 그리거나 불러오기 횟수를 쓰지 않게). 색은 만들 때만 정할 수 있어서(colorScheme) 라이트/다크가 바뀌면 다시 만듦 */
+async function gmMake(box, view, mv, live = () => true) {
   let L;
   try {
     const [maps, marker] = await Promise.all([gmLib('maps'), gmLib('marker')]);
     L = { Map: maps.Map, Polyline: maps.Polyline, Marker: marker.AdvancedMarkerElement };
     if (!L.Map || !L.Marker) return null;
   } catch (e) { return null; }
-  if (!box.isConnected || GM.failed) return null;
+  if (!box.isConnected || GM.failed || !live()) return null;
   const pts = view.pts || [], c = pts[0] || view.center || MAP_HOME;
   let map;
   try {
@@ -11858,13 +11910,13 @@ function kkMake(box, view, mv) {
     if (e.origin !== origin || e.source !== f.contentWindow) return; // 그 출처의 그 iframe 에서 온 것만
     const m = e.data;
     if (!m || typeof m !== 'object' || m.ns !== KK_NS || m.v !== KK_V) return;
-    if (m.t === 'loaded') { finish(true); return; }
+    if (m.t === 'loaded') { h.lines = !!m.lines; finish(true); return; } // lines: 여러 선(setLines)을 아는 지도 페이지 (예전 페이지가 잠깐 캐시에 남아 있을 수 있음)
     if (m.t === 'error' && m.what === 'load') { finish(false); return; }
     if (['results', 'address', 'resolved', 'error'].includes(m.t) && wait.has(m.seq)) { const w = wait.get(m.seq); wait.delete(m.seq); if (m.t === 'error') w.rej(new Error('kakao')); else w.res(m); return; }
     if (m.t === 'tap' && h.on.tap) h.on.tap({ lat: Number(m.lat), lng: Number(m.lng) });
     if (m.t === 'pin' && h.on.pin) h.on.pin(String(m.id || ''));
   };
-  const retheme = () => { if (!box.isConnected) { h.destroy(); return; } h.send('theme', { theme: kkTheme() }); };
+  const retheme = () => { if (!box.isConnected) { h.destroy(); return; } h.send('theme', { theme: kkTheme() }); if (mv.kk === h && mv.rethemed) mv.rethemed(); };
   window.addEventListener('message', onMsg);
   mq.addEventListener('change', retheme);
   const timer = setTimeout(() => finish(false), KK_WAIT);
@@ -11878,16 +11930,16 @@ function kkMake(box, view, mv) {
 function kkFlush(mv) {
   const h = mv.kk; if (!h || h.flushing) return;
   h.flushing = true;
-  queueMicrotask(() => { h.flushing = false; h.send('setMarkers', { list: [...h.set].map(mk => ({ id: mk.id, ...mk.p, n: mk.n, label: mk.label, pick: mk.pick, ...(mk.stay ? { stay: true } : {}), click: !!mk.click })) }); });
+  queueMicrotask(() => { h.flushing = false; h.send('setMarkers', { list: [...h.set].map(mk => ({ id: mk.id, ...mk.p, n: mk.n, label: mk.label, pick: mk.pick, ...(mk.stay ? { stay: true } : {}), ...(mk.color ? { color: mk.color } : {}), ...(mk.small ? { small: true, quiet: true } : {}), click: !!mk.click })) }); });
 }
-/** 카카오 장소 ID 만 있는 위치들 → 지금 좌표 · 이름 (화면에만, 저장하지 않음). 사람이 적은 찾을 말로 다시 찾아 같은 ID 를 고름 */
+/** 카카오 장소 ID 만 있는 위치들 → 지금 좌표 · 이름 (화면에만, 저장하지 않음). 사람이 적은 찾을 말로 다시 찾아 같은 ID 를 고름. 답을 못 받으면 빈 목록 + failed */
 async function kkResolve(mv, geos) {
   const want = geos.filter(g => g && g.src === 'kakao' && g.kakaoId && !hasLL(g) && g.q);
   if (!want.length || mv.kind !== 'kakao' || !mv.kk) return new Map();
   try {
     const m = await mv.kk.ask('resolve', { list: want.slice(0, 30).map(g => ({ id: g.kakaoId, q: g.q })) }, 15000);
     return new Map((m.list || []).filter(x => x && isFinite(x.lat) && isFinite(x.lng)).map(x => [String(x.id), { lat: Number(x.lat), lng: Number(x.lng), 이름: clip(x.이름, 100) }]));
-  } catch (e) { return new Map(); }
+  } catch (e) { return Object.assign(new Map(), { failed: true }); }
 }
 
 let MAPLIB = null;
@@ -11941,7 +11993,7 @@ async function makeMap(box, view) {
   // 라이트/다크가 바뀌면 지도 그림도 (선 · 핀은 style.load 에서 다시 그림)
   const mq = matchMedia('(prefers-color-scheme: dark)'), restyle = () => { if (!box.isConnected) { mq.removeEventListener('change', restyle); return; } map.setStyle(mapDark() ? MAP_STYLE.dark : MAP_STYLE.light); };
   mq.addEventListener('change', restyle);
-  map.on('remove', () => mq.removeEventListener('change', restyle));
+  map.on('remove', () => { clearTimeout(t); mq.removeEventListener('change', restyle); }); // 걷은 지도의 15초 안내가 다음 지도 자리에 뜨지 않게
   return map;
 }
 function boundsOf(pts) {
@@ -11961,9 +12013,9 @@ function dropMap(ov) {
   (mv.kkq || []).forEach(w => w.rej(new Error('closed'))); mv.kkq = [];
   if (mv.kind === 'google') {
     mv.markers.forEach(mk => { mk.map = null; });
-    if (mv.line) mv.line.setMap(null);
+    (mv.lines || []).forEach(l => l.setMap(null));
   } else if (mv.kind === 'maplibre' && mv.map) { try { mv.map.remove(); } catch (e) { /* 이미 없음 */ } }
-  mv.map = null; mv.markers = []; mv.coords = []; mv.line = null; mv.pick = null;
+  mv.map = null; mv.markers = []; mv.coords = []; mv.lines = []; mv.pick = null;
 }
 
 /* ── 두 엔진 공통 (창의 mv 로): 지도 붙이기 · 핀 · 선 · 옮기기 ── */
@@ -11977,7 +12029,7 @@ function mountMap(ov, view, ready, want = worldEngine()) {
     let m = null;
     if (eng !== 'none') mv.want = eng;
     eng = mapEngine(eng);
-    if (eng === 'google') { m = await gmMake(box, view(eng), mv); if (!m) eng = 'none'; } // 키가 있으면 다른 지도로 바꾸지 않음
+    if (eng === 'google') { m = await gmMake(box, view(eng), mv, () => my === gen); if (!m) eng = 'none'; } // 키가 있으면 다른 지도로 바꾸지 않음
     if (eng === 'kakao') { box.classList.add('kk'); m = await kkMake(box, view(eng), mv); if (!m) eng = 'none'; }
     if (my !== gen || !ov.isConnected) { if (eng === 'kakao' && m) m.destroy(); return; }
     if (eng === 'none') { mv.kind = 'none'; mv.kk = null; box.classList.remove('gm', 'kk'); mapFailed(box, mv.want === 'kakao' ? KK_FAIL : MAP_FAIL); return; }
@@ -12002,11 +12054,13 @@ function mountMap(ov, view, ready, want = worldEngine()) {
   box.addEventListener('click', e => { if (e.target.closest('[data-map-retry]')) mv.remount(mv.want); });
   requestAnimationFrame(() => go(want));
 }
-/** 핀 하나. click 이 있으면 누를 수 있음 */
-function mvMarker(mv, p, el, { click = null, label = '' } = {}) {
+/** 핀 하나. click 이 있으면 누를 수 있음. color = 색 토큰 이름(비면 --accent), small = 전체 동선의 작은 핀(키보드 · 화면 읽기는 같은 일을 하는 목록 줄로, 핀은 손가락 · 마우스만) */
+function mvMarker(mv, p, el, { click = null, label = '', color = '', small = false } = {}) {
+  if (color) el.style.setProperty('--pin', `var(${color})`);
+  if (small) el.classList.add('sm');
   if (mv.kind === 'kakao') { // 핀은 지도 페이지가 그림: 번호 · 고른 것 · 이름표만 보냄
     const pick = el.classList.contains('pick'), stay = el.classList.contains('stay');
-    const mk = { id: el.dataset.rtPin || `pick-${++mv.kk.n}`, p: llOf(p), n: pick || stay ? '' : el.textContent.trim(), pick, stay, label, click, content: el };
+    const mk = { id: el.dataset.rtPin || `pick-${++mv.kk.n}`, p: llOf(p), n: pick || stay ? '' : el.textContent.trim(), pick, stay, label, click, content: el, color: color ? cssVar(color) : '', small };
     mv.kk.set.add(mk); kkFlush(mv);
     return mk;
   }
@@ -12020,26 +12074,41 @@ function mvMarker(mv, p, el, { click = null, label = '' } = {}) {
 }
 const mvMove = (mv, mk, p) => { if (mv.kind === 'kakao') { mk.p = llOf(p); kkFlush(mv); } else if (mv.kind === 'google') mk.position = llOf(p); else mk.setLngLat([p.lng, p.lat]); };
 const mvDrop = (mv, mk) => { if (mv.kind === 'kakao') { if (mv.kk) { mv.kk.set.delete(mk); kkFlush(mv); } } else if (mv.kind === 'google') mk.map = null; else mk.remove(); };
-/** 순서대로 잇는 선 (coords = [[lng, lat], …]) */
-function mvLine(mv, coords) {
-  const color = cssVar('--accent') || '#1F4FD1';
-  if (mv.kind === 'kakao') { mv.line = { path: coords.map(([lng, lat]) => ({ lat, lng })) }; mv.kk.send('setLine', { coords: mv.line.path }); return; } // 색은 지도 페이지가 받은 --accent
-  if (mv.kind === 'google') {
-    const path = coords.map(([lng, lat]) => ({ lat, lng }));
-    if (mv.line) mv.line.setPath(path);
-    else mv.line = new mv.G.Polyline({ map: mv.map, path, strokeColor: color, strokeOpacity: 1, strokeWeight: 3, clickable: false });
+/** 카카오맵 그림은 늘 밝아서, 다크의 밝은 색 선은 바탕색(--bg)을 30% 섞어 보이게 함 (핀은 어두운 테두리가 있어 그대로) */
+const kkLineColor = c => {
+  if (!mapDark()) return c;
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), a = rgb(c), b = rgb(cssVar('--bg'));
+  return `#${a.map((v, i) => Math.round(v * .7 + b[i] * .3).toString(16).padStart(2, '0')).join('')}`;
+};
+/** 지도의 선을 통째로. lines = [{ coords: [[lng, lat], …], color: 색 토큰 이름, dash }] · dash = 다음 날로 넘어가는 이동(얇은 점선).
+ * 구글: 점선은 선을 투명하게 하고 짧은 기호를 되풀이(공식 예제 overlay-symbol-dashed) · MapLibre: 색은 데이터에서, 점선은 층 하나 더(line-dasharray) · 카카오: strokeStyle */
+function mvLines(mv, lines) {
+  const list = lines.map(l => ({ path: l.coords.map(([lng, lat]) => ({ lat, lng })), coords: l.coords, color: cssVar(l.color || '--accent') || '#1F4FD1', dash: !!l.dash }));
+  if (mv.kind === 'kakao') {
+    mv.lines = list;
+    if (mv.kk.lines) mv.kk.send('setLines', { list: list.map(l => ({ coords: l.path, color: kkLineColor(l.color), dash: l.dash })) });
+    else mv.kk.send('setLine', { coords: mv.coords.map(([lng, lat]) => ({ lat, lng })) }); // 예전 지도 페이지: 한 색 선 하나로 순서대로
     return;
   }
-  const map = mv.map, data = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } };
+  if (mv.kind === 'google') {
+    (mv.lines || []).forEach(l => l.setMap(null));
+    mv.lines = list.map(l => new mv.G.Polyline({ map: mv.map, path: l.path, strokeColor: l.color, strokeWeight: l.dash ? 2 : 3, clickable: false, zIndex: l.dash ? 1 : 2,
+      ...(l.dash ? { strokeOpacity: 0, icons: [{ icon: { path: 'M 0,-1.5 0,1.5', strokeOpacity: 1, strokeColor: l.color, scale: 2 }, offset: '0', repeat: '11px' }] } : { strokeOpacity: 1 }) }));
+    return;
+  }
+  const map = mv.map;
+  mv.lines = list;
   const draw = () => {
+    if (mv.map !== map) return;
+    const data = { type: 'FeatureCollection', features: mv.lines.map(l => ({ type: 'Feature', properties: { color: l.color, dash: l.dash }, geometry: { type: 'LineString', coordinates: l.coords } })) };
     const src = map.getSource('route');
-    if (src) src.setData(data);
-    else {
-      map.addSource('route', { type: 'geojson', data });
-      map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': color, 'line-width': 3 } });
-    }
+    if (src) { src.setData(data); return; }
+    map.addSource('route', { type: 'geojson', data });
+    const layer = (id, filter, cap, paint) => map.addLayer({ id, type: 'line', source: 'route', filter, layout: { 'line-join': 'round', 'line-cap': cap }, paint: { 'line-color': ['get', 'color'], ...paint } });
+    layer('route-next', ['==', ['get', 'dash'], true], 'butt', { 'line-width': 2, 'line-dasharray': [3, 2.5] });
+    layer('route', ['==', ['get', 'dash'], false], 'round', { 'line-width': 3 });
   };
-  if (map.isStyleLoaded()) draw(); else map.once('style.load', draw);
+  try { draw(); } catch (e) { map.once('style.load', draw); } // 지도 그림(스타일)이 아직이면 온 뒤에 가장 새 선으로
 }
 function mvJump(mv, p, zoom) {
   if (mv.kind === 'kakao') mv.kk.send('view', { ...llOf(p), zoom });
@@ -12051,7 +12120,36 @@ function mvEase(mv, p) {
   else if (mv.kind === 'google') mv.map.panTo(llOf(p));
   else mv.map.easeTo({ center: [p.lng, p.lat], duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300 });
 }
-const mvFit = (mv, pts) => (mv.kind === 'kakao' ? mv.kk.send('fitBounds', { pts: pts.map(llOf) }) : mv.kind === 'google' ? gmFit(mv.map, pts) : fitPts(mv.map, pts));
+/** 이 곳들이 다 들어오게. auto = 사람이 시킨 것이 아님(장소 ID 를 차례로 푸는 중): 카카오맵 페이지는 사람이 이미 움직였으면 그대로 둠 */
+const mvFit = (mv, pts, auto = false) => {
+  if (mv.kind === 'kakao') { mv.kk.send('fitBounds', { pts: pts.map(llOf), ...(auto ? { auto: true } : {}) }); return; }
+  mv.map._touched = false;
+  if (mv.kind === 'google') gmFit(mv.map, pts); else fitPts(mv.map, pts);
+};
+/* 화면 위의 핀 거리 어림 (카카오맵은 iframe 이라 핀 자리를 모름 · 아직 맞추지 않은 보기의 거리도 알아야 함): 메르카토르 0~1 */
+const mercOf = p => [(p.lng + 180) / 360, .5 - Math.asinh(Math.tan(p.lat * Math.PI / 180)) / (2 * Math.PI)];
+/** pts 가 지도 칸(w × h)에 다 들어오게 맞췄을 때 p 에서 가장 가까운 다른 곳까지 몇 px (같은 자리는 뺌). 가장 가까이는 zoom 15 만큼 */
+function fitGap(p, pts, w, h) {
+  const m = pts.map(mercOf), xs = m.map(a => a[0]), ys = m.map(a => a[1]), [x, y] = mercOf(p);
+  const s = Math.min(Math.max(60, w - 96) / (Math.max(...xs) - Math.min(...xs) || 1e-9), Math.max(60, h - 96) / (Math.max(...ys) - Math.min(...ys) || 1e-9), 512 * 2 ** 15);
+  return Math.min(...m.map(([a, b]) => Math.hypot(a - x, b - y) * s).filter(d => d > 1e-6), Infinity);
+}
+/** p 가 따로 보이는 가장 넓은 범위: 그날의 곳들, 도시를 옮기는 날이라 그래도 겹치면 먼 곳부터 뺌 */
+function nearPts(p, pts, w, h) {
+  const [x, y] = mercOf(p), far = q => { const [a, b] = mercOf(q); return Math.hypot(a - x, b - y); };
+  const set = [...pts].sort((a, b) => far(a) - far(b));
+  while (set.length > 2 && fitGap(p, set, w, h) < 26) set.pop();
+  return set;
+}
+/** 겹친 곳을 눌렀을 때 고를 핀. ps = 그린 순서(아래 → 위)의 [{ id, d: 누른 자리에서 핀 가운데까지 px }], r = 보이는 반지름.
+ * 누른 자리에 보이는(맨 위) 핀. 이미 고른 핀을 다시 누르면 그 밑의 것으로 차례로. 동그라미 밖(넓힌 누르는 곳)이면 가장 가까운 핀. mapsite/kakao.js 의 hit 과 같은 셈 */
+function pinAt(ps, focus, r, id) {
+  const under = ps.filter(x => x.d <= r).map(x => x.id).reverse(), on = ps.find(x => x.id === focus);
+  if (on && on.d <= 18) { const ring = under.includes(focus) ? under : [focus, ...under]; return ring[(ring.indexOf(focus) + 1) % ring.length]; }
+  if (under.length) return under[0];
+  const near = [...ps].sort((a, b) => a.d - b.d)[0];
+  return near && near.d <= 24 ? near.id : id;
+}
 /** 고른 핀 강조 (카카오는 지도 페이지에 알림, 구글 · MapLibre 는 핀 요소의 class) */
 const mvFocus = (mv, id) => { if (mv.kind === 'kakao' && mv.kk) mv.kk.send('highlight', { id }); };
 /** 지도를 누름: fn({lat, lng}, placeId?) — 구글 장소 아이콘이면 기본 정보 창을 막고 placeId 를 넘김 */
@@ -12367,78 +12465,164 @@ function openPlacePicker({ cur = null, query = '', onPick, onFresh = null }) {
   return ov;
 }
 
-/* ── 하루 경로: 지도(번호 핀 + 순서대로 잇는 선) + 그날 일정 줄 ── */
+/* ── 경로 창: 하루(번호 핀 + 순서대로 잇는 선 + 그날 줄) · 여행 전체(날마다 다른 색, 번호는 처음부터 이어서) ──
+ * 두 보기는 같은 길로 그림: 날마다 들르는 곳(dayStops) → scene()이 핀 · 선으로 → paintMap. 위의 날짜 줄로 옮겨도 엔진이 같으면 지도를 다시 만들지 않음(구글은 불러올 때마다 사용량). */
+const ROUTE_ALL = 'all'; // openRoute 의 날짜 자리에 넣으면 여행 전체
 /** 위치가 있는 일정이 하나라도 있는 날 */
 const routeDays = () => [...new Set(planRows().filter(r => r.날짜 && geoOf(r)).map(r => r.날짜).concat(bookDays().filter(d => bookLines(d).some(x => x.tab === '투어' && geoOf(x.r)))))].sort();
+/** 일정이나 숙소 · 투어가 있는 날 */
+const routeFilled = (g = curTrip()) => [...new Set(planRows().map(r => r.날짜).filter(d => !!pd(d)).concat(stayDays(g), bookDays(g).filter(d => bookLines(d, g).some(x => x.tab === '투어'))))].sort();
+/** 전체 동선: 여행 · 행사에서 그런 날이 이틀 이상일 때 (간단 모임은 하루 보기만) */
+const routeAllOk = (g = curTrip()) => !!g && kindOf(g) !== 'meetup' && routeFilled(g).length > 1;
+/** 날짜 줄에 놓을 날: 여행 기간 + 기간 밖의 일정이 있는 날 */
+const routeSpan = (g = curTrip()) => [...new Set(tripDays(g).concat(routeFilled(g)))].sort();
+const DAY_COLORS = 7;
+/** 그날의 색 토큰: 첫날부터 날짜 차이로 (기간 밖의 날이 생겨도 다른 날 색이 바뀌지 않음). 간단 모임은 --accent */
+function dayColor(d, g = curTrip()) {
+  if (!g || kindOf(g) === 'meetup') return '--accent';
+  const first = tripDays(g)[0] || routeFilled(g)[0] || d, n = diffDays(first, d);
+  return `--day-${((n % DAY_COLORS) + DAY_COLORS) % DAY_COLORS + 1}`;
+}
 /** 하루 경로에 넣을 그날 일정: 일정 행 + 투어(시간 자리, id = b:<투어 id>, 위치는 투어의 것). 항공은 지도 핀이 없어서 넣지 않음 */
 const routeItems = day => dayMix(planRows().filter(r => r.날짜 === day).sort(planSort), bookLines(day).filter(x => x.tab === '투어'))
   .map(x => (x.bk ? { id: `b:${x.r.id}`, 제목: x.r.투어명 || '투어', 시간: x.time, 장소: '', 위치: x.r.위치, _tab: '투어', _id: x.r.id } : x));
+/** 하루에 들르는 순서. 숙소: 지난밤 숙소(체크아웃 날이면 그 숙소)가 처음, 오늘 밤 숙소(체크인 날이면 새 숙소)가 끝. 번호 대신 침대 핀, 선은 그 핀을 지남.
+ * more = 같은 때 묵는 다른 숙소(두 집이 따로 묵는 여행): 전체 동선에서만 핀과 줄로, 선은 지나지 않음 */
+const dayStops = d => { const e = stayEnds(d); return { d, items: routeItems(d), ...e, more: stayDated().filter(s => staysShown() && s.체크인 <= d && d <= s.체크아웃 && ![e.start, e.end].some(x => x && x.s.id === s.id)).map(s => ({ s, k: '숙소' })) }; };
+/** 그날 위치가 있는 곳(일정 · 투어 · 숙소)이 하나라도 있는지 */
+const stopsPlaced = s => s.items.some(geoOf) || [s.start, s.end, ...s.more].some(x => x && geoOf(x.s));
 function openRoute(date) {
-  let day = date, focus = '', shown = -1, want = '';
-  // 카카오 장소 ID 만 있는 위치의 지금 좌표 · 이름: 이 창이 열려 있는 동안 화면에만 (저장 · 다른 창과 나누지 않음 · 카카오 운영정책)
-  let live = new Map(), asked = new Set();
-  const mv = { kind: '', map: null, markers: [], coords: [] };
+  let day = date, focus = '', zoomed = '', began = '', shown = -1, owed = false, want = '', mounted = false, resolving = false, freshing = false, drawn = '', allTop = 0;
+  // 카카오 장소 ID 만 있는 위치의 지금 좌표 · 이름: 이 창이 열려 있는 동안 화면에만 (저장 · 다른 창과 나누지 않음 · 카카오 운영정책). 날을 옮겨도 다시 묻지 않음
+  const live = new Map(), asked = new Set();
+  const mv = { kind: '', map: null, markers: [], coords: [], lines: [] };
+  const step = kindOf(curTrip()) === 'meetup' ? `<button class="ib" data-rt-step="-1" aria-label="이전 날">${icon('chev', 'flip')}</button><button class="ib" data-rt-step="1" aria-label="다음 날">${icon('chev')}</button>` : '';
   const inner = `<div class="sheet-grab"><span></span></div>
-    <div class="sheet-h"><h3 data-rt-title></h3><button class="ib" data-rt-step="-1" aria-label="이전 날">${icon('chev', 'flip')}</button><button class="ib" data-rt-step="1" aria-label="다음 날">${icon('chev')}</button><button class="x" data-close aria-label="닫기">${icon('x')}</button></div>
+    <div class="sheet-h"><h3 data-rt-title></h3>${step}<button class="x" data-close aria-label="닫기">${icon('x')}</button></div>
+    <div class="rt-days" role="tablist" aria-label="지도에서 볼 날" data-rt-days hidden></div>
     ${mapBoxHTML('rt-map')}
-    <div class="sheet-b"><ol class="rt-list" data-rt-list></ol><p class="rt-note" data-rt-note hidden></p></div>
+    <div class="sheet-b"><p class="rt-miss" data-rt-miss hidden></p><ol class="rt-list" data-rt-list></ol><p class="rt-note" data-rt-note hidden></p></div>
     <div class="sheet-f" data-rt-foot></div>`;
   const ov = openOverlay(inner, { label: '지도로 보기', cls: 'mapov', onClose: () => { liveViews.delete(update); dropMap(ov); } });
   ov._mv = mv;
-  const items = () => routeItems(day);
-  // 숙소: 지난밤 숙소(체크아웃 날이면 그 숙소)가 처음, 오늘 밤 숙소(체크인 날이면 새 숙소)가 끝. 번호 대신 침대 핀, 선은 그 핀을 지남. id = s:<숙소 id>
-  const ends = () => stayEnds(day);
+  const box = ov.querySelector('[data-map]'), body = ov.querySelector('.sheet-b'), daysBar = ov.querySelector('[data-rt-days]'), list = ov.querySelector('[data-rt-list]');
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isAll = () => day === ROUTE_ALL;
   const sid = x => `s:${x.s.id}`;
-  const stayGeos = () => { const e = ends(); return [e.start, e.end].filter(Boolean).map(x => geoOf(x.s)).filter(Boolean); };
-  const dayGeos = () => items().map(geoOf).filter(Boolean).concat(stayGeos());
-  /** 핀 · 줄 id → 그 행 (일정 또는 숙소) */
-  const rowOf = id => (String(id).startsWith('s:') ? rowsOf('숙소').find(x => x.id === id.slice(2)) : items().find(x => x.id === id)) || null;
-  /** 지도에 둘 좌표: 저장된 좌표, 카카오 장소 ID 면 지금 받은 좌표 */
-  const posOf = g => (hasLL(g) ? g : g && g.kakaoId ? live.get(g.kakaoId) || null : null);
-  /** 이 날의 지도(want 엔진)에 그릴 수 있는 위치: 출처가 맞고 좌표가 있음 (구글 것은 구글 지도에만, 카카오 것은 카카오맵에만) */
+  /** 지금 보기의 날들 */
+  const stops = () => (isAll() ? routeSpan().map(dayStops) : [{ ...dayStops(day), more: [] }]);
+  const dayName = (d, wd = true) => { const g = curTrip(), i = isMeet(g) ? -1 : tripDays(g).indexOf(d); return { date: md(d, wd), nth: i >= 0 ? `${i + 1}일차` : '' }; };
+  /** 지금 보기의 행 (위치가 있든 없든, 숙소는 한 번): { tab, id(행 id), r } */
+  const viewRows = ds => {
+    const out = new Map();
+    ds.forEach(s => {
+      s.items.forEach(r => out.set(r.id, { tab: r._tab || '일정', id: r._id || r.id, r }));
+      [s.start, s.end, ...s.more].forEach(x => { if (x) out.set(sid(x), { tab: '숙소', id: x.s.id, r: x.s }); });
+    });
+    return [...out.values()];
+  };
+  const viewGeos = ds => viewRows(ds).map(x => geoOf(x.r)).filter(Boolean);
+  /** 핀 · 줄 id → 그 행 (일정 · 투어 · 숙소) */
+  const rowOf = id => (String(id).startsWith('s:') ? rowsOf('숙소').find(x => x.id === id.slice(2)) : stops().flatMap(s => s.items).find(x => x.id === id)) || null;
+  /** 지도에 둘 좌표: 저장된 좌표, 카카오 장소 ID 면 지금 받은 좌표 (카카오맵일 때만) */
+  const posOf = g => (hasLL(g) ? g : g && g.kakaoId && want === 'kakao' ? live.get(g.kakaoId) || null : null);
+  /** 이 지도(want 엔진)에 그릴 수 있는 위치: 출처가 맞고 좌표가 있음 (구글 것은 구글 지도에만, 카카오 것은 카카오맵에만) */
   const drawable = g => !!g && geoShown(g, want) && !!posOf(g);
-  const located = () => items().filter(r => drawable(geoOf(r)));
-  /** 그릴 수 있는 처음 · 끝 숙소 */
-  const stayPts = () => { const e = ends(), ok = x => (x && drawable(geoOf(x.s)) ? x : null); return { start: ok(e.start), end: ok(e.end) }; };
-  /** 지도에 놓는 순서대로의 좌표 (처음 숙소 · 일정들 · 끝 숙소) */
-  const allPts = () => { const e = stayPts(); return [e.start && posOf(geoOf(e.start.s)), ...located().map(r => posOf(geoOf(r))), e.end && posOf(geoOf(e.end.s))].filter(Boolean); };
+  /** 그릴 것: 핀 [{ id, p, n(숙소는 0), label, color, stay }] · 선(그날 실선, 다음 날로 가는 이동은 점선) · 순서대로의 좌표 · 줄에 쓸 번호.
+   * 전체 보기의 번호는 처음부터 이어서(핀 하나 = 줄 하나), 숙소는 여러 날이어도 핀 하나. 핀은 그리는 순서(뒤가 위): 전체 보기는 번호순 다음에 숙소가 맨 위, 하루 보기는 줄 순서(숙소와 같은 자리의 1번이 가려지지 않게) */
+  const KK_MAX = 200; // 지도 페이지(mapsite/kakao.js)가 받는 핀 수
+  const scene = ds => {
+    const pins = new Map(), nums = new Map(), solid = [], next = [], coords = [], byDay = new Map();
+    const ll = p => [p.lng, p.lat], same = (a, b) => a[0] === b[0] && a[1] === b[1];
+    let n = 0, tail = null, over = 0;
+    const put = (id, make) => { if (pins.has(id)) return true; if (want === 'kakao' && pins.size >= KK_MAX) { over++; return false; } pins.set(id, make()); return true; };
+    ds.forEach(s => {
+      const color = dayColor(s.d), nth = isAll() ? dayName(s.d) : null, path = [];
+      const stay = x => { if (x && drawable(geoOf(x.s))) { const p = posOf(geoOf(x.s)); if (put(sid(x), () => ({ id: sid(x), p: llOf(p), n: 0, stay: true, color: '', label: `${isAll() ? '숙소' : x.k} ${bookTitle('숙소', x.s)}` }))) path.push(ll(p)); } };
+      stay(s.start);
+      s.items.forEach(r => {
+        if (!drawable(geoOf(r))) return;
+        const p = posOf(geoOf(r)), k = n + 1;
+        if (put(r.id, () => ({ id: r.id, p: llOf(p), n: k, stay: false, color, label: `${k}번 ${r.제목 || '(제목 없음)'}${nth ? `, ${nth.nth || nth.date}` : ''}` }))) { n = k; nums.set(r.id, k); path.push(ll(p)); }
+      });
+      stay(s.end);
+      byDay.set(s.d, path.map(([lng, lat]) => ({ lat, lng })));
+      s.more.forEach(x => { const g = geoOf(x.s); if (drawable(g)) { const p = posOf(g); if (put(sid(x), () => ({ id: sid(x), p: llOf(p), n: 0, stay: true, color: '', label: `숙소 ${bookTitle('숙소', x.s)}` }))) byDay.get(s.d).push(llOf(p)); } });
+      if (!path.length) return;
+      if (tail && !same(tail, path[0])) next.push({ coords: [tail, path[0]], color: '--muted', dash: true });
+      if (path.some(p => !same(p, path[0]))) solid.push({ coords: path, color });
+      tail = path[path.length - 1];
+      coords.push(...path);
+    });
+    const all = [...pins.values()];
+    return { pins: isAll() ? all.filter(x => !x.stay).concat(all.filter(x => x.stay)) : all, byDay, nums, lines: next.concat(solid), coords, over };
+  };
+  const ptsOf = sc => sc.pins.map(x => x.p);
+  const elOf = mk => (mv.kind === 'google' ? mk.content : mk.getElement());
   const pinOn = () => {
-    if (mv.kind === 'google') mv.markers.forEach(mk => { mk.zIndex = mk.content && mk.content.dataset.rtPin === focus ? 2 : null; });
+    if (mv.kind === 'google') mv.markers.forEach((mk, i) => { mk.zIndex = mk.content && mk.content.dataset.rtPin === focus ? 1000 : i + 1; }); // 안 정하면 구글은 화면 아래쪽 핀을 위로 → 그린 순서대로, 고른 핀이 맨 앞
     mvFocus(mv, focus);
+    piles();
   };
-  const paintMap = () => {
+  /** 핀 가운데의 화면 자리 (그린 순서, 고른 핀이 맨 끝 = 맨 위). 화면 밖이라 그리지 않은 핀은 뺌 */
+  const pinSpots = () => mv.markers.map(elOf).map(el => { const r = el.getBoundingClientRect(); return { el, id: el.dataset.rtPin, w: r.width, x: r.left + r.width / 2, y: r.top + r.height / 2 }; }).filter(x => x.w);
+  /** 밑에 가려진 핀이 있는 맨 위 핀에 표시 (카카오맵은 지도 페이지가 같은 셈으로) */
+  const piles = () => {
+    if (!mv.map || mv.kind === 'kakao') return;
+    const ps = pinSpots().sort((a, b) => (a.id === focus) - (b.id === focus)), hid = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 10;
+    ps.forEach((a, i) => a.el.classList.toggle('pile', ps.some((b, j) => j < i && hid(a, b)) && !ps.some((b, j) => j > i && hid(a, b))));
+  };
+  const hitPin = id => {
+    const at = mv.at; mv.at = null;
+    if (!at || Date.now() - at.t > 800 || mv.kind === 'kakao') return id;
+    return pinAt(pinSpots().map(x => ({ id: x.id, d: Math.hypot(x.x - at.x, x.y - at.y) })), focus, isAll() ? 13 : 15, id);
+  };
+  box.addEventListener('pointerdown', e => { mv.at = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
+  /** 핀 · 선 그리기. 바뀐 것이 없으면 그대로 둠 (force: 지도 그림이나 색이 바뀐 뒤) */
+  const paintMap = (force = false) => {
     if (!mv.map) return;
+    const sc = scene(stops()), sig = JSON.stringify([day, sc.pins, sc.lines]);
+    if (!force && sig === drawn) { pinOn(); return; }
+    drawn = sig;
     mv.markers.forEach(mk => mvDrop(mv, mk));
-    const pts = located(), e = stayPts();
-    const stayPin = x => {
-      const id = sid(x), label = `${x.k} ${bookTitle('숙소', x.s)}`;
-      const el = pinEl(`stay${id === focus ? ' on' : ''}`, '', label, mv.kind === 'google');
-      el.dataset.rtPin = id;
-      return mvMarker(mv, posOf(geoOf(x.s)), el, { click: () => select(id, false), label });
-    };
-    mv.markers = (e.start ? [stayPin(e.start)] : []).concat(pts.map((r, i) => {
-      const label = `${i + 1}번 ${r.제목 || '(제목 없음)'}`;
-      const el = pinEl(r.id === focus ? 'on' : '', i + 1, label, mv.kind === 'google');
-      el.dataset.rtPin = r.id;
-      return mvMarker(mv, posOf(geoOf(r)), el, { click: () => select(r.id, false), label });
-    }), e.end && !(e.start && sid(e.start) === sid(e.end)) ? [stayPin(e.end)] : []); // 같은 숙소에서 나가 돌아오면 핀 하나
+    mv.markers = sc.pins.map(x => {
+      const el = pinEl(`${x.stay ? 'stay' : ''}${x.id === focus ? ' on' : ''}`, x.n || '', x.label, mv.kind === 'google' || isAll());
+      if (isAll() && mv.kind === 'maplibre') el.title = x.label; // 전체 보기의 핀은 버튼이 아님(aria-hidden): 목록에 닿기 전에 여행의 모든 핀을 Tab 으로 지나지 않게, 키보드 · 화면 읽기는 목록 줄로 (구글은 핀 전체가 Tab 한 칸이라 그대로)
+      el.dataset.rtPin = x.id;
+      return mvMarker(mv, x.p, el, { click: () => select(hitPin(x.id), false), label: x.label, color: x.color, small: isAll() });
+    });
     pinOn();
-    mv.coords = allPts().map(g => [g.lng, g.lat]);
-    mvLine(mv, mv.coords);
+    mv.coords = sc.coords;
+    mvLines(mv, sc.lines);
   };
-  /** 카카오맵이면 이 날의 카카오 장소 ID 들을 지금 좌표로 (한 창에서 한 곳에 한 번) */
-  const resolveLive = () => {
-    if (mv.kind !== 'kakao') return;
-    const need = dayGeos().filter(g => g.kakaoId && !live.has(g.kakaoId) && !asked.has(g.kakaoId));
-    if (!need.length) return;
-    need.forEach(g => asked.add(g.kakaoId));
+  const spots = () => ptsOf(scene(stops()));
+  mv.rethemed = () => paintMap(true); // 카카오: 라이트/다크가 바뀌면 핀 · 선 색을 다시 보냄
+  /** 카카오맵이면 지금 보기의 카카오 장소 ID 들을 지금 좌표로: 10곳씩 차례로 (한 창에서 한 곳에 한 번). 첫 묶음과 끝난 뒤에만 지도를 맞추고, 그사이 줄을 골랐거나 지도를 움직였으면 그대로 둠 */
+  const resolveLive = async () => {
+    if (resolving || mv.kind !== 'kakao') return;
     const k = mv.kk;
-    kkResolve(mv, need).then(m => { if (!ov.isConnected || mv.kk !== k || !m.size) return; m.forEach((v, id) => live.set(id, v)); paint(true); });
+    let got = 0, ran = false;
+    resolving = true;
+    try {
+      for (;;) {
+        const need = [...new Map(viewGeos(stops()).filter(g => g.kakaoId && !live.has(g.kakaoId) && !asked.has(g.kakaoId)).map(g => [g.kakaoId, g])).values()].slice(0, 10);
+        if (!need.length) break;
+        ran = true;
+        need.forEach(g => asked.add(g.kakaoId));
+        const m = await kkResolve(mv, need);
+        if (!ov.isConnected) return;
+        if (mv.kk !== k || m.failed) { need.forEach(g => asked.delete(g.kakaoId)); break; } // 답을 못 받음: 날을 바꾸거나 다시 시도할 때 다시 물음
+        m.forEach((v, id) => live.set(id, v));
+        if (m.size) paint(!got++ && !focus, true);
+      }
+    } finally { resolving = false; }
+    if (!ran) return;
+    if (mv.kk === k) paint(got > 1 && !focus, true); else resolveLive();
   };
   /** 길찾기 버튼: 국내 날은 카카오맵, 해외 날은 구글 지도. 다른 회사 지도에서 고른 곳은 넣지 않음 */
-  const directions = (all, domestic) => {
-    const e = ends(), st = x => x && { r: { 장소: x.s.숙소명 || x.s.주소 || '', 제목: bookTitle('숙소', x.s) }, g: geoOf(x.s) }; // 숙소가 출발 · 도착
-    const rows = [st(e.start), ...all.map(r => ({ r, g: geoOf(r) })), st(e.end)].filter(x => x && x.g);
+  const directions = (s, domestic) => {
+    const st = x => x && { r: { 장소: x.s.숙소명 || x.s.주소 || '', 제목: bookTitle('숙소', x.s) }, g: geoOf(x.s) }; // 숙소가 출발 · 도착
+    const rows = [st(s.start), ...s.items.map(r => ({ r, g: geoOf(r) })), st(s.end)].filter(x => x && x.g);
     if (domestic) {
       const use = rows.filter(x => geoSrc(x.g) !== 'google' && (posOf(x.g) || x.g.kakaoId));
       const pts = use.map(({ r, g }) => ({ ...(posOf(g) || {}), kakaoId: g.kakaoId || '', name: (g.kakaoId && posOf(g) && posOf(g).이름) || String(r.장소 || '').trim() || r.제목 || '' }));
@@ -12449,68 +12633,161 @@ function openRoute(date) {
     const way = Math.max(0, Math.min(geos.length, GDIR_WAY + 2) - 2);
     return { url: gdirURL(geos), attr: 'data-gdir', text: '구글 지도에서 길찾기', note: geos.length > GDIR_WAY + 2 ? `구글 지도에는 앞의 ${GDIR_WAY + 2}곳까지만 넣어요.` : way > 3 ? '휴대폰의 구글 지도 앱은 들르는 곳을 3곳까지만 보여 줄 수 있어요.' : '' };
   };
-  const paint = (fit = false) => {
-    const all = items(), geos = dayGeos(), days = routeDays();
-    // 날마다 엔진: 그날 위치가 모두 국내 + 카카오 키 → 카카오맵, 아니면 구글/MapLibre. 바뀌면 지도를 그 엔진으로 다시 만듦
-    const w = dayEngine(geos);
-    if (w !== want) { const first = !want; want = w; live = new Map(); asked = new Set(); if (!first && mv.remount) { shown = -1; mv.remount(w); } }
-    const pts = allPts();
-    const di = tripDays(curTrip()).indexOf(day);
-    ov.querySelector('[data-rt-title]').innerHTML = `${esc(md(day))}${di >= 0 && !isMeet(curTrip()) ? `<small>${di + 1}일차</small>` : ''}`;
-    const i = days.indexOf(day);
-    ov.querySelector('[data-rt-step="-1"]').disabled = !(i > 0 || (i < 0 && days.some(d => d < day)));
-    ov.querySelector('[data-rt-step="1"]').disabled = !(i >= 0 ? i < days.length - 1 : days.some(d => d > day));
-    let n = 0;
-    const e = ends();
-    const stayRow = x => {
-      const g0 = geoOf(x.s), g = drawable(g0) ? g0 : null, id = sid(x);
-      return `<li class="rt-row stay${id === focus ? ' on' : ''}${g ? '' : ' none'}" data-rt="${esc(id)}">
-        ${g ? `<button type="button" class="rt-main" data-rt-go="${esc(id)}" aria-pressed="${id === focus}">` : '<div class="rt-main">'}
-          <span class="rt-n st" aria-hidden="true">${icon('bed', 'sm')}</span>
-          <span class="rt-b"><span class="t"><span class="stay-k">${x.k}</span>${esc(bookTitle('숙소', x.s))}</span>${g ? '' : `<span class="d"><span>${g0 ? geoNote(g0) || '지도에서 고른 곳' : '위치 없음'}</span></span>`}</span>
-        ${g ? '</button>' : '</div>'}
-        ${g0 ? '' : `<button type="button" class="mapb" data-rt-stay="${esc(x.s.id)}"><span>${icon('pin', 'sm')}지도에서 고르기</span></button>`}</li>`;
-    };
-    ov.querySelector('[data-rt-list]').innerHTML = (e.start ? stayRow(e.start) : '') + all.map(r => {
-      const g0 = geoOf(r), g = drawable(g0) ? g0 : null, k = g ? ++n : 0;
-      const place = String(r.장소 || '').trim() || (g0 && g0.이름) || (g0 && posOf(g0) && posOf(g0).이름) || '';
-      return `<li class="rt-row${r.id === focus ? ' on' : ''}${g ? '' : ' none'}" data-rt="${esc(r.id)}">
-        ${g ? `<button type="button" class="rt-main" data-rt-go="${esc(r.id)}" aria-pressed="${r.id === focus}">` : '<div class="rt-main">'}
-          <span class="rt-n${g ? ' num' : ''}" aria-hidden="true">${g ? k : ''}</span>
-          <span class="rt-b"><span class="t">${g ? `<span class="sr">${k}번, </span>` : ''}${r._tab ? `<span class="stay-k">${esc(r._tab)}</span>` : ''}${esc(r.제목 || '(제목 없음)')}</span>
-            <span class="d">${r.시간 ? `<span class="num">${esc(r.시간)}</span>` : ''}${g ? (place ? `<span>${esc(place)}</span>` : '') : `<span>${place ? `${esc(place)}, ` : ''}${g0 ? geoNote(g0) || '지도에서 고른 곳' : '위치 없음'}</span>`}</span></span>
-        ${g ? '</button>' : '</div>'}
-        ${g || g0 ? '' : `<button type="button" class="mapb" data-rt-pick="${esc(r.id)}"><span>${icon('pin', 'sm')}지도에서 고르기</span></button>`}</li>`;
-    }).join('') + (e.end ? stayRow(e.end) : '') || '<li class="rt-empty">이 날에는 일정이 없어요</li>';
-    const dir = directions(all, geos.length > 0 && geos.every(inKorea));
-    const note = ov.querySelector('[data-rt-note]');
-    note.textContent = dir.note;
+  /* 목록 줄 하나 (두 보기 공통). 그릴 수 없는 곳은 누르지 못하는 줄 + 이유 */
+  const why = g => (!g ? '위치 없음' : geoShown(g, want) && g.kakaoId && asked.has(g.kakaoId) && !resolving ? '카카오맵에서 찾지 못한 곳' : geoNote(g) || '지도에서 고른 곳');
+  const rowHTML = ({ id, g, n = 0, stay = false, tag = '', title, time = '', place = '', pick = '' }) => {
+    const ok = drawable(g) && (stay || n > 0), on = id === focus;
+    const d = [time ? `<span class="num">${esc(time)}</span>` : '', ok ? (place ? `<span>${esc(place)}</span>` : '') : `<span>${place ? `${esc(place)}, ` : ''}${why(g)}</span>`].join('');
+    return `<li class="rt-row${stay ? ' stay' : ''}${on ? ' on' : ''}${ok ? '' : ' none'}" data-rt="${esc(id)}">
+        ${ok ? `<button type="button" class="rt-main" data-rt-go="${esc(id)}" aria-pressed="${on}">` : '<div class="rt-main">'}
+          <span class="rt-n${stay ? ' st' : ok ? ' num' : ''}" aria-hidden="true">${stay ? icon('bed', 'sm') : ok ? n : ''}</span>
+          <span class="rt-b"><span class="t">${ok && !stay ? `<span class="sr">${n}번, </span>` : ''}${tag ? `<span class="stay-k">${esc(tag)}</span>` : ''}${esc(title)}</span>${d ? `<span class="d">${d}</span>` : ''}</span>
+        ${ok ? '</button>' : '</div>'}
+        ${g ? '' : pick}</li>`;
+  };
+  const pickBtn = (attr, id) => `<button type="button" class="mapb" ${attr}="${esc(id)}"><span>${icon('pin', 'sm')}지도에서 고르기</span></button>`;
+  const itemRow = (r, n) => { const g = geoOf(r), p = posOf(g); return rowHTML({ id: r.id, g, n, tag: r._tab || '', title: r.제목 || '(제목 없음)', time: r.시간 || '', place: String(r.장소 || '').trim() || (g && g.이름) || (p && p.이름) || '', pick: pickBtn('data-rt-pick', r.id) }); };
+  const stayRow = (x, whole = false) => rowHTML({ id: sid(x), g: geoOf(x.s), stay: true, tag: whole ? '숙소' : x.k, title: bookTitle('숙소', x.s), place: whole ? rangeText(x.s.체크인, x.s.체크아웃) : '', pick: pickBtn('data-rt-stay', x.s.id) });
+  const dayHTML = (s, sc) => (s.start ? stayRow(s.start) : '') + s.items.map(r => itemRow(r, sc.nums.get(r.id) || 0)).join('') + (s.end ? stayRow(s.end) : '') || '<li class="rt-empty">이 날에는 일정이 없어요</li>';
+  /** 전체 보기: 날마다 묶음. 위치가 없는 것은 묶음마다 한 줄(누르면 그날 보기), 숙소는 처음 나오는 날에 한 번 */
+  const allHTML = (ds, sc) => {
+    const seen = new Set();
+    return ds.map(s => {
+      const nm = dayName(s.d), stays = [s.start, s.end, ...s.more].filter(x => x && !seen.has(sid(x)) && seen.add(sid(x)));
+      const stayLine = x => (x && stays.includes(x) && geoOf(x.s) ? stayRow(x, true) : '');
+      const rows = stayLine(s.start) + s.items.filter(geoOf).map(r => itemRow(r, sc.nums.get(r.id) || 0)).join('') + stayLine(s.end) + s.more.map(stayLine).join('');
+      const a = s.items.filter(r => !geoOf(r)).length, b = stays.filter(x => !geoOf(x.s)).length;
+      const none = a && b ? `위치 없는 일정 ${a}개, 숙소 ${b}곳` : a ? `위치 없는 일정 ${a}개` : b ? `위치 없는 숙소 ${b}곳` : '';
+      if (!rows && !none) return '';
+      return `<li class="rt-day" data-rt-group="${s.d}" style="--pin:var(${dayColor(s.d)})">
+        <h4><button type="button" class="rt-dh" data-rt-day="${s.d}" aria-label="${esc([s.d === TODAY ? '오늘' : '', nm.date, nm.nth].filter(Boolean).join(', '))}, 이 날만 보기"><span class="rt-dot${stopsPlaced(s) ? '' : ' none'}" aria-hidden="true"></span>${esc(nm.date)}${nm.nth ? `<small>${nm.nth}</small>` : ''}${s.d === TODAY ? '<small class="rt-now">오늘</small>' : ''}${icon('chev', 'sm')}</button></h4>
+        ${rows ? `<ol class="rt-list">${rows}</ol>` : ''}${none ? `<button type="button" class="rt-more" data-rt-day="${s.d}" data-rt-pickhere>${icon('pin', 'sm')}<span>${none}</span></button>` : ''}</li>`;
+    }).join('');
+  };
+  /** 아무 데도 위치가 없을 때: 지도 대신 한 줄 + 고르러 가기 */
+  const emptyHTML = ds => {
+    const s = ds.find(x => x.items.length || x.start || x.end), nm = s && dayName(s.d, false);
+    return `<li class="empty rt-none">${icon('map')}<b>지도에 놓은 장소가 아직 없어요</b>${s ? `<button type="button" class="btn primary" data-rt-day="${s.d}" data-rt-pickhere>${esc(nm.nth || nm.date)} 장소 고르기</button>` : ''}</li>`;
+  };
+  /** 이 지도에 못 그린 곳이 몇 곳인지 한 줄 (전체 보기) */
+  const missText = (ds, sc) => {
+    const n = { google: 0, kakao: 0, lost: 0 };
+    viewGeos(ds).forEach(g => { if (!geoShown(g, want)) n[geoSrc(g)]++; else if (g.kakaoId && !resolving && asked.has(g.kakaoId) && !live.has(g.kakaoId)) n.lost++; });
+    const by = [n.google ? `구글 지도에서 고른 ${n.google}곳` : '', n.kakao ? `카카오맵에서 고른 ${n.kakao}곳` : ''].filter(Boolean);
+    return [by.length ? `${by.join('과 ')}은 이 지도에 나오지 않아요.` : '', n.lost ? `카카오맵에서 ${n.lost}곳을 찾지 못했어요.` : '', sc.over ? `지도에는 앞의 ${KK_MAX}곳까지만 나와요.` : ''].filter(Boolean).join(' ');
+  };
+  const paintDays = () => {
+    const on = routeAllOk();
+    daysBar.hidden = !on;
+    if (!on) { daysBar.innerHTML = ''; return; }
+    const span = routeSpan(), days = span.includes(day) || isAll() ? span : span.concat(day).sort();
+    const tab = (d, label, name, dot) => `<button type="button" role="tab"${d === TODAY ? ' class="today"' : ''} data-rt-day="${d}" aria-selected="${d === day}" tabindex="${d === day ? 0 : -1}" aria-label="${esc(name)}">${dot}${esc(label)}</button>`;
+    morphInner(daysBar, `<span class="rt-whole" role="presentation">${tab(ROUTE_ALL, '전체', '전체 동선', '')}</span>` + days.map(d => {
+      const nm = dayName(d, false), full = dayName(d), has = stopsPlaced(dayStops(d)), now = d === TODAY ? '오늘' : '';
+      return tab(d, now || nm.nth || nm.date, [now, full.nth, full.date, has ? '' : '지도에 놓은 곳 없음'].filter(Boolean).join(', '), `<span class="rt-dot${has ? '' : ' none'}" style="--pin:var(${dayColor(d)})" aria-hidden="true"></span>`);
+    }).join(''));
+  };
+  /** 고른 날이 날짜 줄에 보이게 (붙박이 ‘전체’ 옆의 남은 자리 가운데로). 전체면 여행 중에는 오늘, 아니면 첫날부터 */
+  const showDay = (smooth = true) => { const b = daysBar.querySelector(isAll() ? '.today' : '[aria-selected="true"]'), pin = daysBar.querySelector('.rt-whole'); if (pin) daysBar.scrollTo({ left: b ? b.offsetLeft - pin.offsetWidth - (daysBar.clientWidth - pin.offsetWidth - b.offsetWidth) / 2 : 0, behavior: smooth && !calm() ? 'smooth' : 'auto' }); };
+  /** fit = 지도를 지금 보기의 핀에 맞춤. auto = 카카오 장소를 차례로 받는 중(개수가 늘어도 저절로 맞추지 않음) */
+  const paint = (fit = false, auto = false) => {
+    if (isAll() && !routeAllOk()) { day = routeFilled()[0] || routeSpan()[0] || TODAY; fit = true; } // 그사이 일정이 지워져 하루만 남음
+    const ds = stops(), geos = viewGeos(ds), whole = isAll(), g = curTrip();
+    // 엔진: 지금 보기의 위치가 모두 국내 + 카카오 키 → 카카오맵, 아니면 구글/MapLibre. 바뀌면 지도를 그 엔진으로 다시 만듦. 위치가 하나도 없으면 지도 칸을 접고 있던 지도는 그대로 둠
+    const w = geos.length || !want ? dayEngine(geos) : want;
+    if (w !== want) { want = w; if (mounted) { shown = -1; drawn = ''; mv.remount(w); } }
+    box.hidden = !geos.length;
+    box.classList.toggle('whole', whole);
+    if (geos.length && !mounted) mount();
+    const sc = scene(ds), pts = ptsOf(sc);
+    if (whole) ov.querySelector('[data-rt-title]').textContent = '전체 동선';
+    else { const nm = dayName(day); ov.querySelector('[data-rt-title]').innerHTML = `${esc(nm.date)}${nm.nth ? `<small>${nm.nth}</small>` : ''}`; }
+    if (step) {
+      const days = routeDays(), i = days.indexOf(day);
+      ov.querySelector('[data-rt-step="-1"]').disabled = !(i > 0 || (i < 0 && days.some(d => d < day)));
+      ov.querySelector('[data-rt-step="1"]').disabled = !(i >= 0 ? i < days.length - 1 : days.some(d => d > day));
+    }
+    paintDays();
+    list.style.setProperty('--pin', whole ? '' : `var(${dayColor(day, g)})`);
+    morphInner(list, whole ? (geos.length ? '' : emptyHTML(ds)) + allHTML(ds, sc) : dayHTML(ds[0], sc));
+    const miss = ov.querySelector('[data-rt-miss]'), mt = whole ? missText(ds, sc) : '';
+    miss.hidden = !mt;
+    if (mt) miss.innerHTML = `${icon('alert', 'sm')}<span>${esc(mt)}</span>`;
+    // 길찾기는 하루 보기에만 (지도 앱이 들를 곳 수를 정해 둠)
+    const dir = whole ? null : directions(ds[0], geos.length > 0 && geos.every(inKorea)), note = ov.querySelector('[data-rt-note]'), foot = ov.querySelector('[data-rt-foot]');
+    note.textContent = dir ? dir.note : '';
     note.hidden = !note.textContent;
-    ov.querySelector('[data-rt-foot]').innerHTML = dir.url
+    foot.hidden = whole;
+    foot.innerHTML = !dir ? '' : dir.url
       ? `<a class="btn primary" ${dir.attr} href="${esc(dir.url)}" target="_blank" rel="noopener noreferrer">${icon('arrow', 'sm')}${dir.text}</a>`
       : '<button class="btn ghost" data-close>닫기</button>';
     paintMap();
-    if ((fit || pts.length !== shown) && mv.map && shown >= 0) mvFit(mv, pts); // 날을 바꾸거나 위치가 늘고 줄면 다시 맞춤 (지도는 그대로 다시 씀)
+    // 날을 바꾸거나 위치가 늘고 줄면 다시 맞춤 (지도는 그대로 다시 씀). owed = 날을 옮겼는데 아직 핀이 없어서 못 맞춤 → 핀이 처음 오면 앞날에 지도를 움직였더라도 맞춤
+    if ((fit || owed || (pts.length !== shown && !auto && !zoomed)) && mv.map && shown >= 0) {
+      if (pts.length) { zoomed = ''; mvFit(mv, pts, auto && !owed); owed = false; } else if (fit) owed = true;
+    }
     if (mv.map) shown = pts.length;
-    resolveLive();
   };
-  const select = (id, fromList) => {
-    focus = focus === id && fromList ? '' : id;
+  /** 다른 날(또는 전체)로. pick = 위치 없는 일정을 고르러 감 → 첫 ‘지도에서 고르기’가 보이게 */
+  const go = (d, { pick = false } = {}) => {
+    if (d === day) { if (focus) select(focus, false, true); if (mv.map && spots().length) { zoomed = ''; mvFit(mv, spots()); } return; } // 보고 있는 칸을 다시 누르면 처음처럼 모두 들어오게
+    if (isAll()) allTop = body.scrollTop;
+    day = d; focus = '';
+    paint(true);
+    body.scrollTop = isAll() ? allTop : 0; // 전체로 돌아오면 보던 자리
+    showDay();
+    const b = pick && list.querySelector('[data-rt-pick], [data-rt-stay]');
+    if (b) b.closest('.rt-row').scrollIntoView({ block: 'nearest' });
+    resolveLive(); refreshStale();
+  };
+  /** 전체 보기에서 이 핀이 다른 곳의 핀과 겹쳐 있는지 (카카오맵은 핀 자리를 몰라서 처음 맞춘 보기로 어림) */
+  const crowded = (id, d) => {
+    if (!isAll() || !mv.map) return false;
+    const sc = scene(stops()), me = sc.pins.find(x => x.id === id), apart = x => x.p.lat !== me.p.lat || x.p.lng !== me.p.lng;
+    if (!me) return false;
+    if (mv.kind === 'kakao') return zoomed !== d && fitGap(me.p, ptsOf(sc), box.clientWidth, box.clientHeight) < 24;
+    const ps = pinSpots(), at = ps.find(x => x.id === id), other = new Set(sc.pins.filter(apart).map(x => x.id));
+    return !at || ps.some(x => other.has(x.id) && Math.hypot(x.x - at.x, x.y - at.y) < 24);
+  };
+  /** 핀 · 줄 고르기. 줄을 누르면 지도가 그 핀으로: 전체 보기에서 겹쳐 있으면 그날 범위로 다가가고, 고른 줄을 다시 누르면 풀면서 전체로 돌아감 */
+  const select = (id, fromList, off = false) => {
+    const li0 = ov.querySelector(`.rt-row[data-rt="${CSS.escape(id)}"]`), grp = li0 && li0.closest('.rt-day'), d = grp ? grp.dataset.rtGroup : day;
+    const near = fromList && crowded(id, d) && !(focus === id && zoomed === d);
+    focus = off || (focus === id && fromList && !near) ? '' : id;
     $$('.rt-row', ov).forEach(li => { const on = li.dataset.rt === focus; li.classList.toggle('on', on); const b = li.querySelector('[data-rt-go]'); if (b) b.setAttribute('aria-pressed', String(on)); });
     $$('[data-rt-pin]', ov).forEach(el => el.classList.toggle('on', el.dataset.rtPin === focus));
     pinOn();
     const r = focus && rowOf(focus), g = posOf(geoOf(r));
-    if (g && mv.map && fromList) mvEase(mv, g);
-    if (!fromList && focus) { const li = ov.querySelector(`.rt-row[data-rt="${CSS.escape(focus)}"]`); if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    if (g && mv.map && near) { zoomed = d; mvFit(mv, nearPts(llOf(g), scene(stops()).byDay.get(d) || [llOf(g)], box.clientWidth, box.clientHeight)); }
+    else if (g && mv.map && fromList) mvEase(mv, g);
+    else if (!focus && fromList && zoomed && mv.map) { zoomed = ''; mvFit(mv, spots()); }
+    if (!fromList && focus && li0) li0.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
   };
+  // 마우스의 세로 휠로도 날짜 줄을 넘김 (가로 스크롤바를 숨겨서)
+  daysBar.addEventListener('wheel', e => { if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || daysBar.scrollWidth <= daysBar.clientWidth) return; e.preventDefault(); daysBar.scrollLeft += e.deltaY * (e.deltaMode ? 24 : 1); }, { passive: false });
+  daysBar.addEventListener('keydown', e => {
+    const tabs = $$('[role="tab"]', daysBar), i = tabs.indexOf(e.target.closest('[role="tab"]'));
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (i < 0 || to === undefined) return;
+    e.preventDefault();
+    go(tabs[(to + tabs.length) % tabs.length].dataset.rtDay);
+    const b = daysBar.querySelector('[aria-selected="true"]'); if (b) b.focus({ preventScroll: true });
+  });
   ov.addEventListener('click', e => {
-    const go = e.target.closest('[data-rt-go]');
-    if (go) { select(go.dataset.rtGo, true); return; }
+    const dy = e.target.closest('[data-rt-day]');
+    if (dy) {
+      const inList = !daysBar.contains(dy);
+      go(dy.dataset.rtDay, { pick: dy.hasAttribute('data-rt-pickhere') });
+      if (inList) ov.querySelector('[data-rt-title]').focus({ preventScroll: true }); // 누른 줄은 사라졌으니 초점을 새 제목으로
+      return;
+    }
+    const to = e.target.closest('[data-rt-go]');
+    if (to) { select(to.dataset.rtGo, true); return; }
     const st = e.target.closest('[data-rt-step]');
     if (st) {
       const days = routeDays(), d = +st.dataset.rtStep;
       const next = d > 0 ? days.find(x => x > day) : days.filter(x => x < day).pop();
-      if (next) { day = next; focus = ''; paint(true); if (mv.kind === 'google') refreshStale(); }
+      if (next) go(next);
       return;
     }
     const pk = e.target.closest('[data-rt-pick]');
@@ -12531,34 +12808,45 @@ function openRoute(date) {
       openPlacePicker({ query: String(s.숙소명 || '').trim() || String(s.주소 || '').trim(), onPick: (g, label) => updateRow('숙소', s.id, { 위치: g, ...(String(s.숙소명 || '').trim() || !label ? {} : { 숙소명: label }) }, { undo: { msg: '위치를 넣었어요.' } }) });
     }
   });
-  // 30일이 지난 구글 좌표: placeId 로 다시 받아 그 일정(숙소)에 조용히 저장 (보통 저장 길 · 되돌리기 알림 없음)
-  const refreshStale = () => {
-    located().forEach(r => {
-      const g = geoOf(r);
-      if (gmStale(g)) gmRefresh(g.placeId).then(n => { if (n) updateRow(r._tab || '일정', r._id || r.id, { 위치: n }); });
-    });
-    const e = stayPts();
-    [...new Set([e.start, e.end].filter(Boolean).map(x => x.s))].forEach(s => {
-      const g = geoOf(s);
-      if (gmStale(g)) gmRefresh(g.placeId).then(n => { if (n) updateRow('숙소', s.id, { 위치: n }); });
-    });
+  /** 30일이 지난 구글 좌표: 지금 보기의 것만, 한 곳씩 차례로 placeId 로 다시 받아 그 장소를 쓰는 행들에 조용히 저장 (보통 저장 길 · 되돌리기 알림 없음 · 고칠 수 있는 사람만) */
+  const refreshStale = async () => {
+    if (freshing || mv.kind !== 'google') return;
+    const can = tab => canEdit(curTrip(), tab === '일정' ? 'plan' : 'book');
+    freshing = true;
+    try {
+      while (ov.isConnected && mv.kind === 'google') {
+        const x = viewRows(stops()).find(x => { const g = geoOf(x.r); return gmStale(g) && !GM.fresh.has(g.placeId) && can(x.tab); });
+        if (!x) break;
+        const pid = geoOf(x.r).placeId, trip = S.trip, n = await gmRefresh(pid);
+        if (!n || S.trip !== trip) continue;
+        ['일정', '숙소', '투어'].filter(can).forEach(tab => rowsOf(tab).filter(r => { const g = geoOf(r); return g && g.placeId === pid && gmStale(g); }).forEach(r => updateRow(tab, r.id, { 위치: n })));
+      }
+    } finally { freshing = false; }
   };
-  const update = () => { if (ov.isConnected) paint(false); };
+  const update = () => { if (!ov.isConnected || !curTrip()) return; paint(false); resolveLive(); refreshStale(); };
+  function mount() {
+    mounted = true;
+    mountMap(ov, () => { const pts = spots(); began = JSON.stringify(pts); return { pts }; }, () => {
+      const pts = spots();
+      drawn = ''; zoomed = '';
+      shown = pts.length; owed = !shown;
+      mvOnTap(mv, () => { if (focus) select(focus, false, true); }); // 빈 곳을 누르면 고른 것 풀기 (지도는 그대로)
+      if (mv.kind === 'maplibre') {
+        const m = mv.map;
+        let ready = false;
+        m.once('load', () => { ready = true; });
+        m.on('style.load', () => { if (ready) paintMap(true); }); // 라이트/다크로 지도 그림을 바꾼 뒤 선을 다시
+        m.on('moveend', piles);
+      } else if (mv.kind === 'google') mv.map.addListener('idle', piles);
+      paintMap();
+      if (pts.length && JSON.stringify(pts) !== began) mvFit(mv, pts); // 불러오는 사이 다른 날로 옮겼음: 지도는 처음 보던 곳에 열렸으니 지금 보기로
+      resolveLive(); refreshStale();
+    }, want);
+  }
   liveViews.add(update);
+  if (isAll() && !routeAllOk()) day = routeFilled()[0] || TODAY;
   paint(false);
-  mountMap(ov, () => ({ pts: allPts() }), () => {
-    shown = allPts().length;
-    mvOnTap(mv, () => { if (focus) select(focus, true); }); // 빈 곳을 누르면 고른 것 풀기
-    if (mv.kind === 'google') refreshStale();
-    if (mv.kind === 'maplibre') {
-      const m = mv.map;
-      let ready = false;
-      m.once('load', () => { ready = true; });
-      m.on('style.load', () => { if (ready) paintMap(); }); // 라이트/다크로 지도 그림을 바꾼 뒤 선을 다시
-    }
-    paintMap();
-    resolveLive();
-  }, want);
+  requestAnimationFrame(() => showDay(false));
   return ov;
 }
 /** 일정 하나에 위치 넣기 (경로 창의 ‘지도에서 고르기’). 장소 글자가 비어 있으면 고른 이름으로 */

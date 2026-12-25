@@ -188,7 +188,7 @@ export async function plan2Flow(h) {
   await O.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove()));
   await shotsAt(O, 'plan2-route', 390, 844);
   await shotsAt(O, 'plan2-route', 360, 640);
-  await tap(O, '.ov.open [data-rt-step="1"]');
+  await tap(O, `.ov.open .rt-days [data-rt-day="${d2}"]`);
   await O.waitForFunction(s => document.querySelector('.ov.open .rt-row') && document.querySelector('.ov.open .rt-row').dataset.rt === `s:${s}` && topMap().markers.length === 2, {}, sA);
   const r2 = await O.evaluate(() => ({
     rows: [...document.querySelectorAll('.ov.open .rt-row')].map(li => `${li.dataset.rt}${li.classList.contains('none') ? '(none)' : ''}`).join(' '),
