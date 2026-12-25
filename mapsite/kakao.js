@@ -135,7 +135,7 @@
         if (key) el.type = 'button';
         if (d.click) { el.addEventListener('click', ev => { ev.stopPropagation(); send('pin', { id: hit(ev, id) }); }); }
         if (!key) el.setAttribute('aria-hidden', 'true');
-        const ov = new K.CustomOverlay({ position: LL(d), content: el, xAnchor: 0.5, yAnchor: 0.5, clickable: d.click, zIndex: 1 });
+        const ov = new K.CustomOverlay({ position: LL(d), content: el, xAnchor: 0, yAnchor: 0, clickable: d.click, zIndex: 1 }); // 가운데 맞춤은 .mk 의 transform: 카카오는 붙이는 순간의 크기로 셈해서, 크기가 바뀌는 핀(작은 핀 · 고른 핀)이 어긋남
         ov.setMap(map);
         x = { ov, el, d };
         pins.set(id, x);

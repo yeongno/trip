@@ -629,10 +629,10 @@ function FAKE_KAKAO() {
       if (!(o.position instanceof LatLng)) throw new Error('fake kakao: position 은 LatLng');
       this.o = o; this.pos = o.position; this.m = null;
       this.wrap = document.createElement('div'); this.wrap.className = 'fk-w';
-      this.wrap.style.cssText = `position:absolute;transform:translate(${-(o.xAnchor ?? 0.5) * 100}%,${-(o.yAnchor ?? 0.5) * 100}%);z-index:${o.zIndex || 0}`;
+      this.wrap.style.cssText = `position:absolute;z-index:${o.zIndex || 0}`;
       this.wrap.append(o.content);
     }
-    setMap(m) { if (this.m) { this.m.ovs.delete(this); this.wrap.remove(); } this.m = m; if (m) { m.ovs.add(this); m.el.querySelector('.fk-o').append(this.wrap); m.layout(); } }
+    setMap(m) { if (this.m) { this.m.ovs.delete(this); this.wrap.remove(); } this.m = m; if (m) { m.ovs.add(this); m.el.querySelector('.fk-o').append(this.wrap); this.wrap.style.transform = `translate(${-(this.o.xAnchor ?? 0.5) * this.wrap.offsetWidth}px,${-(this.o.yAnchor ?? 0.5) * this.wrap.offsetHeight}px)`; m.layout(); } } // 진짜처럼 붙이는 순간의 크기로 셈함: 뒤에 크기가 바뀌면 어긋남
     getMap() { return this.m; }
     setPosition(p) { this.pos = p; if (this.m) this.m.layout(); }
     setZIndex(z) { this.z = z; this.wrap.style.zIndex = String(z); }
@@ -1147,6 +1147,13 @@ async function allRouteFlow(h, M, mode) {
   await waitK(() => document.querySelectorAll('[data-pin]').length === 13 && window.__kk.maps[0].lines.length === 8, '전체 핀 13 · 선 8');
   await sleep(300);
   const k1 = await inK(() => ({ pins: [...document.querySelectorAll('[data-pin]')].sort((a, b) => +a.textContent - +b.textContent).map(e => `${e.dataset.pin}:${e.textContent.trim()}`).join(' '), sm: [...document.querySelectorAll('[data-pin]')].every(e => e.classList.contains('sm') && e.offsetWidth === 26), bg: [1, 4, 7].map(i => document.querySelector(`[data-pin="ak-${i}"]`).style.getPropertyValue('--pin')), lines: window.__kk.maps[0].lines.map(l => `${l.o.strokeColor}/${l.o.strokeStyle}/${l.o.strokeWeight}`), ks: window.__kk.ks.length, maps: window.__kk.maps.length }));
+  /** 핀 가운데가 그 좌표의 자리에서 가장 많이 벗어난 px */
+  const pinOff = () => inK(() => { const m = window.__kk.maps[0]; return Math.max(...[...m.ovs].map(o => { const [x, y] = m.xy(o.pos), r = o.o.content.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y); })); });
+  const off = [await pinOff()];
+  await M.evaluate(() => document.querySelector('.ov.open [data-rt-go="ak-2"]').click()); await sleep(300); off.push(await pinOff());
+  await M.evaluate(() => document.querySelector('.ov.open [data-rt-go="ak-2"]').click()); await sleep(300);
+  check(off.every(x => x < 1.5), '카카오: 작은 핀도 고른 큰 핀도 가운데가 제자리(선의 꼭짓점)에', off);
+  await toDay('all'); await sleep(200);
   const kc = await M.evaluate(ds => ({ c: ds.map(d => cssVar(dayColor(d))), muted: cssVar('--muted'), asks: __asks.map(a => a.length), saved: rowsOf('일정').map(r => r.위치).filter(g => g.src).every(g => Object.keys(g).sort().join() === 'kakaoId,q,src') }), D.slice(0, 5));
   const v5 = await view();
   check(k1.pins === KP.map((_, i) => `ak-${i + 1}:${i + 1}`).join(' ') && k1.sm && k1.bg.join() === kc.c.slice(0, 3).join(), '카카오 전체: 핀 번호가 이어지고 날마다 색 (앱이 보낸 색)', k1);
