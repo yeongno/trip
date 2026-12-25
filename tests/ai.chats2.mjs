@@ -127,6 +127,18 @@ export async function aiChats2(X) {
     const w2 = await p.$eval(`${CHAT} .ai-send`, b => ({ d: b.disabled, spin: !!b.querySelector('.spin'), l: b.getAttribute('aria-label') }));
     check('끝나면 보내기 단추가 돌아옴', !w2.d && !w2.spin && w2.l === '보내기', w2);
     await h.close(); mock.clearScript();
+    // 기다리는 동안 한글을 조합하고 있으면 조합이 끝난 뒤에 보낸 글을 뺌
+    await p.$eval(`${CHAT} textarea`, e => { e.value = ''; e.dispatchEvent(new Event('input', { bubbles: true })); });
+    await p.type(`${CHAT} textarea`, '셋째 질문'); await sleep(1100);
+    const h2 = await hold(ctx, 2600); await p.bringToFront(); await p.focus(`${CHAT} textarea`);
+    mock.script([{ text: 'THIRDANS' }]);
+    const cdp = await p.createCDPSession(), ime = t => cdp.send('Input.imeSetComposition', { text: t, selectionStart: t.length, selectionEnd: t.length });
+    await p.evaluate(() => document.querySelector('.ov.ai-chat [data-ai-form]').requestSubmit());
+    await p.type(`${CHAT} textarea`, ' '); await ime('ㄷ'); await ime('더');
+    await has(p, 'THIRDANS', 12000); await u.idle();
+    await ime('덧'); await cdp.send('Input.insertText', { text: '덧' }); await sleep(300);
+    check('기다리는 동안 한글을 조합하고 있어도 글자가 겹치지 않고 더 적은 글만 남음', (await val(p)) === '덧' && (await p.$$eval(`${CHAT} .ai-msg.me`, a => a.length)) === 3, await val(p));
+    await cdp.detach(); await h2.close(); mock.clearScript();
   }
 
   /* ═════════ 다시 받기 ═════════ */

@@ -3155,8 +3155,10 @@ async function send(chat, text, x) {
   ['send', 'caption'].forEach(k => { if (rest[k]) rest[k] = hideKeys(rest[k]); });
   chat.msgs.push({ role: 'user', at: now, text: v, notes, ...rest });
   if (typed) { // 적은 글은 대화에 들어간 이 순간에 비움 (그 전에 앱이 닫혀도 입력칸에 남아 있게)
-    const ta = isShown(chat) && q('textarea');
-    if (ta) { const w = unsent(ta.value, typed); if (w !== ta.value) ta.value = w; chat.draftText = w; growTa(); } else chat.draftText = unsent(chat.draftText, typed);
+    const box = isShown(chat) && q('textarea');
+    const cut = () => { const ta = isShown(chat) && q('textarea'), w = unsent(ta ? ta.value : chat.draftText, typed); if (ta && w !== ta.value) ta.value = w; chat.draftText = w; if (ta) { growTa(); paintFoot(); } };
+    // 한글을 조합하는 중에 값을 바꾸면 글자가 하나 더 생김 → 조합이 끝난 뒤에
+    if (box && box.ime) box.addEventListener('compositionend', () => setTimeout(() => { cut(); touchDraft(chat); }, 0), { once: true }); else cut();
   }
   answer(chat);
   saveBox(chat.box);
@@ -3375,6 +3377,8 @@ function open(opt) {
     chat.draft = mode; // 보내지 못했으면 적은 글은 입력칸에 그대로
     if (mode && isShown(chat)) paint();
   };
+  ta.addEventListener('compositionstart', () => { ta.ime = true; });
+  ta.addEventListener('compositionend', () => { ta.ime = false; });
   ta.addEventListener('input', () => { growTa(); paintFoot(); if (shown) { shown.draftText = ta.value; touchDraft(shown); } });
   ta.addEventListener('keydown', e => { // 휴대폰(터치)에서는 Enter = 줄바꿈, PC 에서는 Enter = 보내기 · Shift+Enter = 줄바꿈
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229 || coarse()) return;

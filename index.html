@@ -1753,7 +1753,7 @@ body[data-ro~="info"] [data-action="edit-trip"],body[data-ro~="dues"] [data-acti
 .rt-note{margin:var(--s2) 0 0;font-size:var(--fs-13);color:var(--muted);line-height:1.5}
 .rt-empty{padding:var(--s4) 0;color:var(--muted)}
 /* 경로 창의 날 고르기: [전체] 는 왼쪽에 붙박이, [1일차] [2일차] … 만 가로로 넘김. 점 = 그날의 색(핀 · 선과 같음), 지도에 놓을 곳이 없는 날은 빈 점 */
-.rt-days{flex:none;display:flex;gap:6px;padding:var(--s1) var(--s4) var(--s3) 0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding:0 var(--s5) 0 88px}
+.rt-days{position:relative;flex:none;display:flex;gap:6px;padding:var(--s1) var(--s4) var(--s3) 0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding:0 var(--s5) 0 88px}
 .rt-whole{position:sticky;left:0;z-index:1;flex:none;display:flex;padding:0 var(--s2) 0 var(--s4);background:var(--surface);border-right:1.5px solid var(--line)}
 .rt-days::-webkit-scrollbar{display:none}
 .rt-days[hidden]{display:none}
@@ -12613,11 +12613,11 @@ function openRoute(date) {
         if (!ov.isConnected) return;
         if (mv.kk !== k || m.failed) { need.forEach(g => asked.delete(g.kakaoId)); break; } // 답을 못 받음: 날을 바꾸거나 다시 시도할 때 다시 물음
         m.forEach((v, id) => live.set(id, v));
-        if (m.size) paint(!got++ && !focus, true);
+        if (m.size) paint(!got++ && !focus && !zoomed, true);
       }
     } finally { resolving = false; }
     if (!ran) return;
-    if (mv.kk === k) paint(got > 1 && !focus, true); else resolveLive();
+    if (mv.kk === k) paint(got > 1 && !focus && !zoomed, true); else resolveLive();
   };
   /** 길찾기 버튼: 국내 날은 카카오맵, 해외 날은 구글 지도. 다른 회사 지도에서 고른 곳은 넣지 않음 */
   const directions = (s, domestic) => {

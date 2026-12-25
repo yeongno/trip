@@ -1052,6 +1052,12 @@ async function allRouteFlow(h, M, mode) {
   await M.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(500);
   const land = await M.evaluate(() => { const r = s => document.querySelector(`.ov.open ${s}`).getBoundingClientRect(), m = r('.rt-map'), b = r('.sheet-b'); return { map: [m.width, m.height], list: b.height, side: b.left >= m.right - 1 }; });
   await M.screenshot({ path: h.join(h.SHOTS, 'route-all-day-844x390-light.png') });
+  const chips = [];
+  for (const d of [D[1], D[0], D[3]]) { // 고른 칸이 붙박이 ‘전체’에 가려지지 않음 (날짜 줄이 창의 오른쪽 칸에 있음)
+    await toDay(d); await sleep(600);
+    chips.push(await M.evaluate(() => { const bar = document.querySelector('.ov.open .rt-days'), r = e => e.getBoundingClientRect(), a = r(bar.querySelector('[aria-selected="true"]')), w = r(bar.querySelector('.rt-whole')); return a.left >= w.right - 1 && a.right <= r(bar).right + 1; }));
+  }
+  check(chips.every(Boolean), '눕힌 폰: 고른 날의 칸이 날짜 줄에 다 보임', chips);
   await M.setViewport({ width: 360, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(500);
   const low = await M.evaluate(() => document.querySelector('.ov.open .sheet-b').getBoundingClientRect().height);
   check(land.side && land.list >= 180 && land.map[1] >= 380 && low >= 180, '눕힌 폰은 지도와 목록을 나란히 · 360×640 하루 보기에도 목록이 두 줄 이상', { land, low });
@@ -1214,6 +1220,24 @@ async function allRouteFlow(h, M, mode) {
     check(fv.length === 2 && fv.every(Boolean), `지도를 손으로 움직인 뒤 장소 ID 만 있는 다른 날로 옮기면 그날 핀이 보임 (${kind})`, fv);
     await closeAll();
   }
+  // 받는 동안 붐비는 줄을 눌러 그날로 다가간 뒤 빈 곳을 눌러 고른 것만 풀면: 마지막 묶음이 와도 지도는 그대로
+  mode.kkDelay = 900;
+  mode.kakaoPlaces = Array.from({ length: 12 }, (_, i) => ({ id: `41${i + 10}`, name: `촘촘${i}`, road: '', x: String(i ? 127 + i * 0.002 : 129), y: String(i ? 37.5 + i * 0.001 : 35.1) }));
+  await M.evaluate((D, ps) => {
+    curTrip().kind = 'trip';
+    S.data.일정 = S.data.일정.filter(r => r.여행 !== S.trip).concat(ps.map((x, i) => normRow('일정', { id: `cr-${i}`, 여행: S.trip, 날짜: D[i ? 1 : 0], 시간: '', 제목: x.name, 분류: '기타', 장소: '', 메모: '', 위치: { src: 'kakao', kakaoId: x.id, q: x.name }, 순서: i })));
+    render(); openRoute('all');
+  }, D, mode.kakaoPlaces);
+  await waitK(() => document.querySelectorAll('[data-pin]').length === 10, '첫 묶음 10');
+  const c0 = await kst();
+  await M.evaluate(() => document.querySelector('.ov.open [data-rt-go="cr-5"]').click()); await sleep(100);
+  const c1 = await kst();
+  await inK(() => window.__kk.maps[0].fire('click', { latLng: new kakao.maps.LatLng(37.5, 127) }));
+  await M.waitForFunction(() => !document.querySelector('.ov.open .rt-row.on'));
+  await waitK(() => document.querySelectorAll('[data-pin]').length === 12, '마지막 묶음 12'); await sleep(200);
+  const c2 = await kst();
+  check(c1.l < c0.l && JSON.stringify(c1) === JSON.stringify(c2), '받는 동안 그날로 다가간 뒤 고른 것만 풀어도, 늦게 온 핀 때문에 지도가 튀지 않음', { c0, c1, c2 });
+  await closeAll();
   await M.evaluate(k => { curTrip().kind = k; S.data.일정 = __wasR; render(); }, wasRows);
   mode.kkDelay = 0; mode.kakaoPlaces = null;
   // 카카오: 겹친 핀 · 불러오는 중 옮기기 · 구글을 받는 중에 카카오 날로 (화면의 값만)
