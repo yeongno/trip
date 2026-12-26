@@ -14,7 +14,7 @@ const ORIGIN = 'https://uri-trip-yeongno.web.app';
 
 const need = createRequire(new URL('../functions/index.js', import.meta.url));
 const express = need('express');
-const { getFirestore, Timestamp } = need('firebase-admin/firestore');
+const { FieldValue, getFirestore, Timestamp } = need('firebase-admin/firestore');
 // 끊김 테스트는 처리 함수를 이 프로세스에서 돌린다: 에뮬레이터 표시가 없으면 진짜 제공사로 가므로, 가짜 주소가 아니면 아무것도 하지 않고 멈춘다
 process.env.FUNCTIONS_EMULATOR = 'true';
 const C = await import('../functions/config.js');
@@ -101,8 +101,8 @@ describe('2. 정상 요청', () => {
 
     const rows = await usageOf(turn);
     assert.equal(rows.length, 1);
-    const { at, ms, ...row } = rows[0];
-    assert.ok(at instanceof Timestamp && ms >= 0);
+    const { at, expireAt, ms, ...row } = rows[0];
+    assert.ok(at instanceof Timestamp && expireAt instanceof Timestamp && ms >= 0);
     // 321×0.10 + 157×0.50 + 2048×0.125 + 1024×0.01 = 376.84 → 377
     assert.deepEqual(row, {
       uid: u.uid, group: gid, turn, seq: 1, kind: 'receipt', tier: 'basic', model: 'claude-haiku-5-5',
@@ -386,6 +386,75 @@ describe('11. /status', () => {
     await chat(u, gid);
     assert.deepEqual((await status(u, gid)).json, { left: FREE - 1, limit: FREE, tier: 'basic', paused: false });
     assert.deepEqual((await status(u, '_hub')).json, { left: HUB, limit: HUB, tier: 'basic', paused: false });
+  });
+});
+
+// 에뮬레이터는 TTL 을 돌리지 않아서 지워지는 것은 볼 수 없다. 칸의 값과 정책 파일만 본다
+describe('12. 보관 기간 (expireAt)', () => {
+  const get = async path => (await db.doc(path).get()).data();
+  const isIn = (doc, ms, from, to = Date.now()) => { // 요청을 받은 때 + ms
+    assert.ok(doc.expireAt instanceof Timestamp);
+    const t = doc.expireAt.toMillis() - ms;
+    assert.ok(t >= from && t <= to, `${new Date(t).toISOString()} 이 요청 시각이 아님`);
+  };
+  test('6개월을 넘지 않는 기간, 질문은 이어지는 시간보다 길게', () => {
+    assert.ok(C.KEEP_MS <= 180 * 86_400_000 && C.KEEP_MS >= 170 * 86_400_000);
+    assert.ok(C.KEEP_TURN_MS > C.TURN_MS && C.KEEP_TURN_MS <= C.KEEP_MS);
+  });
+  test('처음 쓸 때 네 컬렉션 모두, 멤버가 써서 만들어진 주인의 문서까지', async () => {
+    const [a, b] = [await user(), await user()], gid = await group(a, [b]), turn = newTurn(), t0 = Date.now();
+    assert.equal((await chat(b, gid, { turn })).status, 200);
+    const [row] = await usageOf(turn);
+    for (const d of [row, await get(`aiGroups/${gid}`), await get(`aiUsers/${b.uid}`), await get(`aiUsers/${a.uid}`)]) isIn(d, C.KEEP_MS, t0);
+    isIn(await get(`aiTurns/${turn}`), C.KEEP_TURN_MS, t0);
+    const m = await get(`aiMonths/${month()}`);
+    assert.deepEqual(Object.keys(m).sort(), ['cacheRead', 'cacheWrite', 'costMicro', 'input', 'openMicro', 'output', 'requests']); // 사람도 모임도 없음
+  });
+  test('다시 쓰면 그때부터 다시 세고, 칸이 없던 예전 문서도 채워짐', async () => {
+    const u = await user(), gid = await group(u), turn = newTurn(), docs = [`aiGroups/${gid}`, `aiUsers/${u.uid}`];
+    await chat(u, gid, { turn });
+    const old = Timestamp.fromMillis(Date.now() + 86_400_000);
+    await Promise.all([db.doc(docs[0]).update({ expireAt: old }), db.doc(docs[1]).update({ expireAt: FieldValue.delete() })]);
+    const t0 = Date.now();
+    await chat(u, gid);
+    for (const p of docs) isIn(await get(p), C.KEEP_MS, t0);
+    await db.doc(docs[1]).update({ expireAt: old });
+    const t1 = Date.now();
+    await chat(u, '_hub');
+    isIn(await get(docs[1]), C.KEEP_MS, t1);
+    await status(u, gid); // 보기만 한 것은 쓴 것이 아님
+    assert.ok((await get(docs[0])).expireAt.toMillis() < t1 + C.KEEP_MS);
+  });
+  test('무료 분량을 못 받은 모임 · 돌려준 질문의 기록에도 있음', async () => {
+    const u = await user(), turn = newTurn(), t0 = Date.now();
+    for (let i = 0; i < GROUPS; i++) await chat(u, await group(u));
+    const extra = await group(u);
+    isError(await chat(u, extra), 402, 'free_exhausted');
+    isIn(await get(`aiGroups/${extra}`), C.KEEP_MS, t0);
+    up.next('fail500');
+    assert.equal((await chat(u, '_hub', { turn })).status, 502);
+    isIn((await usageOf(turn))[0], C.KEEP_MS, t0); isIn(await get(`aiUsers/${u.uid}`), C.KEEP_MS, t0);
+    assert.equal(await get(`aiTurns/${turn}`), undefined);
+  });
+  test('주인이 바뀐 모임은 다음에 쓸 때 예전 주인의 uid 가 사라짐', async () => {
+    const [a, b] = [await user(), await user()], gid = await group(a, [b]);
+    await chat(a, gid);
+    assert.equal((await get(`aiGroups/${gid}`)).owner, a.uid);
+    await db.doc(`groups/${gid}`).update({ owner: b.uid, memberUids: [b.uid] });
+    assert.equal(quotaOf(await chat(b, gid)).left, FREE - 2);
+    assert.ok(!JSON.stringify(await get(`aiGroups/${gid}`)).includes(a.uid));
+  });
+  test('이 테스트가 만든 모든 문서: uid 가 있을 수 있는 컬렉션은 빠짐없이 expireAt, 정책 파일도 같은 컬렉션', async () => {
+    const policy = JSON.parse(readFileSync(new URL('../firestore.indexes.json', import.meta.url), 'utf8')).fieldOverrides.filter(f => f.ttl);
+    assert.deepEqual(policy.map(f => f.collectionGroup).sort(), ['aiGroups', 'aiTurns', 'aiUsage', 'aiUsers']);
+    for (const f of policy) assert.deepEqual([f.fieldPath, f.indexes], ['expireAt', []]);
+    const all = (await db.listCollections()).map(c => c.id).filter(n => n.startsWith('ai') && n !== 'aiMonths');
+    assert.deepEqual(all.sort(), policy.map(f => f.collectionGroup).sort()); // 새 컬렉션이 생기면 여기서 걸림
+    for (const { collectionGroup } of policy) {
+      const docs = (await db.collection(collectionGroup).get()).docs;
+      assert.ok(docs.length > 10);
+      for (const d of docs) { const e = d.get('expireAt'); assert.ok(e instanceof Timestamp && e.toMillis() <= Date.now() + C.KEEP_MS, d.ref.path); }
+    }
   });
 });
 

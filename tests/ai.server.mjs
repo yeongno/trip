@@ -3,6 +3,7 @@
 //   npm --prefix tests run ai:server     (= node tests/server.run.mjs ai : 가짜 키를 넣고 auth · firestore · functions · hosting 에뮬레이터를 띄움)
 //
 //  A. functions/README.md 의 약속을 흉내 낸 가짜 서버(ai-mock 의 /app)로: 요청 모양 · 질문 번호 · 남은 수 · 오류마다의 화면 · 이름 숨기기 · 내 키와 오가기
+//     처음 부르기 전의 안내 창(A0 은 모든 입구 · 취소 · 크기, A1 과 B 는 실제로 동의하고 지나감)
 //  B. 진짜 함수(에뮬레이터)와 가짜 제공사(server-mock)로: 대화 한 번을 끝까지, 다 쓸 때까지
 import puppeteer from 'puppeteer-core';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -40,7 +41,7 @@ const mock = await startMock(), app = mock.app;
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-first-run', '--no-default-browser-check', `--host-resolver-rules=${BLOCK_REAL_HOSTS}`] });
 guardBrowser(browser);
 const problems = [], tokenTo = new Set(), named = [];
-const CHAT = '.ov.ai-chat.open', SET = '.ov.ai-set.open', RC = '.ov.ai-rcov.open';
+const CHAT = '.ov.ai-chat.open', SET = '.ov.ai-set.open', RC = '.ov.ai-rcov.open', NT = '.ov.ai-notice.open';
 const at = (who, extra = `&aimock=${mock.port}`) => `${BASE}?emu&as=${who}&today=2027-01-05${extra}`;
 
 async function open(ctx, address, name, before) {
@@ -79,8 +80,11 @@ async function look(page, where, sel = '.ov.open') {
 }
 async function type(page, text) { await page.waitForFunction(() => { const t = document.querySelector('.ov.ai-chat.open textarea'); return t && t.offsetParent && !t.disabled; }); await page.type(`${CHAT} textarea`, text); await page.$eval(`${CHAT} .ai-send`, b => b.click()); }
 const idle = page => page.waitForFunction(() => { const c = document.querySelector('.ov.ai-chat.open'); return c && c.querySelector('.ai-msg.bot') && !c.querySelector('.ai-msg.live') && !c.querySelector('.ai-send.stop'); });
-/** 묻고 답이 끝날 때까지 */
-async function ask(page, text) { await type(page, text); await page.waitForFunction(t => [...document.querySelectorAll('.ov.ai-chat.open .ai-msg')].some(m => m.innerText.includes(t)), {}, text); await sleep(120); await idle(page); await sleep(150); }
+/** 처음 부르기 전의 안내 창이 다 열릴 때까지 · 창의 단추를 누르고 닫힐 때까지 */
+const notice = async page => { await page.waitForSelector(`${NT} [data-ai-agree]`, { visible: true }); await sleep(420); };
+const noticeTap = async (page, sel) => { await page.click(`${NT} ${sel}`); await page.waitForFunction(() => !document.querySelector('.ov.ai-notice')); await sleep(420); };
+/** 묻고 답이 끝날 때까지. first: 이 기기 · 이 계정의 첫 질문이라 안내 창에서 동의하고 지나감 (아니면 창이 뜰 때 시간 초과로 실패) */
+async function ask(page, text, first) { await type(page, text); if (first) { await notice(page); await noticeTap(page, '[data-ai-agree]'); } await page.waitForFunction(t => [...document.querySelectorAll('.ov.ai-chat.open .ai-msg')].some(m => m.innerText.includes(t)), {}, text); await sleep(120); await idle(page); await sleep(150); }
 const foot = page => page.evaluate(() => {
   const vis = e => !!e && e.getClientRects().length > 0, o = document.querySelector('.ov.ai-chat.open'), g = s => o.querySelector(s);
   return { left: vis(g('[data-ai-left]')) ? g('[data-ai-left]').innerText : '', out: vis(g('[data-ai-out]')) ? g('[data-ai-out] p').innerText : '', typing: vis(g('textarea')), mykey: [...o.querySelectorAll('[data-ai="mykey"]')].filter(vis).length,
@@ -94,6 +98,84 @@ async function shot(page, name) { for (const d of [false, true]) { await dark(pa
 let fatal = null;
 try {
   /* ══════════ A. 약속을 흉내 낸 가짜 서버 ══════════ */
+  section('A0. 처음 부르기 전의 안내 창');
+  const ctxN = await browser.createBrowserContext();
+  const N = await open(ctxN, at('appnia'), 'nia'); await signedIn(N);
+  const ng = await group(N, '안내 모임', 'meetup'); app.quota(ng, 9, 9);
+  const N2 = await open(ctxN, at('appnia'), 'nia-2'); await signedIn(N2); await N2.waitForFunction(() => S.data.여행.length); // 같은 기기의 다른 창: 동의하기 전에 열어 둠
+  await N.bringToFront();
+  const chatText = pg => pg.evaluate(() => { const o = document.querySelector('.ov.ai-chat.open'); return { v: o.querySelector('textarea').value, msgs: o.querySelectorAll('.ai-msg').length, busy: !!o.querySelector('.ai-send.stop'), can: !o.querySelector('.ai-send').disabled }; });
+  const tops = pg => pg.evaluate(() => [...document.querySelectorAll('.ov.open:not(.under)')].map(o => o.className));
+  let nf = mock.requests.length;
+  await openChat(N); await N.waitForFunction(() => /9번 남음/.test(document.querySelector('.ov.ai-chat [data-ai-left]').textContent));
+  check(!(await N.$('.ov.ai-notice')) && mock.requests.slice(nf).every(r => r.path === '/status'), '대화 창을 여는 것만으로는 뜨지 않고, 서버로는 남은 수만 물음');
+  nf = mock.requests.length;
+  await type(N, '처음 묻는 말'); await notice(N);
+  const nt = await N.$eval(`${NT} .sheet`, o => o.innerText), ct0 = await chatText(N);
+  check(mock.requests.length === nf && ct0.v === '처음 묻는 말' && !ct0.msgs, '첫 질문: 안내 창이 뜨고, 서버로 아무 요청도 가지 않고 대화에도 아직 없음', { n: mock.requests.length - nf, ct0 });
+  check(['이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로', '모임 안에서 물으면 그 모임의 켜 둔 기능 내용도', '다른 멤버가 적은 내용도', '서버는 질문과 답을 저장하지 않아요', '누가 어느 모임에서 언제 얼마나 썼는지만', '마지막으로 쓴 때부터 6개월 뒤에 지워요'].every(x => nt.includes(x)), '안내 창: 어디로 무엇이 가고 무엇이 남는지', nt);
+  check(!/claude|haiku|opus|sonnet|[·—–•※]| - /i.test(nt), '안내 창에 모델 이름과 쓰지 않는 문구가 없음', nt);
+  for (const w of [360, 390, 430]) {
+    await N.setViewport({ width: w, height: w === 360 ? 640 : 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(250);
+    const r = await N.evaluate(() => { const o = document.querySelector('.ov.ai-notice.open'), b = o.querySelector('.sheet-b'), f = o.querySelector('.sheet-f').getBoundingClientRect(); return { doc: document.documentElement.scrollWidth - innerWidth, body: b.scrollWidth - b.clientWidth, foot: Math.round(innerHeight - f.bottom), btn: [...o.querySelectorAll('button')].map(x => { const c = x.getBoundingClientRect(); return [x.textContent.trim() || x.getAttribute('aria-label'), Math.round(c.width), Math.round(c.height), c.left >= 0 && c.right <= innerWidth]; }) }; });
+    check(r.doc <= 0 && r.body <= 0 && r.foot >= 0 && r.btn.length === 4 && r.btn.every(x => x[1] >= 44 && x[2] >= 44 && x[3]), `${w}px: 가로 스크롤 없음, 단추 44px 이상, 아래 단추가 화면 안`, r);
+    if (w === 360) await shot(N, 'notice-360');
+  }
+  await N.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(250);
+  await shot(N, 'notice');
+  await N.click(`${NT} [data-ai-pv]`); await N.waitForSelector('.ov.privacy.open [data-help="pv-2"]'); await sleep(420);
+  await N.evaluate(() => closeOverlay()); await N.waitForFunction(() => !document.querySelector('.ov.privacy')); await sleep(420);
+  check((await tops(N)).join() === 'ov ai-notice open' && mock.requests.length === nf, '개인정보 안내를 보고 닫으면 안내 창으로 돌아옴', await tops(N));
+  await noticeTap(N, '.btn[data-close]');
+  let ct = await chatText(N);
+  check(mock.requests.length === nf && ct.v === '처음 묻는 말' && !ct.msgs && !ct.busy && ct.can, '취소: 아무것도 보내지 않고 적은 글이 남아 다시 보낼 수 있음', ct);
+  await N.$eval(`${CHAT} .ai-send`, b => b.click()); await notice(N); await N.goBack(); await N.waitForFunction(() => !document.querySelector('.ov.ai-notice')); await sleep(420);
+  ct = await chatText(N);
+  check(mock.requests.length === nf && ct.v === '처음 묻는 말' && !ct.msgs, '뒤로로 닫아도 취소와 같음', ct);
+  await N.$eval(`${CHAT} textarea`, t => { t.value = ''; t.dispatchEvent(new Event('input', { bubbles: true })); });
+  await N.$eval(`${CHAT} [data-ai="quick"]`, b => b.click()); await notice(N); await noticeTap(N, '.btn[data-close]');
+  check(mock.requests.length === nf && !(await chatText(N)).msgs, '빠른 질문도 같은 문'); await closeAll(N);
+  await N.evaluate(() => AI.draft()); await N.waitForSelector(`${CHAT} textarea`); await sleep(420); nf = mock.requests.length;
+  await type(N, '매달 하는 독서 모임'); await notice(N); await noticeTap(N, '.btn[data-close]');
+  ct = await chatText(N);
+  check(mock.requests.length === nf && ct.v === '매달 하는 독서 모임' && !ct.msgs && (await N.$eval(`${CHAT} textarea`, t => t.placeholder)).includes('독서 모임'), '모임 초안도 같은 문, 취소하면 초안 모드와 글이 그대로', ct); await closeAll(N);
+  await N.evaluate(() => AI.suggestPlaces()); await N.waitForSelector(`${CHAT} textarea`); await sleep(420); nf = mock.requests.length;
+  await N.$eval(`${CHAT} textarea`, t => { t.value = ''; t.dispatchEvent(new Event('input', { bubbles: true })); });
+  await type(N, '바람 쐴 곳'); await notice(N); await noticeTap(N, '.btn[data-close]');
+  check(mock.requests.length === nf && (await chatText(N)).v === '바람 쐴 곳', '장소 추천도 같은 문'); await closeAll(N);
+  await N.evaluate(() => goHub()); await N.waitForFunction(() => S.hub); await sleep(400);
+  await N.evaluate(() => AI.suggestTrip()); await N.waitForSelector(`${CHAT} textarea`); await sleep(420); nf = mock.requests.length;
+  await type(N, '가까운 바다'); await notice(N);
+  check(mock.requests.length === nf && (await N.$eval(`${NT} .sheet`, o => o.innerText)) === nt, '여행지 추천도 같은 문, 같은 글'); await noticeTap(N, '.btn[data-close]');
+  check(mock.requests.length === nf && (await chatText(N)).v === '가까운 바다', '여행지 추천: 취소하면 글이 남음'); await closeAll(N);
+  check(await N.evaluate(() => !Object.keys(localStorage).some(k => k.startsWith('uritrip:v1:ai'))), '동의하기 전에는 기억하는 것이 없음');
+  // 영수증: 안내 → (닫힌 뒤) 이 사진의 확인 창. 두 창이 겹치지 않음
+  await N.evaluate(id => openGroup(id), ng); await N.waitForFunction(id => S.trip === id && FB.loaded.has(id), {}, ng); await openChat(N); nf = mock.requests.length;
+  const pick = async () => { const [c] = await Promise.all([N.waitForFileChooser(), N.click(`${CHAT} [data-ai="receipt"]`)]); await c.accept([RCPT]); };
+  await pick(); await notice(N);
+  check(!(await N.$('.ov.ai-rcov')) && mock.requests.length === nf, '영수증: 안내 창이 먼저, 사진 확인 창은 아직 없음');
+  await noticeTap(N, '.btn[data-close]'); await sleep(500);
+  check(!(await N.$('.ov.ai-rcov')) && mock.requests.length === nf && !(await chatText(N)).msgs, '영수증: 안내에서 취소하면 사진 확인도 뜨지 않고 보내지 않음');
+  await pick(); await notice(N); await noticeTap(N, '[data-ai-agree]');
+  await N.waitForSelector(`${RC} [data-ai-ok]`, { visible: true }); await sleep(420);
+  check(!(await N.$('.ov.ai-notice')) && (await tops(N)).join() === 'ov ai-rcov open' && mock.requests.length === nf, '영수증: 동의하면 안내가 닫힌 뒤 사진 확인 창 하나만, 아직 보내지 않음', await tops(N));
+  mock.script([{ text: '영수증을 봤어요.' }]);
+  await N.$eval(`${RC} [data-ai-ok]`, b => b.click()); await N.waitForFunction(() => document.querySelector('.ov.ai-chat').innerText.includes('영수증을 봤어요')); await idle(N);
+  const nr = chats(nf);
+  check(nr.length === 1 && nr[0].body.kind === 'receipt' && nr[0].images.length === 1 && !(await N.$('.ov.ai-notice')), '영수증: 보내기를 누르면 안내를 다시 묻지 않고 그대로 이어짐', nr.map(c => [c.body.kind, c.images.length]));
+  const kept = await N.evaluate(() => JSON.parse(localStorage.getItem(`uritrip:v1:ai:${myUid()}`)));
+  check(kept.notice === 1 && kept.mode === 'key' && !Object.values(kept.key).some(Boolean), '동의는 이 기기 · 이 계정의 설정 칸(notice)에 판 번호로', kept);
+  mock.script([{ text: '두 번째 답' }]); await ask(N, '두 번째 질문');
+  check(!(await N.$('.ov.ai-notice')), '한 번 동의하면 다시 뜨지 않음'); await closeAll(N);
+  await N2.bringToFront(); await N2.evaluate(id => { if (S.trip !== id) openGroup(id); }, ng); await N2.waitForFunction(id => S.trip === id && FB.loaded.has(id), {}, ng);
+  await openChat(N2); mock.script([{ text: '다른 창의 답' }]); await ask(N2, '다른 창 질문');
+  check(!(await N2.$('.ov.ai-notice')), '같은 기기의 다른 창에서도 다시 뜨지 않음'); await N2.close(); await N.bringToFront();
+  await N.evaluate(() => { const k = `uritrip:v1:ai:${myUid()}`, c = JSON.parse(localStorage.getItem(k)); c.notice = 0; localStorage.setItem(k, JSON.stringify(c)); });
+  await N.reload({ waitUntil: 'domcontentloaded' }); await signedIn(N); await N.waitForFunction(id => S.trip === id && FB.loaded.has(id), {}, ng); await openChat(N); nf = mock.requests.length;
+  await type(N, '판이 바뀐 뒤'); await notice(N);
+  check(!chats(nf).length, '본 판이 지금 판보다 낮으면 다시 한 번 뜸'); await noticeTap(N, '.btn[data-close]');
+  await closeAll(N); await N.close(); await ctxN.close();
+
   section('A1. 키 없이 바로 묻기 · 남은 수');
   const ctxA = await browser.createBrowserContext();
   const P = await open(ctxA, at('appamy'), 'amy'); await signedIn(P);
@@ -114,6 +196,7 @@ try {
   mock.script([{ text: '느리게 오는 답이에요. '.repeat(6), slow: true }]);
   from = mock.requests.length;
   await P.$eval(`${CHAT} .ai-send`, b => b.click());
+  await notice(P); await noticeTap(P, '[data-ai-agree]');
   await P.waitForFunction(() => { const m = document.querySelector('.ov.ai-chat .ai-msg.live'); return m && m.innerText.includes('느리게 오는'); });
   const part = await P.$eval(`${CHAT} .ai-msg.live`, m => m.innerText.length), f1 = await foot(P);
   await idle(P); await sleep(150);
@@ -121,6 +204,7 @@ try {
   check(part < whole, '답이 오는 대로 보임', [part, whole]);
   check(f1.left === '무료 질문 2번 남음' && (await foot(P)).left === '무료 질문 2번 남음', '첫 quota 를 받는 순간 2번 남음으로', f1);
   check(chats(from).length === 1 && mock.requests.slice(from).every(q => q.path === '/chat'), '질문 뒤에 /status 를 다시 묻지 않음');
+  check(chats(from).length === 1 && JSON.stringify(chats(from)[0].body.request.messages).includes('준비물 알려 줘') && (await P.$eval(`${CHAT} textarea`, t => t.value)) === '', '안내에 동의하면 하려던 질문이 그대로 이어지고 입력칸이 비워짐');
   await look(P, '답');
   await shot(P, 'left');
 
@@ -303,10 +387,11 @@ try {
   await shot(P, 'settings');
   await P.$eval(`${SET} [data-help]`, b => b.click()); await P.waitForSelector('.ov.open #help-sheet [data-help-body]'); await sleep(300);
   const help = await P.$eval('.ov.open #help-sheet', e => e.innerText);
-  check(help.includes('서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요') && help.includes('내용을 저장하지 않고 사용량만 기록해요'), '설정 도움말에는 어디로 가는지 사실대로', help.slice(0, 300));
+  check(help.includes('서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요') && help.includes('내용을 저장하지 않고 사용량만 기록해요') && help.includes('마지막으로 쓴 때부터 6개월 뒤에 지워요'), '설정 도움말에는 어디로 가는지 사실대로', help.slice(0, 300));
   await P.keyboard.press('Escape'); await P.waitForFunction(() => !document.querySelector('.ov.open #help-sheet')); await sleep(300);
+  const myCfg = () => P.evaluate(() => localStorage.getItem(`uritrip:v1:ai:${myUid()}`)), cfg0 = await myCfg();
   await P.$eval(`${SET} [data-ai-mode="key"]`, b => b.click()); await P.waitForSelector(`${SET} [data-ai-key]`);
-  check(await P.evaluate(() => AI.canReview() === 'app' && !Object.keys(localStorage).some(k => /uritrip:v1:ai:/.test(k) && JSON.parse(localStorage[k]).mode === 'key')), '내 키를 눌러도 키를 넣기 전에는 기본 그대로');
+  check(await P.evaluate(() => AI.canReview() === 'app') && !!cfg0 && await myCfg() === cfg0, '내 키를 눌러도 키를 넣기 전에는 기본 그대로');
   await P.type(`${SET} [data-ai-key]`, KEY); await P.$eval(`${SET} [data-ai="connect"]`, b => b.click()); await P.waitForSelector(`${SET} [data-ai-model]`);
   await shot(P, 'settings-key');
   check(await P.evaluate(() => JSON.parse(localStorage.getItem(`uritrip:v1:ai:${myUid()}`)).mode) === 'key' && await P.evaluate(() => AI.canReview()) === 'ok', '키를 연결하면 내 키로 바뀜');
@@ -330,7 +415,11 @@ try {
   await P.evaluate(() => openPrivacy()); await P.waitForSelector('.ov.open [data-help="pv-2"]'); await sleep(420);
   await P.$eval('.ov.open [data-help="pv-2"]', b => b.click()); await P.waitForSelector('.ov.open #help-sheet [data-help-body]'); await sleep(300);
   const pv = await P.$eval('.ov.open #help-sheet', o => o.innerText); await P.screenshot({ path: join(SHOTS, 'ai-app-privacy-light.png') });
-  check(['이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요', '서버는 내용을 저장하지 않고', '내가 고른 AI 회사(Anthropic, OpenAI, Google)로 바로 전송돼요'].every(s => pv.includes(s)), '개인정보 안내에 두 길이 모두 사실대로');
+  check(['이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요', '서버는 내용을 저장하지 않고', '누가 어느 모임에서 언제 얼마나 썼는지만 남겨요', '마지막으로 쓴 때부터 6개월(180일) 뒤에 저절로 지워지고, 회원 탈퇴를 해도 그때까지는 남아요', '내가 고른 AI 회사(Anthropic, OpenAI, Google)로 바로 전송돼요'].every(s => pv.includes(s)), '개인정보 안내에 두 길이 모두 사실대로');
+  await closeAll(P);
+  await P.evaluate(() => openPrivacy()); await P.waitForSelector('.ov.open [data-help="pv-3"]'); await sleep(420);
+  await P.$eval('.ov.open [data-help="pv-3"]', b => b.click()); await P.waitForSelector('.ov.open #help-sheet [data-help-body]'); await sleep(300);
+  check((await P.$eval('.ov.open #help-sheet', o => o.innerText)).includes('AI 사용 기록(질문과 답의 내용은 없음)은 바로 지워지지 않고, 마지막으로 쓴 때부터 6개월 뒤에 지워져요'), '개인정보 안내의 회원 탈퇴에도 남는 기록을 적음');
   await closeAll(P); await P.close(); await ctxA.close();
 
   section('A8. 예전부터 키를 쓰던 사람 · 계정에 저장한 키 · 데모');
@@ -340,12 +429,24 @@ try {
   await O.evaluate(o => localStorage.setItem(`uritrip:v1:ai:${myUid()}`, JSON.stringify(o)), old);
   await O.reload({ waitUntil: 'domcontentloaded' }); await signedIn(O);
   await group(O, '키 쓰는 모임', 'meetup'); from = mock.requests.length;
-  await openChat(O); mock.script([{ text: '예전처럼' }]); await ask(O, '그대로 되나'); own = mock.requests.slice(from); f = await foot(O);
+  await openChat(O); mock.script([{ text: '예전처럼' }]); await ask(O, '그대로 되나'); check(!(await O.$('.ov.ai-notice')), '내 키 길에는 안내 창이 뜨지 않음'); own = mock.requests.slice(from); f = await foot(O);
   check(own.length === 1 && own[0].provider === 'anthropic' && own[0].headers['x-api-key'] === KEY && f.left === '' && /claude/i.test(f.model), '저장된 키가 있던 사람: 설정을 건드리지 않아도 예전처럼 제공사로 바로 (서버에는 /status 도 안 감)', own.map(o => [o.provider, o.path]));
   await closeAll(O);
   await O.evaluate(() => AI.openSettings()); await O.waitForSelector(`${SET} [data-ai="sync"]`); await sleep(420);
   check(await O.$eval(`${SET} [data-ai-mode="key"]`, b => b.getAttribute('aria-pressed')) === 'true', '설정에는 내 키가 골라져 있음');
   await O.$eval(`${SET} [data-ai="sync"]`, b => b.click()); await O.waitForSelector(`${SET} [data-ai="sync"][aria-checked="true"]`); await sleep(800);
+  // 내 키로 물어 실패한 질문을 기본으로 바꿔 다시 시도: 앱이 주는 AI 의 첫 호출이라 여기서도 같은 문
+  await closeAll(O); await openChat(O); mock.setMode('500'); await ask(O, '막힌 질문'); mock.setMode('ok');
+  app.quota(await O.evaluate(() => S.trip), 9, 9);
+  await O.$eval(`${CHAT} [data-ai="settings"]`, b => b.click()); await O.waitForSelector(`${SET} [data-ai-mode="app"]`); await sleep(420);
+  await O.$eval(`${SET} [data-ai-mode="app"]`, b => b.click()); await sleep(100); await O.$eval(`${SET} [data-ai="done"]`, b => b.click()); await O.waitForFunction(() => !document.querySelector('.ov.ai-set')); await sleep(420);
+  from = mock.requests.length; await O.$eval(`${CHAT} [data-ai="retry"]`, b => b.click()); await notice(O); await noticeTap(O, '.btn[data-close]');
+  check(!chats(from).length && (await foot(O)).retry === 1, '다시 시도도 같은 문, 취소하면 다시 시도 단추가 그대로', await foot(O));
+  mock.script([{ text: '서버로 받은 답' }]); await O.$eval(`${CHAT} [data-ai="retry"]`, b => b.click()); await notice(O); await noticeTap(O, '[data-ai-agree]');
+  await O.waitForFunction(() => document.querySelector('.ov.ai-chat').innerText.includes('서버로 받은 답')); await idle(O);
+  check(chats(from).length === 1, '동의하면 다시 시도가 이어짐');
+  const synced = await O.evaluate(async () => { await new Promise(r => setTimeout(r, 500)); return { mine: JSON.parse(localStorage.getItem(`uritrip:v1:ai:${myUid()}`)), acct: await Account.getPrivate('ai') }; });
+  check(synced.mine.notice === 1 && synced.mine.sync === true && synced.acct && !('notice' in synced.acct) && !('mode' in synced.acct), '계정 저장을 켰어도 동의는 계정으로 올라가지 않음', { mine: synced.mine.notice, acct: Object.keys(synced.acct || {}) });
   await closeAll(O); await O.close();
   // 다른 기기(새 브라우저)에서 같은 계정: 저장한 키를 받기 전에 바로 물어도 서버가 아니라 내 키로
   const ctxO2 = await browser.createBrowserContext();
@@ -375,7 +476,7 @@ try {
   const bg = await group(B, '진짜 함수', 'meetup'); await openChat(B);
   await B.waitForFunction(() => /남음/.test(document.querySelector('.ov.ai-chat [data-ai-left]').textContent), { timeout: 60000 });
   check((await foot(B)).left === '무료 질문 3번 남음', '진짜 /status: 3번 남음', await foot(B));
-  await ask(B, 'PRIVATE_첫 질문'); f = await foot(B);
+  await ask(B, 'PRIVATE_첫 질문', true); f = await foot(B);
   check((await B.$eval(CHAT, o => o.innerText)).includes('안녕하세요. 답입니다. 끝 🙂') && f.left === '무료 질문 2번 남음' && !f.err, '진짜 함수로 답을 끝까지 받고 2번 남음', f);
   const u0 = up.last;
   check(u0.headers['x-api-key'] === process.env.SERVER_TEST_KEY && !u0.headers.authorization && u0.body.stream === true && !!u0.body.model && u0.body.tools.length > 0 && JSON.stringify(u0.body.messages).includes('PRIVATE_첫 질문'), '함수가 서버 키로 제공사(가짜)를 부름, 앱의 토큰은 넘어가지 않음', { path: u0.path, tools: (u0.body.tools || []).length });

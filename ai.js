@@ -1,6 +1,7 @@
 /* 우리 모임 — AI 도우미 (ai.js)
  *
  * 길이 둘(useApp). 앱이 주는 AI: 로그인하면 키 없이, 서버가 쥔 키로 부른다(약속은 functions/README.md, 무료 질문 수는 서버가 알려 줌).
+ *   이 기기 · 이 계정에서 처음 부르기 전에 한 번, 어디로 무엇이 가는지 안내를 보고 동의한다(beforeSend → askNotice, 모든 입구가 같은 문).
  *   내 키(BYOK): 각자 자기 API 키로 브라우저에서 제공사 API를 직접 부른다. 데모 모드는 이 길뿐. SDK·제3자 스크립트 없음.
  * index.html 의 인라인 스크립트 뒤에 <script src="ai.js"></script> 로 불러온다(일반 스크립트, 빌드 없음).
  *
@@ -128,11 +129,12 @@ const I = {
 };
 
 /* ═══════════════════════════ 설정 · 키 ═══════════════════════════ */
-// localStorage('ai' 또는 로그인 모드 'ai:<uid>') = { mode, provider, model:{…}, key:{…}, sync, at, syncUid }
+// localStorage('ai' 또는 로그인 모드 'ai:<uid>') = { mode, provider, model:{…}, key:{…}, sync, at, syncUid, notice }
 //  mode: 'app'(앱이 주는 AI) | 'key'(내 키). 이 기기의 설정이라 계정 저장에는 넣지 않는다. 키가 하나도 없으면 값과 상관없이 앱이 주는 AI (useApp)
+//  notice: 앱이 주는 AI 의 안내를 보고 동의한 판(NOTICE). 이것도 이 기기에만
 const blank3 = () => ({ anthropic: '', openai: '', gemini: '' });
 function normCfg(o) {
-  const c = { mode: 'key', provider: 'anthropic', model: blank3(), key: blank3(), sync: false, at: 0, syncUid: '' };
+  const c = { mode: 'key', provider: 'anthropic', model: blank3(), key: blank3(), sync: false, at: 0, syncUid: '', notice: 0 };
   if (!o || typeof o !== 'object') return c;
   if (o.mode === 'app') c.mode = 'app';
   if (PIDS.includes(o.provider)) c.provider = o.provider;
@@ -143,6 +145,7 @@ function normCfg(o) {
   c.sync = o.sync === true;
   c.at = Number(o.at) || 0;
   c.syncUid = typeof o.syncUid === 'string' ? o.syncUid : '';
+  c.notice = Number(o.notice) || 0;
   return c;
 }
 // 헤더에 실을 수 있는 글자(ASCII)만. 붙여넣을 때 섞인 공백·줄바꿈은 지운다.
@@ -225,7 +228,7 @@ function pullRemote(force) {
       const next = normCfg(mine ? r : { ...r, key: { ...cfg.key }, model: { ...cfg.model } });
       PIDS.forEach(p => { if (r.key[p]) { next.key[p] = r.key[p]; if (r.model[p]) next.model[p] = r.model[p]; } });
       if (next.key[r.provider]) next.provider = r.provider;
-      next.sync = true; next.syncUid = a.uid; next.at = Math.max(r.at, 1); next.mode = cfg.mode;
+      next.sync = true; next.syncUid = a.uid; next.at = Math.max(r.at, 1); next.mode = cfg.mode; next.notice = cfg.notice;
       const merged = PIDS.some(p => next.key[p] !== r.key[p]);
       cfg = next;
       if (merged) persist(); else lsSet(cfgFor, cfg);
@@ -256,6 +259,10 @@ const useApp = () => { ensureCfg(); return isLive() && !!cfgFor && (cfg.mode ===
 const setMode = m => { cfg.mode = m; if (cfgFor) lsSet(cfgFor, cfg); }; // cfg.at 은 그대로: 계정에 저장한 키와의 새것 비교에 쓰는 값
 /** 다른 기기에서 계정에 저장해 둔 키가 있는지 아직 못 봤으면 먼저 봄 (자기 키를 쓰는 사람의 질문이 서버로 가지 않게) */
 const settleRoute = () => (useApp() && cfg.mode !== 'app' ? Promise.race([pullRemote(), new Promise(r => setTimeout(r, 3000))]) : Promise.resolve());
+const NOTICE = 1; // 안내의 판: 어디로 무엇이 가고 무엇이 남는지(askNotice 의 글)가 바뀌면 올림 → 모두에게 다시 한 번 보임
+/** 앱이 주는 AI 의 안내에 이 기기 · 이 계정에서 동의했는지 (다른 창에서 방금 한 것도) */
+const noticed = () => { ensureCfg(); if (cfgFor && cfg.notice < NOTICE) cfg.notice = Math.max(cfg.notice, normCfg(lsGet(cfgFor, null)).notice); return cfg.notice >= NOTICE; };
+const setNoticed = () => { cfg.notice = NOTICE; if (cfgFor) lsSet(cfgFor, { ...normCfg(lsGet(cfgFor, null)), notice: NOTICE }); };
 const isReady = () => useApp() || !!(cfgFor && cfg.key[cfg.provider] && cfg.model[cfg.provider]);
 
 /* ═══════════════════════════ 오류 → 한국어 안내 ═══════════════════════════ */
@@ -405,6 +412,7 @@ async function appCall(path, { query, body, signal } = {}) {
 }
 /** 질문의 요청 하나. 첫 요청이 답을 시작하지 못하고 끝났으면(502 · 504: 서버가 뺀 것을 돌려줌) 같은 질문으로 한 번 더 */
 async function appChat({ group, turn, kind, first }, request, signal) {
+  if (!noticed()) throw mkErr('internal', APP); // 안내(beforeSend)를 거치지 않은 길로는 보내지 않음
   for (let again = false; ; again = true) {
     try { return await appCall('/chat', { body: { group, turn, kind, request }, signal }); }
     catch (e) { if (again || !first || !e.ai || !['upstream', 'slow'].includes(e.kind)) throw e; }
@@ -3238,6 +3246,42 @@ async function catchUp(chat) {
   chat.wait = true; foot(false);
   try { await Promise.all([freshen(chat), settleRoute()]); } finally { clearTimeout(t); chat.wait = false; foot(false); }
 }
+/** AI 를 부르는 모든 입구(대화 · 빠른 질문 · 초안 · 추천 · 영수증 · 다시 받기 · 이어서 받기)가 보내기 직전에 거치는 문: 기록과 갈 길을 맞추고,
+ *  앱이 주는 AI 가 처음이면 안내를 보여 줌. 안내를 보는 동안 기록이나 길이 달라졌을 수 있어 다시 맞춤. false = 동의하지 않음(아무것도 보내지 않음) */
+async function beforeSend(chat) {
+  for (;;) {
+    await catchUp(chat);
+    if (!useApp() || noticed()) return true;
+    chat.wait = true;
+    let ok = false;
+    try { ok = await askNotice(); } finally { chat.wait = false; if (isShown(chat)) paintFoot(); }
+    if (!ok) return false;
+  }
+}
+/** 앱이 주는 AI 를 처음 쓰기 전의 안내. 모임에서도 여행지 추천(모임 내용을 보내지 않음)에서도 참인 글 하나. 글을 바꾸면 NOTICE 를 올림 */
+let noticeOv = null;
+async function askNotice() {
+  if (noticeOv || !chatOv) return false; // 그사이 대화 창을 닫음: 적은 글은 입력칸에 남아 있음
+  const who = cfgFor;
+  let ok = false;
+  await new Promise(resolve => {
+    const row = (ic, t) => `<p class="help-row">${pico(ic)}<span>${t}</span></p>`;
+    noticeOv = openOverlay(sheetShell('AI로 보내는 내용', `<div class="help-list">
+      ${row('send', '적은 질문이 이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 가요.')}
+      ${row('users', '모임 안에서 물으면 그 모임의 켜 둔 기능 내용도 함께 가요. 다른 멤버가 적은 내용도 들어가요.')}
+      ${row('calendar', '내 모임 목록의 이름과 날짜, 인원은 AI가 요청할 때만 가요.')}
+      ${row('lock', '서버는 질문과 답을 저장하지 않아요. 누가 어느 모임에서 언제 얼마나 썼는지만 남기고, 마지막으로 쓴 때부터 6개월 뒤에 지워요.')}</div>
+      <button type="button" class="btn text" data-ai-pv>개인정보 안내 보기</button>`,
+    '<button type="button" class="btn ghost" data-close>취소</button><button type="button" class="btn primary" data-ai-agree>동의하고 계속</button>'),
+    { label: 'AI로 보내는 내용', cls: 'ai-notice', onClose: () => { noticeOv = null; resolve(); } });
+    noticeOv.querySelector('[data-ai-pv]').addEventListener('click', () => openPrivacy());
+    noticeOv.querySelector('[data-ai-agree]').addEventListener('click', () => { ok = true; closeOverlay(); });
+  });
+  if (!ok || who !== storeName('ai')) return false; // 취소했거나 그사이 계정이 바뀜
+  setNoticed();
+  await waitMs(340); // 창이 닫히는 동안 (영수증은 이어서 확인 창이 열림)
+  return true;
+}
 /** 입력칸에서 보낸 글만 빼고, 기다리는 동안 더 적은 글은 남김 */
 const unsent = (v, sent) => { const s = v.trimStart(); return s.startsWith(sent) ? s.slice(sent.length).trimStart() : v; };
 // x: { kind, send(실제로 보낼 글), image, caption, title, typed(입력칸에 적은 글) } — 초안 · 영수증 · 빠른 질문. 보냈으면 true
@@ -3247,8 +3291,8 @@ async function send(chat, text, x) {
   if (!isReady()) { openSettings(); return false; }
   if (blockWhy(chat)) return false; // 까닭은 입력칸 자리에 이미 보임
   if (!here(chat)) { say('이 대화의 모임을 열고 다시 보내 주세요.'); return false; }
-  await catchUp(chat);
-  if (chat.busy || !here(chat) || isAway(chat) || !isReady() || blockWhy(chat)) return false;
+  if (!(await beforeSend(chat))) return false;
+  if (chat.dead || chat.busy || !here(chat) || isAway(chat) || !isReady() || blockWhy(chat)) return false;
   if (extra.image && extra.image.app !== useApp()) { say('AI 설정이 바뀌었어요. 영수증을 다시 보내 주세요.'); return false; } // 확인 창에서 허락한 곳이 아님
   // 지난 제안의 결과(적용·취소)와 아직 누르지 않은 제안을 이번 메시지 앞에 붙여 모델에게 알린다
   const wait = [], now = Date.now(), prev = chat.msgs[chat.msgs.length - 1];
@@ -3276,7 +3320,7 @@ async function retry(chat) {
   if (!isReady()) { openSettings(); return; }
   if (!here(chat)) { say('이 대화의 모임을 열고 다시 눌러 주세요.'); return; }
   const was = chat.msgs[chat.msgs.length - 1], img = safe(() => chat.msgs[chat.msgs.length - 2].image, null);
-  await catchUp(chat);
+  if (!(await beforeSend(chat))) return;
   if (img && img.b64 && img.app !== useApp()) { // 사진을 허락받은 곳과 지금 가는 곳이 다름(그사이 설정을 바꿈): 다시 물음
     if (!(await receiptConsent(img, chat.msgs[chat.msgs.length - 2].caption || ''))) return;
     img.app = useApp();
@@ -3346,7 +3390,7 @@ async function receiptFlow(file, wait) {
   try { img = await shrinkReceipt(file); }
   catch (e) { say((e && e.message) || '이 사진은 열 수 없어요. 다른 사진을 골라 주세요.', { type: 'error', ms: 7000 }); return; }
   if (isShown(chat)) keepView();
-  await settleRoute(); // 어디로 가는지 정해진 다음에 물음
+  if (!(await beforeSend(chat))) { img.b64 = ''; return; } // 어디로 가는지 정해진 다음에 물음. 처음이면 안내가 먼저, 닫힌 뒤에 이 사진의 확인 창
   img.app = useApp();
   const ok = await receiptConsent(img, chat.draftText.trim());
   if (!ok) { img.b64 = ''; return; } // 취소: 바이트를 바로 버림
@@ -3915,7 +3959,7 @@ function openSettings(opt) {
       : `키는 이 기기(브라우저)에만 저장돼요.${isLive() ? ' 이 기기에서도 내 계정으로 로그인했을 때만 쓰여요.' : ' 일행에게는 보이지 않아요.'}`;
     const app = !ui.mine && [
       ['spark', '<b>기본</b>키를 넣지 않고 바로 써요.'], FREE_GROUP, FREE_HUB,
-      ['send', '<span data-ai-sent>질문과 지금 보는 모임의 켜 둔 기능 내용이 이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요. 서버는 내용을 저장하지 않고 사용량만 기록해요.</span>'],
+      ['send', '<span data-ai-sent>질문과 지금 보는 모임의 켜 둔 기능 내용이 이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요. 서버는 내용을 저장하지 않고 사용량만 기록해요. 그 기록은 마지막으로 쓴 때부터 6개월 뒤에 지워요.</span>'],
       ['image', '피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 글자로 보내요. 영수증 사진은 내가 고르고 보내기를 누를 때만 그 한 장을 보내요. 그 밖의 사진과 이메일은 AI 처리 업체로 보내지 않아요.'],
       ['pin', '<b>추천</b>내 모임에서 여행지를 추천받을 때는 적은 질문만 보내고, 모임 이름과 날짜, 인원은 AI가 요청할 때만 보내요.'],
       ['comment', '<b>대화</b>이 기기에만 저장하고, 로그아웃하면 지워요. 함께하는 사람에게는 보이지 않아요. 영수증 사진은 저장하지 않아요.'],

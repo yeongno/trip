@@ -1,4 +1,9 @@
 {
   "indexes": [],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    { "collectionGroup": "aiUsage", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "aiGroups", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "aiUsers", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "aiTurns", "fieldPath": "expireAt", "ttl": true, "indexes": [] }
+  ]
 }

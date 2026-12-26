@@ -1,16 +1,18 @@
 // 서버만 읽고 쓰는 Firestore 문서 (firestore.rules 가 클라이언트를 모두 막는다)
-//   aiGroups/{모임}   무료 분량 { owner, limit, used, month, at }
-//   aiUsers/{uid}     { day, dayTurns, hub: { month, used }, grants: { 'YYYY-MM': [무료 분량을 받은 모임] } }
-//   aiTurns/{질문}    질문 하나 { uid, group, kind, tier, day, month, requests, startedAt, 토큰 합계, costMicro }
-//   aiUsage/{자동}    요청 하나의 사용량
-//   aiMonths/{YYYY-MM} 그달 합계 { requests, 토큰 합계, costMicro, openMicro }
+//   aiGroups/{모임}   무료 분량 { owner(마지막으로 쓴 때의 주인), limit, used, month, at, expireAt }
+//   aiUsers/{uid}     { day, dayTurns, hub: { month, used }, grants: { 'YYYY-MM': [무료 분량을 받은 모임] }, expireAt }
+//   aiTurns/{질문}    질문 하나 { uid, group, kind, tier, day, month, requests, startedAt, 토큰 합계, costMicro, expireAt }
+//   aiUsage/{자동}    요청 하나의 사용량 { uid, group, …, at, expireAt }
+//   aiMonths/{YYYY-MM} 그달 합계 { requests, 토큰 합계, costMicro, openMicro }. 사람도 모임도 없어서 지우지 않는다
+// uid 가 들어가는 문서를 만들거나 고칠 때는 expireAt 을 같이 쓴다(TTL 정책이 그 뒤에 지움). 컬렉션을 늘리면 firestore.indexes.json 에도.
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
-import { DAILY_TURNS_PER_USER, FREE_GROUPS_PER_MONTH, FREE_HUB_PER_MONTH, FREE_PER_GROUP, HUB, MONTHLY_BUDGET_MICRO_USD, TURN_MS, TURN_REQUESTS } from './config.js';
+import { DAILY_TURNS_PER_USER, FREE_GROUPS_PER_MONTH, FREE_HUB_PER_MONTH, FREE_PER_GROUP, HUB, KEEP_MS, KEEP_TURN_MS, MONTHLY_BUDGET_MICRO_USD, TURN_MS, TURN_REQUESTS } from './config.js';
 import { Fail, kstDay, kstMonth } from './core.js';
 
 const db = () => getFirestore();
 const col = (name, id) => db().collection(name).doc(id);
 const inc = FieldValue.increment;
+const until = (now, ms) => ({ expireAt: Timestamp.fromMillis(now + ms) });
 
 /** 모임의 멤버인지 확인하고 주인 uid 를 돌려준다. 모임이 없어도 같은 오류 */
 export async function ownerFor(uid, gid) {
@@ -66,14 +68,15 @@ export async function takeTurn({ uid, gid, owner, turn, kind, tier, now }) {
       const grants = owner ? grantsOf(owner === uid ? user : (await tx.get(col('aiUsers', owner))).data() || {}, month) : null;
       const give = !!grants && grants.length < FREE_GROUPS_PER_MONTH;
       limit = give ? FREE_PER_GROUP : 0; used = 0;
-      tx.set(groupRef, { owner, limit, used: give ? 1 : 0, month, at: FieldValue.serverTimestamp() });
-      if (give) tx.set(col('aiUsers', owner), { grants: { [month]: FieldValue.arrayUnion(gid) } }, { merge: true });
+      tx.set(groupRef, { owner, limit, used: give ? 1 : 0, month, at: FieldValue.serverTimestamp(), ...until(now, KEEP_MS) });
+      if (give) tx.set(col('aiUsers', owner), { grants: { [month]: FieldValue.arrayUnion(gid) }, ...until(now, KEEP_MS) }, { merge: true });
     }
     if (used >= limit) return { fail: [402, 'free_exhausted', 'free questions are used up'] };
 
-    if (g && !hub) tx.update(groupRef, { used: used + 1 });
-    tx.set(userRef, { day, dayTurns: dayTurns + 1, ...(hub ? { hub: { month, used: used + 1 } } : {}) }, { merge: true });
-    tx.set(turnRef, { uid, group: gid, kind, tier, day, month, requests: 1, startedAt: Timestamp.fromMillis(now) });
+    // 주인이 바뀐 모임에 예전 주인의 uid 가 남지 않게 owner 도 지금 값으로
+    if (g && !hub) tx.update(groupRef, { owner, used: used + 1, ...until(now, KEEP_MS) });
+    tx.set(userRef, { day, dayTurns: dayTurns + 1, ...(hub ? { hub: { month, used: used + 1 } } : {}), ...until(now, KEEP_MS) }, { merge: true });
+    tx.set(turnRef, { uid, group: gid, kind, tier, day, month, requests: 1, startedAt: Timestamp.fromMillis(now), ...until(now, KEEP_TURN_MS) });
     return { first: true, seq: 1, ...quota(limit, used + 1) };
   });
   if (out.fail) throw new Fail(...out.fail);
@@ -101,7 +104,7 @@ export async function recordUsage({ row, openMicro, keepTurn, now }) {
   const { input, output, cacheWrite, cacheRead, costMicro } = row;
   const sums = { input: inc(input), output: inc(output), cacheWrite: inc(cacheWrite), cacheRead: inc(cacheRead), costMicro: inc(costMicro) };
   const b = db().batch();
-  b.create(db().collection('aiUsage').doc(), { ...row, at: FieldValue.serverTimestamp() });
+  b.create(db().collection('aiUsage').doc(), { ...row, at: FieldValue.serverTimestamp(), ...until(now, KEEP_MS) });
   if (keepTurn) b.set(col('aiTurns', row.turn), sums, { merge: true });
   b.set(col('aiMonths', kstMonth(now)), { ...sums, requests: inc(1), openMicro: inc(openMicro) }, { merge: true });
   await b.commit();

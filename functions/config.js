@@ -17,6 +17,11 @@ export const MAX_BODY = 6 * 1024 * 1024;
 export const MAX_MESSAGES = 60;
 export const MAX_OUTPUT_TOKENS = 8192;
 
+/* 기록을 두는 기간. 문서의 expireAt 에 적고, 지우는 일은 Firestore TTL 정책(firestore.indexes.json)이 한다.
+   6개월을 180일로 센다: TTL 이 하루쯤 늦게 지워도 어느 달에서 세든 6개월(가장 짧으면 181일)을 넘지 않게 */
+export const KEEP_MS = 180 * 86_400_000;      // aiUsage · aiGroups · aiUsers (뒤의 둘은 마지막으로 쓴 때부터)
+export const KEEP_TURN_MS = 86_400_000;       // aiTurns: TURN_MS 보다 길어야 끝난 질문의 id 를 다시 받지 않는다
+
 /* 제공사를 기다리는 시간. 전체는 함수 제한(TIMEOUT_S)보다 짧게 두어 끊겨도 기록을 남긴다 */
 export const TIMEOUT_S = 300;
 export const FIRST_EVENT_MS = 60_000;      // 답이 시작될 때까지
