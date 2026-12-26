@@ -2398,3 +2398,33 @@ describe('그 밖', () => {
     await assertFails(getDoc(doc(db('alice'), 'trips', G)));
   });
 });
+
+// AI 서버(functions/)만 쓰는 문서: 주인 · 관리자 · 멤버 · 남 · 로그인 안 함 모두 읽기 · 쓰기 · 목록 거부, 그 아래도
+describe('AI 서버 전용 문서', () => {
+  const DOCS = {
+    aiUsage: ['u1', { uid: 'bob', group: G, input: 1 }],
+    aiGroups: [G, { owner: 'alice', limit: 10, used: 3 }],
+    aiUsers: ['bob', { day: '2026-12-26', dayTurns: 1 }],
+    aiTurns: ['turn-0001', { uid: 'bob', group: G, requests: 1 }],
+    aiMonths: ['2026-12', { costMicro: 1 }],
+  };
+  beforeEach(() => asAdmin(async d => {
+    for (const [c, [id, data]] of Object.entries(DOCS)) { await setDoc(doc(d, c, id), data); await setDoc(doc(d, c, id, 'sub', 'x'), { a: 1 }); }
+  }));
+  for (const [c, [id]] of Object.entries(DOCS)) {
+    for (const who of ['alice', 'dave', 'bob', 'carol', null]) {
+      test(`${c}: ${who || '로그인 안 함'}`, async () => {
+        const d = db(who), ref = doc(d, c, id);
+        await assertFails(getDoc(ref));
+        await assertFails(getDocs(collection(d, c)));
+        await assertFails(getDocs(query(collection(d, c), where('uid', '==', who || 'x'))));
+        await assertFails(updateDoc(ref, { used: 0 }));
+        await assertFails(setDoc(ref, { used: 0 }, { merge: true }));
+        await assertFails(setDoc(doc(d, c, who || 'new-doc'), { uid: who || 'x', limit: 999, used: 0 }));
+        await assertFails(deleteDoc(ref));
+        await assertFails(getDoc(doc(d, c, id, 'sub', 'x')));
+        await assertFails(setDoc(doc(d, c, id, 'sub', 'y'), { a: 1 }));
+      });
+    }
+  }
+});

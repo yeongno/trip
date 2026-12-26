@@ -6,7 +6,9 @@
     "test": "node --test rules.test.mjs settle.test.mjs text.test.mjs",
     "smoke": "node smoke.mjs",
     "ai": "node ai.smoke.mjs",
-    "ai:live": "node ai.live.mjs"
+    "ai:live": "node ai.live.mjs",
+    "server": "node server.run.mjs",
+    "ai:server": "node server.run.mjs ai"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

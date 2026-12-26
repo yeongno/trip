@@ -1,6 +1,6 @@
 {
   "name": "urimoim",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "우리 모임 안드로이드 포장 (웹 앱은 빌드 없음)",
   "scripts": {

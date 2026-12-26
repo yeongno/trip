@@ -6,7 +6,7 @@
 // gstatic 의 SDK CDN(www.gstatic.com)과 에뮬레이터 포트(127.0.0.1)는 괜찮다.
 // 구글 지도(maps.googleapis.com 스크립트 · 장소 · 역검색, maps.gstatic.com 그림 · 글꼴)도: 테스트는 페이지 안의 가짜 google.maps 만 씀(tests/smoke.map.mjs)
 const HOSTS = ['firestore.googleapis.com', 'identitytoolkit.googleapis.com', 'securetoken.googleapis.com', 'apis.google.com', 'accounts.google.com', 'maps.googleapis.com', 'maps.gstatic.com'];
-const DOMAINS = ['firebaseapp.com', 'web.app']; // 이 아래 모든 주소(*.firebaseapp.com · *.web.app)
+const DOMAINS = ['firebaseapp.com', 'web.app', 'cloudfunctions.net']; // 이 아래 모든 주소 (cloudfunctions.net: 앱이 주는 AI 의 운영 서버. 테스트는 에뮬레이터나 가짜 서버만)
 
 export const REAL_BACKEND = new RegExp(
   `^(https?|wss?)://(${HOSTS.map(h => h.replace(/\./g, '\\.')).join('|')}|([^/?#@]*\\.)?(${DOMAINS.map(h => h.replace(/\./g, '\\.')).join('|')}))(:\\d+)?([/?#]|$)`, 'i');

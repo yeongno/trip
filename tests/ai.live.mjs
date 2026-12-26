@@ -104,7 +104,7 @@ try {
   check(await alice.evaluate(() => EMU && !!FIREBASE_CONFIG.projectId && FB.auth.app.options.projectId === 'demo-uritrip' && FB.db.app.options.projectId === 'demo-uritrip'),
     '?emu 는 실제 설정이 있어도 에뮬레이터(demo-uritrip)에 붙음');
 
-  await alice.evaluate(() => AI.openSettings());
+  await alice.evaluate(() => AI.openSettings({ key: true })); // ‘내 키’ 쪽으로 (키가 없는 사람의 기본은 앱이 주는 AI)
   await alice.waitForSelector(`${SET} [data-ai-key]`); await sleep(400);
   await alice.type(`${SET} [data-ai-key]`, KEY);
   await alice.$eval(`${SET} [data-ai="connect"]`, b => b.click());
@@ -262,14 +262,14 @@ try {
   const bob = await open(ctxB, `${invite}&emu&as=bob&aimock=${mock.port}&today=2027-01-05`, 'bob');
   await bob.waitForFunction(id => S.trip === id && rowsOf('준비').some(r => r.할일 === 'LIVEMARK 선크림'), { timeout: 25000 }, tripId);
   check(true, 'bob: 초대로 합류 → alice 가 AI 제안으로 추가한 할 일이 보임');
-  check(await bob.evaluate(() => !AI.isReady() && !Object.keys(localStorage).some(k => k.startsWith('uritrip:v1:ai'))), 'bob(다른 기기)에는 alice 의 AI 설정이 없음');
+  check(await bob.evaluate(() => AI.isReady() && AI.canReview() === 'app' && !Object.keys(localStorage).some(k => k.startsWith('uritrip:v1:ai'))), 'bob(다른 기기)에는 alice 의 AI 설정이 없음 (앱이 주는 AI)');
 
   /* ── 3b. 멤버(bob)가 공지 제안을 적용 → 규칙이 거절 → 카드에 분명한 오류 ── */
   console.log('\n# bob: 간단 모임에서 공지 제안 → 거절');
   await bob.goto(`${meetInvite}&emu&as=bob&aimock=${mock.port}&today=2027-01-05`, { waitUntil: 'domcontentloaded' });
   await bob.waitForFunction(id => FB.user && S.trip === id && FB.loaded.has(id) && !S.hub, { timeout: 25000 }, meetId);
   check(await bob.evaluate(() => !canManage(curTrip())), 'bob: 간단 모임에 일반 멤버로 들어옴');
-  await bob.evaluate(() => AI.openSettings());
+  await bob.evaluate(() => AI.openSettings({ key: true }));
   await bob.waitForSelector(`${SET} [data-ai-key]`); await sleep(400);
   await bob.type(`${SET} [data-ai-key]`, KEY);
   await bob.$eval(`${SET} [data-ai="connect"]`, b => b.click());
@@ -358,8 +358,8 @@ try {
   await alice.close();
   const carol = await open(ctxA, url('carol'), 'carol');
   const carolUid = await carol.evaluate(() => myUid());
-  check(carolUid && carolUid !== aliceUid && (await carol.evaluate(() => AI.isReady())) === false, 'carol 로 로그인하면 AI 는 연결 안 됨 (alice 의 키를 쓰지 않음)', { carolUid });
-  await carol.evaluate(() => AI.openSettings());
+  check(carolUid && carolUid !== aliceUid && (await carol.evaluate(() => AI.canReview())) === 'app', 'carol 로 로그인하면 앱이 주는 AI (alice 의 키를 쓰지 않음)', { carolUid });
+  await carol.evaluate(() => AI.openSettings({ key: true }));
   await carol.waitForSelector(`${SET} [data-ai-key]`); await sleep(400);
   const carolSet = await carol.evaluate(() => ({ card: !!document.querySelector('.ov.ai-set .ai-card'), html: document.documentElement.outerHTML }));
   check(!carolSet.card && !carolSet.html.includes(KEY) && !carolSet.html.includes(KEY.slice(-4)), 'carol 의 AI 설정 화면: 키 입력칸만 · alice 키(끝 4자리 포함)가 보이지 않음');
@@ -370,13 +370,13 @@ try {
   await sleep(400);
   await carol.evaluate(() => AI.open());
   await sleep(600);
-  check(await carol.evaluate(() => !!document.querySelector('.ov.ai-chat .ai-empty') && document.querySelector('.ov.ai-chat .ai-empty').innerText.includes('AI를 연결해 주세요')) && mock.requests.length === nPost, 'carol 의 대화 화면: 연결 안내 · 요청을 보내지 않음');
+  check(await carol.evaluate(() => !!document.querySelector('.ov.ai-chat .ai-empty') && !/Claude|Anthropic/.test(document.querySelector('.ov.ai-chat').innerText)) && !mock.requests.slice(nPost).some(q => q.provider !== 'app'), 'carol 의 대화 화면: 앱이 주는 AI · alice 의 키로 간 요청 없음', mock.requests.slice(nPost).map(q => [q.provider, q.path]));
   check(await carol.evaluate(a => localStorage.getItem(`uritrip:v1:ai:${a}`) !== null && localStorage.getItem(`uritrip:v1:ai:${myUid()}`) === null, aliceUid), 'alice 의 칸은 이 기기에 그대로 남아 있음 (carol 은 아직 칸이 없음)');
   await carol.close();
   const alice2 = await open(ctxA, url('alice'), 'alice-again');
   check(await alice2.evaluate(() => AI.isReady()), 'alice 로 돌아오면 키를 다시 넣지 않아도 연결돼 있음');
   check(!mock.requests.some(q => q.echoError), '가짜 서버의 되돌려 보내기 확인 통과');
-  check(!mock.requests.some(q => [tripId, aliceUid, carolUid, 'alice@example.com'].some(s => JSON.stringify(q.body || '').includes(s))), '제공사로 간 요청에 모임 문서 id · uid · 이메일이 없음');
+  check(!mock.requests.some(q => q.provider !== 'app' && [tripId, aliceUid, carolUid, 'alice@example.com'].some(s => JSON.stringify(q.body || '').includes(s))), '제공사로 간 요청에 모임 문서 id · uid · 이메일이 없음');
   // 로그아웃: 물어보는 글에 AI 대화 · 새로고침 전에 다 지움 · 받던 답이 되살리지 않음
   await alice2.evaluate(id => openGroup(id), tripId);
   await alice2.waitForFunction(id => S.trip === id && FB.rowsTrip === id && FB.meta.rows && FB.loaded.has(id) && !FB.meta.rows.fromCache, {}, tripId);

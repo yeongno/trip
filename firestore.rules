@@ -801,5 +801,13 @@ service cloud.firestore {
         );
       }
     }
+
+    // AI 서버(functions/)만 쓰는 문서: 무료 분량 · 질문 · 사용량 · 그달 합계. 서버는 규칙을 거치지 않고, 앱은 누구도(주인 포함) 읽지도 쓰지도 못한다.
+    // 화면에 필요한 남은 수는 서버의 응답으로 준다.
+    match /aiUsage/{rest=**} { allow read, write: if false; }
+    match /aiGroups/{rest=**} { allow read, write: if false; }
+    match /aiUsers/{rest=**} { allow read, write: if false; }
+    match /aiTurns/{rest=**} { allow read, write: if false; }
+    match /aiMonths/{rest=**} { allow read, write: if false; }
   }
 }

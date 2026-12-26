@@ -377,7 +377,7 @@ export async function placeFlow(h) {
   await N.waitForFunction(() => !overlays.length && !document.querySelector('.ov'));
 
   /* ══════════ 8. ‘후기 요약’ 칸 (D 의 AI.mountReview 자리, 가짜) ══════════ */
-  await N.evaluate(() => { window.__rv = { calls: [], off: 0 }; window.AI = { ...window.AI, mountReview(el, o) { window.__rv.calls.push(o); el.innerHTML = '<p>가짜 요약 자리</p>'; return () => { window.__rv.off++; }; } }; });
+  await N.evaluate(() => { window.__rv = { calls: [], off: 0 }; window.AI = { ...window.AI, canReview: () => 'ok', mountReview(el, o) { window.__rv.calls.push(o); el.innerHTML = '<p>가짜 요약 자리</p>'; return () => { window.__rv.off++; }; } }; });
   len = await N.evaluate(() => history.length);
   await N.evaluate(() => { S.tab = 'plan'; render(); });
   await openP({ 이름: '달빛 전망대', 지역: '강원', 나라: '대한민국', 국내: true, 왜: '비밀 메모' }, { foot: 'none' });

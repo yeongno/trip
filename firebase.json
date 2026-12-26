@@ -3,6 +3,11 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs22",
+    "ignore": ["node_modules", ".git", "*.log", "*.local"]
+  },
   "hosting": [
     {
       "target": "app",
@@ -19,6 +24,7 @@
         "android/**",
         "www/**",
         "scripts/**",
+        "functions/**",
         "package.json",
         "package-lock.json",
         "capacitor.config.json",
@@ -68,6 +74,7 @@
   "emulators": {
     "auth": { "port": 9099 },
     "firestore": { "port": 8080 },
+    "functions": { "port": 5001 },
     "hosting": { "port": 5000 },
     "ui": { "enabled": true },
     "singleProjectMode": true

@@ -27,6 +27,8 @@
 //
 // 경로:  /anthropic/v1/models · /anthropic/v1/messages
 //        /openai/v1/models    · /openai/v1/responses
+//        /app/chat · /app/status (앱이 주는 AI: functions/README.md 의 약속. 무료 질문을 세고, 요청 모양이 틀리면 400 + 기록에 shapeError)
+//          app.next('429:daily_cap', '503:'(코드 없음), 'cut'(글 도중 event: error) …) 다음 요청부터 하나씩 · app.quota(모임, left, limit) · app.paused · app.reject401 = 거절할 횟수
 //        /gemini/v1beta/models · /gemini/v1beta/models/{model}:streamGenerateContent?alt=sse
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
@@ -130,6 +132,9 @@ function resolveRefs(v, sys) {
 /** 가짜 서버를 띄운다. { port, url, requests, mode, setMode(), script(), reset(), close() } */
 export async function startMock({ port = 0, quiet = true } = {}) {
   const state = { mode: 'ok', requests: [], preflights: [], aborted: 0, script: [], n: 0, issued: { sig: new Set(), tool: new Set(), enc: new Map(), gsig: new Set(), paused: new Set() } };
+  const app = { quotas: new Map(), turns: new Map(), nexts: [], paused: false, reject401: 0, lag: 0,
+    of(g) { if (!this.quotas.has(g)) this.quotas.set(g, { left: 3, limit: 3 }); return this.quotas.get(g); },
+    quota(g, left, limit = 3) { this.quotas.set(g, { left, limit }); }, next(...a) { this.nexts.push(...a); } };
   const log = (...a) => { if (!quiet) console.log('[ai-mock]', ...a); };
 
   const cors = (req, extra = {}) => ({
@@ -267,6 +272,42 @@ export async function startMock({ port = 0, quiet = true } = {}) {
       const cut = Math.floor(buf.length / 2) + 1;
       res.write(buf.subarray(0, cut)); await sleep(4); res.write(buf.subarray(cut));
     } else res.write(buf);
+  }
+
+  /** 앱이 주는 AI 의 서버 흉내 (functions/README.md) */
+  async function appRoute(req, res, u, path, raw) {
+    const body = raw ? JSON.parse(raw) : null, rec = { provider: 'app', method: req.method, path, query: Object.fromEntries(u.searchParams), headers: { ...req.headers }, body };
+    state.requests.push(rec);
+    const fail = (status, code) => { rec.status = status; return json(req, res, status, code ? { error: { code, message: `MOCK-ENGLISH ${code} claude` } } : { oops: 'MOCK-ENGLISH' }); };
+    if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]*$/.test(String(req.headers.authorization || ''))) return fail(401, 'unauthenticated');
+    if (app.reject401 > 0) { app.reject401--; return fail(401, 'unauthenticated'); }
+    if (req.method === 'GET' && path === '/status') { if (app.lag) await sleep(app.lag); return json(req, res, 200, { ...app.of(u.searchParams.get('group')), tier: 'basic', paused: app.paused }); }
+    if (req.method !== 'POST' || path !== '/chat') return fail(404, 'not_found');
+    const r = body.request || {}, ms = Array.isArray(r.messages) ? r.messages : [];
+    const wrong = Object.keys(body).sort().join() !== 'group,kind,request,turn' ? 'body keys'
+      : !/^[A-Za-z0-9_-]{8,40}$/.test(body.turn) ? 'turn' : !['chat', 'draft', 'receipt', 'places', 'trip'].includes(body.kind) || (body.group === '_hub') !== (body.kind === 'trip') ? 'kind'
+      : Object.keys(r).some(k => !['system', 'messages', 'tools', 'tool_choice', 'max_tokens'].includes(k)) ? 'request keys'
+      : !ms.length || ms.length > 60 || ms[0].role !== 'user' || ms[ms.length - 1].role !== 'user' ? 'messages'
+      : (r.tools || []).some(t => 'type' in t || !t.name || !t.input_schema) ? 'tools' : echoCheck('anthropic', r);
+    const ic = imageCheck('anthropic', r);
+    rec.images = ic.images.map(x => ({ mime: x.mime, mid: x.data.slice(Math.floor(x.data.length / 2), Math.floor(x.data.length / 2) + 64), ...(x.mime === 'image/jpeg' ? jpegSize(x.data) : {}) }));
+    if (wrong || ic.err) { rec.shapeError = wrong || ic.err; return fail(400, 'invalid_request'); }
+    const q = app.of(body.group), was = app.turns.get(body.turn), next = app.nexts.shift() || '';
+    if (was && (was.group !== body.group || was.n >= 8)) return fail(409, 'turn_conflict');
+    if (!was && next !== '402:free_exhausted' && app.paused) return fail(503, 'budget_paused');
+    if (!was && q.left < 1) return fail(402, 'free_exhausted');
+    const [status, code] = next.split(':');
+    if (/^\d+$/.test(status)) return fail(Number(status), code); // 502 · 504 는 뺀 것을 돌려주므로 세지 않은 것과 같음
+    if (!was) { q.left--; app.turns.set(body.turn, { group: body.group, n: 1 }); } else was.n++;
+    rec.charged = !was;
+    const quota = `event: quota\ndata: ${J({ ...q, tier: 'basic' })}\n\nevent: something_new\ndata: {"x":1}\n\n`;
+    const step0 = next === 'cut' ? null : state.script.shift();
+    const step = step0 && { ...step0, calls: (step0.calls || []).map(c => ({ ...c, args: resolveRefs(c.args || {}, String(r.system || '')) })) };
+    // 가짜 제공사의 스트림 앞뒤에 quota 를 붙임
+    const head = res.writeHead.bind(res), end = res.end.bind(res);
+    res.writeHead = (...a) => { head(...a); res.write(quota); };
+    res.end = () => (next === 'cut' ? end() : end(quota));
+    await stream(req, res, 'anthropic', 'claude-mock-hidden', next === 'cut' ? 'midstream' : state.mode, step);
   }
 
   // 웹 검색이 섞인 답 (모양은 각 제공사 공식 문서대로)
@@ -453,6 +494,7 @@ export async function startMock({ port = 0, quiet = true } = {}) {
         try { const steps = JSON.parse(raw || '[]'); if (!Array.isArray(steps)) throw new Error('array'); state.script.push(...steps); return json(req, res, 200, { ok: true, queued: state.script.length }); } catch (e) { return json(req, res, 400, { ok: false }); }
       }
 
+      if (u.pathname.startsWith('/app/')) { let raw = ''; for await (const c of req) raw += c; await appRoute(req, res, u, u.pathname.slice(4), raw); return; }
       const m = /^\/(anthropic|openai|gemini)(\/.*)$/.exec(u.pathname);
       if (!m) return json(req, res, 404, { error: { message: 'mock: unknown path' } });
       const pid = m[1], path = m[2];
@@ -527,6 +569,7 @@ export async function startMock({ port = 0, quiet = true } = {}) {
   return {
     port: actual,
     url: `http://127.0.0.1:${actual}`,
+    app,
     requests: state.requests,
     preflights: state.preflights,
     get mode() { return state.mode; },

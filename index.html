@@ -31,6 +31,8 @@
   /* 전체 동선의 날마다 색 (7일마다 돌려 씀, 글자는 --on-accent): 이웃한 날은 색각 이상에서도 구분되게 잰 값 */
   --day-1:#1F4FD1; --day-2:#836E04; --day-3:#6D3F82; --day-4:#188461; --day-5:#7F3E02; --day-6:#2177A6; --day-7:#A64A57;
   --press:rgba(20,32,51,.10); --hover:rgba(20,32,51,.05);
+  /* 탭바: 본문과 다른 한 면 (아래 안전 영역 = 시스템 내비게이션 자리까지 같은 색) */
+  --bar:#FFFFFF; --bar-ink:#142033; --bar-muted:#596476; --bar-line:#7C8798; --bar-mark:#1F4FD1; --bar-on-mark:#FFFFFF;
   --scrim:rgba(13,21,34,.5);
   --shadow-float:0 8px 24px rgba(20,32,51,.18);
   --media:#000000; --on-media:#FFFFFF; --media-soft:rgba(255,255,255,.16); --media-scrim:rgba(0,0,0,.55);
@@ -43,6 +45,10 @@
   --top-h:56px;
   --bar-h:0px; /* 탭바 높이 (모임 안에서만, measureBars) — 스크롤바 길의 아래 여백 */
 }
+/* 탭바 안 B(늘 어두운 바): <html data-bar="dark"> 하나로 켬. 라이트에서만 다르고, 다크는 아래 두 블록이 이김(그래서 이 자리) */
+:root[data-bar="dark"]{
+  --bar:#142033; --bar-ink:#EDF1F6; --bar-muted:#A6B1C1; --bar-line:#142033; --bar-mark:#7096FF; --bar-on-mark:#0D1522;
+}
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     color-scheme: dark;
@@ -54,6 +60,7 @@
     --on-ok:#0D1522; --knob:#EDF1F6;
     --day-1:#7096FF; --day-2:#8C962C; --day-3:#A36BC2; --day-4:#24B69D; --day-5:#C46730; --day-6:#0594C6; --day-7:#C95F82;
     --press:rgba(237,241,246,.12); --hover:rgba(237,241,246,.06);
+    --bar:#04070D; --bar-ink:#EDF1F6; --bar-muted:#9AA5B6; --bar-line:#33435E; --bar-mark:#7096FF; --bar-on-mark:#0D1522;
     --scrim:rgba(0,0,0,.6);
     --shadow-float:0 8px 24px rgba(0,0,0,.5);
     --g-bg:#131314; --g-ink:#E3E3E3; --g-line:#8E918F; --g-off:#9AA0A6;
@@ -69,6 +76,7 @@
   --on-ok:#0D1522; --knob:#EDF1F6;
   --day-1:#7096FF; --day-2:#8C962C; --day-3:#A36BC2; --day-4:#24B69D; --day-5:#C46730; --day-6:#0594C6; --day-7:#C95F82;
   --press:rgba(237,241,246,.12); --hover:rgba(237,241,246,.06);
+  --bar:#04070D; --bar-ink:#EDF1F6; --bar-muted:#9AA5B6; --bar-line:#33435E; --bar-mark:#7096FF; --bar-on-mark:#0D1522;
   --scrim:rgba(0,0,0,.6);
   --shadow-float:0 8px 24px rgba(0,0,0,.5);
   --g-bg:#131314; --g-ink:#E3E3E3; --g-line:#8E918F; --g-off:#9AA0A6;
@@ -306,17 +314,19 @@ body > .swbar{position:fixed;z-index:85;left:var(--s4);right:var(--s4);top:calc(
 main{padding:0 var(--s4)}
 
 /* ───────── 하단 탭 (내비게이션) · 추가 버튼 ───────── */
-.tabbar{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:30;width:100%;max-width:480px;
-  display:grid;grid-template-columns:repeat(var(--n,6),1fr);padding:0 var(--s1) env(safe-area-inset-bottom);
-  background:var(--surface);border-top:1.5px solid var(--line)}
-.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;font-size:var(--fs-11);font-weight:500;color:var(--muted);position:relative;border-radius:var(--r-ctl)}
+/* 화면 폭을 다 채우는 불투명한 한 면: 넓은 화면(접는 폰 · 눕힌 폰 · 태블릿)에서는 바탕만 넓어지고 탭은 가운데 480 안.
+ * 아래 여백(안전 영역)이 안드로이드 앱의 시스템 내비게이션 자리라 그 색도 이 면이 정함 → 아이콘 밝기는 sysBars() */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;
+  display:grid;grid-template-columns:repeat(var(--n,6),1fr);padding:0 max(var(--s1),calc(50% - 240px + var(--s1))) env(safe-area-inset-bottom);
+  background:var(--bar);border-top:1.5px solid var(--bar-line)}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;font-size:var(--fs-11);font-weight:500;color:var(--bar-muted);position:relative;border-radius:var(--r-ctl)}
 .tab .ic{display:grid;place-items:center;height:26px}
 .tab::after{content:"";position:absolute;left:50%;bottom:4px;width:20px;height:3px;margin-left:-10px;background:transparent}
-.tab[aria-current="page"]{color:var(--ink);font-weight:600}
-.tab[aria-current="page"]::after{background:var(--accent)}
-.tab:focus-visible{outline-offset:-2px}
-.tab .badge{position:absolute;top:4px;left:calc(50% + 6px);box-shadow:0 0 0 2px var(--surface)}
-.tab .ndot{position:absolute;top:7px;left:calc(50% + 10px);box-shadow:0 0 0 2px var(--surface)}
+.tab[aria-current="page"]{color:var(--bar-ink);font-weight:600}
+.tab[aria-current="page"]::after{background:var(--bar-mark)}
+.tab:focus-visible{outline-color:var(--bar-mark);outline-offset:-2px}
+.tab .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--bar-mark);color:var(--bar-on-mark);box-shadow:0 0 0 2px var(--bar)}
+.tab .ndot{position:absolute;top:7px;left:calc(50% + 10px);background:var(--bar-mark);box-shadow:0 0 0 2px var(--bar)}
 
 .fab{position:fixed;z-index:25;bottom:calc(72px + env(safe-area-inset-bottom));right:max(16px, calc(50vw - 240px + 16px));
   display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);height:52px;min-width:52px;padding:0 var(--s5) 0 var(--s4);border-radius:var(--r-card);
@@ -326,6 +336,9 @@ main{padding:0 var(--s4)}
 .fab.mini{padding:0}
 .fab.mini #fab-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .fab[hidden],.tabbar[hidden]{display:none}
+/* 탭바가 없는 화면(내 모임 · 로그인)의 맨 아래: 버튼 세 개짜리 시스템 내비게이션(48px 안팎)이면 그 자리를 화면 바탕으로 덮어 카드 글과 버튼이 겹치지 않게.
+ * 제스처 줄(안드로이드 24 · 아이폰 34)은 내용이 그대로 비쳐도 되니 36px 이하면 높이 0. 탭바 · 창보다 아래 층 */
+body::after{content:"";position:fixed;left:0;right:0;bottom:0;z-index:20;height:clamp(0px,calc((env(safe-area-inset-bottom) - 36px) * 99),env(safe-area-inset-bottom));background:var(--bg);pointer-events:none}
 .app.hub{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
 
 /* ───────── 알림 (탭바 · 창의 아래 버튼 줄 바로 위) ───────── */
@@ -373,6 +386,7 @@ main{padding:0 var(--s4)}
 .help-row > .i{width:20px;height:20px;flex:none;margin-top:2px;color:var(--muted)}
 .help-row b{display:block;font-weight:600}
 .sheet-b{overflow-y:auto;overscroll-behavior:contain;padding:var(--s1) var(--s4) var(--s4);-webkit-overflow-scrolling:touch}
+.sheet > .sheet-b:last-child{padding-bottom:calc(var(--s4) + env(safe-area-inset-bottom))} /* 아래 동작 줄이 없는 창(더보기 · 메뉴): 마지막 줄이 시스템 내비게이션에 가리지 않게 */
 /* 아래 동작 줄: 주 버튼 + 보조/글자 버튼. 지우기 같은 위험 동작은 왼쪽 글자 버튼 */
 .sheet-f{display:flex;align-items:center;gap:var(--s2);padding:var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));border-top:1.5px solid var(--line);background:var(--surface)}
 /* 한 가지 모양: [왼쪽 위험 글자 버튼] + 보조(취소) + 주 버튼, 보조와 주는 같은 폭 */
@@ -3011,6 +3025,7 @@ function renderGate() {
   const st = gateState(), gate = $('#gate'), app = $('#app');
   if (app.hidden !== !!st) { app.hidden = !!st; if (!st) measureTop(); }
   if (gate.hidden !== !st) gate.hidden = !st;
+  sysBars();
   if (!st) { gate.innerHTML = ''; delete gate.dataset.st; return; }
   if (gate.dataset.st !== st) { gate.dataset.st = st; gate.innerHTML = gateHTML(st); gate.scrollTop = 0; }
   else morphInner(gate, gateHTML(st)); // 같은 화면: 입력 중인 값 유지
@@ -4926,7 +4941,7 @@ function paint() {
   if (trip && S.tab !== 'home' && !hasMod(trip, S.tab)) S.tab = 'home'; // 꺼진 기능을 보던 중이면 홈으로
   renderHeader();
   renderTabbar();
-  measureBars();
+  measureBars(); sysBars();
   const wait = !S.landed || notLoaded(trip);
   const sect = trip ? S.tab : 'hub';
   const key = `${trip ? S.trip : '-'}/${sect}${wait ? '/wait' : ''}`;
@@ -7232,7 +7247,7 @@ function openOverlay(inner, { onClose, label, cls = '' } = {}) {
 }
 /** 맨 위 창만 쓸 수 있게: 나머지(앱 화면 · 시작 화면 · 아래 창들)는 inert. 알림(되돌리기)은 그대로 둠 */
 function syncInert() {
-  placeToasts();
+  placeToasts(); sysBars();
   const top = overlays.length ? overlays[overlays.length - 1].el : null;
   for (const el of document.body.children) {
     if (el.tagName === 'SCRIPT' || el.id === 'toasts' || el.id === 'swbar') continue;
@@ -11129,14 +11144,15 @@ function privacyHTML() {
       `친구 요청은 친구 코드나 QR, 링크를 받은 사람과 같은 모임 멤버만 보낼 수 있고, 받은 사람이 수락해야 친구가 돼요.`,
       `모임 비밀번호는 그대로 저장하지 않고 모임마다 다른 값으로 바꾼 해시(SHA-256)만 저장해요. 해시는 그 모임 멤버만 읽을 수 있고, 들어오려는 시도는 한 사람에 30초에 한 번만 돼요.`,
       `앱을 운영하는 사람은 Firebase 관리 화면에서 저장된 데이터에 접근할 수 있어요.`])}
-    ${sec('pv-2', 'spark', 'AI 도우미', 'AI에게 물어볼 때만 질문과 모임 내용이 내가 고른 AI 회사로 가요.', [
-      `AI 키는 기본으로 이 기기에만, 계정마다 따로 저장돼요. 내 계정에 저장을 켰을 때만 내 계정의 비공개 문서에 올라가요.`,
-      `AI에게 물어보면 질문과 지금 보는 모임의 켜 둔 기능 내용이 내가 고른 AI 회사(Anthropic, OpenAI, Google)로 바로 전송돼요. 피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 보내요. 이메일과 계정 정보, 공유함의 계좌번호는 보내지 않아요.`,
-      `<b>AI와 나눈 대화</b>이 기기의 브라우저 저장소에만 계정과 모임마다 따로 저장해요. 서버에는 올리지 않고 함께하는 사람에게도 보이지 않아요. 이어서 물으면 앞에서 나눈 대화도 AI 회사로 함께 보내요. AI가 읽은 피드 글과 댓글, 내 모임 목록은 저장하지 않지만 AI의 답에 적힌 내용은 남아요. 대화 목록에서 지울 수 있고, 로그아웃하거나 모임에서 나가면 그 대화를 지워요.`,
+    ${sec('pv-2', 'spark', 'AI 도우미', 'AI에게 물어볼 때만 질문과 모임 내용이 AI 회사로 가요.', [
+      `<b>기본</b>질문과 지금 보는 모임의 켜 둔 기능 내용이 이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요. 서버는 내용을 저장하지 않고 누가 어느 모임에서 언제 얼마나 썼는지만 남겨요.`,
+      `<b>내 키</b>질문과 지금 보는 모임의 켜 둔 기능 내용이 내가 고른 AI 회사(Anthropic, OpenAI, Google)로 바로 전송돼요. AI 키는 기본으로 이 기기에만, 계정마다 따로 저장돼요. 내 계정에 저장을 켰을 때만 내 계정의 비공개 문서에 올라가요.`,
+      `피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 보내요. 이메일과 계정 정보, 공유함의 계좌번호는 AI 회사로 보내지 않아요.`,
+      `<b>AI와 나눈 대화</b>이 기기의 브라우저 저장소에만 계정과 모임마다 따로 저장해요. 서버에 저장하지 않고 함께하는 사람에게도 보이지 않아요. 이어서 물으면 앞에서 나눈 대화도 AI 회사로 함께 보내요. AI가 읽은 피드 글과 댓글, 내 모임 목록은 저장하지 않지만 AI의 답에 적힌 내용은 남아요. 대화 목록에서 지울 수 있고, 로그아웃하거나 모임에서 나가면 그 대화를 지워요.`,
       `<b>추천</b>장소 추천도 위와 같은 내용을 보고 해요. 내 모임에서 여행지를 추천받을 때는 적은 질문만 보내고, 모임 이름과 날짜, 인원은 AI가 요청할 때만 보내요.`,
-      `<b>웹 후기 요약</b>버튼을 누를 때만 장소 이름(일정이나 예약에 적은 글 그대로)과 지역을 Anthropic이나 OpenAI로 보내고, 그 회사가 웹을 검색해요. 모임 내용은 보내지 않고 결과는 저장하지 않아요.`,
+      `<b>웹 후기 요약</b>내 키를 연결했을 때만 있어요. 버튼을 누를 때만 장소 이름(일정이나 예약에 적은 글 그대로)과 지역을 Anthropic이나 OpenAI로 보내고, 그 회사가 웹을 검색해요. 모임 내용은 보내지 않고 결과는 저장하지 않아요.`,
       `<b>영수증 사진</b>내가 사진을 고르고 보내기를 누를 때만(매번 물어봐요) 그 한 장을 긴 변 1280px로 줄여 AI 회사로 보내요. 앱과 서버, 이 기기에 저장하지 않고 보낸 뒤에는 대화에서도 지워요. 피드 사진은 AI에게 보내지 않아요.`,
-      `AI 요금은 키를 연결한 각자의 AI 계정에 청구돼요.`])}
+      `내 키로 쓴 AI 요금은 그 키를 만든 AI 계정에 청구돼요.`])}
     ${sec('pv-3', 'download', '내보내기와 삭제', '설정의 내 계정에서 내 데이터를 받거나 탈퇴할 수 있어요.', [
       `<b>내 데이터 내보내기 (설정의 내 계정)</b>내 프로필, 친구 이름과 친구 코드, 내가 속한 모든 모임의 내용을 JSON 파일로 받아요. 사진 파일은 빼고 사진 id만 들어가요.`,
       `<b>회원 탈퇴 (설정의 내 계정)</b>혼자 있는 모임은 지우고 다른 모임에서는 나가요. 친구 관계(상대 목록의 나 포함), 요청, 초대, 친구 코드, 공개 프로필, 내 계정 문서와 로그인 계정을 지워요. 원하면 내가 쓴 글과 댓글, 사진도 지워요.`,
@@ -13516,7 +13532,7 @@ const PL_PICK = new Map();
 function openPlace(p, { onAdd = null, foot = 'plan' } = {}) {
   const name = String((p && p.이름) || '').trim(); if (!name) return;
   const kr = placeIsKR(p), kakao = kr && p.kind !== 'dest', full = p.kind === 'dest' && !kr && p.나라 ? `${p.나라} ${name}` : placeFull(p), title = p.보임 || name;
-  const review = !!(window.AI && typeof AI.mountReview === 'function');
+  const review = !!(window.AI && typeof AI.mountReview === 'function') && !(typeof AI.canReview === 'function' && AI.canReview() === 'app'); // 앱이 주는 AI 에는 웹 검색이 없음
   const mine = p.row || (foot === 'plan' ? placeRow(p) : null);
   const plan = foot === 'plan' && !mine && canAddPlace();
   const footHTML = plan ? `<button type="button" class="btn ghost" data-pl-add="hold">보류에 담기</button><button type="button" class="btn primary" data-pl-add="plan">일정에 넣기</button>`
@@ -13710,7 +13726,24 @@ function applyTheme() {
   if (S.theme === 'auto') root.removeAttribute('data-theme'); else root.dataset.theme = S.theme;
   const dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   $('#meta-theme').setAttribute('content', dark ? '#0D1522' : '#EEF1F4'); // --bg
-  if (IS_NATIVE) NAT.SystemBars.setStyle({ style: dark ? 'DARK' : 'LIGHT' }); // 상태바 · 내비게이션 바의 글자색 (바탕은 앱이 바 아래까지 그림)
+  sysBars();
+}
+/** 지금 화면의 맨 위 · 맨 아래가 어두운 바탕인지. 위 = 머리(화면 바탕), 아래 = 열린 창 → 탭바 → 화면 바탕 순 */
+function edgeTone() {
+  const dark = mapDark(), top = overlays.length ? overlays[overlays.length - 1].el : null;
+  if (top && top.classList.contains('full')) return { top: true, bottom: true }; // 사진 크게 보기는 늘 검정
+  const bar = !top && !$('#tabbar').hidden && !$('#app').hidden;
+  return { top: dark, bottom: dark || (bar && document.documentElement.dataset.bar === 'dark') };
+}
+/** 안드로이드 앱: 상태바 · 내비게이션 바의 아이콘 밝기를 edgeTone 에 맞춤 (바탕은 앱이 바 아래까지 그림). 화면이 바뀌는 곳(테마 · 그리기 · 창 · 시작 화면)마다 부르고, 달라졌을 때만 보냄.
+ *  아래를 먼저 보냄: iOS 는 bar 를 무시하고 상태바에 쓰므로 마지막 값이 위의 것이어야 함 */
+function sysBars() {
+  if (!IS_NATIVE) return;
+  const t = edgeTone(), k = `${t.top}|${t.bottom}`;
+  if (sysBars.k === k) return;
+  sysBars.k = k;
+  const set = (bar, on) => NAT.SystemBars.setStyle({ bar, style: on ? 'DARK' : 'LIGHT' }); // DARK = 어두운 바탕에 밝은 글자
+  set('NavigationBar', t.bottom); set('StatusBar', t.top);
 }
 
 /* ═══════════════════════════ 이벤트 ═══════════════════════════ */

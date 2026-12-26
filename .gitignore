@@ -28,3 +28,8 @@
 !/capacitor.config.json
 !/scripts/
 !/android/
+!/functions/
+/functions/node_modules/
+/functions/.secret.local
+/functions/.env*
+/functions/*.log

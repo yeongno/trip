@@ -4,6 +4,7 @@
 //   → 기본 그림 고르기 → 지오 화면(홈 얼굴 · 피드 글 머리)이 바뀜 · 계정 문서 · 공개 프로필 → 설정의 계정 줄 → 사진 올리기(작은 PNG → 96px data URL, 6,000자 안)
 //   → 규칙이 큰 사진 · 다른 모양을 거부 → 닉네임 바꾸기 → 지나: 구글 사진이 기본값 → 기본 그림 → 구글 사진으로 돌아가기
 //   → 빈 화면 그림 넷(내 모임 · 일정 · 정산 · 피드)이 시스템 · 앱 테마에 맞는 한 장 → 스크롤바(1280 · 470 데스크톱 폭): 길이 머리 아래 ~ 탭바 위
+//   → 탭바: 안전 영역까지 한 면 · 대비(안 A · B) · 안드로이드 앱의 시스템 막대 밝기(가짜 다리)
 // 화면 캡처: tests/shots/profile-*.png (360×640 라이트/다크), PROFILE_SHOTS 가 있으면 그 폴더에도
 import puppeteer from 'puppeteer-core';
 import { mkdirSync, copyFileSync, writeFileSync } from 'node:fs';
@@ -281,5 +282,87 @@ export async function profileFlow(h) {
     }
     check(!errs.length, '데스크톱 페이지 오류 없음', errs);
   } finally { await B2.close(); }
+
+  /* ══════════ 10. 탭바: 본문과 다른 불투명한 한 면 (아래 안전 영역까지) · 두 안의 대비 · 안드로이드 앱의 시스템 막대 밝기 ══════════ */
+  const media = (p, scheme) => p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: scheme }]);
+  await Y.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await Y.evaluate(id => openGroup(id), gid);
+  await Y.waitForFunction(id => !S.hub && S.trip === id && !document.querySelector('#tabbar').hidden, {}, gid);
+  const cdp = await Y.createCDPSession();
+  const inset = bottom => cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: bottom ? { bottom, bottomMax: bottom } : {} });
+  const barAt = async bottom => {
+    await inset(bottom); await sleep(200);
+    return Y.evaluate(() => {
+      window.dispatchEvent(new Event('resize'));
+      const b = document.querySelector('#tabbar'), r = b.getBoundingClientRect(), t = b.querySelector('.tab').getBoundingClientRect(), under = document.elementFromPoint(195, innerHeight - 2);
+      return { gap: innerHeight - r.bottom, left: r.left, right: innerWidth - r.right, h: b.offsetHeight, tabBottom: innerHeight - t.bottom, mine: b.contains(under), barH: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) };
+    });
+  };
+  const b0 = await barAt(0), b48 = await barAt(48);
+  check([b0, b48].every(b => b.gap === 0 && b.left === 0 && b.right === 0 && b.mine && b.barH === b.h) && b48.h === b0.h + 48 && b48.tabBottom >= 48, '탭바: 화면 맨 아래까지 한 면(안전 영역 48px 도 같은 바), 탭은 그 위, --bar-h 가 따라감', { b0, b48 });
+  // 아래 동작 줄이 없는 창: 마지막 줄이 안전 영역 위에
+  await Y.evaluate(() => openMoreTabs());
+  await sheetReady(Y, '.ov.open [data-k="modules"]'); await sleep(350);
+  const last = await Y.evaluate(() => { const o = document.querySelector('.ov.open'), sc = o.querySelector('.scrim').getBoundingClientRect(); return { room: innerHeight - o.querySelector('[data-k="modules"]').getBoundingClientRect().bottom, scrim: sc.bottom === innerHeight && sc.top === 0, z: +getComputedStyle(o).zIndex > +getComputedStyle(document.querySelector('#tabbar')).zIndex }; });
+  check(last.room >= 48 && last.scrim && last.z, '더보기 창: 마지막 줄이 안전 영역 위, 가림막이 탭바와 안전 영역까지 덮음', last);
+  await closeSheets(Y);
+  // 탭바 없는 내 모임: 버튼 세 개짜리(48)는 바탕으로 덮고, 제스처 줄(24)은 그대로
+  const strip2 = async b => { await inset(b); await sleep(150); return Y.evaluate(() => parseFloat(getComputedStyle(document.body, '::after').height)); };
+  const st = [await strip2(0), await strip2(24), await strip2(34), await strip2(48)];
+  check(st.join() === '0,0,0,48', '안전 영역이 버튼 세 개짜리 크기일 때만 맨 아래를 화면 바탕으로 덮음', st);
+  await inset(0);
+  // 대비: 두 안(A 테마를 따름 · B 늘 어두움) × 라이트/다크에서 글자 4.5:1 · 표시와 배지 3:1 이상
+  const low = [];
+  for (const v of ['', 'dark']) for (const scheme of ['light', 'dark']) {
+    await media(Y, scheme);
+    const c = await Y.evaluate(v => {
+      const root = document.documentElement; if (v) root.dataset.bar = v; else delete root.dataset.bar;
+      const cs = getComputedStyle(root), hex = n => cs.getPropertyValue(n).trim();
+      const lum = h => { const a = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
+      const r = (a, b) => { const [x, y] = [lum(hex(a)), lum(hex(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+      const bg = getComputedStyle(document.querySelector('#tabbar')).backgroundColor;
+      const out = { ink: r('--bar-ink', '--bar'), muted: r('--bar-muted', '--bar'), mark: r('--bar-mark', '--bar'), badge: r('--bar-on-mark', '--bar-mark'), opaque: /^rgb\(/.test(bg), differs: hex('--bar') !== hex('--bg') && hex('--bar') !== hex('--surface') || r('--bar-line', '--bg') >= 3 };
+      delete root.dataset.bar;
+      return out;
+    }, v);
+    if (!(c.ink >= 4.5 && c.muted >= 4.5 && c.badge >= 4.5 && c.mark >= 3 && c.opaque && c.differs)) low.push([v || 'A', scheme, c]);
+  }
+  await media(Y, 'light');
+  check(!low.length, '탭바 대비: 두 안 × 라이트/다크에서 고른 탭 · 안 고른 탭 · 배지 글자 4.5:1, 표시 막대 3:1 이상 · 불투명', low);
+  // 안드로이드 앱 흉내(가짜 Capacitor 다리): 시스템 막대의 위 · 아래 아이콘 밝기가 화면을 따라감. 마지막으로 보낸 값만 봄
+  const N = await browser.newPage(); // 데모 모드라 계정 없음
+  guardPage(N, 'native');
+  try {
+    const nErr = []; N.on('pageerror', e => nErr.push(e.message));
+    await N.evaluateOnNewDocument(() => {
+      window.barCalls = [];
+      const any = new Proxy({}, { get: () => () => Promise.resolve({}) });
+      window.Capacitor = { isNativePlatform: () => true, Plugins: new Proxy({ SystemBars: { setStyle: o => { barCalls.push(o); return Promise.resolve(); } } }, { get: (t, k) => t[k] || any }) };
+    });
+    await N.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await media(N, 'light');
+    await N.goto(`${BASE}?demo`, { waitUntil: 'load' });
+    const bars = () => N.evaluate(() => ['StatusBar', 'NavigationBar'].map(b => (barCalls.filter(c => c.bar === b).pop() || {}).style).join('/'));
+    const seen = {};
+    seen.hub = await bars();
+    await N.evaluate(() => { document.documentElement.dataset.bar = 'dark'; S.data = normalizeAll({ 여행: [{ id: 'nt', 여행: 'nt', kind: 'trip', 이름: '탭바', 시작일: '', 종료일: '' }] }); openGroup('nt'); });
+    seen.groupB = await bars();
+    await N.evaluate(() => openSettings()); await sleep(100);
+    seen.sheetB = await bars();
+    await N.evaluate(() => closeOverlay()); await sleep(400);
+    seen.closedB = await bars();
+    await N.evaluate(() => openOverlay('<div></div>', { label: '사진', cls: 'full' })); await sleep(100);
+    seen.photo = await bars();
+    await N.evaluate(() => { closeOverlay(); delete document.documentElement.dataset.bar; applyTheme(); }); await sleep(400);
+    seen.groupA = await bars();
+    const n0 = await N.evaluate(() => barCalls.length);
+    await N.evaluate(() => { render(); render(); });
+    seen.quiet = (await N.evaluate(() => barCalls.length)) === n0;
+    seen.last = await N.evaluate(() => barCalls[barCalls.length - 1].bar);
+    await media(N, 'dark'); await sleep(200);
+    seen.dark = await bars();
+    check(JSON.stringify(seen) === JSON.stringify({ hub: 'LIGHT/LIGHT', groupB: 'LIGHT/DARK', sheetB: 'LIGHT/LIGHT', closedB: 'LIGHT/DARK', photo: 'DARK/DARK', groupA: 'LIGHT/LIGHT', quiet: true, last: 'StatusBar', dark: 'DARK/DARK' }) && !nErr.length,
+      '앱: 상태바 · 내비게이션 바의 아이콘 밝기가 탭바 · 창 · 사진 · 테마를 따라가고, 같으면 다시 보내지 않음', { seen, nErr });
+  } finally { await N.close(); }
   await Promise.all([ctxY, ctxJ, ctxG].map(c => c.close().catch(() => { })));
 }

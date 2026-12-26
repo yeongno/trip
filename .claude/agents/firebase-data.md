@@ -9,7 +9,7 @@ description: 우리 모임 앱의 Firebase 영역 전담 — Firestore 데이터
 `index.html`의 데이터·로그인 계층(모임 = `groups/{id}`), 모임 종류·기능 표(`KINDS`·`MODULES`·`KIND_FIELDS`)와 그 표에서 나오는 탭바·홈·추가 버튼, 내 모임 화면, 계정(내보내기·탈퇴), `firestore.rules`, `firebase.json`, `tests/`를 맡는다. 화면 코드는 `S.data = {여행:[모임…], 일정:[…], …}` 모양만 알면 되게 유지한다(표 이름 `여행`은 모임 목록).
 
 ## 규칙
-- 무료(Spark) 요금제 안에서만: Cloud Functions·Storage·유료 확장 금지. 서버가 하던 일(연쇄 삭제·탈퇴 정리)은 클라이언트 batch + 보안 규칙으로.
+- 무료(Spark) 요금제 안에서만: Cloud Functions·Storage·유료 확장 금지. AI 서버(`functions/`, `ai-server` 영역)만 예외. 서버가 하던 일(연쇄 삭제·탈퇴 정리)은 클라이언트 batch + 보안 규칙으로.
 - Firebase SDK API는 쓰기 전에 context7(`/websites/firebase_google`)로 확인한다. SDK는 gstatic CDN ESM, `index.html`에 적힌 버전 그대로.
 - 권한은 `firestore.rules`가 막는다. 화면에서 버튼을 숨기는 것은 편의일 뿐이다. 규칙을 바꾸면 허용·거부 테스트를 같이 고치고 에뮬레이터에서 통과시킨다.
 - 역할: 주인(owner) · 공동 관리자(admins[], 멤버 중에서, 주인 제외) · 멤버 · 보기 전용(viewers[], 멤버 중에서, 주인·관리자 아님). 관리자는 정보·기능·초대 코드·친구 공개(joinMode·passHash)·권한 칸(viewers·perms·joinRole·banned·inviteExp)·승인·일반 멤버 내보내기·글 정리까지, 모임 지우기·주인 넘기기·관리자 바꾸기는 주인만, 관리자 그만두기(admins 에서 나만)는 스스로. 주인은 바로 나가지 못하고 넘긴 뒤(쓰기 1) 나간다(쓰기 2). `kind`는 만든 뒤 바뀌지 않는다. 멤버가 늘어나는 길은 셋뿐: 초대 코드(같은 batch 의 joins.code, inviteExp 전) · 비밀번호(batch 전 상태 get 으로 본 joins.pass == passHash — 같은 batch 의 시도는 안 됨) · 승인(requests/{uid} 가 있는 사람을 주인·관리자가 더함) — 셋 다 "끝에 한 명"만, banned 는 거부, viewers 는 joinRole(승인은 수락하는 사람)대로.
