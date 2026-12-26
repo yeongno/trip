@@ -30,6 +30,7 @@ import { profileFlow } from './smoke.profile.mjs';
 import { regionFlow } from './smoke.region.mjs';
 import { transportFlow } from './smoke.transport.mjs';
 import { placeFlow } from './smoke.place.mjs';
+import { adsFlow } from './smoke.ads.mjs';
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/';
 const SHOTS = join(dirname(fileURLToPath(import.meta.url)), 'shots');
@@ -390,7 +391,7 @@ guardBrowser(browser);
 let failed = null;
 try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
-  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region | transport | place: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
+  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region | transport | place | ads: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = (process.env.SMOKE_ONLY || '').split(',').filter(Boolean), only = k => !ONLY.length || ONLY.includes(k); // 쉼표로 여러 개, main = 이 파일의 앞부분만
   if (only('main')) {
 
@@ -431,8 +432,8 @@ try {
   const pvKeys = await L.$$eval('.ov.open .doc .pv-sec [data-help]', els => els.map(e => e.dataset.help));
   let pv1 = await text(L, '.ov.open .sheet');
   for (const k of pvKeys) pv1 += ` ${await helpText(L, `.ov.open [data-help="${k}"]`)}`;
-  check(pvKeys.length === 5 && ['무엇을 어디에 저장하나요', 'Google Cloud Firestore(서울 리전)', '누가 볼 수 있나요', '그 모임의 멤버만', 'AI 키는 기본으로 이 기기에만', '내가 고른 AI 회사', '내 데이터 내보내기', '회원 탈퇴', '방문 분석, 광고, 추적 도구를 쓰지 않아요'].every(s => pv1.includes(s)),
-    '개인정보·데이터 안내: 섹션 5개마다 ? · 저장 위치(서울) · 누가 보는지 · AI 키와 전송 내용 · 내보내기·탈퇴 방법 · 분석·광고 없음', pvKeys);
+  check(pvKeys.length === 5 && ['무엇을 어디에 저장하나요', 'Google Cloud Firestore(서울 리전)', '누가 볼 수 있나요', '그 모임의 멤버만', 'AI 키는 기본으로 이 기기에만', '내가 고른 AI 회사', '내 데이터 내보내기', '회원 탈퇴', '방문 분석 도구를 쓰지 않아요', '광고는 안드로이드 앱에만 있어요', '광고 ID와 기기 정보', '웹에는 광고가 없어요'].every(s => pv1.includes(s)),
+    '개인정보·데이터 안내: 섹션 5개마다 ? · 저장 위치(서울) · 누가 보는지 · AI 키와 전송 내용 · 내보내기·탈퇴 방법 · 분석 없음 · 광고는 앱에만', pvKeys);
   await noSideScroll(L, '개인정보 안내');
   await shots(L, 'privacy');
   await shotsAt(L, 'privacy', 360, 640);
@@ -1445,6 +1446,8 @@ try {
   if (only('transport')) await transportFlow(helpers);
   /* ══════════════════ 장소 창: 사진과 후기 · 일정에 넣기 · iframe history (tests/smoke.place.mjs) ══════════════════ */
   if (only('place')) await placeFlow(helpers);
+  /* ══════════════════ 안드로이드 앱의 광고 배너: 보이는 곳 · 숨기는 곳 · 동의 (tests/smoke.ads.mjs) ══════════════════ */
+  if (only('ads')) await adsFlow(helpers);
 
   check(problems.length === 0, `콘솔 오류 없음${problems.length ? `\n  ${problems.join('\n  ')}` : ''}`);
   check(!realHits.length, `${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);

@@ -17,6 +17,8 @@ description: 우리 모임 앱의 안드로이드 포장 영역 전담 — Capac
 - 안전 영역: `capacitor.config.json` 의 `SystemBars.insetsHandling` 은 `native`(Capacitor 9 기본)로 둔다. 웹뷰 140 이상은 `env(safe-area-inset-*)` 에 실제 값이 오고, 그보다 낮으면 네이티브 쪽이 여백을 주고 `env` 는 0 이라 CSS 는 웹과 같은 `env()` 그대로 쓴다. `css` 로 바꾸면 `--safe-area-inset-*` 를 넣는 방식이 되니 섞지 않는다. Capacitor 큰 버전을 올리면 `SystemBars.java` 를 다시 읽고 에뮬레이터 화면으로 머리와 탭바를 확인한다.
 - 내비게이션 바는 `MainActivity` 의 `EdgeToEdge.enable` 에 투명 스타일로 준다(기본 `auto` 는 3버튼에 시스템 반투명 막을 켜고, 테마 · 방향이 바뀔 때마다 다시 켠다). 그 자리의 색은 웹이 칠하고 아이콘 밝기는 웹의 `sysBars()` 가 보낸다. 고치면 3버튼 · 제스처 × 라이트 · 다크를 캡처해 탭바와 내비게이션 자리의 픽셀 값을 비교한다.
 - 파일 내보내기: 웹뷰에서는 blob 내려받기가 안 되므로 `nativeFile` 하나로 캐시에 쓰고 공유 창이나 파일 열기로 넘긴다. 바깥 링크는 Capacitor 가 바깥 앱으로 여니 `allowNavigation` 을 쓰지 않는다.
+- 광고(AdMob, `@capacitor-community/admob`): 앱에만, 자리는 내 모임 맨 아래 배너 하나. 켤지는 `adsOn()`, 보일 화면은 `adPage` · `adWant` 로만 정하고 화면이 바뀌는 곳은 `adSync()` 를 부른다. 배너는 웹뷰 위에 얹히는 네이티브 뷰라 웹이 덮을 수 없으니, `overlays` 를 거치지 않는 새 창을 만들면 숨기기를 따로 챙긴다. 단위 ID 는 `ADMOB_BANNER_ID`, 앱 ID 는 매니페스트 — 둘을 같이 바꾼다. 테스트는 가짜 플러그인으로만(`tests/smoke.ads.mjs`, `SMOKE_ONLY=ads`).
+- 광고 플러그인이 끌어오는 `io.github.webview-native-ui:engine` 은 열린 버전 범위라 `android/gradle.properties` 의 `nativeUIEngineVersion` 으로 고정한다. 플러그인을 올리면 그 릴리스 노트의 최소 판에 맞춘다.
 - 루트에 새 파일이나 폴더를 두면 `.gitignore`(허용 목록)와 `firebase.json` 의 hosting `ignore` 를 같이 본다. 호스팅이 저장소 루트를 올리기 때문이다.
 - 패키지 이름 · 서명 열쇠 · versionCode 가 같아야 덮어 깔린다. 스토어에 올리기 전에는 패키지 이름을 바꾸지 않는다고 가정하지 말고 사용자에게 확인한다.
 - 운영 Firebase 에 하는 일은 안드로이드 앱 등록과 SHA 등록까지만. 배포 · 규칙 · 요금제 · 데이터는 사용자에게 먼저 묻는다.

@@ -24,6 +24,11 @@
 
         </activity>
 
+        <!-- AdMob 앱 ID. 지금 값은 Google 의 테스트용. 진짜로 바꿀 때 index.html 의 ADMOB_BANNER_ID 와 같이 -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

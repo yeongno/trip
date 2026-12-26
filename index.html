@@ -339,7 +339,9 @@ main{padding:0 var(--s4)}
 /* 탭바가 없는 화면(내 모임 · 로그인)의 맨 아래: 버튼 세 개짜리 시스템 내비게이션(48px 안팎)이면 그 자리를 화면 바탕으로 덮어 카드 글과 버튼이 겹치지 않게.
  * 제스처 줄(안드로이드 24 · 아이폰 34)은 내용이 그대로 비쳐도 되니 36px 이하면 높이 0. 탭바 · 창보다 아래 층 */
 body::after{content:"";position:fixed;left:0;right:0;bottom:0;z-index:20;height:clamp(0px,calc((env(safe-area-inset-bottom) - 36px) * 99),env(safe-area-inset-bottom));background:var(--bg);pointer-events:none}
-.app.hub{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+.app.hub{padding-bottom:calc(32px + env(safe-area-inset-bottom) + var(--ad-h,0px))}
+/* 안드로이드 앱의 광고 배너(adSync): 배너는 웹뷰 위에 얹히는 네이티브 뷰라 자리만 비움. 배너 뒤와 그 아래 시스템 내비게이션 자리를 한 면으로 */
+html.ad body::after{height:calc(var(--ad-h) + env(safe-area-inset-bottom));box-shadow:0 -1.5px 0 var(--line)}
 
 /* ───────── 알림 (탭바 · 창의 아래 버튼 줄 바로 위) ───────── */
 .toasts{position:fixed;z-index:80;left:50%;transform:translateX(-50%);bottom:var(--toast-b,calc(16px + env(safe-area-inset-bottom)));width:calc(100% - 32px);max-width:448px;display:flex;flex-direction:column;gap:var(--s2);pointer-events:none}
@@ -2026,6 +2028,9 @@ const EMU = LOCAL && new URLSearchParams(location.search).has('emu');
 /* 안드로이드 앱(Capacitor) 안인지. 웹과 다른 길은 이 갈래 하나로만 두고, 플러그인은 앱이 넣어 주는 네이티브 다리(NAT)로 부름 */
 const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const NAT = IS_NATIVE ? window.Capacitor.Plugins : null;
+/* 광고 배너 단위 ID. 지금 값은 Google 의 테스트용 적응형 배너(https://developers.google.com/admob/android/test-ads).
+ * 진짜 광고로 바꿀 때: 여기와 android/app/src/main/AndroidManifest.xml 의 앱 ID(APPLICATION_ID)를 같이 */
+const ADMOB_BANNER_ID = 'ca-app-pub-3940256099942544/9214589741';
 const EMU_CONFIG = { apiKey: 'demo', projectId: 'demo-uritrip', authDomain: 'demo-uritrip.firebaseapp.com' };
 
 /* ═══════════════════════════ 정의 ═══════════════════════════ */
@@ -3025,7 +3030,7 @@ function renderGate() {
   const st = gateState(), gate = $('#gate'), app = $('#app');
   if (app.hidden !== !!st) { app.hidden = !!st; if (!st) measureTop(); }
   if (gate.hidden !== !st) gate.hidden = !st;
-  sysBars();
+  sysBars(); adSync();
   if (!st) { gate.innerHTML = ''; delete gate.dataset.st; return; }
   if (gate.dataset.st !== st) { gate.dataset.st = st; gate.innerHTML = gateHTML(st); gate.scrollTop = 0; }
   else morphInner(gate, gateHTML(st)); // 같은 화면: 입력 중인 값 유지
@@ -4941,7 +4946,7 @@ function paint() {
   if (trip && S.tab !== 'home' && !hasMod(trip, S.tab)) S.tab = 'home'; // 꺼진 기능을 보던 중이면 홈으로
   renderHeader();
   renderTabbar();
-  measureBars(); sysBars();
+  measureBars(); sysBars(); adSync();
   const wait = !S.landed || notLoaded(trip);
   const sect = trip ? S.tab : 'hub';
   const key = `${trip ? S.trip : '-'}/${sect}${wait ? '/wait' : ''}`;
@@ -7247,7 +7252,7 @@ function openOverlay(inner, { onClose, label, cls = '' } = {}) {
 }
 /** 맨 위 창만 쓸 수 있게: 나머지(앱 화면 · 시작 화면 · 아래 창들)는 inert. 알림(되돌리기)은 그대로 둠 */
 function syncInert() {
-  placeToasts(); sysBars();
+  placeToasts(); sysBars(); adSync();
   const top = overlays.length ? overlays[overlays.length - 1].el : null;
   for (const el of document.body.children) {
     if (el.tagName === 'SCRIPT' || el.id === 'toasts' || el.id === 'swbar') continue;
@@ -9606,7 +9611,8 @@ function openSettings() {
     ${first}
     ${window.AI ? `<div class="set-group"><p class="lbl">AI</p>${AI.settingsRowHTML()}</div>` : ''}
     <div class="set-group">${lbl('데이터', 'set-data', dataHelp)}${dataGroup}
-      ${row('privacy', 'shield', '개인정보와 데이터 안내', '')}</div>`;
+      ${row('privacy', 'shield', '개인정보와 데이터 안내', '')}
+      ${adSync.privacy ? row('ad-privacy', 'eye', '광고 동의 바꾸기', '') : ''}</div>`;
 
   let nf = null;
   // 저장 버튼을 안 눌러도: 입력칸을 벗어나거나 설정을 닫으면 적어 둔 닉네임을 저장
@@ -9640,6 +9646,7 @@ function openSettings() {
     if (act === 'templates') go(openTemplates);
     if (act === 'profile') go(openProfile);
     if (act === 'privacy') go(openPrivacy);
+    if (act === 'ad-privacy') NAT.AdMob.showPrivacyOptionsForm().catch(x => { console.error('광고 동의', x && x.message); toast('광고 동의 창을 열지 못했어요. 잠시 뒤에 다시 시도해 주세요.', { type: 'error' }); });
     if (act === 'export') exportMyData();
     if (act === 'delete-account') go(openDeleteAccount);
     if (act === 'logout') logout();
@@ -11157,7 +11164,8 @@ function privacyHTML() {
       `<b>내 데이터 내보내기 (설정의 내 계정)</b>내 프로필, 친구 이름과 친구 코드, 내가 속한 모든 모임의 내용을 JSON 파일로 받아요. 사진 파일은 빼고 사진 id만 들어가요.`,
       `<b>회원 탈퇴 (설정의 내 계정)</b>혼자 있는 모임은 지우고 다른 모임에서는 나가요. 친구 관계(상대 목록의 나 포함), 요청, 초대, 친구 코드, 공개 프로필, 내 계정 문서와 로그인 계정을 지워요. 원하면 내가 쓴 글과 댓글, 사진도 지워요.`,
       `모임 하나에서만 나가려면 모임 설정의 함께하는 사람에서 나가요.`])}
-    ${sec('pv-4', 'eye', '분석과 광고', '방문 분석, 광고, 추적 도구를 쓰지 않아요.', [
+    ${sec('pv-4', 'eye', '분석과 광고', '방문 분석 도구를 쓰지 않아요. 광고는 안드로이드 앱에만 있어요.', [
+      `<b>광고</b>설치한 안드로이드 앱의 내 모임 화면에 Google 광고(AdMob)를 보여 줘요. 이때 이 기기의 광고 ID와 기기 정보, IP 주소, 광고를 보거나 누른 기록이 Google로 가요. 모임 내용과 이름, 이메일은 광고에 보내지 않아요. 광고 ID는 기기 설정에서 지우거나 바꿀 수 있어요. 웹에는 광고가 없어요.`,
       `<b>지도</b>${kkKey() ? '국내 장소를 찾거나 국내 지도를 열면 검색어와 지도에서 누른 곳이 카카오로 가요. 카카오맵은 따로 된 사이트에서 열려서 카카오는 이 앱의 AI 키나 모임 내용을 보지 못해요. 카카오에서 고른 곳은 카카오 장소 ID와 내가 적은 검색어만 저장하고, 위치는 지도를 열 때마다 카카오에서 다시 받아요. ' : ''}${gmKey() ? `${kkKey() ? '해외는 ' : ''}지도를 열면 지도 그림, 장소를 찾을 때 적은 검색어, 지도에서 누른 곳은 Google 지도로 가요. 구글 지도에서 고른 곳은 좌표와 구글 장소 ID만 일정에 저장하고 이름과 주소는 저장하지 않아요. 좌표는 30일이 지나면 지도를 열 때 다시 받아요. 구글 지도를 못 쓰는 때에는 검색어가 Photon(komoot)으로 가요.` : `${kkKey() ? '해외는 ' : ''}장소를 찾을 때 적은 검색어는 Photon(komoot)으로 가고, 지도 그림은 OpenFreeMap에서 받아요.`} 어느 곳이든 이 기기의 IP 주소를 볼 수 있어요. 고른 위치(좌표와 이름)는 그 일정에 저장돼 모임 멤버가 봐요.`,
       `<b>장소의 사진과 후기</b>사진과 후기를 누르거나 추천 장소를 볼 때 그 장소의 이름과 지역, 나라 이름이 위키미디어(위키백과)로 가요. 이름은 일정이나 예약에 적은 글 그대로예요. 주소일 수 있는 글은 위키미디어로 보내지 않지만 모두 알아보지는 못해요. 국내는 적은 글을 카카오맵에서 찾아요. 국내 장소 화면은 카카오맵을 이 앱 안에 바로 여는 것이라, 카카오맵을 직접 연 것과 같은 접속 기록이 카카오에 남아요. 모임 이름과 멤버, 날짜와 메모는 보내지 않아요.`,
       `Firebase 프로그램(gstatic.com)을 받아 올 때와 Google 프로필 사진을 보여 줄 때 그 회사 서버에 접속 기록(IP 주소 등)이 남을 수 있어요. 글꼴은 이 앱 서버에서 받아요.`])}</div>`;
@@ -13705,7 +13713,7 @@ function placeToasts() {
   let footTop = null;
   if (foot) { const sheet = foot.closest('.sheet'); let y = 0; for (let n = foot; n && n !== sheet; n = n.offsetParent) y += n.offsetTop; footTop = top.getBoundingClientRect().bottom - sheet.offsetHeight + y; }
   else if (bar) footTop = bar.getBoundingClientRect().top;
-  box.style.setProperty('--toast-b', footTop !== null ? `${Math.round(Math.max(0, innerHeight - footTop) + 8)}px` : 'calc(16px + env(safe-area-inset-bottom))');
+  box.style.setProperty('--toast-b', footTop !== null ? `${Math.round(Math.max(0, innerHeight - footTop) + 8)}px` : `calc(16px + env(safe-area-inset-bottom)${top ? '' : ' + var(--ad-h,0px)'})`); // --ad-h: 앱의 광고 배너
 }
 new MutationObserver(placeToasts).observe($('#toasts'), { childList: true });
 function toast(msg, { type = '', action = null, ms = 2600 } = {}) {
@@ -13745,6 +13753,82 @@ function sysBars() {
   const set = (bar, on) => NAT.SystemBars.setStyle({ bar, style: on ? 'DARK' : 'LIGHT' }); // DARK = 어두운 바탕에 밝은 글자
   set('NavigationBar', t.bottom); set('StatusBar', t.top);
 }
+
+/* ═══════════════════════════ 광고 (안드로이드 앱만) ═══════════════════════════
+ * 자리는 내 모임 맨 아래 배너 하나. 배너는 웹뷰 위에 얹히는 네이티브 뷰라서 웹 화면이 그 위를 덮지 못함 → 창 · 키보드가 있으면 숨김.
+ * 화면이 바뀌는 곳(그리기 · 창 · 시작 화면 · 크기)마다 adSync 를 부름. 웹에서는 아무것도 하지 않음 */
+/** 광고를 보여 줄 사람인지. 결제한 사람을 빼는 일은 여기서만 */
+function adsOn() { return IS_NATIVE; }
+/** 배너 자리가 있는 화면: 로그인을 마친 내 모임, 모임이 하나라도 있을 때 */
+const adPage = () => adsOn() && S.landed && S.hub && !gateState() && S.data.여행.length > 0;
+const adWant = () => adPage() && !overlays.length && !adTyping();
+/** 키보드가 올라와 있는지: 입력 칸에 있으면서 화면이 그전보다 줄었을 때 */
+function adTyping() {
+  const e = document.activeElement;
+  if (!e || !e.matches('input,textarea,[contenteditable="true"]')) { adSync.vh = innerHeight; return false; }
+  return innerHeight < adSync.vh - 120;
+}
+/** 배너 높이만큼 내 모임 아래를 비움(--ad-h). 창이 열려 배너가 잠깐 숨어도 자리는 그대로 두어 스크롤이 튀지 않게 */
+function adPad() {
+  const h = adPage() ? adSync.h || 0 : 0;
+  if ((adSync.pad || 0) === h) return;
+  adSync.pad = h;
+  document.documentElement.style.setProperty('--ad-h', `${h}px`);
+  document.documentElement.classList.toggle('ad', h > 0);
+}
+function adSync() {
+  if (!IS_NATIVE) return;
+  const a = adSync;
+  adPad();
+  if (!adWant()) {
+    clearTimeout(a.t); a.t = 0;
+    if (a.shown) { a.shown = false; NAT.AdMob.hideBanner().catch(() => { }); }
+    return;
+  }
+  if (a.shown && a.w !== innerWidth) { a.shown = a.made = false; NAT.AdMob.removeBanner().catch(() => { }); } // 화면을 돌림: 새 폭으로 다시
+  if (!a.shown && !a.t && !a.off) a.t = setTimeout(adShow, Math.max(400, (a.wait || 0) - Date.now())); // 400: 창이 내려가는 동안은 기다림
+}
+async function adShow() {
+  const a = adSync;
+  a.t = 0;
+  if (a.busy || a.shown || !adWant()) return;
+  a.busy = true;
+  try {
+    if (!a.ready) a.ready = await adStart();
+    if (a.ready && adWant()) {
+      const old = a.made && a.w === innerWidth;
+      if (a.made && !old) await NAT.AdMob.removeBanner();
+      a.shown = a.made = true; a.w = innerWidth;
+      if (old) await NAT.AdMob.resumeBanner();
+      else await NAT.AdMob.showBanner({ adId: ADMOB_BANNER_ID, adSize: 'ADAPTIVE_BANNER', position: 'BOTTOM_CENTER', margin: 0, npa: a.npa });
+    }
+  } catch (e) { adFail(e); }
+  a.busy = false;
+  adSync(); // 기다리는 사이에 화면이 바뀌었으면 다시 맞춤
+}
+/** 못 불러옴(오프라인 · 줄 광고 없음): 자리를 비워 두지 않고 2분 뒤에 다시 */
+function adFail(e) {
+  console.error('광고', e && e.code, e && e.message);
+  Object.assign(adSync, { shown: false, made: false, h: 0, wait: Date.now() + 120000 });
+}
+/** 동의(Google UMP) → 광고 SDK 시작. 앱을 켤 때마다 한 번, 처음 광고를 보여 줄 때. 되면 true */
+async function adStart() {
+  const a = adSync, A = NAT.AdMob;
+  let c = await A.requestConsentInfo().catch(e => { console.error('광고 동의', e && e.message); return null; });
+  if (!adWant()) return false; // 그 사이 다른 화면으로 감: 동의 창은 내 모임에서만
+  if (!c || c.status === 'REQUIRED') c = await A.showConsentForm(); // 새로 못 물어봤으면 지난번 답이 있는지 봄 (없으면 오류)
+  a.privacy = c.privacyOptionsRequirementStatus === 'REQUIRED'; // 설정에 ‘광고 동의 바꾸기’
+  if (!c.canRequestAds) { a.off = true; return false; } // Google 이 광고를 부르지 말라는 상태: 이번에는 광고 없음
+  a.npa = !['OBTAINED', 'NOT_REQUIRED'].includes(c.status); // 동의를 얻지 못했으면 맞춤형이 아닌 광고 (창에서 거절한 것은 SDK 가 직접 읽음)
+  if (!a.on) {
+    a.on = true;
+    A.addListener('bannerAdSizeChanged', s => { if (s.height > 0) { a.h = s.height; adPad(); } }); // 숨길 때 오는 0 은 무시
+    A.addListener('bannerAdFailedToLoad', e => { adFail(e); adSync(); });
+  }
+  await A.initialize();
+  return true;
+}
+if (IS_NATIVE) window.addEventListener('resize', adSync);
 
 /* ═══════════════════════════ 이벤트 ═══════════════════════════ */
 /** 누르면 그 기능을 고치게 되는 버튼 → 필요한 권한 (편집 진입 edit · edit-trip 은 폼이 읽기만으로 열림) */
