@@ -16,6 +16,12 @@
         "mapsite/**",
         "*.md",
         "firestore.*",
+        "android/**",
+        "www/**",
+        "scripts/**",
+        "package.json",
+        "package-lock.json",
+        "capacitor.config.json",
         "*.log"
       ],
       "headers": [

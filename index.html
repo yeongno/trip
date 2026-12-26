@@ -2009,6 +2009,9 @@ const KAKAO_MAP_ORIGIN = 'https://uri-trip-map.web.app';
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/13.4.0';
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname); // 개발 · 테스트용 주소 (?emu · ?demo · 테스트 예시 데이터는 여기서만)
 const EMU = LOCAL && new URLSearchParams(location.search).has('emu');
+/* 안드로이드 앱(Capacitor) 안인지. 웹과 다른 길은 이 갈래 하나로만 두고, 플러그인은 앱이 넣어 주는 네이티브 다리(NAT)로 부름 */
+const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const NAT = IS_NATIVE ? window.Capacitor.Plugins : null;
 const EMU_CONFIG = { apiKey: 'demo', projectId: 'demo-uritrip', authDomain: 'demo-uritrip.firebaseapp.com' };
 
 /* ═══════════════════════════ 정의 ═══════════════════════════ */
@@ -2869,9 +2872,10 @@ function authErr(e) {
     'auth/web-storage-unsupported': ['사이트 데이터 저장이 꺼져 있어요', '브라우저 설정에서 쿠키와 사이트 데이터 저장을 켠 뒤 다시 시도해 주세요.'],
     'auth/too-many-requests': ['시도가 너무 많았어요', '잠시 뒤에 다시 시도해 주세요.'],
     'auth/user-disabled': ['사용이 중지된 계정이에요', '다른 Google 계정으로 로그인해 주세요.'],
+    'native/no-credential': ['Google 계정을 불러오지 못했어요', '휴대폰 설정에 Google 계정이 있는지 확인한 뒤 다시 시도해 주세요.'],
   }[code];
   if (m) return { title: m[0], msg: m[1] };
-  return { title: '로그인하지 못했어요', msg: `잠시 뒤에 다시 시도해 주세요.${code ? ` (${code.replace(/^auth\//, '')})` : ''}` };
+  return { title: '로그인하지 못했어요', msg: `잠시 뒤에 다시 시도해 주세요.${code ? ` (${code.replace(/^(auth|native)\//, '')})` : ''}` };
 }
 
 /* ── 시작 화면 (불러오는 중 · 로그인 · 시작 실패) ── */
@@ -3049,6 +3053,26 @@ async function fbBoot() {
     renderGate();
   }
 }
+/** 앱 안의 Google 계정 창 → 웹 SDK 가 받는 자격 증명 (웹뷰에서는 Google 이 팝업 · 화면 넘기기 로그인을 막음). 실패는 authErr 가 아는 code 로 */
+async function nativeGoogle({ other } = {}) {
+  try {
+    if (other) await NAT.FirebaseAuthentication.signOut();
+    const r = await NAT.FirebaseAuthentication.signInWithGoogle();
+    const idToken = r && r.credential && r.credential.idToken;
+    if (!idToken) throw Object.assign(new Error('no idToken'), { code: 'no-token' });
+    return FB.A.GoogleAuthProvider.credential(idToken);
+  } catch (e) {
+    const code = String((e && e.code) || 'google');
+    console.error('Google 로그인(네이티브)', code, e && e.message);
+    throw Object.assign(new Error((e && e.message) || code), { code: { SIGN_IN_CANCELED: 'auth/user-cancelled', CREDENTIAL_NOT_AVAILABLE: 'native/no-credential' }[code] || `native/${code}` });
+  }
+}
+/** 앱 안: 다음 로그인에서 계정을 다시 고르게 하고, 공유하려고 임시로 쓴 파일을 지움 */
+async function nativeSignOut() {
+  if (!IS_NATIVE) return;
+  try { await NAT.FirebaseAuthentication.signOut(); } catch (e) { console.error('로그아웃(네이티브)', e && e.code, e && e.message); }
+  try { await NAT.Filesystem.rmdir({ path: NAT_DIR, directory: 'CACHE', recursive: true }); } catch (e) { /* 만든 적 없음 */ }
+}
 /** Google 로그인 (처음이면 그대로 가입). opts.other: 기억해 둔 계정 말고 다른 계정으로 */
 async function login(opts = {}) {
   if (FB.loginBusy || !FB.auth) return;
@@ -3056,6 +3080,13 @@ async function login(opts = {}) {
   try { sessionStorage.removeItem(BYE_KEY); } catch (e) { /* 없음 */ }
   if (!navigator.onLine) { FB.loginErr = authErr({ code: 'auth/network-request-failed' }); renderGate(); return; }
   const { A, auth } = FB;
+  if (IS_NATIVE) {
+    FB.loginBusy = 'popup'; FB.viaGate = true; renderGate();
+    try { await A.signInWithCredential(auth, await nativeGoogle(opts)); return; } // 다음은 onUser 가 이어 받음
+    catch (e) { FB.loginErr = authErr(e); }
+    FB.loginBusy = ''; FB.viaGate = false; renderGate();
+    return;
+  }
   const provider = new A.GoogleAuthProvider();
   const last = opts.other ? null : lastAccount();
   // 이 기기에서 쓰던 계정이면 Google 이 계정 고르기를 건너뛰게 힌트를 주고, 아니면 늘 계정을 고르게 함
@@ -3099,6 +3130,7 @@ async function logout() {
   if (!ok) return;
   fbStop();
   try { await FB.A.signOut(FB.auth); } catch (e) { toast('로그아웃하지 못했어요. 다시 눌러 주세요.', { type: 'error' }); fbStart(); return; }
+  await nativeSignOut();
   await wipeAiChats(); // 다 지운 다음에 새로고침
   // 기기에 남은 사본(문서 캐시)까지 지우고 새로 시작
   try { await FB.F.terminate(FB.db); await FB.F.clearIndexedDbPersistence(FB.db); } catch (e) { /* 다른 탭이 쓰는 중이면 남을 수 있음 */ }
@@ -9277,6 +9309,7 @@ async function attPdfSheet(a) {
   const dl = ov.querySelector('[data-pdf-dl]'), op = ov.querySelector('[data-pdf-open]');
   dl.href = url; dl.download = /\.pdf$/i.test(a.이름) ? a.이름 : `${a.이름}.pdf`; dl.removeAttribute('aria-disabled');
   op.href = url; op.removeAttribute('aria-disabled');
+  if (IS_NATIVE) [dl, op].forEach(b => b.addEventListener('click', async e => { e.preventDefault(); nativeFile(dl.download, await (await fetch(url)).blob(), { open: b === op }); }));
 }
 
 /* ── 토픽 관리 ── */
@@ -11117,8 +11150,25 @@ function openPrivacy() {
   openOverlay(sheetShell('개인정보와 데이터 안내', privacyHTML(), `<button class="btn primary" data-close>확인</button>`), { label: '개인정보와 데이터 안내', cls: 'privacy' });
 }
 
+/* ── 앱 안의 파일 (웹뷰는 파일을 내려받지 못함) ── */
+const NAT_DIR = 'share';
+/** 임시 폴더에 쓰고 공유 창으로. open: 그 파일을 여는 앱으로 바로(없으면 공유 창) */
+async function nativeFile(name, blob, { open = false } = {}) {
+  try {
+    const data = await new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(String(f.result).split(',')[1] || ''); f.onerror = () => rej(f.error); f.readAsDataURL(blob); });
+    const { uri } = await NAT.Filesystem.writeFile({ path: `${NAT_DIR}/${name.replace(/[\\/:*?"<>|]/g, '_')}`, data, directory: 'CACHE', recursive: true });
+    if (open) { try { await NAT.FileViewer.openDocumentFromLocalPath({ path: uri }); return; } catch (e) { console.error('파일 열기', e && e.code, e && e.message); } }
+    await NAT.Share.share({ title: name, files: [uri], dialogTitle: name });
+  } catch (e) {
+    if (/cancel/i.test((e && e.message) || '')) return; // 공유 창을 그냥 닫음
+    console.error('파일 보내기', e && e.code, e && e.message);
+    toast('파일을 내보내지 못했어요. 다시 시도해 주세요.', { type: 'error' });
+  }
+}
+
 /* ── 내 데이터 내보내기 (JSON 파일) ── */
 function downloadFile(name, text, type = 'application/json') {
+  if (IS_NATIVE) { nativeFile(name, new Blob([text], { type }), { open: type === 'text/calendar' }); return; }
   const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
   const a = document.createElement('a');
   a.href = url; a.download = name; a.rel = 'noopener';
@@ -11168,7 +11218,7 @@ async function exportMyData() {
   try {
     const out = await buildExport();
     downloadFile(`우리모임-내데이터-${TODAY}.json`, JSON.stringify(out, null, 2));
-    toast(`모임 ${out.모임.length}개를 파일로 받았어요.`);
+    toast(`모임 ${out.모임.length}개를 파일로 ${IS_NATIVE ? '만들었어요' : '받았어요'}.`);
   } catch (e) { toast(`내보내지 못했어요 (${fbMsg(e)})`, { type: 'error', ms: 6000 }); }
 }
 
@@ -11264,7 +11314,11 @@ function startWipe(opts, { reauthFirst = false } = {}) {
     }
   };
   const reauth = async () => {
-    try { await FB.A.reauthenticateWithPopup(FB.user, new FB.A.GoogleAuthProvider()); return true; }
+    try {
+      if (IS_NATIVE) await FB.A.reauthenticateWithCredential(FB.user, await nativeGoogle());
+      else await FB.A.reauthenticateWithPopup(FB.user, new FB.A.GoogleAuthProvider());
+      return true;
+    }
     catch (e) { st.busy = false; st.err = `Google 확인을 마치지 못했어요: ${authErr(e).title}.`; paintW(); return false; }
   };
   ov.addEventListener('click', async e => {
@@ -11309,6 +11363,7 @@ async function runWipe(opts, { onStep = () => { } } = {}) {
   // 3. 로그인 계정 (최근에 로그인하지 않았으면 auth/requires-recent-login → 화면에서 다시 확인)
   onStep(2);
   await A.deleteUser(u);
+  await nativeSignOut();
   // 4. 이 기기 정리 → 로그인 화면
   onStep(3);
   for (const k of ['cache', 'nick', 'pic', 'frp', 'joined', 'wipe', 'prof', 'cards', `ai:${me}`, `ai-models:${me}`]) delLS(k);
@@ -11662,7 +11717,7 @@ function openIcsSheet(fname, text, n) {
       ['refresh', '다시 넣으면 같은 일정은 새로 생기지 않고 고쳐져요.']])), { label: '캘린더에 넣기' });
   ov.addEventListener('click', async e => {
     const b = e.target.closest('[data-ics]'); if (!b) return;
-    if (b.dataset.ics === 'save') { downloadFile(fname, text, 'text/calendar'); closeOverlay(); toast('캘린더 파일을 받았어요. 열어서 캘린더에 넣어 주세요.'); return; }
+    if (b.dataset.ics === 'save') { downloadFile(fname, text, 'text/calendar'); closeOverlay(); if (!IS_NATIVE) toast('캘린더 파일을 받았어요. 열어서 캘린더에 넣어 주세요.'); return; }
     try { await navigator.share({ files: [file], title: fname }); closeOverlay(); }
     catch (err) { if (!err || err.name !== 'AbortError') { downloadFile(fname, text, 'text/calendar'); closeOverlay(); } }
   });
@@ -13577,6 +13632,7 @@ async function savePhoto(id, base) {
   if (hit && hit.blob) blob = hit.blob;
   else if (PHOTO_URL.has(id)) { try { blob = await (await fetch(PHOTO_URL.get(id))).blob(); } catch (e) { blob = null; } }
   if (!blob) { toast('사진을 아직 불러오지 못했어요. 잠시 뒤에 다시 눌러 주세요.', { type: 'error' }); return; }
+  if (IS_NATIVE) { nativeFile(`${fileSafe(base)}.jpg`, blob); return; }
   const url = URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: 'image/jpeg' }));
   const a = document.createElement('a');
   a.href = url; a.download = `${fileSafe(base)}.jpg`; a.rel = 'noopener';
@@ -13586,8 +13642,8 @@ async function savePhoto(id, base) {
 }
 
 /* ── 서비스 워커: 오프라인에서도 앱 껍데기가 열림 · 새 버전이 있으면 알림 ──
- * https · localhost 에서만. 자동화 브라우저(테스트)에서는 주소에 ?sw 가 있을 때만 (다른 테스트에 끼어들지 않게) */
-const SW_OK = 'serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))
+ * https · localhost 에서만(앱 안에서는 자산이 이미 기기에 있어서 안 씀). 자동화 브라우저(테스트)에서는 주소에 ?sw 가 있을 때만 (다른 테스트에 끼어들지 않게) */
+const SW_OK = !IS_NATIVE && 'serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))
   && (!navigator.webdriver || new URLSearchParams(location.search).has('sw'));
 let swWaiting = null, swReloading = false;
 function swInit() {
@@ -13654,6 +13710,7 @@ function applyTheme() {
   if (S.theme === 'auto') root.removeAttribute('data-theme'); else root.dataset.theme = S.theme;
   const dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   $('#meta-theme').setAttribute('content', dark ? '#0D1522' : '#EEF1F4'); // --bg
+  if (IS_NATIVE) NAT.SystemBars.setStyle({ style: dark ? 'DARK' : 'LIGHT' }); // 상태바 · 내비게이션 바의 글자색 (바탕은 앱이 바 아래까지 그림)
 }
 
 /* ═══════════════════════════ 이벤트 ═══════════════════════════ */
@@ -13831,6 +13888,16 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.parentElement && t.parentElement.classList.contains('ph')) t.remove(); }, true);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && overlays.length) closeOverlay(); });
+if (IS_NATIVE) {
+  // 앱의 ‘뒤로’: 열린 창 닫기 → 모임 안이면 내 모임 → 더 갈 곳이 없으면 앱을 뒤로 보냄(끄지 않음)
+  NAT.App.addListener('backButton', () => {
+    if (overlays.length) closeOverlay();
+    else if (!gateState() && !S.hub) goHub();
+    else NAT.App.minimizeApp();
+  });
+  // 웹뷰에는 navigator.share 가 없어서 초대 · 친구 링크의 공유가 기기의 공유 창을 열게
+  if (!navigator.share) navigator.share = d => NAT.Share.share(d).catch(e => { throw /cancel/i.test((e && e.message) || '') ? new DOMException('', 'AbortError') : e; });
+}
 window.addEventListener('beforeunload', e => {
   if ([...UP.values()].some(u => u.status === 'uploading')) { e.preventDefault(); e.returnValue = ''; }
 });

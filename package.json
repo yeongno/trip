@@ -1,0 +1,22 @@
+{
+  "name": "urimoim",
+  "version": "0.1.0",
+  "private": true,
+  "description": "우리 모임 안드로이드 포장 (웹 앱은 빌드 없음)",
+  "scripts": {
+    "web": "node scripts/copy-web.mjs",
+    "sync": "node scripts/copy-web.mjs && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor-firebase/authentication": "9.0.0",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/file-viewer": "3.0.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/share": "9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

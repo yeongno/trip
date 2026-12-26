@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "308786866731",
+    "project_id": "uri-trip-yeongno",
+    "storage_bucket": "uri-trip-yeongno.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:308786866731:android:8ace658c39d8916aa6586e",
+        "android_client_info": {
+          "package_name": "com.yeongno.urimoim"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "308786866731-9jqkfb2no6fvr9shsonvjvpb4vglhi2i.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.yeongno.urimoim",
+            "certificate_hash": "304e0a1f5b25b0f283db51acb11a1aa24fd99e94"
+          }
+        },
+        {
+          "client_id": "308786866731-ssviaj1r4brpp3jompliv3ktso901onu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlFLbAxXER9v5ZdUOAXdXfcgangNjxVCg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "308786866731-ssviaj1r4brpp3jompliv3ktso901onu.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

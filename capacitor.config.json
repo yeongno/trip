@@ -1,0 +1,19 @@
+{
+  "appId": "com.yeongno.urimoim",
+  "appName": "우리 모임",
+  "webDir": "www",
+  "server": {
+    "hostname": "uri-trip-yeongno.web.app",
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": ["google.com"]
+    },
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}
