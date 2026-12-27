@@ -1342,7 +1342,7 @@ try {
   await tap(R, '.ov.open [data-act="delete-account"]');
   await sheetReady(R, '.ov.open input[name="mine"]');
   const st1 = await text(R, '.ov.open .sheet-b');
-  check(st1.includes('리타 혼자') && st1.includes('내용과 사진까지 지워요') && st1.includes('스모크 모임') && st1.includes('이 모임에서 나가요') && st1.includes('내 계정 문서') && st1.includes('로그인 계정') && st1.includes('남은 잔액이 있으면 사라지고 되살릴 수 없어요') && st1.includes('잔액을 채운 기록은 탈퇴한 때부터 6개월 뒤에') && st1.includes('내가 쓴 글과 댓글, 사진도 지우기') && await R.$eval('.ov.open input[name="mine"]', el => !el.checked),
+  check(st1.includes('리타 혼자') && st1.includes('내용과 사진까지 지워요') && st1.includes('스모크 모임') && st1.includes('이 모임에서 나가요') && st1.includes('내 계정 문서') && st1.includes('로그인 계정') && st1.includes('남은 잔액이 있으면 사라지고 되살릴 수 없어요') && st1.includes('모임에 보태거나 친구에게 선물한 잔액은 돌려받지 못해요') && st1.includes('잔액을 채우거나 모임에 보태거나 친구와 선물을 주고받은 기록은 탈퇴한 때부터 6개월 뒤에') && st1.includes('친구의 선물 기록에서 내 표시는 바로 지워져요') && st1.includes('내가 쓴 글과 댓글, 사진도 지우기') && await R.$eval('.ov.open input[name="mine"]', el => !el.checked),
     '탈퇴 1단계: 지울 모임(혼자)·나갈 모임·AI 잔액·계정·이 기기 정리를 보여 주고, ‘내가 쓴 글도 지우기’는 기본으로 꺼짐');
   await noSideScroll(R, '탈퇴 1단계');
   await shots(R, 'delete-step1');

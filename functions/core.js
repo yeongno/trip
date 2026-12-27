@@ -13,11 +13,12 @@ const EPHEMERAL = { type: 'ephemeral' };
 export const kstDay = ms => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
 export const kstMonth = ms => kstDay(ms).slice(0, 7);
 
-export function groupId(v) {
-  if (v === HUB) return v;
-  if (typeof v !== 'string' || !v || v.length > 200 || v.includes('/') || /^\.\.?$|^__.*__$/.test(v)) throw bad('group is invalid');
+/** Firestore 문서 id 로 쓸 수 있는 글자인지 (모임 id · uid) */
+export function docId(v, name) {
+  if (typeof v !== 'string' || !v || v.length > 200 || v.includes('/') || /^\.\.?$|^__.*__$/.test(v)) throw bad(`${name} is invalid`);
   return v;
 }
+export const groupId = v => (v === HUB ? v : docId(v, 'group'));
 
 /* ── 제공사로 보낼 요청: 아는 칸만 옮겨 담는다 ── */
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];

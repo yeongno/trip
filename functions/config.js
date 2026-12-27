@@ -8,11 +8,11 @@ export const FREE_PER_GROUP = 3;           // 모임마다 무료 질문 수 (�
 export const FREE_GROUPS_PER_MONTH = 2;    // 한 사람이 주인인 모임 중 한 달에 무료 분량을 받는 모임 수
 export const FREE_HUB_PER_MONTH = 3;       // 모임 없이 하는 여행지 추천(_hub): 사람마다 한 달
 export const DAILY_TURNS_PER_USER = 50;    // 사람마다 하루 무료 질문 수
-export const MONTHLY_BUDGET_MICRO_USD = 20_000_000; // 한 달 예산: 무료 길의 원가 + 지갑 길에서 떠안은 양 (1달러 = 1,000,000)
+export const MONTHLY_BUDGET_MICRO_USD = 20_000_000; // 한 달 예산: 무료 길의 원가 + 지갑 길에서 떠안은 양 (1달러 = 1,000,000). 차면 무료 길은 멈추고 지갑 길은 잔액으로 다 덮이는 요청만
 
-/* 지갑 (잔액으로 내는 길). 단위는 모두 원가의 마이크로 달러 */
-export const DAILY_WALLET_TURNS_PER_USER = 300;            // 사람마다 하루에 지갑으로 내는 질문 수
-export const MONTHLY_WALLET_MICRO_USD = 200_000_000;       // 한 달에 지갑에서 빠지는 양의 안전 상한
+/* 지갑 (잔액으로 내는 길: 개인 지갑과 모임 지갑). 단위는 모두 원가의 마이크로 달러 */
+export const DAILY_WALLET_TURNS_PER_USER = 300;            // 사람마다 하루에 지갑으로 내는 질문 수 (어느 지갑이든 합쳐서)
+export const MONTHLY_WALLET_MICRO_USD = 200_000_000;       // 한 달에 지갑에서 빠지는 양의 안전 상한 (두 지갑을 합쳐서)
 // 잔액이 모자랄 때 지갑 하나가 한 번 채운 뒤 서비스가 떠안을 수 있는 최대량. 요청을 받을 때마다 store.js 의 holdOn 이 지킨다.
 // 앱의 큰 요청 하나(본문 150KB 안팎)를 SMART 로 받을 만큼은 되어야 잔액이 조금 남았을 때도 질문을 시작할 수 있다
 export const WALLET_SHORT_MAX = 500_000;
@@ -27,6 +27,13 @@ export const OUTPUT_TOKENS_PER_S = 300;
 // 운영 기록의 평균을 올림한 값: 2026-12-28, 지갑으로 낸 기본 질문 8개(대화 3 · 영수증 5, 한 사람이 한 모임에서 이어서 물음).
 // 띄엄띄엄 물으면 캐시를 다시 써서 이보다 더 든다. 기록이 쌓이면 다시 잰다
 export const TYPICAL = { input: 14_000, output: 1_100, cacheWrite: 1_000, cacheRead: 8_200 };
+
+/* 내 지갑에서 옮겨 내기: 모임 지갑에 보태기와 친구에게 선물 */
+export const GIVE_MIN_MICRO = 20_000;      // 한 번에 옮길 수 있는 가장 적은 양 (기본 질문 아홉 번쯤)
+// 사람마다 하루에 옮길 수 있는 횟수 (둘을 합쳐서). 새 지갑은 저마다 WALLET_SHORT_MAX 까지 떠안을 수 있으니, 모임이나 계정을 여럿 만들어 이 여유를 늘리는 것도 이 수가 막는다
+export const GIVES_PER_DAY = 5;
+// 지갑을 닫은 뒤 이 시간 동안은 선물을 받지 않는다: 탈퇴는 지갑을 닫고 나서 친구 문서를 지우므로, 그 사이에 온 선물이 닫힌 지갑을 되살리지 않게
+export const CLOSED_MS = 3600_000;
 
 /* 코드 넣기 */
 export const CODE_MAX_MICRO = 20_000_000;  // 코드 하나가 넣어 줄 수 있는 최대량 (콘솔에서 0 을 더 적는 실수 막기)

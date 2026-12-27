@@ -7270,6 +7270,7 @@ function openOverlay(inner, { onClose, label, cls = '' } = {}) {
   syncInert();
   // 처음 초점: 입력만 하는 창이면 그 칸(autofocus), 아니면 창 제목(없으면 창 자체) — 닫기(X)에 두꺼운 링이 늘 보이지 않게
   setTimeout(() => {
+    if (ov.contains(document.activeElement)) return; // 벌써 칸을 누르고 적는 중이면 초점을 빼앗지 않음 (치던 글자가 사라짐)
     const f = ov.querySelector('[autofocus]') || ov.querySelector('.sheet-h h3') || ov.querySelector('.sheet');
     if (f && !f.matches('[autofocus]') && !f.hasAttribute('tabindex')) f.setAttribute('tabindex', '-1');
     if (f) f.focus({ preventScroll: true });
@@ -7804,7 +7805,7 @@ function openForm(sheet, id, preset) {
     const linked = BK_TABS.includes(sheet) ? bkCostOf(sheet, cur) : null; // 이 예약에서 나온 정산 비용
     const nAtt = att ? attOf(cur).length : 0; // 첨부는 행과 같이 지워지고 되돌리기로 살아나지 않음
     const ok = await confirmDialog(wholeTrip
-      ? { title: `${gCall(cur)}을 지울까요?`, message: `안의 내용과 사진이 모두 지워지고 되돌릴 수 없어요. 멤버들의 화면에서도 사라져요.`, ok: `${word} 지우기`, danger: true }
+      ? { title: `${gCall(cur)}을 지울까요?`, message: `안의 내용과 사진이 모두 지워지고 되돌릴 수 없어요. 멤버들의 화면에서도 사라져요.${window.AI && AI.hasPot && AI.hasPot(cur.id) ? ' 남은 모임 잔액은 보탠 사람들에게 돌아가요.' : ''}`, ok: `${word} 지우기`, danger: true }
       : { title: '삭제할까요?', message: `${name}${josa(name, '을', '를')} 삭제해요.${sheet === '여행' ? ` ${word} 정보만 지워지고 일정, 비용 같은 내용은 이 기기에 남아요.` : sheet === '일정' && rowsOf('참석').some(r => r.일정id === cur.id) ? ' 이 일정의 참석 응답도 함께 지워져요.'
         : linked ? ` 정산의 비용 ${money(num(linked.금액), linked.통화)}도 함께 지워져요.` : link ? ` ${LABEL[link.tab]} 예약의 가격도 함께 지워져요.` : ''}${nAtt ? ` 첨부 ${nAtt}개도 함께 지워지고, 첨부는 되돌릴 수 없어요.` : ''}`, ok: '삭제', danger: true });
     if (!ok) return;
@@ -10227,7 +10228,8 @@ const FR = {
   profiles: new Map(),                              // uid → { name, photo } (이번 실행 동안)
   seen: null, onHub: false, codeJob: null, codeErr: '', linkBusy: false,
   tries: new Map(),                                 // 모임id → 이 기기의 마지막 비밀번호 시도 시각
-  acked: new Set(),                                 // 이번 실행에서 처리한 친구 수락 알림 id
+  acked: new Set(),                                 // 이번 실행에서 처리한 친구 수락 알림 id · 선물 알림(id@시각)
+  gifts: [],                                        // 지금 알림함에 있는 선물 알림 (화면이 가려져 있으면 다시 보일 때 알림)
 };
 /** 내 프로필 사진: 내가 고른 것(FB.pic) → 구글 계정 사진 → 기본 그림 av:0 */
 const googlePhoto = () => okPhoto(FB.user && FB.user.photoURL);
@@ -10242,7 +10244,7 @@ const personOf = uid => (FR.friends || []).find(f => f.uid === uid) || FR.reqs.f
 const updateMe = fields => FB.F.setDoc(FB.F.doc(FB.db, 'users', myUid()), fields, { merge: true });
 function frReset() {
   frStop();
-  Object.assign(FR, { code: '', sent: [], asked: [], profLoaded: false, reqs: [], inbox: [], retry: 0, friends: null, friendsAt: 0, cards: null, cardsAt: 0, mine: null, pending: {}, pendAt: 0, seen: null, onHub: false, codeErr: '' });
+  Object.assign(FR, { code: '', sent: [], asked: [], profLoaded: false, reqs: [], inbox: [], gifts: [], retry: 0, friends: null, friendsAt: 0, cards: null, cardsAt: 0, mine: null, pending: {}, pendAt: 0, seen: null, onHub: false, codeErr: '' });
   FR.profiles.clear(); FR.tries.clear(); FR.acked.clear();
 }
 /** users/{uid} 에서 읽은 친구 칸 */
@@ -10273,7 +10275,7 @@ function frStart() {
     FR.reqs = snap.docs.map(d => { const x = d.data(); return { uid: d.id, name: cleanNick(x.name) || '이름 없음', photo: okPhoto(x.photo), at: tsMs(x.at) }; }).sort((a, b) => b.at - a.at);
     frChanged();
   }, fail);
-  // 알림함: 받은 초대(type 없음) + 친구 요청 수락 알림(type friendAccepted) — 한 리스너
+  // 알림함: 받은 초대(type 없음) + 친구 요청 수락 알림(type friendAccepted) + 친구가 보낸 AI 잔액(type aiGift, 서버가 씀) — 한 리스너
   FR.inboxOff = F.onSnapshot(F.collection(db, 'users', me, 'inbox'), snap => {
     if (myUid() !== me) return;
     FR.retry = 0;
@@ -10282,6 +10284,7 @@ function frStart() {
       { gid: id, groupName: clip(x.groupName, 80), kind: KINDS[x.kind] ? x.kind : 'trip', fromUid: String(x.fromUid || ''), fromName: cleanNick(x.fromName) || '친구', code: String(x.code || ''), at: tsMs(x.at) }
     )).sort((a, b) => b.at - a.at);
     friendAccepted(docs.filter(({ x }) => x.type === 'friendAccepted'));
+    giftArrived(docs.filter(({ x }) => x.type === 'aiGift'));
     inboxCleanup();
     frChanged();
   }, fail);
@@ -10300,6 +10303,26 @@ function friendAccepted(notes) {
   toast(fresh.length > 1 ? `${name}님 외 ${fresh.length - 1}명이 친구 요청을 수락했어요.` : `${name}님이 친구 요청을 수락했어요.`, { ms: 4500 });
   FR.friendsAt = 0; FR.cardsAt = 0;
   loadFriends({ force: true }).then(() => { frChanged(); if (S.hub) loadFriendCards({ force: true }); });
+}
+const giftSig = (id, x) => `${id}@${x.at && typeof x.at.toMillis === 'function' ? x.at.toMillis() : ''}`;
+/** 친구가 AI 잔액을 선물함: 알리고 잔액을 다시 읽은 뒤 알림을 지움. 같은 사람이 또 보내면 문서는 같고 시각만 바뀌므로 시각까지 보고 한 번만.
+ *  화면이 가려져 있으면 들고만 있다가 다시 보일 때 (알림은 잠깐 뜨고 사라져서, 가려진 동안 띄우고 지우면 못 봄) */
+function giftArrived(notes) {
+  FR.gifts = notes;
+  if (document.hidden) return;
+  const fresh = notes.map(n => ({ id: n.id, uid: String(n.x.fromUid || ''), sig: giftSig(n.id, n.x) })).filter(n => !FR.acked.has(n.sig));
+  if (!fresh.length) return;
+  const { F, db } = FB, me = myUid();
+  fresh.forEach(n => FR.acked.add(n.sig));
+  if (window.AI && AI.gotGift) AI.gotGift();
+  const find = () => fresh.map(n => (FR.friends || []).find(f => f.uid === n.uid)).find(Boolean);
+  loadFriends().then(() => find() || loadFriends({ force: true }).then(find)).then(f => {
+    if (myUid() !== me) return;
+    if (document.hidden) { fresh.forEach(n => FR.acked.delete(n.sig)); return; } // 이름을 찾는 사이에 가려짐
+    toast(!f ? 'AI 잔액을 선물받았어요.' : fresh.length > 1 ? `${f.name}님 외 ${fresh.length - 1}명이 AI 잔액을 선물했어요.` : `${f.name}님이 AI 잔액을 선물했어요.`, { ms: 6000 });
+    // 방금 알린 그 선물일 때만 지움(그사이 또 보냈으면 새 알림). 연결이 끊겨 못 지우면 다음에 한 번 더 알림
+    fresh.forEach(n => { const ref = F.doc(db, 'users', me, 'inbox', n.id); F.runTransaction(db, async tx => { const d = await tx.get(ref); if (d.exists() && giftSig(n.id, d.data()) === n.sig) tx.delete(ref); }).catch(() => { }); });
+  });
 }
 function frStop() {
   if (FR.reqsOff) FR.reqsOff();
@@ -10753,9 +10776,10 @@ function openFriends() {
       const act = await new Promise(resolve => {
         let r = '';
         const m = openOverlay(sheetShell(f.name, `<div class="acct">${faceHTML(f.name, f.photo, 'lg')}<span class="body"><span class="t">${esc(f.name)}</span><span class="d">${esc(agoMs(f.at))}부터 친구</span></span></div>
-          <button class="set-row" data-m="out"><span class="ico danger">${icon('user-x')}</span><span class="body"><span class="t danger">친구 끊기</span><span class="d">서로의 친구 목록에서 빠져요</span></span></button>`), { label: `${f.name} 메뉴`, onClose: () => resolve(r) });
+          ${window.AI && AI.canGift && AI.canGift() ? `<button class="set-row" data-m="gift"><span class="ico">${icon('gift')}</span><span class="body"><span class="t">AI 잔액 선물하기</span></span></button>` : ''}<button class="set-row" data-m="out"><span class="ico danger">${icon('user-x')}</span><span class="body"><span class="t danger">친구 끊기</span><span class="d">서로의 친구 목록에서 빠져요</span></span></button>`), { label: `${f.name} 메뉴`, onClose: () => resolve(r) });
         m.addEventListener('click', ev => { const x = ev.target.closest('[data-m]'); if (!x) return; r = x.dataset.m; closeOverlay(); });
       });
+      if (act === 'gift') { await sleep(340); AI.gift(f); }
       if (act === 'out') { await sleep(340); unfriend(f).then(update); }
       return;
     }
@@ -10898,15 +10922,33 @@ function memberFriendHTML(uid, name) {
 }
 
 /* ── 친구 바로 초대 (초대 창 → 친구 고르기 → 받은 초대) ── */
+/** 친구 고르기 창의 빈 모습: 받는 중 · 친구 없음(까닭 한 줄). 있으면 '' */
+const pickEmpty = why => (!FR.friends ? '<div class="wait-box" role="status" style="padding:32px 0"><span class="spin"></span>친구 목록을 불러오는 중…</div>'
+  : FR.friends.length ? '' : `<div class="fr-empty"><span class="big">${icon('user-plus')}</span><b>아직 친구가 없어요</b><span>${why}</span>
+      <div class="start-btns"><button class="btn primary" data-pk="friends">${icon('user-plus', 'sm')}친구 추가하러 가기</button></div></div>`);
+/** 친구 한 명 고르기 (AI 잔액 선물). 누르면 이 창을 닫고 넘김 */
+function pickFriend(title, onPick) {
+  if (MODE !== 'live' || !FB.user) return;
+  let miss = false;
+  const html = () => (miss && !FR.friends ? '<p class="confirm-msg" role="status">친구 목록을 불러오지 못했어요. 창을 닫고 다시 열어 주세요.</p>' : pickEmpty('서로 친구인 사람에게만 선물할 수 있어요.')) || `<p class="f-hint">선물할 친구를 골라 주세요.</p>${FR.friends.map(f => `<button type="button" class="pick-row" data-pk-u="${esc(f.uid)}" data-key="pk-${esc(f.uid)}">${faceHTML(f.name, f.photo)}<span class="t">${esc(f.name)}</span>${icon('chev', 'chev')}</button>`).join('')}`;
+  const ov = openOverlay(sheetShell(title, `<div data-pkb>${html()}</div>`), { label: title, onClose: () => liveViews.delete(update) });
+  const box = ov.querySelector('[data-pkb]'), update = () => { if (box.isConnected) morphInner(box, html()); };
+  liveViews.add(update);
+  loadFriends({ maxAge: 60000 }).then(() => { miss = true; update(); });
+  let gone = false;
+  ov.addEventListener('click', e => {
+    const u = e.target.closest('[data-pk-u]'), f = u && FR.friends.find(x => x.uid === u.dataset.pkU), add = e.target.closest('[data-pk="friends"]');
+    if (gone || !(f || add)) return;
+    gone = true; closeOverlay(); setTimeout(() => (f ? onPick(f) : openFriends()), 340);
+  });
+}
 function openFriendPicker(gid) {
   const t0 = groupById(gid); if (!t0 || MODE !== 'live') return;
   const picked = new Set();
   const html = () => {
     const t = groupById(gid); if (!t) return TRIP_GONE();
     const fr = FR.friends, w = gWord(t);
-    if (!fr) return '<div class="wait-box" role="status" style="padding:32px 0"><span class="spin"></span>친구 목록을 불러오는 중…</div>';
-    if (!fr.length) return `<div class="fr-empty"><span class="big">${icon('user-plus')}</span><b>아직 친구가 없어요</b><span>지금은 초대 링크를 보내 주세요.</span>
-      <div class="start-btns"><button class="btn primary" data-pk="friends">${icon('user-plus', 'sm')}친구 추가하러 가기</button></div></div>`;
+    const none = pickEmpty('지금은 초대 링크를 보내 주세요.'); if (none) return none;
     return `<p class="confirm-msg">고른 친구의 받은 초대에 <b>${esc(t.이름 || w)}</b> ${w}이 들어가요.</p>
       <div role="group" aria-label="초대할 친구">${fr.map(f => {
         const inG = (t.memberUids || []).includes(f.uid);
@@ -11262,7 +11304,7 @@ function privacyHTML() {
       `앱을 운영하는 사람은 Firebase 관리 화면에서 저장된 데이터에 접근할 수 있어요.`])}
     ${sec('pv-2', 'ask', 'AI 도우미', 'AI에게 물어볼 때만 질문과 모임 내용이 AI 회사로 가요.', [
       `<b>앱 AI</b>질문과 지금 보는 모임의 켜 둔 기능 내용이 이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요. 서버는 내용을 저장하지 않고 누가 어느 모임에서 언제 얼마나 썼는지만 남겨요. 무료 질문 수를 세려고 그 모임의 주인이 누구인지도 남겨요. 이 기록은 마지막으로 쓴 때부터 6개월(180일) 뒤에 저절로 지워지고, 회원 탈퇴를 해도 그때까지는 남아요.`,
-      `<b>AI 잔액</b>코드로 잔액을 채우면 남은 잔액과 언제 어떤 코드로 얼마를 채웠는지를 계정마다 서버에 남겨요. 이 기록은 계정이 있는 동안 지우지 않아요. 회원 탈퇴를 하면 잔액은 바로 지우고, 채운 기록은 그때부터 6개월(180일) 뒤에 지워요. 코드를 틀린 횟수도 잠시 막는 데 쓰려고 남기고, 마지막으로 쓴 때부터 6개월 뒤에 지워요.`,
+      `<b>AI 잔액</b>코드로 잔액을 채우면 남은 잔액과 언제 어떤 코드로 얼마를 채웠는지를 계정마다 서버에 남겨요. 모임에 보태면 누가 어느 모임에 언제 얼마를 보탰는지, 모임이 지워져 돌려받은 것까지 남겨요. 친구에게 선물하면 누가 누구에게 언제 얼마를 선물했는지를 두 사람의 기록에 남겨요. 이 기록은 계정이 있는 동안 지우지 않아요. 모임 잔액에는 남은 양만 있고 누가 보탰는지는 없어요. 함께하는 사람에게도 보이지 않아요. 선물을 받은 사람에게는 누가 보냈는지만 알리고, 그 알림은 보고 나면 지워요. 회원 탈퇴를 하면 내 잔액은 바로 지우고, 채우거나 보태거나 선물한 기록은 그때부터 6개월(180일) 뒤에 지워요. 선물을 주고받은 친구의 기록에서는 내 표시를 바로 지워요. 모임에 보탠 잔액은 모임에, 선물한 잔액은 친구에게 남아요. 코드를 틀린 횟수와 하루에 보태고 선물한 횟수도 한도를 지키는 데 쓰려고 남기고, 마지막으로 쓴 때부터 6개월 뒤에 지워요.`,
       `<b>내 키</b>질문과 지금 보는 모임의 켜 둔 기능 내용이 내가 고른 AI 회사(Anthropic, OpenAI, Google)로 바로 전송돼요. AI 키는 기본으로 이 기기에만, 계정마다 따로 저장돼요. 내 계정에 저장을 켰을 때만 내 계정의 비공개 문서에 올라가요.`,
       `피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 보내요. 이메일과 계정 정보, 공유함의 계좌번호는 AI 회사로 보내지 않아요.`,
       `<b>AI와 나눈 대화</b>이 기기의 브라우저 저장소에만 계정과 모임마다 따로 저장해요. 서버에 저장하지 않고 함께하는 사람에게도 보이지 않아요. 이어서 물으면 앞에서 나눈 대화도 AI 회사로 함께 보내요. AI가 읽은 피드 글과 댓글, 내 모임 목록은 저장하지 않지만 AI의 답에 적힌 내용은 남아요. 대화 목록에서 지울 수 있고, 로그아웃하거나 모임에서 나가면 그 대화를 지워요.`,
@@ -11272,7 +11314,7 @@ function privacyHTML() {
       `내 키로 쓴 AI 요금은 그 키를 만든 AI 계정에 청구돼요.`])}
     ${sec('pv-3', 'download', '내보내기와 삭제', '설정의 내 계정에서 내 데이터를 받거나 탈퇴할 수 있어요.', [
       `<b>내 데이터 내보내기 (설정의 내 계정)</b>내 프로필, 친구 이름과 친구 코드, 내가 속한 모든 모임의 내용을 JSON 파일로 받아요. 사진 파일은 빼고 사진 id만 들어가요.`,
-      `<b>회원 탈퇴 (설정의 내 계정)</b>혼자 있는 모임은 지우고 다른 모임에서는 나가요. 친구 관계(상대 목록의 나 포함), 요청, 초대, 친구 코드, 공개 프로필, 내 계정 문서와 로그인 계정을 지워요. 남은 AI 잔액은 사라지고 되살릴 수 없어요. 원하면 내가 쓴 글과 댓글, 사진도 지워요. 서버에 남은 AI 사용 기록(질문과 답의 내용은 없음)은 바로 지워지지 않고, 마지막으로 쓴 때부터 6개월 뒤에 지워져요. 잔액을 채운 기록은 탈퇴한 때부터 6개월 뒤에 지워져요.`,
+      `<b>회원 탈퇴 (설정의 내 계정)</b>혼자 있는 모임은 지우고 다른 모임에서는 나가요. 친구 관계(상대 목록의 나 포함), 요청, 초대, 친구 코드, 공개 프로필, 내 계정 문서와 로그인 계정을 지워요. 남은 AI 잔액은 사라지고 되살릴 수 없어요. 모임에 보태거나 친구에게 선물한 잔액은 돌려받지 못해요. 원하면 내가 쓴 글과 댓글, 사진도 지워요. 서버에 남은 AI 사용 기록(질문과 답의 내용은 없음)은 바로 지워지지 않고, 마지막으로 쓴 때부터 6개월 뒤에 지워져요. 잔액을 채우거나 모임에 보태거나 친구와 선물을 주고받은 기록은 탈퇴한 때부터 6개월 뒤에 지워져요. 친구의 선물 기록에서 내 표시는 바로 지워져요.`,
       `모임 하나에서만 나가려면 모임 설정의 함께하는 사람에서 나가요.`])}
     ${sec('pv-4', 'eye', '분석과 광고', '방문 분석 도구를 쓰지 않아요. 광고는 안드로이드 앱에만 있어요.', [
       `<b>광고</b>설치한 안드로이드 앱의 내 모임 화면에 Google 광고(AdMob)를 보여 줘요. 이때 이 기기의 광고 ID와 기기 정보, IP 주소, 광고를 보거나 누른 기록이 Google로 가요. 모임 내용과 이름, 이메일은 광고에 보내지 않아요. 광고 ID는 기기 설정에서 지우거나 바꿀 수 있어요. 웹에는 광고가 없어요.`,
@@ -11395,11 +11437,11 @@ function openDeleteAccount() {
   const body = `<p class="confirm-msg">탈퇴하면 아래 일이 차례로 일어나고 되돌릴 수 없어요.</p>
     <ul class="wl">${items.join('')}
       <li>${icon('users')}<span><b>친구</b><small>친구 관계, 받은 요청과 초대, 보낸 요청, 친구 코드, 공개 프로필을 지워요</small></span></li>
-      <li>${icon('wallet')}<span><b>AI 잔액</b><small>남은 잔액이 있으면 사라지고 되살릴 수 없어요</small></span></li>
+      <li>${icon('wallet')}<span><b>AI 잔액</b><small>남은 잔액이 있으면 사라지고 되살릴 수 없어요. 모임에 보태거나 친구에게 선물한 잔액은 돌려받지 못해요</small></span></li>
       <li>${icon('user')}<span><b>내 계정 문서</b><small>닉네임, 보관함, 즐겨찾기, 내 템플릿, 계정에 저장한 설정을 지워요</small></span></li>
       <li>${icon('lock')}<span><b>로그인 계정</b><small>${esc(FB.user.email || 'Google 계정')}으로 만든 이 앱의 계정을 지워요. Google 계정은 그대로예요</small></span></li>
       <li>${icon('refresh')}<span><b>이 기기</b><small>사본과 사진 캐시, AI 키와 AI 대화를 지우고 로그인 화면으로 돌아가요</small></span></li></ul>
-    <p class="f-hint pick-hint">서버에 남은 AI 사용 기록(질문과 답의 내용은 없음)은 바로 지워지지 않고, 마지막으로 쓴 때부터 6개월 뒤에 지워져요. 잔액을 채운 기록은 탈퇴한 때부터 6개월 뒤에 지워져요.</p>
+    <p class="f-hint pick-hint">서버에 남은 AI 사용 기록(질문과 답의 내용은 없음)은 바로 지워지지 않고, 마지막으로 쓴 때부터 6개월 뒤에 지워져요. 잔액을 채우거나 모임에 보태거나 친구와 선물을 주고받은 기록은 탈퇴한 때부터 6개월 뒤에 지워져요. 친구의 선물 기록에서 내 표시는 바로 지워져요.</p>
     <label class="chk danger"><input type="checkbox" name="mine"><span>내가 쓴 글과 댓글, 사진도 지우기<small>끄면 ${p.leave.length ? '남는 모임의 ' : ''}내 글은 남고 마지막 닉네임(${esc(getMe())})으로 보여요.</small></span></label>
     <button class="btn ghost block gap-t" data-export>${icon('download', 'sm')}먼저 내 데이터 내보내기</button>`;
   const ov = openOverlay(sheetShell('회원 탈퇴', body, `<button class="btn ghost" data-close>취소</button><button class="btn danger solid" data-next>다음</button>`), { label: '회원 탈퇴' });
@@ -14122,6 +14164,7 @@ window.addEventListener('offline', renderSync);
 // 새 소식: 다른 앱을 보다 돌아오면 지금 연 기능은 본 것으로 · 나갈 때 모아 둔 ‘본 시각’을 보냄
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (MODE === 'live') flushSeen(); return; }
+  if (MODE === 'live' && FB.user) giftArrived(FR.gifts);
   const t = curTrip();
   if (t && MODULES[S.tab] && markSeen(t, S.tab)) renderTabbar();
 });

@@ -1632,6 +1632,30 @@ describe('알림함: 친구 요청 수락 알림 (inbox/fa-<보낸 사람>, type
     await asAdmin(d => setDoc(uref(d, 'carol', 'inbox', 'fa-alice'), { ...fa('alice'), at: Timestamp.now() }));
     await assertFails(deleteDoc(uref(db('bob'), 'carol', 'inbox', 'fa-alice')));
   });
+  test('선물 알림(aiGift)은 서버만 씀: 친구도 만들거나 고치지 못하고, 받는 사람만 읽고 지움', async () => {
+    const gift = { type: 'aiGift', fromUid: 'alice', at: serverTimestamp() }, at = who => uref(db(who), 'carol', 'inbox', 'gift-alice');
+    await assertFails(setDoc(at('alice'), gift)); await assertFails(setDoc(at('carol'), gift)); await assertFails(setDoc(uref(db('alice'), 'carol', 'inbox', 'fa-alice'), gift));
+    await asAdmin(d => setDoc(uref(d, 'carol', 'inbox', 'gift-alice'), { ...gift, at: Timestamp.now() }));
+    await assertFails(setDoc(at('alice'), gift)); await assertFails(getDoc(at('alice'))); await assertFails(getDoc(at('bob')));
+    await assertSucceeds(getDoc(at('carol'))); await assertFails(deleteDoc(at('bob'))); await assertSucceeds(deleteDoc(at('carol')));
+  });
+  test('모임 id 를 gift- · fa- 로 지어도 남이 보낸 알림을 초대로 덮어쓰지 못한다 (서버가 쓴 aiGift 포함)', async () => {
+    const eve = 'erin', inv = () => ({ groupName: '덫', kind: 'trip', fromUid: eve, fromName: eve, code: CODE, at: serverTimestamp() });
+    const at = nid => uref(db(eve), 'carol', 'inbox', nid), traps = ['gift-alice', 'fa-alice'];
+    await asAdmin(async d => {
+      await setDoc(uref(d, 'carol', 'friends', eve), { name: 'Erin', photo: '', at: Timestamp.now() });
+      // 문서 id 만 다르고 나머지는 초대를 보낼 수 있는 모임 (마지막은 앱이 만드는 모양의 id)
+      for (const id of [...traps, 'gift-', 'fa-x', 'trip-mj1abcd2x', 'gifts']) await setDoc(group(d, id), { 이름: '덫', kind: 'trip', modules: MODS, owner: eve, admins: [], memberUids: [eve], inviteCode: CODE, people: { [eve]: { name: eve, photo: '' } } });
+      await setDoc(uref(d, 'carol', 'inbox', 'gift-alice'), { type: 'aiGift', fromUid: 'alice', at: Timestamp.now() });
+      await setDoc(uref(d, 'carol', 'inbox', 'fa-alice'), { ...fa('alice'), at: Timestamp.now() });
+    });
+    for (const nid of traps) { await assertFails(setDoc(at(nid), inv())); await assertFails(deleteDoc(at(nid))); }
+    const left = await getDocs(collection(db('carol'), 'users', 'carol', 'inbox'));
+    if (left.docs.map(d => `${d.id}:${d.data().type}:${d.data().fromUid}`).sort().join() !== 'fa-alice:friendAccepted:alice,gift-alice:aiGift:alice') throw new Error('알림이 바뀜');
+    await asAdmin(async d => { for (const nid of traps) await deleteDoc(uref(d, 'carol', 'inbox', nid)); });
+    for (const nid of [...traps, 'gift-', 'fa-x']) await assertFails(setDoc(at(nid), inv())); // 자리가 비어 있어도 새로 만들지 못함
+    for (const nid of ['trip-mj1abcd2x', 'gifts']) await assertSucceeds(setDoc(at(nid), inv()));
+  });
   test('초대는 예전 모양 그대로 (type 없이)', async () => {
     await assertSucceeds(setDoc(uref(db('alice'), 'carol', 'inbox', G), { groupName: '세부', kind: 'trip', fromUid: 'alice', fromName: 'alice', code: CODE, at: serverTimestamp() }));
     await assertFails(setDoc(uref(db('alice'), 'carol', 'inbox', G), { type: 'invite', groupName: '세부', kind: 'trip', fromUid: 'alice', fromName: 'alice', code: CODE, at: serverTimestamp() }));
@@ -2408,6 +2432,7 @@ describe('AI 서버 전용 문서', () => {
     aiTurns: ['turn-0001', { uid: 'bob', group: G, requests: 1 }],
     aiMonths: ['2026-12', { costMicro: 1 }],
     aiWallets: ['bob', { micro: 1000, top: 1000, short: 0, holds: {} }],
+    aiGroupWallets: [G, { micro: 1000, top: 1000, short: 0, holds: {}, pot: 'p1', given: 1000 }],
     aiLedger: ['code_bob_TESTC0DE', { uid: 'bob', micro: 1000, kind: 'code' }],
     aiCodes: ['TESTC0DE', { micro: 1000, max: 1, used: 0 }],
   };

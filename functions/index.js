@@ -2,12 +2,13 @@
 // 로그에는 숫자와 정해 둔 분류만 남긴다: 글 · 사진 · 시스템 프롬프트 · 제공사 오류 원문 · 키는 찍지 않는다.
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { onDocumentDeleted } from 'firebase-functions/firestore';
 import { onRequest } from 'firebase-functions/https';
 import { defineSecret } from 'firebase-functions/params';
 import * as logger from 'firebase-functions/logger';
-import { ANTHROPIC_VERSION, DEFAULT_TIER, IDLE_MS, MAX_BODY, REGION, TIERS, TIMEOUT_S, TOTAL_MS, allowedOrigin, firstEventMs, upstreamBase } from './config.js';
-import { Fail, costMicro, groupId, guessOutput, mergeUsage, mostMicro, noUsage, readChat, sseFrames, walletView } from './core.js';
-import { closeWallet, overBudget, ownerFor, readQuota, readWallet, recordUsage, redeemCode, refundTurn, takeTurn } from './store.js';
+import { ANTHROPIC_VERSION, DEFAULT_TIER, HUB, IDLE_MS, MAX_BODY, REGION, TIERS, TIMEOUT_S, TOTAL_MS, allowedOrigin, firstEventMs, upstreamBase } from './config.js';
+import { Fail, costMicro, docId, groupId, guessOutput, mergeUsage, mostMicro, noUsage, readChat, sseFrames, walletView } from './core.js';
+import { closeWallet, giftToFriend, giveToGroup, overBudget, ownerFor, readQuota, readWallets, recordUsage, redeemCode, refundTurn, returnGroupWallet, takeTurn } from './store.js';
 
 initializeApp();
 const API_KEY = defineSecret('ANTHROPIC_API_KEY');
@@ -21,14 +22,29 @@ async function signedIn(req) {
 async function status(req, res) {
   const uid = await signedIn(req), gid = groupId(req.query.group), now = Date.now();
   const owner = await ownerFor(uid, gid);
-  const [q, over, wallet] = await Promise.all([readQuota({ uid, gid, owner, now }), overBudget(now), readWallet(uid)]);
-  res.json({ left: q.left, limit: q.limit, tier: DEFAULT_TIER, paused: over.free, wallet });
+  const [q, over, wallets] = await Promise.all([readQuota({ uid, gid, owner, now }), overBudget(now), readWallets({ uid, gid, now })]);
+  res.json({ left: q.left, limit: q.limit, tier: DEFAULT_TIER, paused: over.free, ...wallets });
 }
 
 async function redeem(req, res) {
   const uid = await signedIn(req);
   if (typeof req.body?.code !== 'string') throw new Fail(400, 'invalid_request', 'code is required');
   res.json({ wallet: await redeemCode({ uid, code: req.body.code, now: Date.now() }) });
+}
+
+/** 내 지갑에서 옮겨 내는 두 길의 양과 멱등 열쇠 */
+function moving({ micro, key }) {
+  if (!Number.isSafeInteger(micro) || micro <= 0 || typeof key !== 'string' || !/^[A-Za-z0-9_-]{8,40}$/.test(key)) throw new Fail(400, 'invalid_request', 'micro and key are required');
+  return { micro, key, now: Date.now() };
+}
+async function give(req, res) {
+  const uid = await signedIn(req), body = req.body ?? {}, gid = groupId(body.group);
+  if (gid === HUB) throw new Fail(400, 'invalid_request', 'group is invalid');
+  res.json(await giveToGroup({ uid, gid, ...moving(body) }));
+}
+async function gift(req, res) {
+  const uid = await signedIn(req), body = req.body ?? {};
+  res.json(await giftToFriend({ uid, to: docId(body.to, 'to'), ...moving(body) }));
 }
 
 async function close(req, res) {
@@ -53,7 +69,7 @@ async function chat(req, res) {
 
   const took = await takeTurn({ uid, gid, owner, turn: q.turn, kind: q.kind, tier: q.tier, most: tier => mostMicro(tier, q), over, now });
   const { tier, pay } = took, model = TIERS[tier];
-  const sendQuota = v => res.write(`event: quota\ndata: ${JSON.stringify({ left: v.left, limit: v.limit, tier, pay, wallet: v.wallet })}\n\n`);
+  const sendQuota = v => res.write(`event: quota\ndata: ${JSON.stringify({ left: v.left, limit: v.limit, tier, pay, wallet: v.wallet, groupWallet: v.groupWallet, give: v.give })}\n\n`);
 
   const usage = noUsage();
   let done = false, counted = false, stopReason = '', upstream = 0, errorType = '', openAt = 0, bytes = 0;
@@ -100,7 +116,7 @@ async function chat(req, res) {
     const refunded = took.first && !open && end !== 'aborted' && await refundTurn({ uid, gid, turn: q.turn });
     // 출력량을 끝까지 못 받은 요청: 토큰 칸은 제공사가 보낸 값 그대로 두고, 더 썼을 수 있는 최대치를 따로 잡는다. 지갑 길은 받은 글만큼 어림해서 뺀다
     const cut = open && !counted, max = q.body.max_tokens;
-    const g = cut && pay === 'wallet' ? guessOutput({ reported: usage.output, bytes, ms: Date.now() - openAt, max }) : { output: usage.output, most: cut ? max : 0 };
+    const g = cut && pay !== 'free' ? guessOutput({ reported: usage.output, bytes, ms: Date.now() - openAt, max }) : { output: usage.output, most: cut ? max : 0 };
     const cost = costMicro(model, { ...usage, output: g.output }), openMicro = Math.max(0, costMicro(model, { ...usage, output: g.most }) - cost);
     const row = { uid, group: gid, turn: q.turn, seq: took.seq, kind: q.kind, tier, pay, model, ...usage, ...q.counts, end, ms: Date.now() - now, costMicro: cost };
     await recordUsage({ row, openMicro: cut ? openMicro : 0, keepTurn: !refunded, hold: took.hold, now });
@@ -110,12 +126,12 @@ async function chat(req, res) {
 
   if (why === 'aborted' || res.destroyed) return;
   if (!open) throw end === 'upstream_timeout' ? new Fail(504, 'upstream_timeout', 'provider did not answer in time') : new Fail(502, 'upstream_error', 'provider request failed');
-  if (done) sendQuota(await Promise.all([readQuota({ uid, gid, owner, now }), readWallet(uid)]).then(([v, wallet]) => ({ ...v, wallet }), () => took));
+  if (done) sendQuota(await Promise.all([readQuota({ uid, gid, owner, now }), readWallets({ uid, gid, now })]).then(([v, wallets]) => ({ ...v, ...wallets }), () => took));
   else res.write('event: error\ndata: {"type":"error","error":{"type":"upstream_error"}}\n\n');
   res.end();
 }
 
-const ROUTES = { '/chat': ['POST', chat], '/status': ['GET', status], '/redeem': ['POST', redeem], '/wallet/close': ['POST', close] };
+const ROUTES = { '/chat': ['POST', chat], '/status': ['GET', status], '/redeem': ['POST', redeem], '/group/give': ['POST', give], '/gift': ['POST', gift], '/wallet/close': ['POST', close] };
 
 // cors: false — 허용 출처는 아래에서 직접 다룬다. 이 값이 없으면 에뮬레이터가 모든 출처를 허용해 버린다
 export const ai = onRequest({
@@ -139,5 +155,16 @@ export const ai = onRequest({
     if (known !== e) logger.error('unexpected error', { name: String(e?.name ?? ''), code: String(e?.code ?? '') });
     if (res.headersSent) { res.end(); return; }
     res.status(known.status).json({ error: { code: known.code, message: known.message } });
+  }
+});
+
+// 모임이 지워지면(앱의 어느 판이 지우든) 모임 지갑의 남은 잔액을 보탠 사람들에게 돌려준다. 같은 일이 두 번 와도 한 번만 돌려주고, 실패하면 다시 온다(retry)
+export const groupWalletBack = onDocumentDeleted({ document: 'groups/{id}', region: REGION, retry: true, maxInstances: 5 }, async event => {
+  try {
+    const r = await returnGroupWallet({ gid: event.params.id, now: Date.now() });
+    if (r) logger.info('group wallet returned', r);
+  } catch (e) { // 오류 원문에는 문서 이름(uid)이 들 수 있어 분류만 남긴다
+    logger.error('group wallet not returned', { code: String(e?.code ?? '') });
+    throw new Error('group wallet not returned');
   }
 });
