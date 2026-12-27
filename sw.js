@@ -1,0 +1,88 @@
+/* 우리 모임 — 서비스 워커: 인터넷이 없어도 앱 껍데기(index.html · ai.js · 아이콘)가 열리게.
+ * 모임 데이터는 여기서 다루지 않는다 — Firestore 가 기기에 따로 보관(persistentLocalCache)하고, 로그인 상태는 Firebase Auth 가 보관.
+ *   index.html · ai.js · 화면 열기(navigate): 네트워크 먼저 → 실패(오프라인)하면 보관본. 새 배포가 늘 바로 보이게
+ *   아이콘 · manifest · 그림(img/: 프로필 기본 그림 6장 · 빈 화면 그림): 보관본 먼저 (바뀌면 VERSION 을 올림). 기본 그림은 설치 때 미리 받음(오프라인 얼굴), 빈 화면 그림은 처음 볼 때
+ *   글꼴(fonts/: IBM Plex Sans KR woff2 조각 + plex.css): 보관본 먼저. 화면에 나온 글자의 조각만 받으면서 보관 → 오프라인에서도 같은 글꼴
+ *   Firebase SDK(gstatic, 버전이 주소에 박힌 파일): 보관본 먼저 — 같은 주소의 내용은 바뀌지 않아서 안전, 오프라인 시작에 필요
+ *   vendor/(지도 라이브러리 MapLibre, 주소에 ?v=버전): 보관본 먼저. 지도를 처음 열 때만 받음 (앱 껍데기에 넣지 않음)
+ *   그 밖(Firestore · Google 로그인 · AI 제공사 · 프로필 사진 · 에뮬레이터 · 지도 그림 OpenFreeMap · 장소 찾기 Photon · 구글 지도 maps.googleapis.com/maps.gstatic.com · 환율 open.er-api.com · 장소 사진과 소개 위키미디어(*.wikipedia.org · *.wikimedia.org · www.wikidata.org) · 카카오맵 장소 화면 place.map.kakao.com)은 가로채지 않음
+ *   카카오맵은 따로 된 사이트(uri-trip-map.web.app, 저장소 mapsite/)의 iframe 이라 이 서비스 워커의 범위 밖(다른 출처) · 카카오 SDK · 타일도 가로채지 않고 보관하지 않음(카카오: 리소스를 따로 저장하지 않음)
+ * 새 버전이 설치되면 바로 바꾸지 않고 기다림 → 앱이 ‘업데이트가 있어요 · 새로고침’을 보여 주고, 누르면 skip-waiting */
+const VERSION = '2026-12-27.3'; // 탭바 한 면, 홈 화면 아이콘 · 앱 안 로고(Higgsfield), 내 모임 종류 탭 · 즐겨찾기, 예약 비용 구역 · 첨부 · 링크, 프로필 사진 · 닉네임 · 빈 화면 그림(img/) · 스크롤바. 캐시 이름 접두어 uritrip- 는 그대로
+const SHELL = `uritrip-shell-${VERSION}`;
+const STATIC = `uritrip-static-${VERSION}`;
+const SDK = 'uritrip-firebase-sdk';
+const VENDOR = 'uritrip-vendor'; // 바깥 라이브러리(주소에 ?v=버전): 버전이 바뀌면 주소가 바뀌어서 VERSION 과 따로 둠
+const FONTS = 'uritrip-fonts'; // 글꼴 파일은 이름이 내용과 함께 바뀌므로(plex.css?v=) VERSION 과 따로 둠
+const BASE = new URL('./', self.location).href;               // 이 앱의 주소 (끝에 /)
+const INDEX = new URL('index.html', BASE).href;
+const SHELL_FILES = [INDEX, new URL('ai.js', BASE).href];
+const STATIC_FILES = ['manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', ...[0, 1, 2, 3, 4, 5].map(n => `img/avatars/a${n}.webp`)].map(p => new URL(p, BASE).href);
+const SDK_RE = /^https:\/\/www\.gstatic\.com\/firebasejs\/\d+\.\d+\.\d+\/firebase-[a-z-]+\.js$/;
+const NAV_WAIT = 4000; // 느린 연결: 이만큼 기다려도 안 오면 보관본을 먼저 보여 주고, 받은 새 것은 다음에
+
+self.addEventListener('install', e => {
+  e.waitUntil((async () => {
+    const shell = await caches.open(SHELL);
+    await shell.addAll(SHELL_FILES.map(u => new Request(u, { cache: 'reload' })));
+    const st = await caches.open(STATIC);
+    await st.addAll(STATIC_FILES);
+  })());
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil((async () => {
+    const keep = [SHELL, STATIC, SDK, FONTS, VENDOR];
+    for (const k of await caches.keys()) if (k.startsWith('uritrip-') && !keep.includes(k)) await caches.delete(k);
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'skip-waiting') self.skipWaiting();
+});
+
+/** 네트워크 먼저: 받으면 보관본도 바꿈, 못 받으면 보관본 */
+async function networkFirst(req, key, wait = 0) {
+  const cache = await caches.open(SHELL);
+  const net = fetch(req).then(res => {
+    if (res && res.ok && res.type === 'basic') cache.put(key, res.clone()).catch(() => { });
+    return res;
+  });
+  const fallback = async () => (await cache.match(key)) || (await caches.match(key, { ignoreSearch: true }));
+  if (!wait) {
+    try { return await net; } catch (err) { return (await fallback()) || Response.error(); }
+  }
+  // 화면 열기: 보관본이 있으면 너무 오래 기다리지 않음 (받는 중인 새 것은 계속 받아서 보관)
+  const saved = await fallback();
+  if (!saved) { try { return await net; } catch (err) { return Response.error(); } }
+  return Promise.race([
+    net.catch(() => saved),
+    new Promise(r => setTimeout(() => r(saved), wait)),
+  ]);
+}
+/** 보관본 먼저: 없으면 받아서 보관 (정상 응답만) */
+async function cacheFirst(name, req) {
+  const cache = await caches.open(name);
+  const hit = await cache.match(req);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res && res.ok && (res.type === 'basic' || res.type === 'cors')) cache.put(req, res.clone()).catch(() => { });
+  return res;
+}
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (SDK_RE.test(url.href)) { e.respondWith(cacheFirst(SDK, req)); return; }
+  if (url.origin !== self.location.origin || !url.href.startsWith(BASE)) return; // 다른 곳(Firestore · 로그인 · AI · 글꼴 …)은 건드리지 않음
+  const rel = url.pathname.slice(new URL(BASE).pathname.length);
+  if (rel.startsWith('__/')) return; // Firebase Hosting 예약 경로
+  if (req.mode === 'navigate' || rel === '' || rel === 'index.html') { e.respondWith(networkFirst(req, INDEX, req.mode === 'navigate' ? NAV_WAIT : 0)); return; }
+  if (rel === 'ai.js') { e.respondWith(networkFirst(req, SHELL_FILES[1])); return; }
+  if (rel === 'manifest.webmanifest' || rel.startsWith('icons/') || rel.startsWith('img/')) { e.respondWith(cacheFirst(STATIC, req)); return; }
+  if (rel.startsWith('fonts/')) { e.respondWith(cacheFirst(FONTS, req)); return; }
+  if (rel.startsWith('vendor/')) { e.respondWith(cacheFirst(VENDOR, req)); return; }
+  // 그 밖(sw.js 자신 등)은 가로채지 않음
+});
