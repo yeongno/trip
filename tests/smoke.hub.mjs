@@ -123,7 +123,7 @@ export async function hubFlow(h) {
   cards = await cardsOf(H);
   check(names(cards) === '하와이|등산 모임|지난 여행' && cards.map(c => c.tag).join() === '여행,간단 모임,여행' && cards.every(c => c.fav),
     '★ 탭: 즐겨찾기만 종류 섞어서 다가오는 → 날짜 없음 → 지난 것, 카드마다 종류 태그(여행 · 간단 모임)', cards);
-  check(await H.$$eval('#view .gcard .gc-d .kb', els => els.every(e => e.querySelector('svg.i') && getComputedStyle(e).borderRadius === '6px')), '종류 태그: 작은 칩(모서리 6) + 선 아이콘');
+  check(await H.$$eval('#view .gcard .gc-d .kb', els => els.every(e => e.querySelector('svg.i') && getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(e).fontSize === '13px')), '종류 태그: 바탕 없는 글(13) + 선 아이콘');
   await noSideScroll(H, '내 모임(★ 탭)');
   await shot(H, 'fav');
   await settled(H);

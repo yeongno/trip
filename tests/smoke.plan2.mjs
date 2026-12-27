@@ -264,8 +264,8 @@ export async function plan2Flow(h) {
 
   /* ══════════ 8. ‘일정에 넣기’ → 그날 시간순 자리 · 되돌리기 ══════════ */
   await tap(O, `#view [data-action="unhold"][data-id="${h1}"]`);
-  await sheetReady(O, `.ov.open form[data-form="unhold"] .opt.day[data-v="${d1}"]`);
-  await tap(O, `.ov.open .opt.day[data-v="${d1}"]`);
+  await sheetReady(O, `.ov.open form[data-form="unhold"] .opt.dopt[data-v="${d1}"]`);
+  await tap(O, `.ov.open .opt.dopt[data-v="${d1}"]`);
   await O.$eval('.ov.open input[name="시간"]', el => { el.value = '12:00'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await shotsAt(O, 'plan2-unhold', 390, 844);
   await shotsAt(O, 'plan2-unhold', 360, 640);
@@ -288,7 +288,7 @@ export async function plan2Flow(h) {
   await tap(O, '.ov.open [data-sw="보류"]');
   await tap(O, '.ov.open [data-save]');
   check(await O.evaluate(() => !!document.querySelector('.ov.open .field.invalid input[name="날짜"]')), '보류를 끄고 날짜가 없으면 ‘날짜를 입력해 주세요’');
-  await tap(O, `.ov.open .opt.day[data-v="${d3}"]`);
+  await tap(O, `.ov.open .opt.dopt[data-v="${d3}"]`);
   await tap(O, '.ov.open [data-save]');
   await O.waitForFunction((d3, h1) => [...document.querySelectorAll(`#view .tl-list[data-day="${d3}"] > *`)].map(el => el.dataset.pid || el.dataset.stayK).join(' ') === `체크아웃 ${h1}`, {}, d3, h1);
   ok('폼에서 보류를 끄고 날짜를 고르면 그날로 (체크아웃 줄 뒤)');

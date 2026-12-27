@@ -208,7 +208,7 @@ export async function aiPlace(X) {
   await D(() => updateRow('여행', curTrip().id, { 이름: '강릉 바다 여행' })); await sleep(100);
   await closeAll(); await u.openChat();
   const h0 = await u.text(`${CHAT} .ai-empty h4`);
-  check('이름이 ‘여행’으로 끝나는 모임의 첫 화면에 ‘여행 여행’이 없음', h0 === '강릉 바다 여행, 무엇이든 물어보세요', h0);
+  check('이름이 ‘여행’으로 끝나는 모임의 첫 화면에 ‘여행 여행’이 없음', h0 === '강릉 바다 여행에 대해 물어보세요', h0);
   await closeAll(); await D(() => updateRow('여행', curTrip().id, { 이름: '세부' })); await page.setViewport(VIEW);
 
   /* ═════════ 여행지 추천 (내 모임) ═════════ */

@@ -114,7 +114,7 @@ export async function permsFlow(h) {
   await shotsAt(P, 'perm-people-menu', 360, 640);
   await tap(P, '.ov.open [data-m="viewer"]');
   await hasToast(P, 'Vic님은 이제 보기만 해요');
-  await P.waitForFunction(v => !!document.querySelector(`.ov.open [data-key="mem-${v}"] .tag.vw`), {}, vUid);
+  await P.waitForFunction(v => !!document.querySelector(`.ov.open [data-key="mem-${v}"] .mt.vw`), {}, vUid);
   check(((await doc(`groups/${gid}`)).viewers || []).join() === vUid, '모임 문서 viewers = [빅] · 함께하는 사람에 ‘보기만’ 표시');
   await shotsAt(P, 'perm-members', 360, 640);
   await closeSheets(P);

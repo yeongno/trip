@@ -115,7 +115,7 @@ const lsSet = (k, v) => { try { saveLS(k, v); } catch (e) { try { localStorage.s
 // 이 파일 전용 아이콘 (페이지 아이콘과 같은 선 스타일: class="i")
 const svg = (d, cls) => `<svg class="i ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const I = {
-  spark: cls => svg('<path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path d="M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>', cls),
+  ask: cls => svg('<path d="M5.5 4.5h13a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H11L6.5 21v-3.5h-1a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z"/><path d="M8 9.2h8M8 12.8h5"/>', cls),
   key: cls => svg('<circle cx="8" cy="15.5" r="4"/><path d="M11 12.5 20 3.5M16.5 7l3 3M13.5 10l2 2"/>', cls),
   stop: cls => svg('<rect x="7" y="7" width="10" height="10" rx="2.2" fill="currentColor"/>', cls),
   down: cls => svg('<path d="M12 5v13M6.5 12.5 12 18l5.5-5.5"/>', cls),
@@ -125,7 +125,7 @@ const I = {
   lock: cls => svg('<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>', cls),
   eye: cls => svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>', cls),
   cam: cls => svg('<path d="M4.5 8.5a2 2 0 0 1 2-2h2l1.5-2h4l1.5 2h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/>', cls),
-  wand: cls => svg('<path d="m4 20 10.5-10.5M13 5.5l1-2.5 1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1zM18.5 12l.6-1.5.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6zM7 4l.5-1.2L8 4l1.2.5L8 5l-.5 1.2L7 5l-1.2-.5z"/>', cls),
+  draft: cls => svg('<path d="M19 10V6.5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h3.5"/><path d="M8.5 9h7M8.5 12.8h4"/><path d="m13.5 19.8.7-2.9 4.6-4.6a1.55 1.55 0 0 1 2.2 2.2l-4.6 4.6z"/>', cls),
 };
 
 /* ═══════════════════════════ 설정 · 키 ═══════════════════════════ */
@@ -1840,9 +1840,8 @@ const CSS = `
 .ai-dots i:nth-child(2){animation-delay:.15s}
 .ai-dots i:nth-child(3){animation-delay:.3s}
 @keyframes aiDot{0%,60%,100%{opacity:.3}30%{opacity:1}}
-.ai-acts{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
-.ai-acts span{color:var(--muted);height:28px}
-.ai-acts .i{width:15px;height:15px}
+.ai-acts{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);max-width:100%;padding:0 var(--s1)}
+.ai-acts .i{width:14px;height:14px}
 .ai-note{display:flex;gap:6px;align-items:flex-start;max-width:100%;padding:var(--s2) var(--s3);border-radius:var(--r-ctl);background:var(--warn-soft);color:var(--warn);font-size:var(--fs-13);line-height:1.5}
 .ai-note .spin{margin-top:3px}
 .ai-miss{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2)}
@@ -1900,13 +1899,14 @@ const CSS = `
 .ai-prop .cp-done .i{width:18px;height:18px;color:var(--ok);flex:none}
 .ai-prop .cp-done.mixed .i{color:var(--warn)}
 .ai-prop .cp-done.none .i{color:var(--muted)}
-.ai-pls{width:100%;max-width:100%;border:1.5px solid var(--line);border-radius:var(--r-card);background:var(--surface);overflow:hidden}
+.ai-pls{width:100%;max-width:100%;border-block:1.5px solid var(--line)}
 .ai-pls ul{margin:0;padding:0;list-style:none}
 .ai-pls li{border-bottom:1.5px solid var(--line)}
 .ai-pls li:last-child{border-bottom:0}
 .ai-pl{display:flex;align-items:flex-start;min-width:0}
-.ai-pl-main{flex:1;min-width:0;display:flex;align-items:flex-start;gap:var(--s3);padding:var(--s3) var(--s2) var(--s3) var(--s3);text-align:left;color:var(--ink)}
+.ai-pl-main{flex:1;min-width:0;display:flex;align-items:flex-start;gap:var(--s3);padding:var(--s3) var(--s2) var(--s3) 0;text-align:left;color:var(--ink)}
 .ai-pl-img{flex:none;width:64px;height:64px;border-radius:var(--r-ctl);display:grid;place-items:center;overflow:hidden;background:var(--chip);color:var(--muted)}
+.ai-pl-img:not(:has(img)){background:none}
 .ai-pl-img img{display:block;width:100%;height:100%;object-fit:cover}
 .ai-pl-img .i{width:24px;height:24px}
 .ai-pl-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -1915,15 +1915,15 @@ const CSS = `
 .ai-pl-m span{display:inline-flex;align-items:center;gap:var(--s1)}
 .ai-pl-m .i{width:14px;height:14px;flex:none}
 .ai-pl-w{font-size:var(--fs-14);line-height:1.5;margin-top:2px}
-.ai-pl-add{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:var(--s2) var(--s2) 0 0;border-radius:var(--r-ctl);border:1.5px solid var(--ink);background:var(--surface);color:var(--ink)}
+.ai-pl-add{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:var(--s3) 0 0;border-radius:var(--r-ctl);border:1.5px solid var(--ink);background:var(--surface);color:var(--ink)}
 .ai-pl-add .i{width:20px;height:20px}
 .ai-pl-add[aria-expanded="true"]{background:var(--ink);color:var(--bg)}
 .ai-pl-ok{display:flex;align-items:center;gap:6px;margin:2px 0 0;font-size:var(--fs-13);font-weight:600;line-height:1.5;color:var(--ok)}
 .ai-pl-ok .i{width:16px;height:16px;flex:none}
-.ai-pl-pick{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);padding:0 var(--s3) var(--s3)}
+.ai-pl-pick{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);padding:0 0 var(--s3)}
 .ai-pl-pick .f{grid-column:1/-1;min-width:0}
 .ai-pl-pick .btn{padding:0 var(--s2)}
-.ai-pl-go{padding:0 var(--s3) var(--s3)}
+.ai-pl-go{padding:0 0 var(--s3)}
 .ai-pl-go .ai-act{width:100%;justify-content:center}
 .ai-pls .f-poll{display:flex;border-top:1.5px solid var(--line)}
 .ai-pls .f-poll .btn{flex:1}
@@ -1941,8 +1941,8 @@ const CSS = `
 .ai-rv .src a b{font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .ai-rv .src a small{font-size:var(--fs-12);color:var(--muted)}
 .ai-empty{margin:auto 0;padding:var(--s1) var(--s1) var(--s2);display:flex;flex-direction:column;align-items:center;gap:var(--s3);text-align:center}
-.ai-empty .big{width:56px;height:56px;border-radius:var(--r-card);display:grid;place-items:center;background:var(--chip);color:var(--ink)}
-.ai-empty .big .i{width:28px;height:28px}
+.ai-empty .big{display:grid;place-items:center;color:var(--muted)}
+.ai-empty .big .i{width:32px;height:32px;stroke-width:1.6}
 .ai-empty h4{margin:2px 0 0;font-size:var(--fs-17);font-weight:700}
 .ai-empty p{margin:0;font-size:var(--fs-14);line-height:1.5;color:var(--muted)}
 .ai-empty .btn{margin-top:6px}
@@ -1956,7 +1956,7 @@ const CSS = `
 .ai-jump .i{width:18px;height:18px}
 .ai-jumpbar:not([hidden]) + .ai-foot{border-top:0}
 .ai-foot{flex:none;padding:var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom));border-top:1.5px solid var(--line);background:var(--surface)}
-.ai-attach{flex:none;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:var(--r-ctl);background:var(--chip);color:var(--ink)}
+.ai-attach{flex:none;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:var(--r-ctl);color:var(--ink)}
 .ai-attach .i{width:22px;height:22px}
 .ai-draftbar{display:flex;align-items:center;gap:6px;min-height:44px;margin:0 0 var(--s2);padding-left:var(--s3);border-radius:var(--r-ctl);background:var(--accent-soft);color:var(--ink);font-size:var(--fs-14);font-weight:600}
 .ai-draftbar > .i{width:18px;height:18px;flex:none;color:var(--accent)}
@@ -1992,8 +1992,7 @@ const CSS = `
 .ai-mode{margin-top:var(--s4)}
 .ai-fine{margin:6px var(--s1) 0;font-size:var(--fs-12);line-height:1.5;color:var(--muted);text-align:center}
 .ai-set .seg{margin-top:var(--s4)}
-.ai-card{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s4);padding:var(--s3) var(--s2) var(--s3) var(--s3);border-radius:var(--r-ctl);border:1.5px solid var(--line)}
-.ai-card .ico{width:40px;height:40px;border-radius:var(--r-ctl);display:grid;place-items:center;background:var(--chip);color:var(--ink);flex:none}
+.ai-card{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s4);min-height:56px}
 .ai-card .body{flex:1;min-width:0}
 .ai-card .t{display:block;font-weight:600}
 .ai-card .d{display:block;font-size:var(--fs-13);color:var(--muted);font-variant-numeric:tabular-nums}
@@ -2856,7 +2855,7 @@ const touched = m => (m.cards || []).some(k => k.changes.some(c => c.st !== 'pen
 const poorer = (m, old) => !m.cards.length && !m.places.length && (old.cards.length > 0 || old.places.length > 0 || m.text.length < old.text.length);
 function msgHTML(m, i, chat) {
   if (m.role === 'user') {
-    const tag = m.kind === 'draft' ? `<span class="ai-utag">${I.wand()}초안 요청</span>`
+    const tag = m.kind === 'draft' ? `<span class="ai-utag">${I.draft()}초안 요청</span>`
       : m.kind === 'receipt' ? `<span class="ai-utag">${I.cam()}영수증 사진 1장${m.image ? '' : ', 보낸 뒤 지웠어요'}</span>` : '';
     return `<div class="ai-msg me"><div class="ai-col">${tag}<div class="ai-bub">${h(m.text)}</div></div></div>`;
   }
@@ -2922,20 +2921,20 @@ function reloadBox(box) { dbTries = 0; box.miss = 'wait'; repaint(); paintList()
 function emptyHTML(chat) {
   if (!isReady()) {
     const some = PIDS.some(p => cfg.key[p]);
-    return `<div class="ai-empty"><div class="big">${I.spark()}</div>
+    return `<div class="ai-empty"><div class="big">${I.ask()}</div>
       <h4>${some ? '모델을 골라 주세요' : 'AI를 연결해 주세요'}</h4>
       <p>${hubMode ? '내 AI 키를 연결하면 어디로 갈지 추천해 줘요.' : `내 AI 키를 연결하면 지금 보는 ${h(gNoun(curG()))}의 내용을 보고 답해요.`}</p>
       <button type="button" class="btn primary" data-ai="settings">${I.key('sm')}${some ? 'AI 설정 열기' : 'AI 연결하기'}</button></div>`;
   }
-  if (blockWhy(chat)) return `<div class="ai-empty"><div class="big">${I.spark()}</div>
+  if (blockWhy(chat)) return `<div class="ai-empty"><div class="big">${I.ask()}</div>
       <h4>${h(blockText(chat))}</h4>
       <button type="button" class="btn primary" data-ai="mykey">${I.key('sm')}내 키 연결</button></div>`;
   const chipHTML = (c, i) => `<button type="button" class="ai-chip${c[2] ? ' w' : ''}" data-ai="quick" data-i="${i}">${c[2] ? pico('plus') : ''}${h(c[0])}</button>`;
-  if (hubMode) return `<div class="ai-empty"><div class="big">${pico('pin')}</div>
+  if (hubMode) return `<div class="ai-empty"><div class="big">${pico('compass')}</div>
     <h4>어디로 떠날까요</h4>
     <p>기간이나 같이 가는 사람을 적어 주면 더 잘 맞춰요.</p>
     <div class="ai-quick">${QUICK_HUB.map(chipHTML).join('')}</div></div>`;
-  if (curG() && chat.places) return `<div class="ai-empty"><div class="big">${pico('pin')}</div>
+  if (curG() && chat.places) return `<div class="ai-empty"><div class="big">${pico('compass')}</div>
     <h4>어떤 곳을 찾아 볼까요</h4>
     ${placeChips()}</div>`;
   const g = curG(), name = str(g && g.이름), w = gNoun(g);
@@ -2944,10 +2943,10 @@ function emptyHTML(chat) {
   const Q = quickFor(g);
   const quick = Q.filter(c => (write || !c[2]) && (!c[3] || tabEnabled(g, c[3])) && (c[3] !== '공지' || safe(() => canManage(g), true) !== false)); // 공지 초안은 주인·관리자에게만
   // 지금 켜진 기능만 (행사에는 투표가 없는 등 종류·설정마다 다름)
-  return `<div class="ai-empty"><div class="big">${I.spark()}</div>
-    <h4>${name ? `${h(safe(() => gCall(g), name))}, 무엇이든 물어보세요` : '무엇이든 물어보세요'}</h4>
+  return `<div class="ai-empty"><div class="big">${I.ask()}</div>
+    <h4>${name ? `${h(safe(() => gCall(g), name))}에 대해 물어보세요` : '모임에 대해 물어보세요'}</h4>
     <p>${name ? `${write ? '바꿀 것은 제안만 하고 적용은 내가 눌러요.' : `지금 ${h(w)}의 내용을 보고 답해요.`}` : '모임을 열면 그 모임의 내용을 보고 답해요.'}</p>
-    ${write && g && nearlyEmpty(g) ? `<button type="button" class="ai-chip w ai-draftgo" data-ai="draft">${I.wand()}<span>AI로 초안 채우기<small>한 줄 설명으로 ${h(draftLabels(g))} 첫 내용을 제안해요</small></span></button>` : ''}
+    ${write && g && nearlyEmpty(g) ? `<button type="button" class="ai-chip w ai-draftgo" data-ai="draft">${I.draft()}<span>AI로 초안 채우기<small>한 줄 설명으로 ${h(draftLabels(g))} 첫 내용을 제안해요</small></span></button>` : ''}
     <div class="ai-quick">${quick.map(c => chipHTML(c, Q.indexOf(c))).join('')}</div></div>`;
 }
 /** 장소 추천 빠른 질문만 */
@@ -2956,7 +2955,7 @@ const draftLabels = g => writeTabs(g).filter(t => ['일정', '준비', '공지',
 /** 초안 입력: 한 줄 설명 예시 (누르면 입력칸에 채움) */
 function draftHTML(g) {
   const w = gNoun(g);
-  return `<div class="ai-empty ai-draft"><div class="big">${I.wand()}</div>
+  return `<div class="ai-empty ai-draft"><div class="big">${I.draft()}</div>
     <h4>AI로 초안 채우기</h4>
     <p>어떤 ${h(w)}인지 한 줄로 적어 주세요. ${h(draftLabels(g))}의 첫 내용을 제안해요.</p>
     <div class="ai-ex" role="group" aria-label="예시">${draftEx(g).map(x => `<button type="button" class="ai-chip ex" data-ai="ex" data-v="${h(x)}">${pico('edit')}<span>예: ${h(x)}</span></button>`).join('')}</div>
@@ -3481,10 +3480,10 @@ function open(opt) {
       useApp() ? FREE_HUB : ['wallet', '요금은 각자의 AI 계정에 청구돼요.']]) : hb('ai-chat', 'AI 도우미', () => [
       useApp() ? FREE_GROUP : ['wallet', '요금은 각자의 AI 계정에 청구돼요.'],
       ['lock', '<b>대화</b>이 기기에만 저장하고, 로그아웃하면 지워요. 함께하는 사람에게는 보이지 않아요. 창을 닫아도 답은 계속 받아요.'],
-      ['pin', '<b>장소 추천</b>추천한 곳을 누르면 사진과 후기를 볼 수 있고, 더하기를 누르면 일정에 들어가요. 없어졌거나 이름이 바뀐 곳일 수 있으니 확인해 주세요. 사진은 위키미디어에 있는 것이에요.'],
+      ['compass', '<b>장소 추천</b>추천한 곳을 누르면 사진과 후기를 볼 수 있고, 더하기를 누르면 일정에 들어가요. 없어졌거나 이름이 바뀐 곳일 수 있으니 확인해 주세요. 사진은 위키미디어에 있는 것이에요.'],
       ['edit', '바꿀 것은 제안만 하고, 적용은 내가 눌러요.'],
       ['camera', '<b>영수증</b>카메라 버튼으로 영수증 사진을 보내면 비용 1건을 제안해요. 보낼 때마다 물어봐요.'],
-      ['spark', '<b>AI로 초안 채우기</b>한 줄 설명으로 첫 내용을 제안해요. 가격이나 예약, 실제 장소 이름은 지어내지 않아요.']])}
+      ['note', '<b>AI로 초안 채우기</b>한 줄 설명으로 첫 내용을 제안해요. 가격이나 예약, 실제 장소 이름은 지어내지 않아요.']])}
       <span class="ai-bar" data-ai-bar hidden></span>
       <button type="button" class="x" data-close aria-label="닫기">${pico('x')}</button></div>
     <div class="ai-tabs" data-ai-tabs hidden><button type="button" class="ai-tabs-b" data-ai="new" aria-label="새 대화">${pico('plus')}</button>
@@ -3493,7 +3492,7 @@ function open(opt) {
     <div class="ai-list" id="ai-log" data-ai-list role="log" aria-label="대화 내용" tabindex="-1"></div>
     <div class="ai-jumpbar" hidden><button type="button" class="ai-jump" data-ai="jump" aria-label="맨 아래로" hidden>${I.down()}<span>맨 아래로</span></button></div>
     <form class="ai-foot" data-ai-form autocomplete="off" hidden>
-      <div class="ai-draftbar" data-ai-draftbar hidden>${I.wand()}<span>초안 모드, 한 줄로 설명해 주세요</span><button type="button" data-ai="draft-off" aria-label="초안 그만두기">${pico('x')}</button></div>
+      <div class="ai-draftbar" data-ai-draftbar hidden>${I.draft()}<span>초안 모드, 한 줄로 설명해 주세요</span><button type="button" data-ai="draft-off" aria-label="초안 그만두기">${pico('x')}</button></div>
       <p class="ai-left" data-ai-left role="status" hidden></p>
       <div class="ai-out" data-ai-out hidden><p role="status"></p><button type="button" class="btn primary" data-ai="mykey">${I.key('sm')}내 키 연결</button></div>
       <div class="ai-form"><button type="button" class="ai-attach" data-ai="receipt" aria-label="영수증 사진으로 비용 제안" hidden>${I.cam()}</button><textarea name="ai-msg" autocomplete="off" rows="1" maxlength="${CAP.input}" placeholder="모임에 대해 물어보세요" aria-label="AI에게 보낼 말" enterkeyhint="${coarse() ? 'enter' : 'send'}" autocapitalize="off"></textarea>
@@ -3934,7 +3933,7 @@ function settingsRowHTML() {
   ensureCfg();
   const pid = cfg.provider;
   const d = useApp() ? '기본' : isReady() ? modelLine(pid) : (cfg.key[pid] ? '모델을 골라 주세요' : '연결 안 됨');
-  return `<button type="button" class="set-row" data-action="ai-settings"><span class="ico">${I.spark()}</span><span class="body"><span class="t">AI 도우미</span><span class="d">${h(d)}</span></span>${pico('chev', 'chev')}</button>`;
+  return `<button type="button" class="set-row" data-action="ai-settings"><span class="ico">${I.ask()}</span><span class="body"><span class="t">AI 도우미</span><span class="d">${h(d)}</span></span>${pico('chev', 'chev')}</button>`;
 }
 function refreshOutside() { // 설정이 바뀌면 바깥의 표시(설정 행 · 대화 화면)를 새로 그림
   document.querySelectorAll('.set-row[data-action="ai-settings"]').forEach(el => { el.outerHTML = settingsRowHTML(); });
@@ -3958,10 +3957,10 @@ function openSettings(opt) {
       ? '키는 이 기기와 내 계정(나만 읽는 칸)에 저장돼 있어요.'
       : `키는 이 기기(브라우저)에만 저장돼요.${isLive() ? ' 이 기기에서도 내 계정으로 로그인했을 때만 쓰여요.' : ' 일행에게는 보이지 않아요.'}`;
     const app = !ui.mine && [
-      ['spark', '<b>기본</b>키를 넣지 않고 바로 써요.'], FREE_GROUP, FREE_HUB,
+      ['ask', '<b>기본</b>키를 넣지 않고 바로 써요.'], FREE_GROUP, FREE_HUB,
       ['send', '<span data-ai-sent>질문과 지금 보는 모임의 켜 둔 기능 내용이 이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요. 서버는 내용을 저장하지 않고 사용량만 기록해요. 그 기록은 마지막으로 쓴 때부터 6개월 뒤에 지워요.</span>'],
       ['image', '피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 글자로 보내요. 영수증 사진은 내가 고르고 보내기를 누를 때만 그 한 장을 보내요. 그 밖의 사진과 이메일은 AI 처리 업체로 보내지 않아요.'],
-      ['pin', '<b>추천</b>내 모임에서 여행지를 추천받을 때는 적은 질문만 보내고, 모임 이름과 날짜, 인원은 AI가 요청할 때만 보내요.'],
+      ['compass', '<b>추천</b>내 모임에서 여행지를 추천받을 때는 적은 질문만 보내고, 모임 이름과 날짜, 인원은 AI가 요청할 때만 보내요.'],
       ['comment', '<b>대화</b>이 기기에만 저장하고, 로그아웃하면 지워요. 함께하는 사람에게는 보이지 않아요. 영수증 사진은 저장하지 않아요.'],
       ['edit', 'AI는 제안만 하고, 데이터는 내가 적용을 눌러야 바뀌어요.'],
       ['key', '<b>내 키</b>AI 회사에서 만든 내 API 키로 써요. 무료 질문 수와 상관없고, 요금은 내 AI 계정에 청구돼요.']];
@@ -3969,7 +3968,7 @@ function openSettings(opt) {
       ['lock', `<span data-ai-where>${h(where)}</span>`],
       ['send', '<span data-ai-sent>질문과 지금 보는 모임의 켜 둔 기능 내용이 고른 AI 회사로 전송돼요.</span>'],
       ['image', '피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 글자로 보내요. 영수증 사진은 내가 고르고 보내기를 누를 때만 그 한 장을 보내요. 그 밖의 사진, 이메일, 계정 정보는 보내지 않아요.'],
-      ['pin', '<b>추천</b>내 모임에서 여행지를 추천받을 때는 적은 질문만 보내고, 모임 이름과 날짜, 인원은 AI가 요청할 때만 보내요.'],
+      ['compass', '<b>추천</b>내 모임에서 여행지를 추천받을 때는 적은 질문만 보내고, 모임 이름과 날짜, 인원은 AI가 요청할 때만 보내요.'],
       ['search', '<b>웹 후기 요약</b>누를 때만 장소 이름과 지역을 Claude나 OpenAI로 보내고, 그 AI가 웹을 검색해요. 검색 요금이 조금 더 들어요.'],
       ['comment', '<b>대화</b>이 기기에만 저장하고, 로그아웃하면 지워요. 함께하는 사람에게는 보이지 않아요. 영수증 사진은 저장하지 않아요.'],
       write && ['edit', 'AI는 제안만 하고, 데이터는 내가 적용을 눌러야 바뀌어요.'],
@@ -3982,11 +3981,12 @@ function openSettings(opt) {
   });
   const ov = setOv, body = ov.querySelector('[data-ai-body]'), doneBtn = ov.querySelector('[data-ai="done"]');
 
-  const pickHTML = () => (isLive() ? `<div class="opts two ai-mode" role="group" aria-label="쓸 AI">${[['app', I.spark(), '기본'], ['key', I.key(), '내 키']].map(([m, ic, t]) => `<button type="button" class="opt" data-ai-mode="${m}" aria-pressed="${ui.mine === (m === 'key')}">${ic}${t}</button>`).join('')}</div>` : '');
+  const pickHTML = () => (isLive() ? `<div class="opts two ai-mode" role="group" aria-label="쓸 AI">${[['app', I.ask(), '기본'], ['key', I.key(), '내 키']].map(([m, ic, t]) => `<button type="button" class="opt" data-ai-mode="${m}" aria-pressed="${ui.mine === (m === 'key')}">${ic}${t}</button>`).join('')}</div>` : '');
   const paintSet = () => {
     if (!ui.mine) {
       body.innerHTML = `${pickHTML()}<p class="ai-left">${h((chatOv && shown && (blockText(shown) || leftText(shown))) || '키 없이 바로 쓸 수 있어요')}</p>`;
       doneBtn.textContent = !fromChat && curG() ? 'AI 도우미 열기' : '완료';
+      doneBtn.classList.add('primary');
       return;
     }
     const pid = ui.pid, p = PROV[pid], key = cfg.key[pid], has = !!key;
@@ -4011,7 +4011,7 @@ function openSettings(opt) {
         ${ui.note ? `<p class="note">${pico('alert', 'sm')}<span>${h(ui.note)}</span></p>` : ''}
         <label class="field"><span class="f-label">모델</span>
           <select class="ai-select" name="model" data-ai-model aria-label="모델">${opts.join('')}</select></label>
-        ${ui.custom ? `<div class="ai-custom"><input type="text" name="model-id" data-ai-custom autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" enterkeyhint="done" placeholder="예: claude-opus-5-5" aria-label="모델 id 직접 입력"><button type="button" class="btn primary" data-ai="apply">적용</button></div>` : ''}
+        ${ui.custom ? `<div class="ai-custom"><input type="text" name="model-id" data-ai-custom autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" enterkeyhint="done" placeholder="예: claude-opus-5-5" aria-label="모델 id 직접 입력"><button type="button" class="btn" data-ai="apply">적용</button></div>` : ''}
         <span class="f-hint ai-mhint">${list.length ? `${h(p.company)}에서 받은 모델 ${list.length}개` : '목록을 아직 받아오지 못했어요'}<button type="button" class="ai-txt" data-ai="reload">목록 새로고침</button></span>`;
     }
     // 설명은 ? 도움말로. 남기는 것은 고른 회사의 주의(Gemini 무료 등급)만
@@ -4022,6 +4022,7 @@ function openSettings(opt) {
     body.innerHTML = `${pickHTML()}${tabs}${main}${info}${sync}`;
 
     doneBtn.textContent = !fromChat && isReady() ? 'AI 도우미 열기' : '완료';
+    doneBtn.classList.toggle('primary', has && !ui.edit); // 창에 주 버튼은 하나: 키를 넣는 동안에는 연결 확인이 주 버튼
     const kin = body.querySelector('[data-ai-key]');
     if (kin) kin.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); connect(); } });
     const cin = body.querySelector('[data-ai-custom]');

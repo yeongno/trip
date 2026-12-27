@@ -251,7 +251,8 @@ export async function aiChats(X) {
   await page.keyboard.press('ArrowRight'); await sleep(300);
   let kb = await D(() => ({ i: [...document.querySelectorAll('.ov.ai-chat [role="tab"]')].findIndex(b => b.getAttribute('aria-selected') === 'true'), f: document.activeElement.getAttribute('role'), sel: document.activeElement.getAttribute('aria-selected'), ti: [...document.querySelectorAll('.ov.ai-chat [role="tab"]')].filter(b => b.tabIndex === 0).length }));
   check('화살표 키로 탭 옮기기 (초점이 고른 탭을 따라가고 Tab 순서에는 하나만)', kb.i === 1 && kb.f === 'tab' && kb.sel === 'true' && kb.ti === 1, kb);
-  await page.keyboard.press('End'); await sleep(500);
+  await page.keyboard.press('End');
+  await page.evaluate(() => new Promise(done => { const tr = document.querySelector('.ov.ai-chat .ai-tabs-s'), t0 = Date.now(); let x = -1, same = 0; const it = setInterval(() => { same = tr.scrollLeft === x ? same + 1 : 0; x = tr.scrollLeft; if ((same >= 4 && x > 0) || Date.now() - t0 > 3000) { clearInterval(it); done(); } }, 50); })); // 부드러운 넘기기가 멈출 때까지 (고정 500ms 는 가끔 모자람)
   kb = await D(() => { const tr = document.querySelector('.ov.ai-chat .ai-tabs-s'), R = tr.getBoundingClientRect(), on = tr.querySelector('[aria-selected="true"]').getBoundingClientRect(); return { last: tr.lastElementChild.getAttribute('aria-selected'), vis: on.right <= R.right + 1, l: tr.classList.contains('l') }; });
   check('End 로 맨 끝 탭: 그 탭이 보이게 넘어감', kb.last === 'true' && kb.vis && kb.l, kb);
   await u.click(`${CHAT} [data-ai="list"]`); await page.waitForSelector('.ov.ai-clov.open', { timeout: T }); await sleep(420);

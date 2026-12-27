@@ -242,7 +242,7 @@ export async function teamsFlow(h) {
   await tap(D, '.ov.open [data-maddf] button[type="submit"]');
   await D.waitForFunction(() => document.querySelector('.ov.open .tm-solo').textContent.includes('지호'));
   const s3 = await D.evaluate(() => document.querySelector('.ov.open [data-teams]').textContent);
-  check(ns(s3).includes(ns('혼자 한 몫 지호')) && ns(s3).includes(ns('팀 2개 + 혼자 1명 → 3분의 1씩')) && ns(s3).includes(ns('지금 비용으로 계산하면')), '정산 팀 창: 2팀 + 1명 (3분의 1씩) · 미리 계산', s3.slice(0, 400));
+  check(ns(s3).includes(ns('혼자 한 몫 지호')) && ns(s3).includes(ns('팀 2개와 혼자 1명, 3분의 1씩')) && ns(s3).includes(ns('지금 비용으로 계산하면')), '정산 팀 창: 2팀 + 1명 (3분의 1씩) · 미리 계산', s3.slice(0, 400));
   await noSideScroll(D, '정산 팀 창(2팀 + 1명)');
   await shots(D, 'teams-sheet');
   await shotsAt(D, 'teams-sheet', 360, 640);

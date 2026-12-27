@@ -358,8 +358,8 @@ async function noSideScroll(page, where, targets = true) {
 async function checkSettlement(page, who) {
   await goTab(page, 'home');
   await page.waitForSelector('#view .stat.lagoon');
-  const home = await text(page, '#view .stat.lagoon');
-  check(home.includes('700,517') && home.includes('세윤네 → 민아네'), `${who}: 홈 정산 카드 = 세윤네 → 민아네 700,517원`);
+  const home = await text(page, '#view .stat.lagoon'), arrow = await page.$$eval('#view .stat.lagoon .s svg use', els => els.map(e => e.getAttribute('href')).join()); // 화살표는 글자가 아니라 선 아이콘, 읽어 주는 글은 따로
+  check(home.includes('700,517') && home.includes('세윤네가 민아네에게 보낼 돈') && arrow === '#i-arrow' && !home.includes('→'), `${who}: 홈 정산 카드 = 세윤네 → 민아네 700,517원`);
   await goTab(page, 'money');
   await page.waitForSelector('#view .settle .flow');
   const flow = await page.$$eval('#view .settle .flow .who', els => els.map(e => e.textContent.trim()));

@@ -68,7 +68,7 @@ export async function profileFlow(h) {
   await toHub(Y);
   await Y.waitForSelector('#me-btn:not([hidden]) .pav img');
   const head = await Y.$eval('#me-btn', b => { const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, src: b.querySelector('img').getAttribute('src'), label: b.getAttribute('aria-label'), alt: b.querySelector('img').getAttribute('alt') }; });
-  check(head.w >= 44 && head.h >= 44 && head.src === 'img/avatars/a0.svg' && head.label === '프로필: Yuri' && head.alt === '',
+  check(head.w >= 44 && head.h >= 44 && head.src === 'img/avatars/a0.webp' && head.label === '프로필: Yuri' && head.alt === '',
     '내 모임 머리 오른쪽에 내 얼굴(기본 그림) 버튼: 44px 이상 · aria-label ‘프로필: 이름’ · 그림은 장식(alt 없음)', head);
   await openProfileVia(Y, 'head');
   let ts = await tiles(Y);
@@ -89,16 +89,16 @@ export async function profileFlow(h) {
 
   /* ══════════ 3. 기본 그림(비행기) 고르기 → 저장 → 지오 화면의 얼굴이 바뀜 ══════════ */
   await tap(Y, '.ov.open [data-pick="av:2"]');
-  check(await Y.$eval('.ov.open [data-face] img', i => i.getAttribute('src')) === 'img/avatars/a2.svg', '고르면 위의 큰 얼굴이 바로 그 그림');
+  check(await Y.$eval('.ov.open [data-face] img', i => i.getAttribute('src')) === 'img/avatars/a2.webp', '고르면 위의 큰 얼굴이 바로 그 그림');
   await tap(Y, '.ov.open [data-save]');
   await hasToast(Y, '프로필 사진을 바꿨어요');
   await until(async () => ((await doc(`groups/${gid}`)) || {}).people?.[yUid]?.photo === 'av:2', '모임 people 에 av:2');
   const yU2 = await doc(`users/${yUid}`), yP2 = await doc(`profiles/${yUid}`);
   check(yU2.photo === 'av:2' && yU2.photoOwn === true && yP2.photo === 'av:2', '저장: 계정 문서(photoOwn) · 공개 프로필 · 모임 people 이 모두 av:2', { yU2, yP2 });
-  await Y.waitForFunction(() => document.querySelector('#me-btn img').getAttribute('src') === 'img/avatars/a2.svg');
-  await J.waitForFunction(() => [...document.querySelectorAll('#view .hero-people .pav img')].some(i => i.getAttribute('src') === 'img/avatars/a2.svg'));
+  await Y.waitForFunction(() => document.querySelector('#me-btn img').getAttribute('src') === 'img/avatars/a2.webp');
+  await J.waitForFunction(() => [...document.querySelectorAll('#view .hero-people .pav img')].some(i => i.getAttribute('src') === 'img/avatars/a2.webp'));
   await goTab(J, 'feed');
-  await J.waitForFunction(() => { const c = [...document.querySelectorAll('#view .post')].find(p => p.textContent.includes('YUNA-POST')); return c && c.querySelector('.post-h .pav img') && c.querySelector('.post-h .pav img').getAttribute('src') === 'img/avatars/a2.svg'; });
+  await J.waitForFunction(() => { const c = [...document.querySelectorAll('#view .post')].find(p => p.textContent.includes('YUNA-POST')); return c && c.querySelector('.post-h .pav img') && c.querySelector('.post-h .pav img').getAttribute('src') === 'img/avatars/a2.webp'; });
   ok('지오 화면: 홈의 함께하는 얼굴 · 피드 글 머리의 유리 얼굴이 비행기 그림으로 바뀜 (같은 얼굴 함수)');
   await goTab(J, 'home');
 
@@ -175,15 +175,15 @@ export async function profileFlow(h) {
   await tap(G, '.ov.open [data-pick="av:4"]');
   await tap(G, '.ov.open [data-save]');
   await until(async () => { const u = await doc(`users/${gUid}`); return u && u.photo === 'av:4' && u.photoOwn === true; }, '지나가 고른 기본 그림');
-  await G.waitForSelector('#me-btn img[src="img/avatars/a4.svg"]');
+  await G.waitForSelector('#me-btn img[src="img/avatars/a4.webp"]');
   // 새로고침해도 고른 그림 그대로 (계정 문서의 photoOwn)
   await G.reload({ waitUntil: 'domcontentloaded' });
   await signedIn(G);
-  await G.waitForSelector('#me-btn img[src="img/avatars/a4.svg"]');
+  await G.waitForSelector('#me-btn img[src="img/avatars/a4.webp"]');
   await G.evaluate(() => { localStorage.removeItem('uritrip:v1:pic'); }); // 다른 기기처럼: 이 기기에 기억이 없어도 계정 문서에서
   await G.reload({ waitUntil: 'domcontentloaded' });
   await signedIn(G);
-  await G.waitForFunction(() => myPhoto() === 'av:4' && document.querySelector('#me-btn img') && document.querySelector('#me-btn img').getAttribute('src') === 'img/avatars/a4.svg');
+  await G.waitForFunction(() => myPhoto() === 'av:4' && document.querySelector('#me-btn img') && document.querySelector('#me-btn img').getAttribute('src') === 'img/avatars/a4.webp');
   ok('새로고침 · 기기에 기억이 없어도(다른 기기) 고른 그림이 계정 문서에서 그대로 (구글 사진으로 되돌아가지 않음)');
   await openProfileVia(G, 'head');
   await tap(G, '.ov.open [data-pick="g"]');
@@ -213,7 +213,7 @@ export async function profileFlow(h) {
       await scheme(sc); await theme(th); await sleep(80);
       const a = (await artState(Y))[0];
       res[`${sc}/${th}`] = a;
-      if (!(a && a[want] && !a[want === 'l' ? 'd' : 'l'] && a.ls === `img/empty/${k}.svg` && a.ds === `img/empty/${k}-dark.svg` && a.alt && a.lazy && a.hidden === 'true' && a.w >= 160 && a.w <= 200)) {
+      if (!(a && a[want] && !a[want === 'l' ? 'd' : 'l'] && a.ls === `img/empty/${k}.webp` && a.ds === `img/empty/${k}-dark.webp` && a.alt && a.lazy && a.hidden === 'true' && a.w >= 160 && a.w <= 200)) {
         throw new Error(`확인 실패: ${tab} 빈 화면 그림 (${sc} 시스템 · ${th} 앱 테마) ${JSON.stringify(a)}`);
       }
     }

@@ -367,7 +367,7 @@ export async function placeFlow(h) {
   await N.waitForFunction(() => overlays.length === 1 && overlays[0].pushed && history.state.ov === 1);
   const fv = await N.evaluate(() => ({ t: document.querySelector('.ov.open input[name="제목"]').value, p: document.querySelector('.ov.open input[name="장소"]').value, geo: document.querySelector('.ov.open [data-geo]').textContent.trim() }));
   check(fv.t === '달빛 전망대 주차장' && fv.p === '강원 달빛 전망대 주차장' && fv.geo.includes('지도에서 바꾸기'), '날짜가 없으면(여행 밖이어도) 일정 폼이 채워져 열림', fv);
-  await tap(N, `.ov.open .opt.day[data-v="${d2}"]`);
+  await tap(N, `.ov.open .opt.dopt[data-v="${d2}"]`);
   await tap(N, '.ov.open [data-save]');
   await N.waitForFunction(() => S.pending === 0 && window.__added.length === 1);
   const a3 = await N.evaluate(() => window.__added[0]), r3 = await row(a3.id);
