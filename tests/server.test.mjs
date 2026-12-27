@@ -62,6 +62,8 @@ const quotaOf = r => events(r.text)[0].data;
 const freeOf = r => { const { left, limit, tier } = quotaOf(r); return { left, limit, tier }; };
 const endOf = r => events(r.text).filter(e => e.event === 'quota')[1].data; // 끝에 오는 quota
 const NOWALLET = { left: 0, top: 0, about: { basic: 0, smart: 0 } };
+// ‘보통 N번쯤’의 N: 보통 한 번(config.js 의 TYPICAL)을 그 등급의 가격으로 (숫자를 바꿔도 테스트는 그대로)
+const about = left => Object.fromEntries(Object.entries(C.TIERS).map(([tier, model]) => [tier, Math.floor(left / costMicro(model, { input: 0, output: 0, cacheWrite: 0, cacheRead: 0, ...C.TYPICAL }))]));
 const get = async path => (await db.doc(path).get()).data();
 const usageOf = async turn => (await db.collection('aiUsage').where('turn', '==', turn).get()).docs.map(d => d.data()).sort((a, b) => a.seq - b.seq);
 function isError(r, st, code) {
@@ -626,7 +628,8 @@ describe('17. 코드 넣기', () => {
   const ledger = u => db.collection('aiLedger').where('uid', '==', u.uid).get().then(s => s.docs.map(d => ({ id: d.id, ...d.data() })));
   test('한 계정은 한 번만, 잔액 · 눈금 · N번쯤, 장부, 다른 계정은 또 됨', async () => {
     const [a, b, c] = [await user(), await user(), await user()], id = await make(), gid = await group(a);
-    const wallet = { left: 440_000, top: 440_000, about: { basic: 200, smart: 10 } }; // 12K 입력 + 2K 출력 = 기본 2,200 · smart 44,000
+    const wallet = { left: 440_000, top: 440_000, about: about(440_000) };
+    assert.ok(wallet.about.smart >= 1 && wallet.about.basic > wallet.about.smart); // 보통 한 번이 0 이거나 등급이 뒤바뀌지 않았는지
     const r = await redeem(a, id);
     assert.equal(r.status, 200); assert.deepEqual(r.json, { wallet }); assert.deepEqual((await status(a, gid)).json.wallet, wallet);
     isError(await redeem(a, id), 409, 'code_used'); assert.equal((await purse(a)).micro, 440_000);
@@ -646,7 +649,7 @@ describe('17. 코드 넣기', () => {
   test('쓰던 지갑에 더하면 눈금이 새로 정해지고, 떠안은 양은 채운 만큼만 지워짐', async () => {
     const u = await user();
     await fill(u, 60_000, { top: 900_000, short: 450_000 });
-    assert.deepEqual((await redeem(u, await make())).json.wallet, { left: 500_000, top: 500_000, about: { basic: 227, smart: 11 } });
+    assert.deepEqual((await redeem(u, await make())).json.wallet, { left: 500_000, top: 500_000, about: about(500_000) });
     assert.equal((await purse(u)).short, 10_000);
   });
   test('끝난 코드 · 없는 코드 · 잘못 만든 코드는 같은 오류, 끝나지 않은 코드는 됨', async () => {
@@ -708,7 +711,7 @@ describe('19. 지갑이 생긴 뒤의 /status 와 글 내용', () => {
     const u = await user(), gid = await group(u);
     await fill(u, 90_000, { top: 100_000, holds: { x: { micro: 5, at: 0 } } });
     const was = await db.doc(`aiWallets/${u.uid}`).get();
-    assert.deepEqual((await status(u, gid)).json, { left: FREE, limit: FREE, tier: 'basic', paused: false, wallet: { left: 90_000, top: 100_000, about: { basic: 40, smart: 2 } } });
+    assert.deepEqual((await status(u, gid)).json, { left: FREE, limit: FREE, tier: 'basic', paused: false, wallet: { left: 90_000, top: 100_000, about: about(90_000) } });
     assert.ok((await db.doc(`aiWallets/${u.uid}`).get()).updateTime.isEqual(was.updateTime)); assert.equal(await get(`aiUsers/${u.uid}`), undefined);
   });
   test('어느 문서에도 글 내용이 없음', async () => {

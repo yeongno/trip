@@ -54,7 +54,7 @@
 
 ```
 event: quota
-data: {"left":2,"limit":3,"tier":"basic","pay":"free","wallet":{"left":440000,"top":440000,"about":{"basic":200,"smart":10}}}
+data: {"left":2,"limit":3,"tier":"basic","pay":"free","wallet":{"left":440000,"top":440000,"about":{"basic":203,"smart":10}}}
 
 …message_start 부터 message_stop 까지 제공사 이벤트…
 

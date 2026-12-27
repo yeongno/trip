@@ -17,7 +17,10 @@ import { png } from './ai.4b.mjs';
 import { chatDump } from './ai.chats.mjs';
 import { BLOCK_REAL_HOSTS, guardBrowser, guardPage, guardSummary, realHits } from './guard.mjs';
 import { seedPage } from './fixtures/seed.mjs';
-import { TIERS } from '../functions/config.js';
+import { TIERS, TYPICAL } from '../functions/config.js';
+import { costMicro } from '../functions/core.js';
+// 진짜 서버가 100,000 을 채웠을 때 줄 ‘보통 N번쯤’ (보통 한 번은 config.js 의 TYPICAL)
+const ABOUT = Object.fromEntries(Object.entries(TIERS).map(([t, m]) => [t, Math.floor(100000 / costMicro(m, { input: 0, output: 0, cacheWrite: 0, cacheRead: 0, ...TYPICAL }))]));
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/', FN = 'http://127.0.0.1:5001';
 const SHOTS = process.env.AI_SHOTS_DIR || join(dirname(fileURLToPath(import.meta.url)), 'shots');
@@ -644,9 +647,9 @@ try {
   await B.$eval(`${CHAT} [data-ai-out] [data-ai="wallet"]`, b => b.click()); await B.waitForSelector('.ov.ai-walov.open input'); await sleep(420);
   const code = async v => { await B.type('.ov.ai-walov input', v); await B.$eval('.ov.ai-walov form button', b => b.click()); await B.waitForFunction(() => !document.querySelector('.ov.ai-walov form button').disabled); await sleep(150); return B.$eval('.ov.ai-walov .f-err', e => (e.hidden ? '' : e.innerText)); };
   check((await code('wallet-none')).startsWith('쓸 수 없는 코드예요.'), '진짜 /redeem: 없는 코드'); await B.$eval('.ov.ai-walov input', i => { i.value = ''; });
-  check(await code('wall-et-b1') === '' && await bal() === 100000 && /기본\s+보통 45번쯤 남음\s+SMART\s+보통 2번쯤 남음/.test(await B.$eval('.ov.ai-walov .sheet-b', o => o.innerText)), '진짜 /redeem: 헷갈리는 글자로 적어도 들어가고 게이지가 바로 바뀜', [await bal(), await B.$eval('.ov.ai-walov .sheet-b', o => o.innerText)]);
+  check(await code('wall-et-b1') === '' && await bal() === 100000 && new RegExp(`기본\\s+보통 ${ABOUT.basic}번쯤 남음\\s+SMART\\s+보통 ${ABOUT.smart}번쯤 남음`).test(await B.$eval('.ov.ai-walov .sheet-b', o => o.innerText)), '진짜 /redeem: 헷갈리는 글자로 적어도 들어가고 게이지가 바로 바뀜', [await bal(), await B.$eval('.ov.ai-walov .sheet-b', o => o.innerText)]);
   check((await code('WALLETB1')).startsWith('이미 넣은 코드예요.'), '같은 코드는 한 번만');
-  await B.evaluate(() => closeOverlay()); await sleep(450); f = await foot(B); check(f.typing && f.left === '보통 45번쯤 남음' && f.tiers === '기본* SMART', '막혔던 대화가 풀림', f);
+  await B.evaluate(() => closeOverlay()); await sleep(450); f = await foot(B); check(f.typing && f.left === `보통 ${ABOUT.basic}번쯤 남음` && f.tiers === '기본* SMART', '막혔던 대화가 풀림', f);
   await B.$eval(`${CHAT} [data-ai="tier"][data-v="smart"]`, b => b.click()); up.next({ usage: { input_tokens: 10000, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 }, output: 1000 });
   await ask(B, 'PRIVATE_스마트 질문'); await sleep(300); f = await foot(B); const b1 = await bal();
   check(up.last.body.model === TIERS.smart && b1 < 100000 && b1 > 0 && f.grade === 'SMART' && /^보통 \d번쯤 남음$/.test(f.left) && !f.err, 'SMART로 물으면 서버가 SMART 모델로 부르고 잔액이 줄어듦', [up.last.body.model === TIERS.smart, b1, f]);

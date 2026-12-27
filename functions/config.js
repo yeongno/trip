@@ -23,8 +23,10 @@ export const EXTRA_TOKENS = 1_000;
 // 끝까지 받지 못해 출력량을 모르는 요청: 받은 글은 3바이트에 1토큰으로 어림해 빼고, 숨은 생각까지 더 썼을 수 있는 양은 1초에 이만큼으로 본다 (둘 다 가정)
 export const OUTPUT_BYTES_PER_TOKEN = 3;
 export const OUTPUT_TOKENS_PER_S = 300;
-// 화면의 ‘보통 N번쯤’에 쓰는 보통 한 번. 측정 전의 가정값
-export const TYPICAL = { input: 12_000, output: 2_000 };
+// 화면의 ‘보통 N번쯤’에 쓰는 보통 한 번(질문 하나, 도구 왕복 포함).
+// 운영 기록의 평균을 올림한 값: 2026-12-28, 지갑으로 낸 기본 질문 8개(대화 3 · 영수증 5, 한 사람이 한 모임에서 이어서 물음).
+// 띄엄띄엄 물으면 캐시를 다시 써서 이보다 더 든다. 기록이 쌓이면 다시 잰다
+export const TYPICAL = { input: 14_000, output: 1_100, cacheWrite: 1_000, cacheRead: 8_200 };
 
 /* 코드 넣기 */
 export const CODE_MAX_MICRO = 20_000_000;  // 코드 하나가 넣어 줄 수 있는 최대량 (콘솔에서 0 을 더 적는 실수 막기)
