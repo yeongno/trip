@@ -38,6 +38,7 @@ export async function ai4b(X) {
   fs.mkdirSync(IMG_DIR, { recursive: true });
   const RCPT = path.join(IMG_DIR, 'receipt.png'); fs.writeFileSync(RCPT, png(2000, 1500));
   const HEIC = path.join(IMG_DIR, 'IMG_0001.HEIC'); fs.writeFileSync(HEIC, Buffer.from('not really an heic file'));
+  const HEIC_OK = path.join(import.meta.dirname, 'fixtures', 'rot6.heic'); // 진짜 HEIC: 시계 방향 90도로 돌려 보여야 하는 네 색 그림 (화면에서 240×320, 왼위 파랑 · 오른위 빨강 · 왼아래 노랑 · 오른아래 초록)
   const chips = () => page.$$eval(`${CHAT} .ai-quick .ai-chip`, a => a.map(b => b.textContent.trim()));
   const useProvider = async pid => { await u.openSetFromChat(); await u.click(`${SET} [data-ai-prov="${pid}"]`); await u.closeSet(); };
   const storageText = () => page.evaluate(() => [...Object.keys(localStorage).map(k => `${k}=${localStorage.getItem(k)}`), ...Object.keys(sessionStorage).map(k => `${k}=${sessionStorage.getItem(k)}`)].join('\n'));
@@ -363,7 +364,36 @@ export async function ai4b(X) {
   n1 = mock.requests.length;
   await pickFile(`${CHAT} [data-ai="receipt"]`, HEIC);
   await page.waitForFunction(() => document.querySelector('#toasts').textContent.includes('HEIC(고효율)'), { timeout: T });
-  check('HEIC 사진: 사진 올리기와 같은 안내(HEIC 고효율 …) · 보낼지 묻지도 보내지도 않음', !(await page.$('.ov.ai-rcov')) && mock.requests.length === n1);
+  check('못 여는 HEIC 사진: 사진 올리기와 같은 안내(HEIC 고효율 …) · 보낼지 묻지도 보내지도 않음', !(await page.$('.ov.ai-rcov')) && mock.requests.length === n1);
+  mock.script([{ text: 'HEICRCPT 사진을 봤어요. 항목이 무엇인지 알려 주세요.' }]);
+  await pickFile(`${CHAT} [data-ai="receipt"]`, HEIC_OK);
+  await consentOpen();
+  const seen = await page.$eval('.ov.ai-rcov.open .ai-rc-img', async im => {
+    await im.decode();
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = im.naturalWidth; c.height = im.naturalHeight; x.drawImage(im, 0, 0);
+    return { w: c.width, h: c.height, px: [[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]].map(([a, b]) => [...x.getImageData(Math.floor(c.width * a), Math.floor(c.height * b), 1, 1).data].slice(0, 3)) };
+  });
+  const bH = await botCount();
+  await u.click('.ov.ai-rcov.open [data-ai-ok]');
+  await waitAnswer(bH);
+  const hs = chatPosts(n1), hi = (hs[0] && hs[0].images) || [];
+  check('HEIC 영수증: 이 기기에서 JPEG 로 바꿔 한 번만 보냄, 바로 선 모양(240×320) · 색이 맞음', hs.length === 1 && hi.length === 1 && hi[0].mime === 'image/jpeg' && hi[0].w === 240 && hi[0].h === 320 && !hs[0].imageError
+    && seen.w === 240 && seen.h === 320 && [[30, 60, 220], [220, 30, 30], [240, 200, 30], [30, 180, 60]].every((c, i) => c.every((v, k) => Math.abs(v - seen.px[i][k]) <= 14)), { hi, seen });
+  // 사진을 준비하는 몇 초 동안 다른 글을 보내면: 말없이 버리지 않고 알림 (보낼지 묻는 창도 없음)
+  n1 = mock.requests.length;
+  mock.script([{ text: 'BUSYRCPT 답을 천천히 적는 중이에요. '.repeat(12), slow: true }]);
+  await page.evaluate(() => { document.querySelectorAll('#toasts > *').forEach(t => t.remove()); HEIF.tail = new Promise(res => { HEIF.go = res; }); });
+  await pickFile(`${CHAT} [data-ai="receipt"]`, HEIC_OK);
+  await sleep(300);
+  await u.type(`${CHAT} textarea`, '이거 셋이 나눠');
+  await u.click(`${CHAT} .ai-send`);
+  await page.waitForSelector(`${CHAT} .ai-msg.live`, { timeout: T });
+  await page.evaluate(() => { HEIF.go(); return HEIF.tail; });
+  await page.waitForFunction(() => document.querySelector('#toasts').textContent.includes('답을 받는 중이에요'), { timeout: T });
+  await sleep(400);
+  const askedBusy = !!(await page.$('.ov.ai-rcov'));
+  await u.idle();
+  check('영수증을 준비하는 동안 다른 글을 보내면: 다시 보내 달라는 알림, 묻는 창 없음, 글만 한 번 감', !askedBusy && chatPosts(n1).length === 1 && !(chatPosts(n1)[0].images || []).length, { askedBusy, n: chatPosts(n1).length });
 
   await page.evaluate(() => { while (overlays.length) closeOverlay(); });
   await sleep(400);

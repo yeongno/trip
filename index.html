@@ -1260,6 +1260,9 @@ body[data-ro~="info"] [data-action="edit-trip"],body[data-ro~="dues"] [data-acti
 .doc li{font-size:var(--fs-14);line-height:1.5;color:var(--ink);margin:2px 0}
 .doc b{font-weight:600}
 .doc .fine{font-size:var(--fs-12);color:var(--muted);margin-top:var(--s4)}
+.doc .fine .nb{white-space:nowrap}
+.pv-lic{display:flex;flex-wrap:wrap;gap:0 var(--s4)}
+.pv-lic .lnk{display:inline-flex;align-items:center;min-height:44px;font-size:var(--fs-14)}
 /* 개인정보 안내: 섹션마다 제목 + ? + 한 줄 요약 (자세한 줄은 도움말 창) */
 .pv-sec + .pv-sec{border-top:1.5px solid var(--line);margin-top:var(--s3)}
 .doc .pv-sec h4{margin:var(--s3) 0 2px}
@@ -8506,6 +8509,14 @@ window.addEventListener('scroll', () => { if (!carTick) carTick = requestAnimati
 window.addEventListener('resize', () => checkCars());
 
 /* ── 사진 줄이기 ── */
+const READ_MSG = '고른 파일을 읽지 못했어요. 다시 골라 주세요.';
+/** 고른 파일을 그 자리에서 메모리로. 안드로이드의 사진 고르기는 임시 파일을 주고, 시스템이 그것을 치우면 그 File 은 기다려도 다시 못 읽음(다시 골라야 함)
+ *  → 여러 장을 차례로 줄이는 동안 뒤의 사진이 읽히지 않은 채 남지 않게, 고르자마자 모두 읽어 둠 */
+function holdFile(file) {
+  const job = file.arrayBuffer().then(buf => new File([buf], file.name, { type: file.type, lastModified: file.lastModified }), () => { throw new Error(READ_MSG); });
+  job.catch(() => { }); // 쓰기 전에 뺀 사진
+  return job;
+}
 function loadImg(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -8515,9 +8526,76 @@ function loadImg(file) {
     img.src = url; // 요즘 브라우저는 <img> 를 그릴 때 EXIF 회전을 자동으로 반영해요
   });
 }
-const isHeic = f => /image\/hei[cf]/i.test(f.type || '') || /\.hei[cf]$/i.test(f.name || '');
-const HEIC_MSG = 'HEIC(고효율) 사진이라 이 브라우저가 못 열어요. 카메라 설정에서 고효율 사진을 끄고 찍거나, 갤러리에서 JPG로 바꿔 저장한 뒤 골라 주세요.';
-/** 사진 풀기: <img> 먼저(EXIF 회전 반영), 안 되면 createImageBitmap(큰 사진·일부 형식에 강함) */
+const isHeic = f => /image\/hei[cf]/i.test(f.type || '') || /\.(hei[cf]|hif)$/i.test(f.name || '');
+/** 형식이 비어 있으면(안드로이드의 파일 고르기) 이름으로 */
+const isImage = f => /^image\//i.test(f.type || '') || isHeic(f) || (!f.type && /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name || ''));
+
+/* HEIC(고효율) 사진: 브라우저가 못 열면(사파리만 스스로 엶) libheif 를 받아 이 기기의 워커에서 풂. 사진은 어디에도 보내지 않음.
+ * 라이브러리는 vendor/libheif/(고치지 않은 원본 · LGPL-3.0)에 두고 HEIC 를 처음 만났을 때만 받음. worker.js 만 우리 코드.
+ * 한 번에 한 장씩 차례로(한 장이 메모리를 수백 MB 까지 씀), 결과는 워커 안에서 긴 변 1600px 로 줄여서 받음(쓰는 쪽은 1080 · 1280px).
+ * 메모리: 라이브러리가 화소마다 6~9바이트를 쓰고 줄어들지 않음(1200만 = 70~110MB, 5천만 = 420MB, 1억 800만 = 910MB, 크롬에서 잰 값)
+ *   → 너무 큰 사진은 풀기 전에 거절, 크게 쓴 워커는 바로 · 보통은 30초 안 쓰면 끝내서 돌려줌 */
+const HEIF_V = '1.23.7-1'; // 라이브러리 판 - worker.js 판. vendor/ 는 1년 보관이라 하나라도 바꾸면 올림
+const HEIF = {
+  w: null, timer: 0, tail: Promise.resolve(), said: 0,
+  side: 1600, idle: 30000, wait: 60000, keep: 150e6,
+  max: (navigator.deviceMemory || 4) < 4 ? 26e6 : 52e6, // 화소 수. 5천만 화소 사진(8192×6144)까지, 메모리가 작은 폰은 2400만 화소까지
+};
+const HEIC_MSG = {
+  load: 'HEIC(고효율) 사진을 여는 도구를 받지 못했어요. 인터넷 연결을 확인하고 다시 골라 주세요.',
+  bad: 'HEIC(고효율) 사진을 열 수 없어요. 파일이 손상됐을 수 있어요. 다른 사진을 골라 주세요.',
+  big: 'HEIC(고효율) 사진이 너무 커서 열 수 없어요. 갤러리에서 크기를 줄이거나 JPG로 저장한 뒤 골라 주세요.',
+};
+/** 파일 머리로 HEIC 인지 (형식이 비거나 이름이 .jpg 인 HEIC 가 있음). 라이브러리가 못 푸는 AVIF 는 아님. 머리가 ftyp 상자가 아니면 이름이 .heic 여도 false. 파일을 아예 못 읽으면 READ_MSG */
+async function headIsHeic(file) {
+  let u;
+  try { u = new Uint8Array(await file.slice(0, 256).arrayBuffer()); } catch (e) { throw new Error(READ_MSG); }
+  const str = (a, b) => String.fromCharCode(...u.subarray(a, b));
+  if (u.length < 16 || str(4, 8) !== 'ftyp') return false;
+  const brands = [str(8, 12)], end = Math.min(u.length, ((u[0] << 24) | (u[1] << 16) | (u[2] << 8) | u[3]) >>> 0);
+  for (let i = 16; i + 4 <= end; i += 4) brands.push(str(i, i + 4));
+  if (brands.some(b => /^(hei[cxms]|hev[cxms])$/.test(b))) return true;
+  return !brands.some(b => /^avi[fs]$/.test(b)) && (isHeic(file) || brands.some(b => /^(mif[12]|msf1)$/.test(b)));
+}
+function heifStop() {
+  clearTimeout(HEIF.timer);
+  if (HEIF.w) HEIF.w.terminate();
+  HEIF.w = null;
+}
+async function heifRun(file) {
+  clearTimeout(HEIF.timer);
+  let buf;
+  try { buf = await file.arrayBuffer(); } catch (e) { throw new Error(READ_MSG); }
+  const m = await new Promise(resolve => {
+    // 시간 제한은 받기와 풀기에 각각. 화면이 돌고 있던 시간만 셈(다른 앱에 다녀와 멈춰 있던 동안은 한 번만 줄어듦)
+    let ready = false, left = 0;
+    const step = Math.min(1000, HEIF.wait), wait = () => { left = HEIF.wait; };
+    const limit = setInterval(() => { if ((left -= step) <= 0) end({ err: ready ? 'bad' : 'load' }); }, step);
+    const end = r => { clearInterval(limit); clearTimeout(slow); resolve(r); };
+    const slow = setTimeout(() => { // 폰에서는 몇 초 걸림. 여러 장이면 처음 한 번만
+      if (Date.now() - HEIF.said < 20000) return;
+      HEIF.said = Date.now(); toast('사진을 준비하는 중이에요. 잠시만요.', { ms: 4000 });
+    }, 800);
+    wait();
+    try {
+      if (!HEIF.w) HEIF.w = new Worker(`vendor/libheif/worker.js?v=${HEIF_V}`);
+      HEIF.w.onmessage = e => { if (e.data.stage) { ready = true; wait(); } else end(e.data); };
+      HEIF.w.onerror = e => { e.preventDefault(); end({ err: ready ? 'bad' : 'load' }); };
+      HEIF.w.postMessage({ buf, side: HEIF.side, max: HEIF.max }, [buf]);
+    } catch (e) { end({ err: 'load' }); }
+  });
+  // 오류 · 시간 제한 뒤에는 새로 시작
+  if (m.err || m.heap > HEIF.keep) heifStop(); else HEIF.timer = setTimeout(heifStop, HEIF.idle);
+  if (m.err) throw new Error(HEIC_MSG[m.err] || HEIC_MSG.bad);
+  return { src: m.bmp, W: m.W, H: m.H, done: () => m.bmp.close() };
+}
+/** 앞의 사진이 끝난 다음 차례로 */
+function heifDecode(file) {
+  const job = HEIF.tail.then(() => heifRun(file));
+  HEIF.tail = job.catch(() => { });
+  return job;
+}
+/** 사진 풀기: <img> 먼저(EXIF 회전 반영), 안 되면 createImageBitmap(큰 사진·일부 형식에 강함), 그래도 안 되면 HEIC 인지 보고 워커로 */
 async function decodeImage(file) {
   try {
     const { img, url } = await loadImg(file);
@@ -8530,7 +8608,8 @@ async function decodeImage(file) {
       if (bmp.width && bmp.height) return { src: bmp, W: bmp.width, H: bmp.height, done: () => bmp.close && bmp.close() };
     } catch (e) { /* 못 엶 */ }
   }
-  throw new Error(isHeic(file) ? HEIC_MSG : '이 사진은 열 수 없어요. 다른 사진을 골라 주세요.');
+  if (await headIsHeic(file)) return heifDecode(file);
+  throw new Error(isHeic(file) ? HEIC_MSG.bad : '이 사진은 열 수 없어요. 다른 사진을 골라 주세요.');
 }
 /** 긴 변 1080px JPEG 로 줄이고, 한 장 한도(180,000자)를 넘으면 화질 → 크기 순으로 낮춤 */
 async function compressImage(file) {
@@ -8836,13 +8915,14 @@ function openProfile() {
     if (!f) return;
     err.hidden = true; up.setAttribute('aria-busy', 'true');
     try {
-      upl = await avatarFromFile(f);
+      upl = await avatarFromFile(await holdFile(f));
       if (!ov.isConnected) return;
       grid.innerHTML = tiles(); pick('up');
     } catch (x) { err.textContent = x.message || '이 사진은 열 수 없어요. 다른 사진을 골라 주세요.'; err.hidden = false; }
     finally { up.removeAttribute('aria-busy'); }
   });
   const save = () => {
+    if (up.hasAttribute('aria-busy')) { toast('사진을 준비하는 중이에요. 잠시만요.'); return; }
     const name = cleanNick(input.value);
     if (!name) { markInvalid(ov, 'nick', '닉네임을 입력해 주세요.'); return; }
     const pic = valOf(sel);
@@ -8915,13 +8995,13 @@ async function openCompose(editId) {
       : `<div class="cmp-photos" data-photos></div><p class="cmp-note">${icon('image')}사진은 ${FEED_MAX_PHOTOS}장까지 올릴 수 있어요</p>`}`;
   const ov = openOverlay(sheetShell(post ? '글 수정' : '새 글', body,
     `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-ok>${post ? '저장' : '올리기'}</button>`),
-    { label: post ? '글 수정' : '새 글', onClose: () => { if (!sent) items.forEach(it => it.url && URL.revokeObjectURL(it.url)); } });
+    { label: post ? '글 수정' : '새 글', onClose: () => { if (!sent) items.splice(0).forEach(it => it.url && URL.revokeObjectURL(it.url)); } }); // 비워 두면 남은 사진은 준비하지 않음
   const ta = ov.querySelector('textarea');
   const okBtn = ov.querySelector('[data-ok]');
   const grid = ov.querySelector('[data-photos]');
   const paint = () => {
     if (!grid) return;
-    grid.innerHTML = items.map(it => `<div class="cmp-ph">${it.url ? `<img src="${esc(it.url)}" alt="">` : ''}${it.status === 'busy' ? '<span class="spin"></span>' : ''}
+    grid.innerHTML = items.map(it => `<div class="cmp-ph">${it.url ? `<img src="${esc(it.url)}" alt="">` : ''}${it.status === 'busy' ? '<span class="spin" role="img" aria-label="사진을 준비하는 중"></span>' : ''}
         <button type="button" class="rm" data-rm="${it.key}" aria-label="이 사진 빼기"><span>${icon('x')}</span></button></div>`).join('')
       + (items.length < FEED_MAX_PHOTOS ? `<label class="cmp-add">${icon('plus')}<span>사진 추가</span><small>${items.length}/${FEED_MAX_PHOTOS}</small><input type="file" name="photos" accept="image/*" multiple aria-label="사진 추가"></label>` : '');
     okBtn.disabled = items.some(it => it.status === 'busy');
@@ -8933,12 +9013,14 @@ async function openCompose(editId) {
       for (let it; (it = items.find(x => x.status === 'busy' && !x.tried));) {
         it.tried = true;
         try {
-          const r = await compressImage(it.file);
+          const r = await compressImage(await it.file);
           if (!items.includes(it)) continue; // 그새 뺐음
           Object.assign(it, r, { status: 'ok', id: uid('사진'), url: URL.createObjectURL(r.blob), file: null });
         } catch (e) {
-          items.splice(items.indexOf(it), 1);
-          toast(e.message || '사진을 열 수 없어요.', { type: 'error' });
+          const i = items.indexOf(it);
+          if (i < 0) continue; // 그새 뺐음
+          items.splice(i, 1);
+          toast(e.message || '사진을 열 수 없어요.', { type: 'error', ms: 7000 });
         }
         paint();
       }
@@ -8948,9 +9030,9 @@ async function openCompose(editId) {
     let video = 0, over = 0, other = 0;
     for (const f of Array.from(files || [])) {
       if (/^video\//.test(f.type)) { video++; continue; }
-      if (f.type && !/^image\//.test(f.type)) { other++; continue; }
+      if (f.type && !isImage(f)) { other++; continue; }
       if (items.length >= FEED_MAX_PHOTOS) { over++; continue; }
-      items.push({ key: Math.random().toString(36).slice(2), file: f, status: 'busy' });
+      items.push({ key: Math.random().toString(36).slice(2), file: holdFile(f), status: 'busy' });
     }
     if (video) toast('동영상은 아직 올릴 수 없어요. 사진만 담았어요.');
     else if (over) toast(`사진은 ${FEED_MAX_PHOTOS}장까지 올릴 수 있어요.`);
@@ -9223,38 +9305,42 @@ async function attAddFiles(st, files) {
   let bad = 0, over = 0, big = 0;
   for (const f of files) {
     const pdf = f.type === 'application/pdf' || (!f.type && /\.pdf$/i.test(f.name || ''));
-    const img = !pdf && (/^image\//.test(f.type || '') || isHeic(f));
+    const img = !pdf && isImage(f);
     if (!pdf && !img) { bad++; continue; }
     if (attShown(st).length >= ATT_MAX) { over++; continue; }
     if (pdf && f.size > ATT_PDF_MAX) { big++; continue; }
-    st.add.push({ key: uid('사진'), file: f, 종류: pdf ? 'pdf' : 'image', 이름: attName(f.name, pdf), status: 'busy' });
+    st.add.push({ key: uid('사진'), file: holdFile(f), 종류: pdf ? 'pdf' : 'image', 이름: attName(f.name, pdf), status: 'busy' });
   }
   if (big) toast('PDF는 한 파일에 700KB까지 올릴 수 있어요. 큰 파일은 드라이브에 올리고 링크를 메모에 붙여 주세요.', { type: 'error', ms: 8000 });
   else if (over) toast(`첨부는 ${ATT_MAX}개까지 넣을 수 있어요.`, { type: 'error' });
   else if (bad) toast('사진이나 PDF만 첨부할 수 있어요.', { type: 'error' });
   if (st.paint) st.paint();
   for (const x of st.add.filter(y => y.status === 'busy' && !y.tried)) {
+    if (x.tried || !st.add.includes(x)) continue; // 기다리는 동안 더 고른 쪽에서 이미 맡았거나, 뺐거나, 폼을 닫음
     x.tried = true;
     try {
+      const file = await x.file;
       if (x.종류 === 'pdf') {
-        const head = new Uint8Array(await x.file.slice(0, 5).arrayBuffer());
+        const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
         if (String.fromCharCode(...head) !== '%PDF-') throw new Error('PDF 파일을 열 수 없어요. 다른 파일을 골라 주세요.');
-        Object.assign(x, { blob: new Blob([x.file], { type: 'application/pdf' }), mime: 'application/pdf', b: x.file.size, w: 0, h: 0 });
+        Object.assign(x, { blob: new Blob([file], { type: 'application/pdf' }), mime: 'application/pdf', b: file.size, w: 0, h: 0 });
       } else {
-        const r = await compressImage(x.file);
+        const r = await compressImage(file);
         Object.assign(x, { blob: r.blob, mime: 'image/jpeg', b: r.blob.size, w: r.w, h: r.h });
       }
       if (!st.add.includes(x)) continue; // 그새 뺐음
       Object.assign(x, { id: x.key, status: 'ok', file: null, url: URL.createObjectURL(x.blob) });
     } catch (e) {
-      const i = st.add.indexOf(x); if (i >= 0) st.add.splice(i, 1);
-      toast(e.message || '파일을 열 수 없어요.', { type: 'error' });
+      const i = st.add.indexOf(x);
+      if (i < 0) continue;
+      st.add.splice(i, 1);
+      toast(e.message || '파일을 열 수 없어요.', { type: 'error', ms: 7000 });
     }
     if (st.paint && st.el && st.el.isConnected) st.paint();
   }
 }
 /** 폼이 닫힐 때: 저장하지 않았으면 준비해 둔 파일을 버림 (올라간 것이 없음) */
-function attClosed(st) { setTimeout(() => { if (!st.sent) st.add.forEach(x => { if (x.url) URL.revokeObjectURL(x.url); }); }, 0); } // 저장은 창을 닫은 바로 뒤에 attSend (같은 차례)
+function attClosed(st) { setTimeout(() => { if (!st.sent) st.add.splice(0).forEach(x => { if (x.url) URL.revokeObjectURL(x.url); }); }, 0); } // 저장은 창을 닫은 바로 뒤에 attSend (같은 차례)
 /** 폼 저장 뒤: 새 첨부를 이 행에 올림 (행을 만든 쓰기 뒤에 — 같은 기기의 쓰기는 보낸 순서대로) */
 function attSend(st) {
   st.sent = true;
@@ -11191,7 +11277,9 @@ function privacyHTML() {
       `<b>광고</b>설치한 안드로이드 앱의 내 모임 화면에 Google 광고(AdMob)를 보여 줘요. 이때 이 기기의 광고 ID와 기기 정보, IP 주소, 광고를 보거나 누른 기록이 Google로 가요. 모임 내용과 이름, 이메일은 광고에 보내지 않아요. 광고 ID는 기기 설정에서 지우거나 바꿀 수 있어요. 웹에는 광고가 없어요.`,
       `<b>지도</b>${kkKey() ? '국내 장소를 찾거나 국내 지도를 열면 검색어와 지도에서 누른 곳이 카카오로 가요. 카카오맵은 따로 된 사이트에서 열려서 카카오는 이 앱의 AI 키나 모임 내용을 보지 못해요. 카카오에서 고른 곳은 카카오 장소 ID와 내가 적은 검색어만 저장하고, 위치는 지도를 열 때마다 카카오에서 다시 받아요. ' : ''}${gmKey() ? `${kkKey() ? '해외는 ' : ''}지도를 열면 지도 그림, 장소를 찾을 때 적은 검색어, 지도에서 누른 곳은 Google 지도로 가요. 구글 지도에서 고른 곳은 좌표와 구글 장소 ID만 일정에 저장하고 이름과 주소는 저장하지 않아요. 좌표는 30일이 지나면 지도를 열 때 다시 받아요. 구글 지도를 못 쓰는 때에는 검색어가 Photon(komoot)으로 가요.` : `${kkKey() ? '해외는 ' : ''}장소를 찾을 때 적은 검색어는 Photon(komoot)으로 가고, 지도 그림은 OpenFreeMap에서 받아요.`} 어느 곳이든 이 기기의 IP 주소를 볼 수 있어요. 고른 위치(좌표와 이름)는 그 일정에 저장돼 모임 멤버가 봐요.`,
       `<b>장소의 사진과 후기</b>사진과 후기를 누르거나 추천 장소를 볼 때 그 장소의 이름과 지역, 나라 이름이 위키미디어(위키백과)로 가요. 이름은 일정이나 예약에 적은 글 그대로예요. 주소일 수 있는 글은 위키미디어로 보내지 않지만 모두 알아보지는 못해요. 국내는 적은 글을 카카오맵에서 찾아요. 국내 장소 화면은 카카오맵을 이 앱 안에 바로 여는 것이라, 카카오맵을 직접 연 것과 같은 접속 기록이 카카오에 남아요. 모임 이름과 멤버, 날짜와 메모는 보내지 않아요.`,
-      `Firebase 프로그램(gstatic.com)을 받아 올 때와 Google 프로필 사진을 보여 줄 때 그 회사 서버에 접속 기록(IP 주소 등)이 남을 수 있어요. 글꼴은 이 앱 서버에서 받아요.`])}</div>`;
+      `Firebase 프로그램(gstatic.com)을 받아 올 때와 Google 프로필 사진을 보여 줄 때 그 회사 서버에 접속 기록(IP 주소 등)이 남을 수 있어요. 글꼴은 이 앱 서버에서 받아요.`])}
+    <p class="fine">HEIC(고효율) 사진은 공개 라이브러리 libheif와 libde265<span class="nb">(LGPL-3.0)</span>로 이 기기에서 열어요.</p>
+    <div class="pv-lic"><a class="lnk" href="https://github.com/strukturag/libheif" target="_blank" rel="noopener noreferrer">libheif 원본 코드</a><a class="lnk" href="https://www.gnu.org/licenses/lgpl-3.0.html" target="_blank" rel="noopener noreferrer">LGPL-3.0 라이선스</a></div></div>`; // 라이선스 전문은 vendor/libheif/LICENSE.txt 에도. 앱 안의 파일로 링크하면 안드로이드 앱에서는 웹뷰가 그 파일로 넘어가 버려서 바깥 주소로
 }
 function openPrivacy() {
   openOverlay(sheetShell('개인정보와 데이터 안내', privacyHTML(), `<button class="btn primary" data-close>확인</button>`), { label: '개인정보와 데이터 안내', cls: 'privacy' });
