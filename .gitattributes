@@ -1,0 +1,5 @@
+# 바깥 라이브러리 원본: 줄 끝을 바꾸지 않음 (README.txt 의 sha256 과 바이트가 같아야 함)
+/vendor/libheif/libheif.js -text
+/vendor/libheif/LICENSE.txt -text
+*.wasm binary
+*.heic binary

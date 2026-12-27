@@ -4,11 +4,11 @@
  *   아이콘 · manifest · 그림(img/: 프로필 기본 그림 6장 · 빈 화면 그림): 보관본 먼저 (바뀌면 VERSION 을 올림). 기본 그림은 설치 때 미리 받음(오프라인 얼굴), 빈 화면 그림은 처음 볼 때
  *   글꼴(fonts/: IBM Plex Sans KR woff2 조각 + plex.css): 보관본 먼저. 화면에 나온 글자의 조각만 받으면서 보관 → 오프라인에서도 같은 글꼴
  *   Firebase SDK(gstatic, 버전이 주소에 박힌 파일): 보관본 먼저 — 같은 주소의 내용은 바뀌지 않아서 안전, 오프라인 시작에 필요
- *   vendor/(지도 라이브러리 MapLibre, 주소에 ?v=버전): 보관본 먼저. 지도를 처음 열 때만 받음 (앱 껍데기에 넣지 않음)
+ *   vendor/(지도 라이브러리 MapLibre · 고효율 사진을 여는 libheif, 주소에 ?v=버전): 보관본 먼저. 지도를 처음 열 때, HEIC 사진을 처음 고를 때만 받음 (앱 껍데기에 넣지 않음)
  *   그 밖(Firestore · Google 로그인 · AI 제공사 · 프로필 사진 · 에뮬레이터 · 지도 그림 OpenFreeMap · 장소 찾기 Photon · 구글 지도 maps.googleapis.com/maps.gstatic.com · 환율 open.er-api.com · 장소 사진과 소개 위키미디어(*.wikipedia.org · *.wikimedia.org · www.wikidata.org) · 카카오맵 장소 화면 place.map.kakao.com)은 가로채지 않음
  *   카카오맵은 따로 된 사이트(uri-trip-map.web.app, 저장소 mapsite/)의 iframe 이라 이 서비스 워커의 범위 밖(다른 출처) · 카카오 SDK · 타일도 가로채지 않고 보관하지 않음(카카오: 리소스를 따로 저장하지 않음)
  * 새 버전이 설치되면 바로 바꾸지 않고 기다림 → 앱이 ‘업데이트가 있어요 · 새로고침’을 보여 주고, 누르면 skip-waiting */
-const VERSION = '2026-12-27.3'; // 탭바 한 면, 홈 화면 아이콘 · 앱 안 로고(Higgsfield), 내 모임 종류 탭 · 즐겨찾기, 예약 비용 구역 · 첨부 · 링크, 프로필 사진 · 닉네임 · 빈 화면 그림(img/) · 스크롤바. 캐시 이름 접두어 uritrip- 는 그대로
+const VERSION = '2026-12-27.4'; // 탭바 한 면, 홈 화면 아이콘 · 앱 안 로고(Higgsfield), 내 모임 종류 탭 · 즐겨찾기, 예약 비용 구역 · 첨부 · 링크, 프로필 사진 · 닉네임 · 빈 화면 그림(img/) · 스크롤바. 캐시 이름 접두어 uritrip- 는 그대로
 const SHELL = `uritrip-shell-${VERSION}`;
 const STATIC = `uritrip-static-${VERSION}`;
 const SDK = 'uritrip-firebase-sdk';
@@ -79,6 +79,7 @@ self.addEventListener('fetch', e => {
   if (url.origin !== self.location.origin || !url.href.startsWith(BASE)) return; // 다른 곳(Firestore · 로그인 · AI · 글꼴 …)은 건드리지 않음
   const rel = url.pathname.slice(new URL(BASE).pathname.length);
   if (rel.startsWith('__/')) return; // Firebase Hosting 예약 경로
+  if (req.mode === 'navigate' && /^(vendor|fonts|img|icons)\//.test(rel)) return; // 파일을 주소창으로 바로 연 것: 앱 화면의 보관본을 덮어쓰지 않게
   if (req.mode === 'navigate' || rel === '' || rel === 'index.html') { e.respondWith(networkFirst(req, INDEX, req.mode === 'navigate' ? NAV_WAIT : 0)); return; }
   if (rel === 'ai.js') { e.respondWith(networkFirst(req, SHELL_FILES[1])); return; }
   if (rel === 'manifest.webmanifest' || rel.startsWith('icons/') || rel.startsWith('img/')) { e.respondWith(cacheFirst(STATIC, req)); return; }

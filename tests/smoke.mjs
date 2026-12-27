@@ -31,6 +31,7 @@ import { regionFlow } from './smoke.region.mjs';
 import { transportFlow } from './smoke.transport.mjs';
 import { placeFlow } from './smoke.place.mjs';
 import { adsFlow } from './smoke.ads.mjs';
+import { heicFlow } from './smoke.heic.mjs';
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/';
 const SHOTS = join(dirname(fileURLToPath(import.meta.url)), 'shots');
@@ -391,7 +392,7 @@ guardBrowser(browser);
 let failed = null;
 try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
-  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region | transport | place | ads: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
+  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region | transport | place | ads | heic: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = (process.env.SMOKE_ONLY || '').split(',').filter(Boolean), only = k => !ONLY.length || ONLY.includes(k); // 쉼표로 여러 개, main = 이 파일의 앞부분만
   if (only('main')) {
 
@@ -1448,6 +1449,8 @@ try {
   if (only('place')) await placeFlow(helpers);
   /* ══════════════════ 안드로이드 앱의 광고 배너: 보이는 곳 · 숨기는 곳 · 동의 (tests/smoke.ads.mjs) ══════════════════ */
   if (only('ads')) await adsFlow(helpers);
+  /* ══════════════════ 고효율(HEIC) 사진: 피드 · 첨부 · 프로필 (tests/smoke.heic.mjs) ══════════════════ */
+  if (only('heic')) await heicFlow(helpers);
 
   check(problems.length === 0, `콘솔 오류 없음${problems.length ? `\n  ${problems.join('\n  ')}` : ''}`);
   check(!realHits.length, `${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);

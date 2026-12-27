@@ -16,7 +16,7 @@
  *   loadLS/saveLS · S · MODE · FIELDS · STATUS · TITLE_KEY · curTrip · trips · rowsOf · members · tripUnits · parseUnits ·
  *   tripDays · settlement · planned · planSort · orderFor · normRow · uid · commitBatch · TODAY · Account ·
  *   (모임) fieldsFor · kindOf · gWord · modulesOf · tabOn · modLabel · MODULES · KINDS — 없으면 예전처럼 ‘여행’ 하나로 동작
- *   (4b) decodeImage(사진 풀기 · HEIC 안내) · xferState(송금 완료 표시) · pollOpenNow · canManage
+ *   (4b) decodeImage(사진 풀기 · HEIC 도) · holdFile(고른 파일을 메모리로) · xferState(송금 완료 표시) · pollOpenNow · canManage
  *   (정산 팀) teamUnits · splitModel · unitLabel · splitSummary — 팀 구성은 읽기만(제안 못 함), 비용의 나누기 · 대상은 제안 가능
  *   (예약 가격) bkCostOps · costBooking — 예약 제안을 적용할 때 연결 비용도 같은 묶음, 연결 비용의 잠긴 칸은 예약 쪽 제안으로만
  *   (장소) openPlace · addPlace · placeThumbs · placeKey — 추천 목록의 장소 창 · 일정에 넣기 · 작은 사진 (없으면 목록만) · openPollForm({ kind, 질문, 선택지 })
@@ -3377,7 +3377,8 @@ function pickReceipt(opt) {
   inp.click();
 }
 /** 고른 사진 → 줄이기 → 보낼지 묻기(매번) → 보내기. wait = 비용 폼에서: 폼이 닫힌 뒤, 새 대화에서 */
-async function receiptFlow(file, wait) {
+async function receiptFlow(picked, wait) {
+  const file = holdFile(picked); // 창이 바뀌는 동안 못 읽게 되지 않게 먼저
   if (wait) await waitMs(340); // 비용 폼이 닫히는 동안
   if (wait || !chatOv) openFresh(c => { c.draft = false; c.places = false; });
   for (let i = 0; i < 20 && chatOv && !shown; i++) await waitMs(100); // 저장된 대화를 읽는 중
@@ -3386,10 +3387,12 @@ async function receiptFlow(file, wait) {
   if (chat.busy) { say('답을 받는 중이에요. 끝난 뒤에 다시 보내 주세요.'); return; }
   if (isAway(chat)) return;
   let img;
-  try { img = await shrinkReceipt(file); }
+  try { img = await shrinkReceipt(await file); }
   catch (e) { say((e && e.message) || '이 사진은 열 수 없어요. 다른 사진을 골라 주세요.', { type: 'error', ms: 7000 }); return; }
+  if (!chatOv) { img.b64 = ''; return; } // 준비하는 동안 대화 창을 닫음
   if (isShown(chat)) keepView();
   if (!(await beforeSend(chat))) { img.b64 = ''; return; } // 어디로 가는지 정해진 다음에 물음. 처음이면 안내가 먼저, 닫힌 뒤에 이 사진의 확인 창
+  if (chat.busy) { img.b64 = ''; say('답을 받는 중이에요. 끝난 뒤에 다시 보내 주세요.'); return; } // 준비하는 몇 초 동안 다른 글을 보냄
   img.app = useApp();
   const ok = await receiptConsent(img, chat.draftText.trim());
   if (!ok) { img.b64 = ''; return; } // 취소: 바이트를 바로 버림
@@ -3399,9 +3402,9 @@ async function receiptFlow(file, wait) {
   if (isShown(chat)) { q('textarea').value = ''; growTa(); }
   if (!(await send(chat, ok.caption || '영수증 사진으로 비용을 정리해 줘', { kind: 'receipt', image: img, caption: ok.caption, send: receiptPrompt(ok.caption) }))) img.b64 = '';
 }
-/** 사진 줄이기: 긴 변 1280px JPEG (사진 올리기와 같은 길: 페이지의 decodeImage — EXIF 회전 · HEIC 안내) */
+/** 사진 줄이기: 긴 변 1280px JPEG (사진 올리기와 같은 길: 페이지의 decodeImage — EXIF 회전 · HEIC 풀기) */
 async function shrinkReceipt(file) {
-  const okType = /^image\//i.test(file.type || '') || /\.(jpe?g|png|webp|gif|bmp|avif|hei[cf])$/i.test(file.name || '');
+  const okType = /^image\//i.test(file.type || '') || /\.(jpe?g|png|webp|gif|bmp|avif|hei[cf]|hif)$/i.test(file.name || '');
   if (!okType) throw new Error('사진 파일만 보낼 수 있어요.');
   const dec = typeof decodeImage === 'function' ? await decodeImage(file) : await new Promise((res, rej) => {
     const url = URL.createObjectURL(file), im = new Image();
