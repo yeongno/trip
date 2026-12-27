@@ -22,9 +22,10 @@ if (C.upstreamBase() !== 'http://127.0.0.1:8791') throw new Error('제공사 주
 if ((await fetch(`${URL_}/status?group=_hub`)).status === 404) throw new Error('함수가 에뮬레이터에 올라오지 않았어요. 위의 functions 로그(Failed to load function definition)를 봐 주세요');
 // 한도 숫자는 설정에서 읽는다 (숫자를 바꿔도 테스트는 그대로)
 const FREE = C.FREE_PER_GROUP, HUB = C.FREE_HUB_PER_MONTH, GROUPS = C.FREE_GROUPS_PER_MONTH, DAILY = C.DAILY_TURNS_PER_USER;
-const { costMicro, kstDay, kstMonth, readChat } = await import('../functions/core.js');
+const { codeId, costMicro, guessOutput, kstDay, kstMonth, mostMicro, readChat } = await import('../functions/core.js');
 
 let up, db, seq = 0;
+const everyone = []; // 만든 계정의 uid
 const seen = []; // 받은 모든 응답 글 (키가 섞이지 않았는지 마지막에 확인)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const newTurn = () => `turn-${Date.now().toString(36)}-${++seq}`;
@@ -34,6 +35,7 @@ const month = () => kstMonth(Date.now());
 async function user() {
   const r = await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"returnSecureToken":true}' });
   const j = await r.json();
+  everyone.push(j.localId);
   return { uid: j.localId, token: j.idToken };
 }
 async function group(owner, members = [], extra = {}) {
@@ -41,6 +43,8 @@ async function group(owner, members = [], extra = {}) {
   await db.doc(`groups/${id}`).set({ 이름: '세부', owner: owner.uid, memberUids: [owner.uid, ...members.map(m => m.uid)], ...extra });
   return id;
 }
+
+const AI_COLS = ['aiUsage', 'aiTurns', 'aiGroups', 'aiUsers', 'aiMonths', 'aiWallets', 'aiLedger', 'aiCodes'];
 
 /* 부르기 */
 const ask = (t = 'PRIVATE_QUESTION 뭐 하지') => ({ system: 'PRIVATE_SYSTEM 도우미입니다', messages: [{ role: 'user', content: t }] });
@@ -51,10 +55,14 @@ async function call(path, { token, method = 'GET', body, headers = {}, base = UR
   let json = null; try { json = JSON.parse(text); } catch { /* SSE */ }
   return { status: r.status, headers: r.headers, text, json, code: json && json.error && json.error.code };
 }
-const chat = (u, gid, o = {}) => call('/chat', { token: u.token, method: 'POST', body: { group: gid, turn: o.turn || newTurn(), kind: o.kind || 'chat', request: o.request || ask() } });
+const chat = (u, gid, o = {}) => call('/chat', { token: u.token, method: 'POST', body: { group: gid, turn: o.turn || newTurn(), kind: o.kind || 'chat', ...(o.tier ? { tier: o.tier } : {}), request: o.request || ask() } });
 const status = (u, gid) => call(`/status?group=${encodeURIComponent(gid)}`, { token: u.token });
 const events = text => text.split('\n\n').filter(Boolean).map(f => ({ event: /^event: (.*)$/m.exec(f)?.[1], data: JSON.parse(/^data: (.*)$/m.exec(f)[1]) }));
 const quotaOf = r => events(r.text)[0].data;
+const freeOf = r => { const { left, limit, tier } = quotaOf(r); return { left, limit, tier }; };
+const endOf = r => events(r.text).filter(e => e.event === 'quota')[1].data; // 끝에 오는 quota
+const NOWALLET = { left: 0, top: 0, about: { basic: 0, smart: 0 } };
+const get = async path => (await db.doc(path).get()).data();
 const usageOf = async turn => (await db.collection('aiUsage').where('turn', '==', turn).get()).docs.map(d => d.data()).sort((a, b) => a.seq - b.seq);
 function isError(r, st, code) {
   assert.equal(r.status, st, r.text); assert.equal(r.code, code);
@@ -96,8 +104,8 @@ describe('2. 정상 요청', () => {
     request.messages[0].content = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'UFJJVkFURV9JTUFHRQ==' } }, { type: 'text', text: 'PRIVATE_QUESTION' }];
     const r = await chat(u, gid, { turn, kind: 'receipt', request });
     assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /^text\/event-stream/);
-    const q = left => `event: quota\ndata: {"left":${left},"limit":${FREE},"tier":"basic"}\n\n`;
-    assert.equal(r.text, q(FREE - 1) + OK_STREAM + q(FREE - 1));
+    const q = left => `event: quota\ndata: ${JSON.stringify({ left, limit: FREE, tier: 'basic', pay: 'free', wallet: NOWALLET })}\n\n`;
+    assert.equal(r.text, q(FREE - 1) + OK_STREAM.replace('claude-haiku-5-5', 'basic') + q(FREE - 1)); // 모델 이름만 등급 이름으로
 
     const rows = await usageOf(turn);
     assert.equal(rows.length, 1);
@@ -105,14 +113,14 @@ describe('2. 정상 요청', () => {
     assert.ok(at instanceof Timestamp && expireAt instanceof Timestamp && ms >= 0);
     // 321×0.10 + 157×0.50 + 2048×0.125 + 1024×0.01 = 376.84 → 377
     assert.deepEqual(row, {
-      uid: u.uid, group: gid, turn, seq: 1, kind: 'receipt', tier: 'basic', model: 'claude-haiku-5-5',
+      uid: u.uid, group: gid, turn, seq: 1, kind: 'receipt', tier: 'basic', pay: 'free', model: 'claude-haiku-5-5',
       input: USAGE.start.input_tokens, output: USAGE.delta.output_tokens, cacheWrite: USAGE.start.cache_creation_input_tokens, cacheRead: USAGE.start.cache_read_input_tokens,
-      images: 1, tools: 1, messages: 1, end: 'end_turn', costMicro: 377,
+      images: 1, tools: 1, messages: 1, end: 'end_turn', costMicro: 377, walletMicro: 0, short: 0,
     });
     const t = (await db.doc(`aiTurns/${turn}`).get()).data(), m = (await db.doc(`aiMonths/${month()}`).get()).data();
     for (const s of [t, m]) assert.deepEqual([s.input, s.output, s.cacheWrite, s.cacheRead, s.costMicro, s.requests], [321, 157, 2048, 1024, 377, 1]);
     assert.equal(m.openMicro, 0);
-    for (const c of ['aiUsage', 'aiTurns', 'aiGroups', 'aiUsers', 'aiMonths']) {
+    for (const c of AI_COLS) {
       const dump = JSON.stringify((await db.collection(c).get()).docs.map(d => d.data()));
       assert.ok(!/PRIVATE|UFJJ/.test(dump), `${c} 에 글 내용`);
     }
@@ -167,7 +175,7 @@ describe('4. 질문(turn) 단위', () => {
     const u = await user(), gid = await group(u), turn = newTurn();
     for (let i = 1; i <= C.TURN_REQUESTS; i++) {
       const r = await chat(u, gid, { turn });
-      assert.equal(r.status, 200); assert.deepEqual(quotaOf(r), { left: FREE - 1, limit: FREE, tier: 'basic' });
+      assert.equal(r.status, 200); assert.deepEqual(freeOf(r), { left: FREE - 1, limit: FREE, tier: 'basic' });
     }
     const n = up.requests.length;
     isError(await chat(u, gid, { turn }), 409, 'turn_conflict');
@@ -202,19 +210,19 @@ describe('5. 무료 한도', () => {
     for (let i = 1; i <= FREE; i++) assert.equal(quotaOf(await (i === FREE ? chat(b, gid, { turn }) : chat(i % 2 ? a : b, gid))).left, FREE - i);
     isError(await chat(a, gid), 402, 'free_exhausted'); isError(await chat(b, gid), 402, 'free_exhausted');
     assert.equal((await chat(b, gid, { turn })).status, 200);
-    assert.deepEqual((await status(b, gid)).json, { left: 0, limit: FREE, tier: 'basic', paused: false });
+    assert.deepEqual((await status(b, gid)).json, { left: 0, limit: FREE, tier: 'basic', paused: false, wallet: NOWALLET });
   });
   test('주인이 한 달에 받을 수 있는 모임 수를 넘은 모임은 0, 다른 주인의 모임은 그대로', async () => {
     const [a, b] = [await user(), await user()], gs = [], extra = await group(a, [b]), other = await group(b, [a]);
     for (let i = 0; i < GROUPS; i++) { gs.push(await group(a, [b])); assert.equal((await chat(i % 2 ? a : b, gs[i])).status, 200); } // 누가 묻든 주인 몫
-    assert.deepEqual((await status(b, extra)).json, { left: 0, limit: 0, tier: 'basic', paused: false });
+    assert.deepEqual((await status(b, extra)).json, { left: 0, limit: 0, tier: 'basic', paused: false, wallet: NOWALLET });
     isError(await chat(b, extra), 402, 'free_exhausted'); isError(await chat(a, extra), 402, 'free_exhausted');
     assert.equal((await chat(a, other)).status, 200);
     assert.deepEqual((await db.doc(`aiUsers/${a.uid}`).get()).data().grants[month()], gs);
   });
   test('_hub 는 사람마다 한 달 한도까지, 달이 바뀌면 다시', async () => {
     const [a, b] = [await user(), await user()];
-    for (let i = 1; i <= HUB; i++) assert.deepEqual(quotaOf(await chat(a, '_hub', { kind: 'trip' })), { left: HUB - i, limit: HUB, tier: 'basic' });
+    for (let i = 1; i <= HUB; i++) assert.deepEqual(freeOf(await chat(a, '_hub', { kind: 'trip' })), { left: HUB - i, limit: HUB, tier: 'basic' });
     isError(await chat(a, '_hub'), 402, 'free_exhausted');
     assert.equal((await chat(b, '_hub')).status, 200);
     await db.doc(`aiUsers/${a.uid}`).set({ hub: { month: '2000-01', used: HUB } }, { merge: true });
@@ -344,7 +352,7 @@ describe('8. 한 달 예산', () => {
     const n = up.requests.length;
     isError(await chat(u, gid), 503, 'budget_paused'); isError(await chat(u, gid, { turn }), 503, 'budget_paused'); isError(await chat(u, '_hub'), 503, 'budget_paused');
     assert.equal(up.requests.length, n);
-    assert.deepEqual((await status(u, gid)).json, { left: FREE - 1, limit: FREE, tier: 'basic', paused: true });
+    assert.deepEqual((await status(u, gid)).json, { left: FREE - 1, limit: FREE, tier: 'basic', paused: true, wallet: NOWALLET });
     await ref.set({ costMicro: 1, openMicro: C.MONTHLY_BUDGET_MICRO_USD });
     isError(await chat(u, gid), 503, 'budget_paused');
   });
@@ -381,17 +389,335 @@ describe('9. 허용 출처', () => {
 describe('11. /status', () => {
   test('쓰기 전에는 받을 분량, 쓴 뒤에는 남은 수, 보는 것만으로는 아무것도 쓰지 않음', async () => {
     const u = await user(), gid = await group(u);
-    assert.deepEqual((await status(u, gid)).json, { left: FREE, limit: FREE, tier: 'basic', paused: false });
+    assert.deepEqual((await status(u, gid)).json, { left: FREE, limit: FREE, tier: 'basic', paused: false, wallet: NOWALLET });
     assert.equal((await db.doc(`aiGroups/${gid}`).get()).exists, false);
     await chat(u, gid);
-    assert.deepEqual((await status(u, gid)).json, { left: FREE - 1, limit: FREE, tier: 'basic', paused: false });
-    assert.deepEqual((await status(u, '_hub')).json, { left: HUB, limit: HUB, tier: 'basic', paused: false });
+    assert.deepEqual((await status(u, gid)).json, { left: FREE - 1, limit: FREE, tier: 'basic', paused: false, wallet: NOWALLET });
+    assert.deepEqual((await status(u, '_hub')).json, { left: HUB, limit: HUB, tier: 'basic', paused: false, wallet: NOWALLET });
+  });
+});
+
+/* ── 지갑 ── */
+const MAXS = C.WALLET_SHORT_MAX, HAIKU = 'claude-haiku-5-5', SONNET = 'claude-sonnet-5-6';
+const SMART_OK = 7434, BASIC_OK = 377; // ok 모드의 원가: 321×2 + 157×10 + 2048×2.5 + 1024×0.1 = 7434.4
+const fill = (u, micro, extra = {}) => db.doc(`aiWallets/${u.uid}`).set({ micro, top: micro, short: 0, holds: {}, ...extra });
+const purse = u => get(`aiWallets/${u.uid}`);
+const smart = (u, gid, o = {}) => chat(u, gid, { tier: 'smart', ...o });
+const usedUp = u => db.doc(`aiUsers/${u.uid}`).set({ hub: { month: month(), used: HUB }, expireAt: Timestamp.fromMillis(Date.now() + 86_400_000) }, { merge: true }); // _hub 무료 분량을 다 쓴 사람
+/** 이 요청이 잡는 최대량과, 정말 그만큼 쓰는 사용량 */
+const worst = request => { const q = readChat({ group: 'g', turn: 'turn-12345', request }); return { need: mostMicro('smart', q), usage: { input_tokens: 0, cache_creation_input_tokens: q.maxInput, cache_read_input_tokens: 0, output_tokens: 1 }, output: q.body.max_tokens }; };
+/** 처리 함수를 이 프로세스의 서버에 붙이기 (에뮬레이터의 중계는 끊김을 전하지 않음) */
+async function direct(run) {
+  const { ai } = await import('../functions/index.js');
+  process.env.ANTHROPIC_API_KEY = KEY;
+  const app = express();
+  app.use(express.json({ limit: '32mb', verify: (req, res, buf) => { req.rawBody = buf; } })); app.use(ai);
+  const server = await new Promise(r => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+  try { await run((u, body, signal) => fetch(`http://127.0.0.1:${server.address().port}/chat`, { method: 'POST', signal, headers: { authorization: `Bearer ${u.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) })); }
+  finally { server.closeAllConnections(); server.close(); }
+}
+
+describe('13. 등급과 내는 길', () => {
+  test('tier 가 없거나 모르는 값이면 기본, smart 는 다른 모델이고 요청 모양은 같음', async () => {
+    const u = await user(), gid = await group(u), request = { ...ask(), max_tokens: 900, tools: [{ name: 'a', input_schema: { type: 'object' } }] };
+    await fill(u, 1_000_000);
+    const bodies = [];
+    for (const tier of ['', 'PRIVATE_TIER', '__proto__', 'basic', 'smart']) {
+      const r = await chat(u, tier === 'smart' ? gid : await group(await user(), [u]), { tier, request });
+      assert.equal(r.status, 200); assert.equal(quotaOf(r).tier, tier === 'smart' ? 'smart' : 'basic'); assert.equal(quotaOf(r).pay, tier === 'smart' ? 'wallet' : 'free');
+      bodies.push(up.last.body);
+    }
+    assert.deepEqual(bodies.map(b => b.model), [HAIKU, HAIKU, HAIKU, HAIKU, SONNET]);
+    const { model, ...rest } = bodies[4], { model: _, ...basic } = bodies[3];
+    assert.deepEqual(rest, basic);
+  });
+  test('기본은 무료 먼저, 다 쓰면 지갑. smart 는 무료 분량과 그 기록을 건드리지 않음', async () => {
+    const u = await user(), gid = await group(u);
+    await fill(u, 100_000);
+    const s = await smart(u, gid);
+    assert.deepEqual([quotaOf(s).left, quotaOf(s).limit, quotaOf(s).pay], [FREE, FREE, 'wallet']);
+    assert.equal(await get(`aiGroups/${gid}`), undefined); assert.equal((await get(`aiUsers/${u.uid}`)).grants, undefined);
+    for (let i = 1; i <= FREE; i++) { const q = quotaOf(await chat(u, gid)); assert.deepEqual([q.left, q.pay, q.wallet.left], [FREE - i, 'free', 100_000 - SMART_OK]); }
+    const turn = newTurn(), r = await chat(u, gid, { turn });
+    assert.deepEqual([quotaOf(r).left, quotaOf(r).pay, quotaOf(r).wallet.left], [0, 'wallet', 100_000 - SMART_OK]);
+    assert.equal(endOf(r).wallet.left, 100_000 - SMART_OK - BASIC_OK); assert.equal(endOf(r).pay, 'wallet');
+    assert.equal((await get(`aiTurns/${turn}`)).pay, 'wallet');
+    assert.deepEqual(await get(`aiUsers/${u.uid}`).then(d => [d.dayTurns, d.dayWallet]), [FREE, 2]);
+  });
+  test('잔액 없음: smart 는 402 wallet_empty, 무료를 다 쓴 기본은 402 free_exhausted, 제공사로 가지 않음', async () => {
+    const u = await user(), gid = await group(u), n = up.requests.length;
+    isError(await smart(u, gid), 402, 'wallet_empty'); await fill(u, 0); isError(await smart(u, gid), 402, 'wallet_empty');
+    await usedUp(u); isError(await chat(u, '_hub'), 402, 'free_exhausted');
+    assert.equal(up.requests.length, n); assert.deepEqual((await purse(u)).holds, {});
+  });
+  test('질문 도중에 등급을 바꿔 보내도 처음 정한 등급과 길', async () => {
+    const u = await user(), gid = await group(u), a = newTurn(), b = newTurn();
+    await fill(u, 100_000);
+    await chat(u, gid, { turn: a });
+    const r = await smart(u, gid, { turn: a });
+    assert.deepEqual([quotaOf(r).tier, quotaOf(r).pay, up.last.body.model], ['basic', 'free', HAIKU]); assert.equal((await purse(u)).micro, 100_000);
+    await smart(u, gid, { turn: b });
+    const s = await chat(u, gid, { turn: b });
+    assert.deepEqual([quotaOf(s).tier, quotaOf(s).pay, up.last.body.model], ['smart', 'wallet', SONNET]); assert.equal((await purse(u)).micro, 100_000 - 2 * SMART_OK);
+  });
+  test('영수증도 같은 규칙: 무료 한 번, 없으면 잔액에서 쓴 만큼', async () => {
+    const u = await user(), gid = await group(u), data = 'A'.repeat(2_000_000);
+    const request = { ...ask(), messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }, { type: 'text', text: 'PRIVATE_RECEIPT' }] }] };
+    await fill(u, 1_000);
+    assert.equal(quotaOf(await chat(u, gid, { kind: 'receipt', request })).pay, 'free');
+    await db.doc(`aiGroups/${gid}`).update({ used: FREE });
+    const r = await chat(u, gid, { kind: 'receipt', request }); // 사진 글자 수는 토큰으로 세지 않아서 적은 잔액으로도 됨
+    assert.equal(r.status, 200); assert.equal(endOf(r).wallet.left, 1_000 - BASIC_OK);
+  });
+  test('예전에 시작한 질문(pay 칸 없음)은 무료 길로 이어짐', async () => {
+    const u = await user(), gid = await group(u), turn = newTurn();
+    await chat(u, gid, { turn }); await db.doc(`aiTurns/${turn}`).update({ pay: FieldValue.delete() }); await fill(u, 1_000);
+    assert.equal(quotaOf(await chat(u, gid, { turn })).pay, 'free'); assert.equal((await purse(u)).micro, 1_000);
+  });
+});
+
+describe('14. 실제 원가만큼 빼기', () => {
+  test('원가 = 제공사 사용량 × 단가, 요청 · 질문 · 그달에 같은 수', async () => {
+    const u = await user(), gid = await group(u), turn = newTurn();
+    await fill(u, 500_000);
+    const long = { usage: { input_tokens: 150_000, cache_creation_input_tokens: 0, cache_read_input_tokens: 50_000, output_tokens: 1 }, output: 700 }; // smart 는 길어도 같은 단가
+    await smart(u, gid, { turn }); up.next(long); await smart(u, gid, { turn, request: ask('가'.repeat(70_000)) });
+    const cost = [SMART_OK, 150_000 * 2 + 50_000 * 0.1 + 700 * 10], sum = cost[0] + cost[1], rows = await usageOf(turn);
+    assert.deepEqual(rows.map(r => [r.costMicro, r.walletMicro, r.short, r.pay, r.tier, r.model]), cost.map(c => [c, c, 0, 'wallet', 'smart', SONNET]));
+    assert.equal((await purse(u)).micro, 500_000 - sum); assert.deepEqual((await purse(u)).holds, {});
+    for (const d of [await get(`aiTurns/${turn}`), await get(`aiMonths/${month()}`)]) assert.deepEqual([d.costMicro, d.walletMicro, d.short], [sum, sum, 0]);
+    assert.equal((await get(`aiUsers/${u.uid}`)).dayWallet, 1);
+  });
+  test('모자라면 0 에서 멈추고 모자란 양이 남음. 시작한 질문은 끝까지, 새 질문은 402', async () => {
+    const u = await user(), gid = await group(u), turn = newTurn();
+    await fill(u, 10_000);
+    for (let i = 0; i < 4; i++) assert.equal((await smart(u, gid, { turn })).status, 200, `${i + 1}번째 요청`);
+    assert.deepEqual((await usageOf(turn)).map(r => [r.walletMicro, r.short]), [[SMART_OK, 0], [10_000 - SMART_OK, 2 * SMART_OK - 10_000], [0, SMART_OK], [0, SMART_OK]]);
+    const short = 4 * SMART_OK - 10_000;
+    for (const d of [await get(`aiTurns/${turn}`), await get(`aiMonths/${month()}`)]) assert.deepEqual([d.costMicro, d.walletMicro, d.short], [4 * SMART_OK, 10_000, short]);
+    assert.deepEqual(await purse(u).then(w => [w.micro, w.top, w.short, w.holds]), [0, 10_000, short, {}]);
+    isError(await smart(u, gid), 402, 'wallet_empty');
+    assert.equal((await smart(u, gid, { turn })).status, 200);
+  });
+  for (const [mode, st, code] of [['fail500', 502, 'upstream_error'], ['first-error', 502, 'upstream_error'], ['silent', 504, 'upstream_timeout']]) {
+    test(`답 시작 전 실패(${mode}): 지갑은 그대로, 진행 중 표시와 질문이 사라지고 같은 turn 으로 다시 됨`, async () => {
+      const u = await user(), turn = newTurn();
+      await fill(u, 50_000); up.next(mode);
+      isError(await smart(u, '_hub', { turn }), st, code);
+      assert.deepEqual(await purse(u).then(w => [w.micro, w.short, w.holds]), [50_000, 0, {}]);
+      assert.equal(await get(`aiTurns/${turn}`), undefined); assert.equal((await get(`aiUsers/${u.uid}`)).dayWallet, 0);
+      assert.equal((await smart(u, '_hub', { turn })).status, 200); assert.equal((await purse(u)).micro, 50_000 - SMART_OK);
+      assert.equal((await status(u, '_hub')).json.left, HUB);
+    });
+  }
+  test('스트림 도중 실패: 토큰 칸은 제공사 값, 받은 글만큼 어림해서 뺌', async () => {
+    const u = await user(), turn = newTurn();
+    await fill(u, 50_000); up.next('cut');
+    await smart(u, '_hub', { turn });
+    const [row] = await usageOf(turn), cost = Math.round(642 + 4 * 10 + 5120 + 102.4); // ‘여기까지’ 12바이트 → 4토큰
+    assert.deepEqual([row.output, row.costMicro, row.walletMicro], [3, cost, cost]); assert.equal((await purse(u)).micro, 50_000 - cost);
+    const open = (await get(`aiMonths/${month()}`)).openMicro;
+    assert.ok(open > 0 && open < 5 * C.OUTPUT_TOKENS_PER_S * 10, String(open)); assert.equal((await purse(u)).short, open);
+  });
+  test('사용자가 끊음: 답이 시작된 뒤에는 바로, 시작 전에는 읽힌 입력을 안 다음 끊고 그만큼 뺌', () => direct(async post => {
+    for (const [mode, wait] of [['slow', 400], [{ before: 500, wait: 3000 }, 150]]) {
+      const u = await user(), turn = newTurn(), ctl = new AbortController(), was = up.closed, n = up.requests.length;
+      await fill(u, 50_000); up.next(mode);
+      const p = post(u, { group: '_hub', turn, tier: 'smart', kind: 'chat', request: ask() }, ctl.signal).then(async r => { for await (const c of r.body) void c; }).catch(() => {});
+      for (let i = 0; i < 80 && up.requests.length === n; i++) await sleep(25);
+      await sleep(wait); ctl.abort(); await p;
+      let rows = [];
+      for (let i = 0; i < 60 && !rows.length; i++) { await sleep(50); rows = await usageOf(turn); }
+      const w = await purse(u);
+      assert.equal(rows[0].end, 'aborted'); assert.equal(rows[0].input, 321); assert.equal(up.closed, was + 1);
+      assert.ok(rows[0].walletMicro >= 5894 && rows[0].walletMicro < SMART_OK, String(rows[0].walletMicro));
+      assert.equal(w.micro, 50_000 - rows[0].walletMicro); assert.deepEqual(w.holds, {});
+    }
+  }));
+  test('어림 계산은 출력 상한을 넘지 않음', () => {
+    assert.deepEqual(guessOutput({ reported: 3, bytes: 3000, ms: 10_000, max: 8192 }), { output: 1000, most: 10 * C.OUTPUT_TOKENS_PER_S });
+    assert.deepEqual(guessOutput({ reported: 3, bytes: 90_000, ms: 1, max: 500 }), { output: 500, most: 500 });
+  });
+});
+
+describe('15. 떠안는 양의 상한', () => {
+  test('잔액 1 로 질문을 한꺼번에 시작해 모두 최대로 쓰고 끝까지 이어 가도 WALLET_SHORT_MAX 를 넘지 않음', async () => {
+    const u = await user(), w = worst(ask()), room = Math.floor((MAXS + 1) / w.need), turns = Array.from({ length: room + 8 }, newTurn);
+    assert.ok(room >= 2);
+    await fill(u, 1); await usedUp(u);
+    let open, no = 0; // 거절될 것이 다 거절될 때까지 받은 요청들은 끝나지 않고 떠 있음
+    const gate = new Promise(r => { open = r; }), late = setTimeout(open, 30_000);
+    up.next(...turns.map(() => ({ ...w, gate })));
+    const rs = await Promise.all(turns.map(turn => smart(u, '_hub', { turn }).then(r => { if (r.status !== 200 && ++no === turns.length - room) open(); return r; })));
+    clearTimeout(late); up.drop();
+    const ok = turns.filter((_, i) => rs[i].status === 200);
+    for (const r of rs.filter(r => r.status !== 200)) isError(r, 429, 'wallet_busy');
+    assert.equal(ok.length, room);
+    isError(await smart(u, '_hub'), 402, 'wallet_empty');
+    // 시작한 질문들을 멈출 때까지 이어 감 (이번에는 한꺼번에)
+    let stopped = 0;
+    for (let i = 0; i < 6 && stopped < ok.length; i++) {
+      up.drop(); up.next(...ok.map(() => w));
+      const more = await Promise.all(ok.map(turn => smart(u, '_hub', { turn })));
+      stopped = more.filter(r => r.code === 'wallet_stopped').length;
+      for (const r of more) assert.ok(r.status === 200 || ['wallet_busy', 'wallet_stopped'].includes(r.code), r.text);
+    }
+    isError(await smart(u, '_hub', { turn: ok[0] }), 402, 'wallet_stopped');
+    const rows = (await Promise.all(turns.map(usageOf))).flat(), short = rows.reduce((s, r) => s + r.short, 0);
+    assert.ok(rows.every(r => r.costMicro === w.need)); // 정말로 최대량을 썼음
+    assert.ok(short <= MAXS && short > MAXS - w.need, `${short} / ${MAXS}`);
+    assert.equal(short, rows.length * w.need - 1); assert.equal((await get(`aiMonths/${month()}`)).short, short);
+    assert.deepEqual(await purse(u).then(p => [p.micro, p.short, p.holds]), [0, short, {}]);
+    up.drop();
+  });
+  test('남은 잔액으로 감당 못 할 큰 요청은 402 wallet_low, 잔액이 넉넉하면 됨', async () => {
+    const u = await user(), n = up.requests.length, request = ask('a'.repeat(400_000));
+    await fill(u, 1_000);
+    isError(await smart(u, '_hub', { request }), 402, 'wallet_low'); assert.equal(up.requests.length, n); assert.deepEqual(await purse(u).then(w => [w.micro, w.holds]), [1_000, {}]);
+    await fill(u, 1_000_000); assert.equal((await smart(u, '_hub', { request })).status, 200);
+  });
+  test('다른 요청이 진행 중이라 안 되는 것은 429 wallet_busy, 잔액이 넉넉하면 동시에도 됨', async () => {
+    const u = await user(), holds = { other: { micro: MAXS, at: Date.now() } };
+    await fill(u, 1_000, { holds }); isError(await smart(u, '_hub'), 429, 'wallet_busy');
+    await fill(u, 5_000_000, { holds });
+    assert.deepEqual((await Promise.all([1, 2, 3, 4].map(() => smart(u, '_hub')))).map(r => r.status), [200, 200, 200, 200]);
+    assert.deepEqual(await purse(u).then(w => [w.micro, Object.keys(w.holds)]), [5_000_000 - 4 * SMART_OK, ['other']]);
+  });
+  test('끝을 못 적은 오래된 표시는 사라지고, 돈은 그대로, 떠안았을 수 있는 양으로 셈', async () => {
+    const u = await user();
+    await fill(u, 100_000, { holds: { dead: { micro: 90_000, at: Date.now() - C.HOLD_MS - 1000 } } });
+    assert.equal((await smart(u, '_hub')).status, 200);
+    assert.deepEqual(await purse(u).then(w => [w.micro, w.short, w.holds]), [100_000 - SMART_OK, 90_000, {}]);
+    assert.equal((await get(`aiMonths/${month()}`)).openMicro, 90_000);
+    assert.ok(C.HOLD_MS > C.TIMEOUT_S * 1000 && C.TIMEOUT_S * 1000 > C.TOTAL_MS);
+  });
+});
+
+describe('16. 하루 수와 예산 둘', () => {
+  test('무료 길과 지갑 길의 하루 수는 따로', async () => {
+    const u = await user(), gid = await group(u), ref = db.doc(`aiUsers/${u.uid}`), day = kstDay(Date.now());
+    await fill(u, 100_000); await ref.set({ day, dayTurns: DAILY, dayWallet: 0 });
+    assert.equal(quotaOf(await chat(u, gid)).pay, 'wallet'); // 무료 하루 수를 넘으면 잔액으로
+    await ref.set({ day, dayTurns: 0, dayWallet: C.DAILY_WALLET_TURNS_PER_USER });
+    isError(await smart(u, gid), 429, 'daily_cap'); assert.equal(quotaOf(await chat(u, gid)).pay, 'free');
+    await ref.set({ day: '2000-01-01', dayTurns: DAILY, dayWallet: C.DAILY_WALLET_TURNS_PER_USER });
+    assert.equal((await smart(u, gid)).status, 200); assert.deepEqual(await ref.get().then(d => [d.get('dayTurns'), d.get('dayWallet')]), [0, 1]);
+  });
+  test('무료 예산이 끝나도 지갑은 되고, 떠안은 양은 무료 예산에, 지갑의 상한은 따로', async () => {
+    const [u, poor] = [await user(), await user()], gid = await group(u, [poor]), ref = db.doc(`aiMonths/${month()}`), B = C.MONTHLY_BUDGET_MICRO_USD, W = C.MONTHLY_WALLET_MICRO_USD;
+    await fill(u, 100_000);
+    await ref.set({ costMicro: B });
+    assert.equal((await status(u, gid)).json.paused, true);
+    isError(await chat(poor, gid), 503, 'budget_paused');
+    assert.equal(quotaOf(await chat(u, gid)).pay, 'wallet'); assert.equal((await smart(u, gid)).status, 200);
+    await ref.set({ costMicro: 3 * B, walletMicro: 2 * B + 1 }); // 지갑에서 받은 원가는 무료 예산에 세지 않음
+    assert.equal((await status(u, gid)).json.paused, false); assert.equal(quotaOf(await chat(poor, gid)).pay, 'free');
+    await ref.set({ costMicro: 3 * B, walletMicro: 2 * B, short: B }); isError(await chat(poor, gid), 503, 'budget_paused');
+    await ref.set({ costMicro: W, walletMicro: W });
+    const n = up.requests.length;
+    isError(await smart(u, gid), 503, 'budget_paused'); assert.equal(up.requests.length, n); assert.equal(quotaOf(await chat(u, gid)).pay, 'free');
+    assert.ok(W >= 5 * B);
+  });
+});
+
+describe('17. 코드 넣기', () => {
+  const redeem = (u, code) => call('/redeem', { token: u.token, method: 'POST', body: { code } });
+  const make = async (data, id = `TESTC0DE${++seq}`) => { await db.doc(`aiCodes/${id}`).set({ micro: 440_000, max: 2, ...data }); return id; };
+  const ledger = u => db.collection('aiLedger').where('uid', '==', u.uid).get().then(s => s.docs.map(d => ({ id: d.id, ...d.data() })));
+  test('한 계정은 한 번만, 잔액 · 눈금 · N번쯤, 장부, 다른 계정은 또 됨', async () => {
+    const [a, b, c] = [await user(), await user(), await user()], id = await make(), gid = await group(a);
+    const wallet = { left: 440_000, top: 440_000, about: { basic: 200, smart: 10 } }; // 12K 입력 + 2K 출력 = 기본 2,200 · smart 44,000
+    const r = await redeem(a, id);
+    assert.equal(r.status, 200); assert.deepEqual(r.json, { wallet }); assert.deepEqual((await status(a, gid)).json.wallet, wallet);
+    isError(await redeem(a, id), 409, 'code_used'); assert.equal((await purse(a)).micro, 440_000);
+    const [row] = await ledger(a), { at, ...rest } = row;
+    assert.ok(at instanceof Timestamp);
+    assert.deepEqual(rest, { id: `code_${a.uid}_${id}`, uid: a.uid, micro: 440_000, kind: 'code', ref: id, after: 440_000 });
+    assert.equal((await redeem(b, id)).status, 200); isError(await redeem(c, id), 404, 'code_invalid'); // max 2
+    assert.deepEqual(await get(`aiCodes/${id}`), { micro: 440_000, max: 2, used: 2 }); // uid 를 적지 않음
+  });
+  test('같은 계정이 동시에 넣어도 한 번, 마지막 하나를 여럿이 넣어도 하나', async () => {
+    const u = await user(), id = await make({ max: 5 });
+    const rs = await Promise.all([1, 2, 3].map(() => redeem(u, id)));
+    assert.deepEqual(rs.map(r => r.status).sort(), [200, 409, 409]); assert.equal((await purse(u)).micro, 440_000); assert.equal((await get(`aiCodes/${id}`)).used, 1);
+    const last = await make({ max: 1 }), all = await Promise.all((await Promise.all([1, 2, 3].map(user))).map(x => redeem(x, last)));
+    assert.deepEqual(all.map(r => r.status).sort(), [200, 404, 404]);
+  });
+  test('쓰던 지갑에 더하면 눈금이 새로 정해지고, 떠안은 양은 채운 만큼만 지워짐', async () => {
+    const u = await user();
+    await fill(u, 60_000, { top: 900_000, short: 450_000 });
+    assert.deepEqual((await redeem(u, await make())).json.wallet, { left: 500_000, top: 500_000, about: { basic: 227, smart: 11 } });
+    assert.equal((await purse(u)).short, 10_000);
+  });
+  test('끝난 코드 · 없는 코드 · 잘못 만든 코드는 같은 오류, 끝나지 않은 코드는 됨', async () => {
+    const at = ms => ({ until: Timestamp.fromMillis(Date.now() + ms) }), texts = new Set();
+    for (const id of [await make(at(-1000)), 'NOSUCHC0DE99', await make({ micro: '1000' }), await make({ micro: 1.5 }), await make({ micro: C.CODE_MAX_MICRO + 1 }), await make({ max: 0 }), await make({ until: '2099-01-01' }), 'short', '']) {
+      const u = await user(), r = await redeem(u, id); isError(r, 404, 'code_invalid'); texts.add(r.text); assert.equal(await purse(u), undefined);
+    }
+    assert.equal(texts.size, 1);
+    assert.equal((await redeem(await user(), await make(at(60_000)))).status, 200);
+    const u = await user(); for (const code of [undefined, 5, {}]) isError(await redeem(u, code), 400, 'invalid_request');
+    isError(await call('/redeem', { method: 'POST', body: { code: 'x' } }), 401, 'unauthenticated');
+  });
+  test('적는 모양은 정리해서 비교: 소문자 · 빈칸 · - · 헷갈리는 글자', async () => {
+    const id = await make({}, `TESTC0DE1${++seq}`);
+    assert.equal((await redeem(await user(), ` ${id.toLowerCase().replace('c0de1', 'c-oDe l')} `)).status, 200);
+    assert.equal(codeId('ab-cd ef gh OIL'), 'ABCDEFGH011'); assert.equal(codeId('가나다라마바사아'), ''); assert.equal(codeId('A/B/C/D/E/F'), '');
+  });
+  test('틀린 시도를 세어 막음(한꺼번에 보내도), 시간이 지나면 풀림, 이미 넣은 코드는 세지 않음', async () => {
+    const u = await user(), id = await make(), mine = await make();
+    await redeem(u, mine); for (let i = 0; i < 3; i++) isError(await redeem(u, mine), 409, 'code_used');
+    const rs = await Promise.all(Array.from({ length: C.CODE_TRIES + 3 }, (_, i) => redeem(u, `WR0NGC0DE${i}`)));
+    assert.equal(rs.filter(r => r.code === 'code_invalid').length, C.CODE_TRIES); assert.equal(rs.filter(r => r.code === 'code_locked').length, 3);
+    isError(await redeem(u, id), 429, 'code_locked'); assert.equal((await purse(u)).micro, 440_000);
+    const doc = await get(`aiUsers/${u.uid}`); assert.ok(doc.expireAt instanceof Timestamp);
+    await db.doc(`aiUsers/${u.uid}`).update({ 'codeTries.at': Date.now() - C.CODE_LOCK_MS - 1000 });
+    assert.equal((await redeem(u, id)).status, 200);
+  });
+});
+
+describe('18. 지갑 닫기', () => {
+  const close = u => call('/wallet/close', { token: u.token, method: 'POST' });
+  test('지갑이 사라지고 넣은 기록에 지울 때가 적힘, 남의 것은 그대로, 다시 불러도 같음', async () => {
+    const [a, b] = [await user(), await user()], id = `TESTC0DE2${++seq}`;
+    await db.doc(`aiCodes/${id}`).set({ micro: 1_000, max: 9 });
+    for (const u of [a, b]) await call('/redeem', { token: u.token, method: 'POST', body: { code: id } });
+    const t0 = Date.now(), r = await close(a);
+    assert.equal(r.status, 200); assert.deepEqual(r.json, { wallet: NOWALLET }); assert.equal(await purse(a), undefined);
+    const mine = await get(`aiLedger/code_${a.uid}_${id}`), gone = mine.expireAt.toMillis();
+    assert.ok(gone >= t0 + C.KEEP_MS && gone <= Date.now() + C.KEEP_MS);
+    assert.equal((await get(`aiLedger/code_${b.uid}_${id}`)).expireAt, undefined); assert.equal((await purse(b)).micro, 1_000);
+    assert.equal((await close(a)).status, 200); assert.equal((await get(`aiLedger/code_${a.uid}_${id}`)).expireAt.toMillis(), gone);
+    isError(await call('/redeem', { token: a.token, method: 'POST', body: { code: id } }), 409, 'code_used'); // 닫고 다시 넣기로 불릴 수 없음
+    isError(await smart(a, '_hub'), 402, 'wallet_empty');
+    isError(await call('/wallet/close', { method: 'POST' }), 401, 'unauthenticated'); isError(await call('/wallet/close', { token: a.token }), 405, 'method_not_allowed');
+  });
+  test('답을 받는 중에 닫으면 지갑이 되살아나지 않고 그 원가는 떠안은 것으로', async () => {
+    const u = await user(), turn = newTurn(), n = up.requests.length;
+    await fill(u, 50_000); up.next({ wait: 1500 });
+    const p = smart(u, '_hub', { turn });
+    for (let i = 0; i < 80 && up.requests.length === n; i++) await sleep(25);
+    await close(u); assert.equal((await p).status, 200);
+    assert.equal(await purse(u), undefined); assert.deepEqual((await usageOf(turn)).map(r => [r.walletMicro, r.short]), [[0, SMART_OK]]);
+    isError(await smart(u, '_hub', { turn }), 402, 'wallet_stopped');
+  });
+});
+
+describe('19. 지갑이 생긴 뒤의 /status 와 글 내용', () => {
+  test('/status 는 지갑을 보여 주기만 하고 아무 문서도 바꾸지 않음', async () => {
+    const u = await user(), gid = await group(u);
+    await fill(u, 90_000, { top: 100_000, holds: { x: { micro: 5, at: 0 } } });
+    const was = await db.doc(`aiWallets/${u.uid}`).get();
+    assert.deepEqual((await status(u, gid)).json, { left: FREE, limit: FREE, tier: 'basic', paused: false, wallet: { left: 90_000, top: 100_000, about: { basic: 40, smart: 2 } } });
+    assert.ok((await db.doc(`aiWallets/${u.uid}`).get()).updateTime.isEqual(was.updateTime)); assert.equal(await get(`aiUsers/${u.uid}`), undefined);
+  });
+  test('어느 문서에도 글 내용이 없음', async () => {
+    for (const c of AI_COLS) assert.ok(!/PRIVATE|UFJJ/.test(JSON.stringify((await db.collection(c).get()).docs.map(d => [d.id, d.data()]))), c);
   });
 });
 
 // 에뮬레이터는 TTL 을 돌리지 않아서 지워지는 것은 볼 수 없다. 칸의 값과 정책 파일만 본다
 describe('12. 보관 기간 (expireAt)', () => {
-  const get = async path => (await db.doc(path).get()).data();
   const isIn = (doc, ms, from, to = Date.now()) => { // 요청을 받은 때 + ms
     assert.ok(doc.expireAt instanceof Timestamp);
     const t = doc.expireAt.toMillis() - ms;
@@ -408,7 +734,7 @@ describe('12. 보관 기간 (expireAt)', () => {
     for (const d of [row, await get(`aiGroups/${gid}`), await get(`aiUsers/${b.uid}`), await get(`aiUsers/${a.uid}`)]) isIn(d, C.KEEP_MS, t0);
     isIn(await get(`aiTurns/${turn}`), C.KEEP_TURN_MS, t0);
     const m = await get(`aiMonths/${month()}`);
-    assert.deepEqual(Object.keys(m).sort(), ['cacheRead', 'cacheWrite', 'costMicro', 'input', 'openMicro', 'output', 'requests']); // 사람도 모임도 없음
+    assert.deepEqual(Object.keys(m).sort(), ['cacheRead', 'cacheWrite', 'costMicro', 'input', 'openMicro', 'output', 'requests', 'short', 'walletMicro']); // 사람도 모임도 없음
   });
   test('다시 쓰면 그때부터 다시 세고, 칸이 없던 예전 문서도 채워짐', async () => {
     const u = await user(), gid = await group(u), turn = newTurn(), docs = [`aiGroups/${gid}`, `aiUsers/${u.uid}`];
@@ -446,11 +772,17 @@ describe('12. 보관 기간 (expireAt)', () => {
   });
   test('이 테스트가 만든 모든 문서: uid 가 있을 수 있는 컬렉션은 빠짐없이 expireAt, 정책 파일도 같은 컬렉션', async () => {
     const policy = JSON.parse(readFileSync(new URL('../firestore.indexes.json', import.meta.url), 'utf8')).fieldOverrides.filter(f => f.ttl);
-    assert.deepEqual(policy.map(f => f.collectionGroup).sort(), ['aiGroups', 'aiTurns', 'aiUsage', 'aiUsers']);
+    assert.deepEqual(policy.map(f => f.collectionGroup).sort(), ['aiGroups', 'aiLedger', 'aiTurns', 'aiUsage', 'aiUsers']);
     for (const f of policy) assert.deepEqual([f.fieldPath, f.indexes], ['expireAt', []]);
-    const all = (await db.listCollections()).map(c => c.id).filter(n => n.startsWith('ai') && n !== 'aiMonths');
-    assert.deepEqual(all.sort(), policy.map(f => f.collectionGroup).sort()); // 새 컬렉션이 생기면 여기서 걸림
-    for (const { collectionGroup } of policy) {
+    await chat(await user(), '_hub'); // 테스트마다 지우는 aiMonths 도 있게
+    const all = (await db.listCollections()).map(c => c.id).filter(n => n.startsWith('ai'));
+    assert.deepEqual(all.sort(), [...AI_COLS].sort()); // 새 컬렉션이 생기면 여기서 걸림
+    // 정책이 없는 셋: aiMonths · aiCodes 에는 uid 가 없고, aiWallets 는 산 잔액이라 탈퇴 때 지운다(18)
+    assert.deepEqual(all.filter(n => !policy.some(f => f.collectionGroup === n)).sort(), ['aiCodes', 'aiMonths', 'aiWallets']);
+    const people = JSON.stringify((await Promise.all(['aiMonths', 'aiCodes'].map(c => db.collection(c).get()))).flatMap(x => x.docs.map(d => [d.id, d.data()])));
+    assert.ok(everyone.length > 30 && everyone.every(id => !people.includes(id)));
+    for (const d of (await db.collection('aiWallets').get()).docs) assert.equal(d.get('expireAt'), undefined);
+    for (const { collectionGroup } of policy.filter(f => f.collectionGroup !== 'aiLedger')) { // 살아 있는 계정의 넣은 기록에는 없음(18)
       const docs = (await db.collection(collectionGroup).get()).docs;
       assert.ok(docs.length > 10);
       for (const d of docs) { const e = d.get('expireAt'); assert.ok(e instanceof Timestamp && e.toMillis() <= Date.now() + C.KEEP_MS, d.ref.path); }
@@ -463,9 +795,10 @@ describe('10. 키와 글 내용이 새지 않음', () => {
     assert.ok(up.requests.filter(r => r.mode.startsWith('fail') || r.mode.endsWith('error')).length >= 5); // 키를 되돌려 준 오류가 실제로 있었음
     assert.ok(seen.length > 300);
     assert.equal(seen.filter(t => t.includes(KEY)).length, 0); assert.equal(seen.filter(t => t.includes('PRIVATE_')).length, 0);
+    assert.equal(seen.filter(t => /claude|haiku|sonnet/i.test(t)).length, 0); // 모델 이름도
     await sleep(500);
     const log = readFileSync(LOG, 'utf8');
     assert.match(log, /chat not finished/); // 함수의 로그가 이 파일에 들어오고 있음
-    assert.ok(!log.includes(KEY)); assert.ok(!log.includes('PRIVATE_'));
+    assert.ok(!log.includes(KEY)); assert.ok(!log.includes('PRIVATE_')); assert.ok(!log.includes('TESTC0DE'));
   });
 });

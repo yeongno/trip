@@ -2407,6 +2407,9 @@ describe('AI 서버 전용 문서', () => {
     aiUsers: ['bob', { day: '2026-12-26', dayTurns: 1 }],
     aiTurns: ['turn-0001', { uid: 'bob', group: G, requests: 1 }],
     aiMonths: ['2026-12', { costMicro: 1 }],
+    aiWallets: ['bob', { micro: 1000, top: 1000, short: 0, holds: {} }],
+    aiLedger: ['code_bob_TESTC0DE', { uid: 'bob', micro: 1000, kind: 'code' }],
+    aiCodes: ['TESTC0DE', { micro: 1000, max: 1, used: 0 }],
   };
   beforeEach(() => asAdmin(async d => {
     for (const [c, [id, data]] of Object.entries(DOCS)) { await setDoc(doc(d, c, id), data); await setDoc(doc(d, c, id, 'sub', 'x'), { a: 1 }); }
@@ -2420,7 +2423,7 @@ describe('AI 서버 전용 문서', () => {
         await assertFails(getDocs(query(collection(d, c), where('uid', '==', who || 'x'))));
         await assertFails(updateDoc(ref, { used: 0 }));
         await assertFails(setDoc(ref, { used: 0 }, { merge: true }));
-        await assertFails(setDoc(doc(d, c, who || 'new-doc'), { uid: who || 'x', limit: 999, used: 0 }));
+        await assertFails(setDoc(doc(d, c, who || 'new-doc'), { uid: who || 'x', limit: 999, used: 0, micro: 1000 }));
         await assertFails(deleteDoc(ref));
         await assertFails(getDoc(doc(d, c, id, 'sub', 'x')));
         await assertFails(setDoc(doc(d, c, id, 'sub', 'y'), { a: 1 }));

@@ -1,5 +1,5 @@
 // 바깥(네트워크 · Firestore)에 닿지 않는 계산: 요청 확인과 만들기, 원가, 한국 시간
-import { DEFAULT_TIER, HUB, KINDS, MAX_MESSAGES, MAX_OUTPUT_TOKENS, PRICES, TIERS } from './config.js';
+import { DEFAULT_TIER, EXTRA_TOKENS, HUB, IMAGE_TOKENS, KINDS, MAX_MESSAGES, MAX_OUTPUT_TOKENS, OUTPUT_BYTES_PER_TOKEN, OUTPUT_TOKENS_PER_S, PRICES, TIERS, TYPICAL } from './config.js';
 
 /** 정해 둔 오류. message 는 개발자용 짧은 영어이고, 받은 값이나 제공사 원문을 넣지 않는다 */
 export class Fail extends Error {
@@ -30,7 +30,7 @@ function block(b, count, nested = false) {
   if (b.type === 'image') {
     const s = b.source;
     if (!isObj(s) || s.type !== 'base64' || !IMAGE_TYPES.includes(s.media_type) || typeof s.data !== 'string') throw bad('images must be base64');
-    count.images++;
+    count.images++; count.imageBytes += s.data.length;
     return { type: 'image', source: { type: 'base64', media_type: s.media_type, data: s.data } };
   }
   if (b.type === 'tool_result' && Array.isArray(b.content)) {
@@ -83,12 +83,12 @@ function toolChoiceOf(v) {
   };
 }
 
-/** 클라이언트 본문 → { group, turn, kind, tier, model, body, counts } */
+/** 클라이언트 본문 → { group, turn, kind, tier, body, maxInput, counts }. 모델은 질문의 등급이 정해진 뒤에 넣는다 */
 export function readChat(input) {
   if (!isObj(input) || !isObj(input.request)) throw bad('body must be JSON with request');
   const group = groupId(input.group);
   if (typeof input.turn !== 'string' || !/^[A-Za-z0-9_-]{8,40}$/.test(input.turn)) throw bad('turn is invalid');
-  const q = input.request, count = { images: 0 };
+  const q = input.request, count = { images: 0, imageBytes: 0 };
   const system = systemOf(q.system), tools = toolsOf(q.tools), messages = messagesOf(q.messages, count);
   if (q.max_tokens !== undefined && !(Number.isInteger(q.max_tokens) && q.max_tokens > 0)) throw bad('max_tokens is invalid');
 
@@ -96,8 +96,7 @@ export function readChat(input) {
   if (tools.length) tools[tools.length - 1].cache_control = EPHEMERAL;
   if (system) system[system.length - 1].cache_control = EPHEMERAL;
 
-  const tier = DEFAULT_TIER, model = TIERS[tier];
-  const body = { model, max_tokens: Math.min(q.max_tokens ?? MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS), stream: true };
+  const body = { max_tokens: Math.min(q.max_tokens ?? MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS), stream: true };
   if (tools.length) {
     body.tools = tools;
     if (q.tool_choice != null) body.tool_choice = toolChoiceOf(q.tool_choice);
@@ -105,7 +104,9 @@ export function readChat(input) {
   if (system) body.system = system;
   body.messages = messages;
   return {
-    group, turn: input.turn, kind: KINDS.includes(input.kind) ? input.kind : 'chat', tier, model, body,
+    group, turn: input.turn, kind: KINDS.includes(input.kind) ? input.kind : 'chat',
+    tier: typeof input.tier === 'string' && Object.hasOwn(TIERS, input.tier) ? input.tier : DEFAULT_TIER, body,
+    maxInput: Buffer.byteLength(JSON.stringify(body)) - count.imageBytes + count.images * IMAGE_TOKENS + EXTRA_TOKENS,
     counts: { images: count.images, tools: tools.length, messages: messages.length },
   };
 }
@@ -120,8 +121,28 @@ export function mergeUsage(u, raw) {
 }
 /** 마이크로 달러(정수) */
 export function costMicro(model, u) {
-  const p = PRICES[model], r = u.input + u.cacheWrite + u.cacheRead > p.over ? p.long : p.base;
+  const p = PRICES[model], r = p.over && u.input + u.cacheWrite + u.cacheRead > p.over ? p.long : p.base;
   return Math.round(u.input * r.input + u.output * r.output + u.cacheWrite * r.write + u.cacheRead * r.read);
+}
+/** 요청 하나가 쓸 수 있는 최대량: 입력은 가장 비싼 캐시 쓰기로, 출력은 상한까지 */
+export const mostMicro = (tier, q) => costMicro(TIERS[tier], { input: 0, output: q.body.max_tokens, cacheWrite: q.maxInput, cacheRead: 0 });
+/** 끝까지 받지 못한 지갑 길 요청: 받은 글의 바이트로 어림한 출력 토큰과, 걸린 시간에 더 썼을 수 있는 출력 토큰 */
+export function guessOutput({ reported, bytes, ms, max }) {
+  const output = Math.min(max, Math.max(reported, Math.ceil(bytes / OUTPUT_BYTES_PER_TOKEN)));
+  return { output, most: Math.min(max, Math.max(output, Math.ceil(ms / 1000 * OUTPUT_TOKENS_PER_S))) };
+}
+/** 화면에 줄 지갑 모양 */
+export function walletView(w) {
+  const left = w?.micro || 0;
+  const about = Object.fromEntries(Object.entries(TIERS).map(([tier, model]) => [tier, Math.floor(left / costMicro(model, { ...noUsage(), ...TYPICAL }))]));
+  return { left, top: w?.top || 0, about };
+}
+
+/** 사람이 적은 코드 → 문서 id: 대문자로, 빈칸과 - 를 빼고, 헷갈리는 O 는 0 으로 I · L 은 1 로. 코드일 수 없는 글이면 '' */
+export function codeId(v) {
+  if (typeof v !== 'string' || v.length > 100) return '';
+  const id = v.normalize('NFKC').toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  return /^[0-9A-Z]{8,32}$/.test(id) ? id : '';
 }
 
 /* ── SSE 를 프레임(빈 줄까지)으로 나누기. raw 는 받은 글자 그대로 ── */

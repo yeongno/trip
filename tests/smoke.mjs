@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+import http from 'node:http';
 import { BLOCK_REAL_HOSTS, guardBrowser, guardPage, guardSummary, realHits, mapServed } from './guard.mjs';
 import { seedPage } from './fixtures/seed.mjs';
 import { groupModules } from './smoke.groups.mjs';
@@ -59,6 +60,7 @@ function watch(page, name) {
   page.on('console', m => {
     if (m.type() !== 'error') return;
     const t = m.text();
+    if (aiServer.down && /status of 500/.test(t)) return; // 일부러 안 되게 한 AI 서버
     if (expectDenied && /permission|PERMISSION_DENIED|403/i.test(t)) return;
     if (page.offline && /net::ERR_|Failed to load resource|Could not reach Cloud Firestore backend/.test(t)) return; // 일부러 끊은 동안의 연결 실패
     problems.push(`[${name}] console.error: ${t}`);
@@ -383,6 +385,20 @@ function png(w, h) {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
+
+/* 회원 탈퇴는 AI 서버의 POST /wallet/close 를 먼저 부름. 이 테스트는 함수 에뮬레이터 없이 도니 그 자리(5001)에 이 길만 있는 가짜를 둠 (진짜 함수와는 tests/ai.server.mjs) */
+const aiServer = { calls: [], down: false, onClose: null, seen: null };
+const aiStub = http.createServer(async (req, res) => {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST' };
+  if (req.method === 'OPTIONS') { res.writeHead(204, cors).end(); return; }
+  let uid = '';
+  try { uid = JSON.parse(Buffer.from(String(req.headers.authorization).split('.')[1], 'base64url')).user_id; } catch (e) { /* 토큰이 없음 */ }
+  const ok = req.method === 'POST' && req.url === '/demo-uritrip/asia-northeast3/ai/wallet/close' && !!uid;
+  if (ok) { aiServer.calls.push({ uid }); if (!aiServer.down && aiServer.onClose) await aiServer.onClose(); }
+  res.writeHead(!ok ? 404 : aiServer.down ? 500 : 200, { ...cors, 'content-type': 'application/json' });
+  res.end(JSON.stringify(ok && !aiServer.down ? { wallet: { left: 0, top: 0, about: { basic: 0, smart: 0 } } } : { error: { code: ok ? 'internal' : 'not_found', message: 'stub' } }));
+});
+await new Promise((yes, no) => { aiStub.once('error', no); aiStub.listen(5001, '127.0.0.1', yes); });
 
 const browser = await puppeteer.launch({
   executablePath: CHROME, headless: true,
@@ -1326,8 +1342,8 @@ try {
   await tap(R, '.ov.open [data-act="delete-account"]');
   await sheetReady(R, '.ov.open input[name="mine"]');
   const st1 = await text(R, '.ov.open .sheet-b');
-  check(st1.includes('리타 혼자') && st1.includes('내용과 사진까지 지워요') && st1.includes('스모크 모임') && st1.includes('이 모임에서 나가요') && st1.includes('내 계정 문서') && st1.includes('로그인 계정') && st1.includes('내가 쓴 글과 댓글, 사진도 지우기') && await R.$eval('.ov.open input[name="mine"]', el => !el.checked),
-    '탈퇴 1단계: 지울 모임(혼자)·나갈 모임·계정·이 기기 정리를 보여 주고, ‘내가 쓴 글도 지우기’는 기본으로 꺼짐');
+  check(st1.includes('리타 혼자') && st1.includes('내용과 사진까지 지워요') && st1.includes('스모크 모임') && st1.includes('이 모임에서 나가요') && st1.includes('내 계정 문서') && st1.includes('로그인 계정') && st1.includes('남은 잔액이 있으면 사라지고 되살릴 수 없어요') && st1.includes('잔액을 채운 기록은 탈퇴한 때부터 6개월 뒤에') && st1.includes('내가 쓴 글과 댓글, 사진도 지우기') && await R.$eval('.ov.open input[name="mine"]', el => !el.checked),
+    '탈퇴 1단계: 지울 모임(혼자)·나갈 모임·AI 잔액·계정·이 기기 정리를 보여 주고, ‘내가 쓴 글도 지우기’는 기본으로 꺼짐');
   await noSideScroll(R, '탈퇴 1단계');
   await shots(R, 'delete-step1');
   await R.$eval('.ov.open input[name="mine"]', el => el.click());
@@ -1339,8 +1355,21 @@ try {
   await noSideScroll(R, '탈퇴 2단계');
   await shots(R, 'delete-step2');
   await R.evaluate(() => { window.beforeWipe = true; });
+  // AI 잔액을 못 지우면(서버가 안 됨) 아무것도 지우지 않고 멈춤 → 다시 시도하면 이어짐
+  aiServer.down = true;
+  const wrote = async () => ({ solo: (await restGet(`groups/${gSolo}`)).status, rows: (await restList(`groups/${gSolo}/rows`)).length, meet: fields((await restGet(`groups/${gMeet}`)).doc).memberUids.includes(ritaUid), user: (await restGet(`users/${ritaUid}`)).status });
   await tap(R, '.ov.open [data-go]');
+  await sheetReady(R, '.ov.open [data-retry]');
+  const halt = await text(R, '.ov.open .sheet-b');
+  check(halt.includes('AI 잔액을 지우지 못해서 탈퇴를 시작하지 않았어요. 지운 것은 없어요.') && !halt.includes('여기까지 한 일은') && !halt.includes('다음 로그인 때'), '탈퇴: AI 잔액을 지우지 못하면 시작하지 않았다고 사실대로', halt);
+  check(JSON.stringify(await wrote()) === '{"solo":200,"rows":1,"meet":true,"user":200}' && await R.evaluate(() => !localStorage.getItem('uritrip:v1:wipe') && !FB.wiping && !!FB.user), '탈퇴: 그때는 아무것도 지우지 않고, 이어서 할 일 표시도 남기지 않음', await wrote());
+  await noSideScroll(R, '탈퇴를 시작하지 못함');
+  await shots(R, 'delete-wallet-fail');
+  aiServer.down = false; aiServer.onClose = async () => { aiServer.seen = await wrote(); };
+  await tap(R, '.ov.open [data-retry]');
   await R.waitForFunction(() => !window.beforeWipe && !!document.querySelector('#gate:not([hidden]) [data-action="login"]'), { timeout: 60000 });
+  aiServer.onClose = null;
+  check(JSON.stringify(aiServer.seen) === '{"solo":200,"rows":1,"meet":true,"user":200}' && aiServer.calls.filter(c => c.uid === ritaUid).length === 2, '탈퇴: 무엇이든 지우기 전에 서버의 AI 잔액부터 닫음 (로그인 토큰으로)', [aiServer.seen, aiServer.calls]);
   const bye = await gateText(R);
   check(bye.includes('회원 탈퇴가 끝났어요') && await R.evaluate(() => location.search === '?emu' && !FB.user), '탈퇴가 끝나면 깨끗한 주소의 로그인 화면으로 돌아가고 ‘회원 탈퇴가 끝났어요’ 안내');
   const ritaLS = await R.evaluate(u => Object.keys(localStorage).filter(k => k.includes(u) || /:(cache|nick|wipe|last)$/.test(k)), ritaUid);
@@ -1460,6 +1489,7 @@ try {
   for (const [name, page] of pages) await page.screenshot({ path: join(SHOTS, `fail-${name}.png`) }).catch(() => { });
 } finally {
   await browser.close();
+  aiStub.closeAllConnections(); aiStub.close();
 }
 if (failed) {
   console.error(`not ok ${step + 1} - ${failed.stack || failed.message}`);

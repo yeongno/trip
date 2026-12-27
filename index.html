@@ -11261,7 +11261,8 @@ function privacyHTML() {
       `모임 비밀번호는 그대로 저장하지 않고 모임마다 다른 값으로 바꾼 해시(SHA-256)만 저장해요. 해시는 그 모임 멤버만 읽을 수 있고, 들어오려는 시도는 한 사람에 30초에 한 번만 돼요.`,
       `앱을 운영하는 사람은 Firebase 관리 화면에서 저장된 데이터에 접근할 수 있어요.`])}
     ${sec('pv-2', 'ask', 'AI 도우미', 'AI에게 물어볼 때만 질문과 모임 내용이 AI 회사로 가요.', [
-      `<b>기본</b>질문과 지금 보는 모임의 켜 둔 기능 내용이 이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요. 서버는 내용을 저장하지 않고 누가 어느 모임에서 언제 얼마나 썼는지만 남겨요. 무료 질문 수를 세려고 그 모임의 주인이 누구인지도 남겨요. 이 기록은 마지막으로 쓴 때부터 6개월(180일) 뒤에 저절로 지워지고, 회원 탈퇴를 해도 그때까지는 남아요.`,
+      `<b>앱 AI</b>질문과 지금 보는 모임의 켜 둔 기능 내용이 이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요. 서버는 내용을 저장하지 않고 누가 어느 모임에서 언제 얼마나 썼는지만 남겨요. 무료 질문 수를 세려고 그 모임의 주인이 누구인지도 남겨요. 이 기록은 마지막으로 쓴 때부터 6개월(180일) 뒤에 저절로 지워지고, 회원 탈퇴를 해도 그때까지는 남아요.`,
+      `<b>AI 잔액</b>코드로 잔액을 채우면 남은 잔액과 언제 어떤 코드로 얼마를 채웠는지를 계정마다 서버에 남겨요. 이 기록은 계정이 있는 동안 지우지 않아요. 회원 탈퇴를 하면 잔액은 바로 지우고, 채운 기록은 그때부터 6개월(180일) 뒤에 지워요. 코드를 틀린 횟수도 잠시 막는 데 쓰려고 남기고, 마지막으로 쓴 때부터 6개월 뒤에 지워요.`,
       `<b>내 키</b>질문과 지금 보는 모임의 켜 둔 기능 내용이 내가 고른 AI 회사(Anthropic, OpenAI, Google)로 바로 전송돼요. AI 키는 기본으로 이 기기에만, 계정마다 따로 저장돼요. 내 계정에 저장을 켰을 때만 내 계정의 비공개 문서에 올라가요.`,
       `피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 보내요. 이메일과 계정 정보, 공유함의 계좌번호는 AI 회사로 보내지 않아요.`,
       `<b>AI와 나눈 대화</b>이 기기의 브라우저 저장소에만 계정과 모임마다 따로 저장해요. 서버에 저장하지 않고 함께하는 사람에게도 보이지 않아요. 이어서 물으면 앞에서 나눈 대화도 AI 회사로 함께 보내요. AI가 읽은 피드 글과 댓글, 내 모임 목록은 저장하지 않지만 AI의 답에 적힌 내용은 남아요. 대화 목록에서 지울 수 있고, 로그아웃하거나 모임에서 나가면 그 대화를 지워요.`,
@@ -11271,7 +11272,7 @@ function privacyHTML() {
       `내 키로 쓴 AI 요금은 그 키를 만든 AI 계정에 청구돼요.`])}
     ${sec('pv-3', 'download', '내보내기와 삭제', '설정의 내 계정에서 내 데이터를 받거나 탈퇴할 수 있어요.', [
       `<b>내 데이터 내보내기 (설정의 내 계정)</b>내 프로필, 친구 이름과 친구 코드, 내가 속한 모든 모임의 내용을 JSON 파일로 받아요. 사진 파일은 빼고 사진 id만 들어가요.`,
-      `<b>회원 탈퇴 (설정의 내 계정)</b>혼자 있는 모임은 지우고 다른 모임에서는 나가요. 친구 관계(상대 목록의 나 포함), 요청, 초대, 친구 코드, 공개 프로필, 내 계정 문서와 로그인 계정을 지워요. 원하면 내가 쓴 글과 댓글, 사진도 지워요. 서버에 남은 AI 사용 기록(질문과 답의 내용은 없음)은 바로 지워지지 않고, 마지막으로 쓴 때부터 6개월 뒤에 지워져요.`,
+      `<b>회원 탈퇴 (설정의 내 계정)</b>혼자 있는 모임은 지우고 다른 모임에서는 나가요. 친구 관계(상대 목록의 나 포함), 요청, 초대, 친구 코드, 공개 프로필, 내 계정 문서와 로그인 계정을 지워요. 남은 AI 잔액은 사라지고 되살릴 수 없어요. 원하면 내가 쓴 글과 댓글, 사진도 지워요. 서버에 남은 AI 사용 기록(질문과 답의 내용은 없음)은 바로 지워지지 않고, 마지막으로 쓴 때부터 6개월 뒤에 지워져요. 잔액을 채운 기록은 탈퇴한 때부터 6개월 뒤에 지워져요.`,
       `모임 하나에서만 나가려면 모임 설정의 함께하는 사람에서 나가요.`])}
     ${sec('pv-4', 'eye', '분석과 광고', '방문 분석 도구를 쓰지 않아요. 광고는 안드로이드 앱에만 있어요.', [
       `<b>광고</b>설치한 안드로이드 앱의 내 모임 화면에 Google 광고(AdMob)를 보여 줘요. 이때 이 기기의 광고 ID와 기기 정보, IP 주소, 광고를 보거나 누른 기록이 Google로 가요. 모임 내용과 이름, 이메일은 광고에 보내지 않아요. 광고 ID는 기기 설정에서 지우거나 바꿀 수 있어요. 웹에는 광고가 없어요.`,
@@ -11359,6 +11360,7 @@ async function exportMyData() {
 
 /* ── 회원 탈퇴 (여러 단계 확인 · 중간에 끊겨도 다음에 이어서) ──
  * 1. 주인인 모임에 다른 멤버가 있으면 막음 (주인을 넘기거나 모임을 지운 뒤에)
+ *    + AI 잔액을 서버에서 지움(AI.closeWallet). 로그인 계정이 있어야 할 수 있고 서버만 지울 수 있어서 맨 먼저: 못 하면 아무것도 지우지 않고 멈춤
  * 2. 혼자인 모임은 지우고, 다른 모임에서는 나감 (선택: 내가 쓴 글·댓글·사진도 지움)
  * 3. users/{uid} · users/{uid}/private/* 를 지우고, 마지막에 로그인 계정(deleteUser)
  * 4. 이 기기의 사본·AI 키(ai:<uid>)·계정 기억을 지우고 로그인 화면으로
@@ -11393,10 +11395,11 @@ function openDeleteAccount() {
   const body = `<p class="confirm-msg">탈퇴하면 아래 일이 차례로 일어나고 되돌릴 수 없어요.</p>
     <ul class="wl">${items.join('')}
       <li>${icon('users')}<span><b>친구</b><small>친구 관계, 받은 요청과 초대, 보낸 요청, 친구 코드, 공개 프로필을 지워요</small></span></li>
+      <li>${icon('wallet')}<span><b>AI 잔액</b><small>남은 잔액이 있으면 사라지고 되살릴 수 없어요</small></span></li>
       <li>${icon('user')}<span><b>내 계정 문서</b><small>닉네임, 보관함, 즐겨찾기, 내 템플릿, 계정에 저장한 설정을 지워요</small></span></li>
       <li>${icon('lock')}<span><b>로그인 계정</b><small>${esc(FB.user.email || 'Google 계정')}으로 만든 이 앱의 계정을 지워요. Google 계정은 그대로예요</small></span></li>
       <li>${icon('refresh')}<span><b>이 기기</b><small>사본과 사진 캐시, AI 키와 AI 대화를 지우고 로그인 화면으로 돌아가요</small></span></li></ul>
-    <p class="f-hint pick-hint">서버에 남은 AI 사용 기록(질문과 답의 내용은 없음)은 바로 지워지지 않고, 마지막으로 쓴 때부터 6개월 뒤에 지워져요.</p>
+    <p class="f-hint pick-hint">서버에 남은 AI 사용 기록(질문과 답의 내용은 없음)은 바로 지워지지 않고, 마지막으로 쓴 때부터 6개월 뒤에 지워져요. 잔액을 채운 기록은 탈퇴한 때부터 6개월 뒤에 지워져요.</p>
     <label class="chk danger"><input type="checkbox" name="mine"><span>내가 쓴 글과 댓글, 사진도 지우기<small>끄면 ${p.leave.length ? '남는 모임의 ' : ''}내 글은 남고 마지막 닉네임(${esc(getMe())})으로 보여요.</small></span></label>
     <button class="btn ghost block gap-t" data-export>${icon('download', 'sm')}먼저 내 데이터 내보내기</button>`;
   const ov = openOverlay(sheetShell('회원 탈퇴', body, `<button class="btn ghost" data-close>취소</button><button class="btn danger solid" data-next>다음</button>`), { label: '회원 탈퇴' });
@@ -11426,18 +11429,18 @@ function confirmWipe(opts) {
 }
 /** 진행 화면 + 실행 */
 function startWipe(opts, { reauthFirst = false } = {}) {
-  const st = { step: 0, groups: '', err: '', reauth: false, busy: true };
+  const st = { step: 0, groups: '', err: '', clean: false, reauth: false, busy: true }; // clean: 아직 아무것도 지우지 않고 멈춤
   const steps = () => [['모임 정리', st.groups || '혼자인 모임은 지우고, 다른 모임에서는 나가요'], ['내 계정 정보 지우기', '친구, 요청, 초대, 공개 프로필과 계정 설정'], ['로그인 계정 지우기', '마지막으로 이 앱의 계정을 지워요']];
   const html = () => `<ul class="wl">${steps().map(([t, d], i) => `<li class="${i < st.step ? 'ok' : i === st.step && !st.err ? 'on' : ''}">${i < st.step ? icon('check') : i === st.step && st.busy && !st.err && !st.reauth ? '<span class="spin"></span>' : icon('dot')}<span><b>${t}</b><small>${esc(d)}</small></span></li>`).join('')}</ul>
     ${st.reauth ? `<p class="danger-note">${icon('lock')}<span>보안을 위해 Google로 한 번 더 확인해야 계정을 지울 수 있어요.</span></p><button class="btn block gbtn gap-t" data-reauth>${G_LOGO}Google로 확인하고 마치기</button>` : ''}
-    ${st.err ? `<p class="danger-note" role="alert">${icon('alert')}<span>${esc(st.err)}${st.blocked ? '' : ' 여기까지 한 일은 그대로 두고, 다시 시도하면 남은 일만 해요.'}</span></p>${st.blocked ? '' : `<button class="btn primary block gap-t" data-retry>${icon('refresh', 'sm')}다시 시도</button>`}` : ''}
-    <p class="f-hint pick-hint">창을 닫거나 연결이 끊기면 다음 로그인 때 이어서 할지 물어봐요.</p>`;
+    ${st.err ? `<p class="danger-note" role="alert">${icon('alert')}<span>${esc(st.err)}${st.blocked || st.clean ? '' : ' 여기까지 한 일은 그대로 두고, 다시 시도하면 남은 일만 해요.'}</span></p>${st.blocked ? '' : `<button class="btn primary block gap-t" data-retry>${icon('refresh', 'sm')}다시 시도</button>`}` : ''}
+    ${st.clean ? '' : '<p class="f-hint pick-hint">창을 닫거나 연결이 끊기면 다음 로그인 때 이어서 할지 물어봐요.</p>'}`;
   // 창을 닫아도 진행 중이면 뒤에서 계속함. 멈춘 채 닫으면 앱을 다시 쓸 수 있게 듣기를 되살림 (다음 로그인 때 이어서 할지 물어봄)
   const ov = openOverlay(sheetShell('탈퇴하는 중', `<div data-wipe>${html()}</div>`), { label: '탈퇴하는 중', cls: 'wipe', onClose: () => { if (!st.busy && FB.user && !FB.tripsOff) fbStart(); } });
   const box = ov.querySelector('[data-wipe]');
   const paintW = () => morphInner(box, html());
   const run = async () => {
-    st.err = ''; st.reauth = false; st.busy = true; paintW();
+    st.err = ''; st.clean = false; st.reauth = false; st.busy = true; paintW();
     try {
       await runWipe(opts, { onStep: (i, note) => { st.step = i; if (note) st.groups = note; paintW(); } });
     } catch (e) {
@@ -11445,6 +11448,7 @@ function startWipe(opts, { reauthFirst = false } = {}) {
       const code = String((e && e.code) || '');
       if (code === 'auth/requires-recent-login') st.reauth = true;
       else if (e && e.blocked) { st.err = e.message; st.blocked = true; }
+      else if (e && e.wallet) { st.err = e.message; st.clean = e.clean; }
       else st.err = `멈췄어요: ${code.startsWith('auth/') ? authErr(e).title : fbMsg(e)}.`;
       paintW();
     }
@@ -11466,7 +11470,7 @@ function startWipe(opts, { reauthFirst = false } = {}) {
 }
 /** 탈퇴 실행 (단계마다 다시 해도 같은 결과). 실패하면 throw */
 async function runWipe(opts, { onStep = () => { } } = {}) {
-  const { F, db, A } = FB, u = FB.user, me = u.uid, email = u.email || '';
+  const { F, db, A } = FB, u = FB.user, me = u.uid, email = u.email || '', going = (loadLS('wipe', null) || {}).uid === me; // going: 전에 하다가 멈춘 것을 이어서
   saveLS('wipe', { uid: me, mine: !!opts.mine, at: isoLocal() });
   FB.wiping = true;
   fbStop(); // 지우는 동안 목록·내용을 듣지 않음 (나간 모임의 듣기 오류·안내가 나지 않게)
@@ -11479,6 +11483,14 @@ async function runWipe(opts, { onStep = () => { } } = {}) {
     const e = new Error(`주인인 모임(${blocked.map(d => d.data().이름 || '모임').join(', ')})에 다른 멤버가 있어요. 주인을 넘기거나 모임을 지운 뒤에 탈퇴할 수 있어요.`);
     e.blocked = true;
     delLS('wipe'); FB.wiping = false; fbStart();
+    throw e;
+  }
+  // AI 잔액: 이 기기에서 AI 를 안 썼어도 다른 기기에서 채웠을 수 있어서 늘 부름
+  try { await AI.closeWallet(); }
+  catch (err) {
+    const e = new Error(`AI 잔액을 지우지 못해서 ${going ? '멈췄어요' : '탈퇴를 시작하지 않았어요. 지운 것은 없어요'}. 인터넷 연결을 확인하고 다시 시도해 주세요.`);
+    e.wallet = true; e.clean = !going;
+    if (!going) { delLS('wipe'); FB.wiping = false; fbStart(); }
     throw e;
   }
   let n = 0;

@@ -4,7 +4,8 @@
 //
 //  A. functions/README.md 의 약속을 흉내 낸 가짜 서버(ai-mock 의 /app)로: 요청 모양 · 질문 번호 · 남은 수 · 오류마다의 화면 · 이름 숨기기 · 내 키와 오가기
 //     처음 부르기 전의 안내 창(A0 은 모든 입구 · 취소 · 크기, A1 과 B 는 실제로 동의하고 지나감)
-//  B. 진짜 함수(에뮬레이터)와 가짜 제공사(server-mock)로: 대화 한 번을 끝까지, 다 쓸 때까지
+//     A9 는 등급(기본 · SMART)과 잔액: 고르기 · 게이지 · 코드 넣기 · 새 오류
+//  B. 진짜 함수(에뮬레이터)와 가짜 제공사(server-mock)로: 대화 한 번을 끝까지, 다 쓸 때까지 · 코드 → 잔액 → SMART → 바닥 → 회원 탈퇴
 import puppeteer from 'puppeteer-core';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +17,7 @@ import { png } from './ai.4b.mjs';
 import { chatDump } from './ai.chats.mjs';
 import { BLOCK_REAL_HOSTS, guardBrowser, guardPage, guardSummary, realHits } from './guard.mjs';
 import { seedPage } from './fixtures/seed.mjs';
+import { TIERS } from '../functions/config.js';
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/', FN = 'http://127.0.0.1:5001';
 const SHOTS = process.env.AI_SHOTS_DIR || join(dirname(fileURLToPath(import.meta.url)), 'shots');
@@ -89,10 +91,14 @@ const foot = page => page.evaluate(() => {
   const vis = e => !!e && e.getClientRects().length > 0, o = document.querySelector('.ov.ai-chat.open'), g = s => o.querySelector(s);
   return { left: vis(g('[data-ai-left]')) ? g('[data-ai-left]').innerText : '', out: vis(g('[data-ai-out]')) ? g('[data-ai-out] p').innerText : '', typing: vis(g('textarea')), mykey: [...o.querySelectorAll('[data-ai="mykey"]')].filter(vis).length,
     empty: vis(g('.ai-empty')) ? g('.ai-empty h4').innerText : '', chips: [...o.querySelectorAll('.ai-chip')].filter(vis).length, retry: [...o.querySelectorAll('[data-ai="retry"],[data-ai="goon"]')].filter(vis).length,
+    tiers: [...o.querySelectorAll('[data-ai="tier"]')].filter(vis).map(b => b.innerText + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join(' '), gauge: vis(g('.ai-left .bar')), grade: [...o.querySelectorAll('.ai-msg.bot')].slice(-1).map(b => (b.querySelector('.ai-grade') ? 'SMART' : ''))[0] || '',
+    code: [...o.querySelectorAll('.ai-err [data-ai="wallet"]')].filter(vis).length, fresh: [...o.querySelectorAll('.ai-err [data-ai="new"]')].filter(vis).length,
     err: (x => (vis(x) ? x.innerText : ''))([...o.querySelectorAll('.ai-msg.bot')].slice(-1).map(b => b.querySelector('.ai-err .m'))[0]), set: [...o.querySelectorAll('.ai-err [data-ai="settings"]')].length, model: vis(g('.ai-model')) ? g('.ai-model').innerText.trim() : '' };
 });
 const chats = from => mock.requests.slice(from).filter(q => q.provider === 'app' && q.path === '/chat');
 const dark = (page, on) => page.evaluate(d => { if (d) document.documentElement.dataset.theme = 'dark'; else document.documentElement.removeAttribute('data-theme'); }, on);
+/** 360px 화면의 그림 */
+async function shot360(page, name) { await page.setViewport({ width: 360, height: 740, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(250); await shot(page, `${name}-360`); await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(200); }
 async function shot(page, name) { for (const d of [false, true]) { await dark(page, d); await sleep(250); await page.screenshot({ path: join(SHOTS, `ai-app-${name}-${d ? 'dark' : 'light'}.png`) }); } await dark(page, false); }
 
 let fatal = null;
@@ -113,7 +119,7 @@ try {
   await type(N, '처음 묻는 말'); await notice(N);
   const nt = await N.$eval(`${NT} .sheet`, o => o.innerText), ct0 = await chatText(N);
   check(mock.requests.length === nf && ct0.v === '처음 묻는 말' && !ct0.msgs, '첫 질문: 안내 창이 뜨고, 서버로 아무 요청도 가지 않고 대화에도 아직 없음', { n: mock.requests.length - nf, ct0 });
-  check(['이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로', '모임 안에서 물으면 그 모임의 켜 둔 기능 내용도', '다른 멤버가 적은 내용도', '서버는 질문과 답을 저장하지 않아요', '누가 어느 모임에서 언제 얼마나 썼는지만', '마지막으로 쓴 때부터 6개월 뒤에 지워요'].every(x => nt.includes(x)), '안내 창: 어디로 무엇이 가고 무엇이 남는지', nt);
+  check(['이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로', '모임 안에서 물으면 그 모임의 켜 둔 기능 내용도', '다른 멤버가 적은 내용도', '서버는 질문과 답을 저장하지 않아요', '누가 어느 모임에서 언제 얼마나 썼는지는 남기고, 마지막으로 쓴 때부터 6개월 뒤에 지워요', '남은 잔액과 채운 기록도 서버에 남아요. 이 기록은 계정이 있는 동안 지우지 않아요'].every(x => nt.includes(x)), '안내 창: 어디로 무엇이 가고 무엇이 남는지', nt);
   check(!/claude|haiku|opus|sonnet|[·—–•※]| - /i.test(nt), '안내 창에 모델 이름과 쓰지 않는 문구가 없음', nt);
   for (const w of [360, 390, 430]) {
     await N.setViewport({ width: w, height: w === 360 ? 640 : 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(250);
@@ -164,16 +170,16 @@ try {
   const nr = chats(nf);
   check(nr.length === 1 && nr[0].body.kind === 'receipt' && nr[0].images.length === 1 && !(await N.$('.ov.ai-notice')), '영수증: 보내기를 누르면 안내를 다시 묻지 않고 그대로 이어짐', nr.map(c => [c.body.kind, c.images.length]));
   const kept = await N.evaluate(() => JSON.parse(localStorage.getItem(`uritrip:v1:ai:${myUid()}`)));
-  check(kept.notice === 1 && kept.mode === 'key' && !Object.values(kept.key).some(Boolean), '동의는 이 기기 · 이 계정의 설정 칸(notice)에 판 번호로', kept);
+  check(kept.notice === 2 && kept.mode === 'key' && !Object.values(kept.key).some(Boolean), '동의는 이 기기 · 이 계정의 설정 칸(notice)에 판 번호로', kept);
   mock.script([{ text: '두 번째 답' }]); await ask(N, '두 번째 질문');
   check(!(await N.$('.ov.ai-notice')), '한 번 동의하면 다시 뜨지 않음'); await closeAll(N);
   await N2.bringToFront(); await N2.evaluate(id => { if (S.trip !== id) openGroup(id); }, ng); await N2.waitForFunction(id => S.trip === id && FB.loaded.has(id), {}, ng);
   await openChat(N2); mock.script([{ text: '다른 창의 답' }]); await ask(N2, '다른 창 질문');
   check(!(await N2.$('.ov.ai-notice')), '같은 기기의 다른 창에서도 다시 뜨지 않음'); await N2.close(); await N.bringToFront();
-  await N.evaluate(() => { const k = `uritrip:v1:ai:${myUid()}`, c = JSON.parse(localStorage.getItem(k)); c.notice = 0; localStorage.setItem(k, JSON.stringify(c)); });
+  await N.evaluate(() => { const k = `uritrip:v1:ai:${myUid()}`, c = JSON.parse(localStorage.getItem(k)); c.notice = 1; localStorage.setItem(k, JSON.stringify(c)); });
   await N.reload({ waitUntil: 'domcontentloaded' }); await signedIn(N); await N.waitForFunction(id => S.trip === id && FB.loaded.has(id), {}, ng); await openChat(N); nf = mock.requests.length;
   await type(N, '판이 바뀐 뒤'); await notice(N);
-  check(!chats(nf).length, '본 판이 지금 판보다 낮으면 다시 한 번 뜸'); await noticeTap(N, '.btn[data-close]');
+  check(!chats(nf).length, '앞 판(1)에 동의한 사람에게도 고친 안내가 다시 한 번 뜸'); await noticeTap(N, '.btn[data-close]');
   await closeAll(N); await N.close(); await ctxN.close();
 
   section('A1. 키 없이 바로 묻기 · 남은 수');
@@ -188,7 +194,7 @@ try {
   await openChat(P);
   await P.waitForFunction(() => /3번 남음/.test(document.querySelector('.ov.ai-chat [data-ai-left]').textContent));
   let f = await foot(P);
-  check(f.left === '무료 질문 3번 남음' && f.model === '기본' && f.typing && f.chips > 0 && !f.mykey, '대화 창: 무료 질문 3번 남음, 머리에는 기본', f);
+  check(f.left === '무료 질문 3번 남음' && f.model === '앱 AI' && f.tiers === '기본* SMART' && !f.gauge && f.typing && f.chips > 0 && !f.mykey, '대화 창: 무료 질문 3번 남음, 머리에는 앱 AI, 등급은 기본', f);
   let st = mock.requests.slice(from);
   check(st.length === 1 && st[0].path === '/status' && st[0].method === 'GET' && st[0].query.group === trip, '창을 열 때 /status 를 한 번만 물음', st.map(q => [q.path, q.query]));
   await look(P, '빈 대화');
@@ -211,7 +217,7 @@ try {
   section('A2. 요청 모양 · 질문 번호 · 토큰');
   const token = await P.evaluate(() => FB.user.getIdToken());
   let q = chats(from)[0];
-  check(Object.keys(q.body).sort().join() === 'group,kind,request,turn' && q.body.group === trip && q.body.kind === 'chat' && /^[A-Za-z0-9_-]{8,40}$/.test(q.body.turn), '본문: group · turn · kind · request', { k: Object.keys(q.body), g: q.body.group, kind: q.body.kind, t: q.body.turn });
+  check(Object.keys(q.body).sort().join() === 'group,kind,request,tier,turn' && q.body.group === trip && q.body.kind === 'chat' && q.body.tier === 'basic' && /^[A-Za-z0-9_-]{8,40}$/.test(q.body.turn), '본문: group · turn · kind · tier · request', { k: Object.keys(q.body), g: q.body.group, kind: q.body.kind, t: q.body.turn });
   check(q.headers.authorization === `Bearer ${token}` && !('x-api-key' in q.headers) && !('anthropic-version' in q.headers) && !('referer' in q.headers) && !('cookie' in q.headers), 'Authorization 에 Firebase ID 토큰, 키 · 쿠키 · 리퍼러 없음');
   check(!('model' in q.body.request) && !('stream' in q.body.request) && q.body.request.max_tokens === 8192 && q.body.request.tools.length > 0 && !q.body.request.tools.some(t => 'type' in t), 'request 에 model · stream 없음, 도구에 서버 도구 없음', Object.keys(q.body.request));
   const uidA = await P.evaluate(() => myUid());
@@ -310,7 +316,7 @@ try {
   // 쉼
   app.quota(trip, 3, 3); await openChat(P); await P.waitForFunction(() => /3번 남음/.test(document.querySelector('.ov.ai-chat [data-ai-left]').textContent));
   app.paused = true; await ask(P, '쉬는 때'); f = await foot(P);
-  check(f.out === '지금은 AI가 잠시 쉬고 있어요.' && !f.typing && f.mykey === 1 && f.err === '답을 받지 못했어요.', '503 budget_paused: 잠시 쉰다고 하고 막음', f);
+  check(f.out === '지금은 무료 질문이 잠시 쉬고 있어요.' && !f.typing && f.mykey === 1 && f.err === '답을 받지 못했어요.', '503 budget_paused: 잠시 쉰다고 하고 막음', f);
   await look(P, '쉼'); await closeAll(P);
   app.paused = false; await openChat(P); await P.waitForFunction(() => document.querySelector('.ov.ai-chat textarea').offsetParent);
   check((await foot(P)).left === '무료 질문 3번 남음', '풀린 뒤 창을 다시 열면 다시 쓸 수 있음'); await closeAll(P);
@@ -383,11 +389,11 @@ try {
   section('A7. 설정 · 내 키와 오가기');
   await P.evaluate(() => AI.openSettings()); await P.waitForSelector(`${SET} [data-ai-mode]`); await sleep(420);
   const setText = await look(P, 'AI 설정', SET);
-  check(setText.includes('키 없이 바로 쓸 수 있어요') && await P.evaluate(() => !document.querySelector('.ov.ai-set [data-ai-key]') && !document.querySelector('.ov.ai-set .ai-sync') && document.querySelector('.ov.ai-set [data-ai-mode="app"]').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('.ov.ai-set [data-ai-mode]').length === 2), 'AI 설정: 기본과 내 키 둘 중 하나, 지금은 기본', setText);
+  check(setText.includes('키 없이 바로 쓸 수 있어요') && await P.evaluate(() => !document.querySelector('.ov.ai-set [data-ai-key]') && !document.querySelector('.ov.ai-set .ai-sync') && document.querySelector('.ov.ai-set [data-ai-mode="app"]').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('.ov.ai-set [data-ai-mode]').length === 2), 'AI 설정: 앱 AI와 내 키 둘 중 하나, 지금은 앱 AI', setText);
   await shot(P, 'settings');
   await P.$eval(`${SET} [data-help]`, b => b.click()); await P.waitForSelector('.ov.open #help-sheet [data-help-body]'); await sleep(300);
   const help = await P.$eval('.ov.open #help-sheet', e => e.innerText);
-  check(help.includes('서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요') && help.includes('내용을 저장하지 않고 사용량만 기록해요') && help.includes('마지막으로 쓴 때부터 6개월 뒤에 지워요'), '설정 도움말에는 어디로 가는지 사실대로', help.slice(0, 300));
+  check(help.includes('서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요') && help.includes('내용을 저장하지 않고 사용량만 기록해요') && help.includes('마지막으로 쓴 때부터 6개월 뒤에 지워요') && help.includes('남은 잔액과 채운 기록은 계정이 있는 동안 서버에 남아요') && help.includes('기본은 무료 질문부터 쓰고'), '설정 도움말에는 어디로 가는지 사실대로', help.slice(0, 300));
   await P.keyboard.press('Escape'); await P.waitForFunction(() => !document.querySelector('.ov.open #help-sheet')); await sleep(300);
   const myCfg = () => P.evaluate(() => localStorage.getItem(`uritrip:v1:ai:${myUid()}`)), cfg0 = await myCfg();
   await P.$eval(`${SET} [data-ai-mode="key"]`, b => b.click()); await P.waitForSelector(`${SET} [data-ai-key]`);
@@ -400,6 +406,7 @@ try {
   await P.evaluate(id => { if (S.hub || S.trip !== id) openGroup(id); }, bare); await P.waitForFunction(id => S.trip === id && FB.loaded.has(id), {}, bare);
   await openChat(P); from = mock.requests.length; f = await foot(P);
   check(f.typing && f.left === '' && f.model.includes('Claude') && !f.mykey, '무료 질문이 없던 모임에서도 내 키로는 물을 수 있고, 남은 수가 없음', f);
+  check(f.tiers === '' && !f.gauge && !(await P.$$eval(`${CHAT} [data-ai="wallet"]`, l => l.filter(b => b.getClientRects().length).length)), '내 키 길에는 등급 고르기도 잔액도 없음', f);
   mock.script([{ text: '내 키로 받은 답' }]); await ask(P, '내 키 질문');
   let own = mock.requests.slice(from);
   check(own.length === 1 && own[0].provider === 'anthropic' && own[0].headers['x-api-key'] === KEY && !own[0].headers.authorization && own[0].body.stream === true && !!own[0].body.model, '내 키: 서버를 거치지 않고 제공사로 바로, 로그인 토큰 없음', own.map(o => [o.provider, o.path]));
@@ -415,10 +422,11 @@ try {
   await P.evaluate(() => openPrivacy()); await P.waitForSelector('.ov.open [data-help="pv-2"]'); await sleep(420);
   await P.$eval('.ov.open [data-help="pv-2"]', b => b.click()); await P.waitForSelector('.ov.open #help-sheet [data-help-body]'); await sleep(300);
   const pv = await P.$eval('.ov.open #help-sheet', o => o.innerText); await P.screenshot({ path: join(SHOTS, 'ai-app-privacy-light.png') });
-  check(['이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요', '서버는 내용을 저장하지 않고', '누가 어느 모임에서 언제 얼마나 썼는지만 남겨요', '마지막으로 쓴 때부터 6개월(180일) 뒤에 저절로 지워지고, 회원 탈퇴를 해도 그때까지는 남아요', '내가 고른 AI 회사(Anthropic, OpenAI, Google)로 바로 전송돼요'].every(s => pv.includes(s)), '개인정보 안내에 두 길이 모두 사실대로');
+  check(['이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요', '서버는 내용을 저장하지 않고', '누가 어느 모임에서 언제 얼마나 썼는지만 남겨요', '마지막으로 쓴 때부터 6개월(180일) 뒤에 저절로 지워지고, 회원 탈퇴를 해도 그때까지는 남아요', '남은 잔액과 언제 어떤 코드로 얼마를 채웠는지를 계정마다 서버에 남겨요', '회원 탈퇴를 하면 잔액은 바로 지우고, 채운 기록은 그때부터 6개월(180일) 뒤에 지워요', '코드를 틀린 횟수도', '내가 고른 AI 회사(Anthropic, OpenAI, Google)로 바로 전송돼요'].every(s => pv.includes(s)), '개인정보 안내에 두 길이 모두 사실대로');
   await closeAll(P);
   await P.evaluate(() => openPrivacy()); await P.waitForSelector('.ov.open [data-help="pv-3"]'); await sleep(420);
   await P.$eval('.ov.open [data-help="pv-3"]', b => b.click()); await P.waitForSelector('.ov.open #help-sheet [data-help-body]'); await sleep(300);
+  check((await P.$eval('.ov.open #help-sheet', o => o.innerText)).includes('남은 AI 잔액은 사라지고 되살릴 수 없어요'), '개인정보 안내의 회원 탈퇴에 잔액이 사라진다는 것');
   check((await P.$eval('.ov.open #help-sheet', o => o.innerText)).includes('AI 사용 기록(질문과 답의 내용은 없음)은 바로 지워지지 않고, 마지막으로 쓴 때부터 6개월 뒤에 지워져요'), '개인정보 안내의 회원 탈퇴에도 남는 기록을 적음');
   await closeAll(P); await P.close(); await ctxA.close();
 
@@ -446,7 +454,7 @@ try {
   await O.waitForFunction(() => document.querySelector('.ov.ai-chat').innerText.includes('서버로 받은 답')); await idle(O);
   check(chats(from).length === 1, '동의하면 다시 시도가 이어짐');
   const synced = await O.evaluate(async () => { await new Promise(r => setTimeout(r, 500)); return { mine: JSON.parse(localStorage.getItem(`uritrip:v1:ai:${myUid()}`)), acct: await Account.getPrivate('ai') }; });
-  check(synced.mine.notice === 1 && synced.mine.sync === true && synced.acct && !('notice' in synced.acct) && !('mode' in synced.acct), '계정 저장을 켰어도 동의는 계정으로 올라가지 않음', { mine: synced.mine.notice, acct: Object.keys(synced.acct || {}) });
+  check(synced.mine.notice === 2 && synced.mine.tier === 'basic' && !('tier' in (synced.acct || {})) && synced.mine.sync === true && synced.acct && !('notice' in synced.acct) && !('mode' in synced.acct), '계정 저장을 켰어도 동의와 등급은 계정으로 올라가지 않음', { mine: synced.mine.notice, acct: Object.keys(synced.acct || {}) });
   await closeAll(O); await O.close();
   // 다른 기기(새 브라우저)에서 같은 계정: 저장한 키를 받기 전에 바로 물어도 서버가 아니라 내 키로
   const ctxO2 = await browser.createBrowserContext();
@@ -462,7 +470,135 @@ try {
   await D.evaluate(() => openGroup(S.data.여행[0].id)); await sleep(500); await openChat(D);
   check(await D.evaluate(() => !AI.isReady() && AI.canReview() === 'nokey' && document.querySelector('.ov.ai-chat').innerText.includes('AI를 연결해 주세요')), '데모: 예전처럼 AI를 연결해 주세요');
   await closeAll(D); await D.evaluate(() => AI.openSettings()); await D.waitForSelector(`${SET} [data-ai-key]`);
+  check(!(await D.$(`${SET} [data-ai="wallet"]`)) && await D.evaluate(() => AI.closeWallet().then(() => true)), '데모에는 잔액이 없고, 지갑 닫기는 아무 데도 가지 않고 끝남');
   check(!(await D.$(`${SET} [data-ai-mode]`)) && mock.requests.length === from, '데모 설정에는 고르기가 없고 서버로 가는 요청도 없음'); await D.close(); await ctxD.close();
+
+  section('A9. 등급 · 잔액 · 코드');
+  const ctxW = await browser.createBrowserContext();
+  let W = await open(ctxW, at('appwal'), 'wal'); await signedIn(W);
+  const wuid = await W.evaluate(() => myUid()), wg = await group(W, '잔액 모임', 'meetup'); app.quota(wg, 6, 6);
+  const WL = '.ov.ai-walov.open';
+  const cfgW = () => W.evaluate(() => JSON.parse(localStorage.getItem(`uritrip:v1:ai:${myUid()}`) || '{}'));
+  const tapTier = async v => { await W.$eval(`${CHAT} [data-ai="tier"][data-v="${v}"]`, b => b.click()); await sleep(80); };
+  const walText = () => W.$eval(`${WL} .sheet-b`, o => o.innerText);
+  const codeErr = () => W.$eval(`${WL} .f-err`, e => (e.hidden ? '' : e.innerText));
+  const putCode = async (v, times = 1) => { await W.$eval(`${WL} input`, i => { i.value = ''; }); if (v) await W.type(`${WL} input`, v); await W.evaluate((s, k) => { for (let i = 0; i < k; i++) document.querySelector(`${s} form`).requestSubmit(); }, WL, times); await W.waitForFunction(s => { const b = document.querySelector(`${s} form button`); return !b || !b.disabled; }, {}, WL); await sleep(120); };
+  const redeems = k => mock.requests.slice(k).filter(r => r.path === '/redeem');
+  const closeWal = async () => { await W.evaluate(() => closeOverlay()); await W.waitForFunction(() => !document.querySelector('.ov.ai-walov')); await sleep(420); };
+  /** 원가 단위의 숫자가 화면이나 DOM 에 없는지 */
+  const rawIn = async () => { const w = app.wallet(wuid), t = await W.evaluate(() => document.documentElement.outerHTML); return [w.left, w.top].filter(x => x > 999).some(x => t.includes(String(x)) || t.includes(x.toLocaleString('ko-KR'))); };
+  await openChat(W); await W.waitForFunction(() => /6번 남음/.test(document.querySelector('.ov.ai-chat [data-ai-left]').textContent));
+  for (const w of [360, 430]) {
+    await W.setViewport({ width: w, height: 740, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(200);
+    const r = await W.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, b: [...document.querySelectorAll('.ov.ai-chat .ai-pay button')].map(b => { const c = b.getBoundingClientRect(); return [b.innerText, Math.round(c.width), Math.round(c.height), c.left >= 0 && c.right <= innerWidth]; }) }));
+    check(r.over <= 0 && r.b.length === 3 && r.b.every(x => x[1] >= 44 && x[2] >= 44 && x[3]), `${w}px: 남은 양과 등급 단추 44px 이상, 넘치지 않음`, r);
+  }
+  await shot360(W, 'free');
+  from = mock.requests.length; await tapTier('smart'); await W.waitForSelector(WL); await sleep(420);
+  let wt = await walText();
+  check(wt.includes('SMART는 잔액이 있어야 쓸 수 있어요.') && wt.includes('아직 넣은 잔액이 없어요.') && !(await W.$(`${WL} .bar`)) && (await foot(W)).tiers === '기본* SMART' && !chats(from).length && (await cfgW()).tier !== 'smart', '잔액 없이 SMART를 누르면: 바뀌지 않고, 잔액 창에서 까닭과 코드 칸 (빈 게이지 없음)', wt);
+  await look(W, '빈 잔액 창', WL); await shot360(W, 'wallet-none');
+  from = mock.requests.length; await putCode('');
+  check(await codeErr() === '코드를 적어 주세요.' && !redeems(from).length, '빈 코드는 보내지 않음');
+  app.redeemLag = 300; await putCode('NOPE-NOPE-1', 3); app.redeemLag = 0;
+  check(redeems(from).length === 1 && await codeErr() === '쓸 수 없는 코드예요. 잘못 적었거나, 이미 다 쓰였거나, 기간이 끝난 코드일 수 있어요.', '없는 코드: 세 까닭을 함께 말하는 한 문장, 여러 번 눌러도 한 번만', [redeems(from).length, await codeErr()]);
+  await look(W, '코드 오류', WL); await shot360(W, 'code-error');
+  app.locked = true; await putCode('NOPE-NOPE-1'); app.locked = false;
+  check(await codeErr() === '코드를 여러 번 틀려서 잠시 막혔어요. 시간이 지난 뒤에 다시 넣어 주세요.', '코드가 잠김');
+  app.codes.set('G0ABCD21', 443210); app.dropRedeem = true; await putCode('go-ab cd-2l');
+  check((await codeErr()).startsWith('코드가 들어갔는지 확인하지 못했어요.') && (await walText()).includes('아직 넣은 잔액이 없어요') && (await W.$eval(`${WL} input`, i => i.value)) === 'go-ab cd-2l', '답을 못 받음: 모른다고 말하고 적은 코드는 그대로', await codeErr());
+  await putCode('go-ab cd-2l'); wt = await walText();
+  check(await codeErr() === '' && (await W.$eval(`${WL} input`, i => i.value)) === '' && /기본\s+보통 201번쯤 남음/.test(wt) && /SMART\s+보통 10번쯤 남음/.test(wt) && !!(await W.$(`${WL} .bar`)), '같은 코드로 다시 누르면: 두 번 들어가지 않고, 들어간 잔액을 보여 줌', [await codeErr(), wt]);
+  const c1 = await cfgW(); f = await foot(W);
+  check(c1.tier === 'smart' && f.tiers === '기본 SMART*' && f.left === '보통 10번쯤 남음' && f.gauge && redeems(from).length === 4 && (await W.evaluate(() => document.querySelector('#toasts').innerText)).includes('잔액을 채우고 SMART로 바꿨어요'), 'SMART를 누르려다 채우면 SMART로 바뀌고 그렇다고 말함, 등급은 이 기기의 설정에', [c1, f]);
+  await putCode('G0ABCD21'); check((await codeErr()).startsWith('이미 넣은 코드예요.') && app.wallet(wuid).left === 443210, '또 넣으면 이미 넣은 코드라고', await codeErr());
+  await W.$eval(`${WL} input`, i => { i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  check(!(await rawIn()), '원가 단위 숫자가 화면에도 DOM 에도 없음'); await look(W, '잔액 창', WL); await sleep(3600); await shot360(W, 'wallet');
+  await W.$eval(`${WL} [data-help]`, b => b.click()); await W.waitForSelector('.ov.open #help-sheet [data-help-body]'); await sleep(300);
+  const wh = await look(W, '잔액 도움말', '.ov.open #help-sheet');
+  check(['물어본 만큼 줄어요', '나중에 청구하지 않아요', '기본보다 많이 줄어요', '긴 대화와 영수증 사진은 더 많이 써요', '어림한 수', '회원 탈퇴를 하면 남은 잔액은 사라지고'].every(x => wh.includes(x)) && !/[·—–•※]|결제|구매|충전/.test(wh), '잔액 도움말: 줄어드는 법 · 어림 · 청구 없음 · 탈퇴', wh);
+  await W.keyboard.press('Escape'); await W.waitForFunction(() => !document.querySelector('.ov.open #help-sheet')); await sleep(300); await closeWal();
+  // SMART 로 묻기
+  mock.script([{ text: 'SMART 의 답' }]); from = mock.requests.length; await type(W, '스마트 질문'); await notice(W); await noticeTap(W, '[data-ai-agree]'); await W.waitForFunction(() => document.querySelector('.ov.ai-chat').innerText.includes('SMART 의 답')); await idle(W); await sleep(150);
+  cs = chats(from); f = await foot(W);
+  check(cs.length === 1 && cs[0].body.tier === 'smart' && cs[0].pay === 'wallet' && f.left === '보통 9번쯤 남음' && f.grade === 'SMART' && app.of(wg).left === 6, 'SMART로 묻기: tier smart, 잔액이 줄고 무료 수는 그대로, 답에 SMART 표시', [cs.map(c => c.body.tier), f]);
+  await look(W, 'SMART 답'); await shot360(W, 'smart');
+  // 질문 도중에 등급을 바꿔도 그 질문은 끝까지
+  mock.script([{ text: '찾아볼게요. '.repeat(20), slow: true, calls: [{ name: 'list_groups', args: {} }] }, { text: '도중에 바꾼 답' }]); from = mock.requests.length;
+  await type(W, '도중에 바꾸기'); await W.waitForFunction(() => { const m = document.querySelector('.ov.ai-chat .ai-msg.live'); return m && m.innerText.includes('찾아볼게요'); });
+  await tapTier('basic'); await W.waitForFunction(() => document.querySelector('.ov.ai-chat').innerText.includes('도중에 바꾼 답')); await idle(W); await sleep(150);
+  cs = chats(from); f = await foot(W);
+  check(cs.length === 2 && cs.every(c => c.body.tier === 'smart') && f.grade === 'SMART' && f.tiers === '기본* SMART' && f.left === '무료 질문 6번 남음' && !f.gauge, '답을 받는 동안 기본으로 바꿔도 그 질문은 SMART 그대로, 다음 질문은 무료 질문', [cs.map(c => c.body.tier), f]);
+  mock.script([{ text: '기본의 답' }]); from = mock.requests.length; await ask(W, '기본 질문'); f = await foot(W);
+  check(chats(from)[0].body.tier === 'basic' && chats(from)[0].pay === 'free' && f.left === '무료 질문 5번 남음' && f.grade === '', '기본 답에는 표시가 없고 무료 질문에서 나감', f); await shot360(W, 'basic-free');
+  // 이어서 받기 = 그 답의 등급, 다시 받기 = 지금 고른 등급
+  await tapTier('smart');
+  mock.script([{ text: '제안해요.', calls: [{ name: 'propose_changes', args: { summary: '하나', changes: [{ op: 'create', tab: '일정', fields: { 날짜: '2027-02-20', 시간: '', 제목: 'WALGO 모임' } }] } }] }]); app.next('ok', '502:upstream_error');
+  await ask(W, '제안하다 끊김'); await tapTier('basic');
+  await W.$eval(`${CHAT} .ai-prop [data-ai="card-apply"][data-i="all"]`, b => b.click()); await W.waitForSelector(`${CHAT} [data-ai="goon"]`); await settled(W);
+  mock.script([{ text: '이어서 받은 답' }]); from = mock.requests.length; await W.$eval(`${CHAT} [data-ai="goon"]`, b => b.click()); await W.waitForFunction(() => document.querySelector('.ov.ai-chat').innerText.includes('이어서 받은 답')); await idle(W);
+  check(chats(from)[0].body.tier === 'smart' && (await foot(W)).tiers === '기본* SMART', '이어서 받기는 앞의 답과 같은 SMART로, 고른 것은 그대로 기본');
+  await tapTier('smart'); app.next('cut'); await ask(W, '끊길 질문'); await tapTier('basic');
+  mock.script([{ text: '기본으로 다시 받은 답' }]); from = mock.requests.length; await W.$eval(`${CHAT} [data-ai="retry"]`, b => b.click()); await W.waitForFunction(() => document.querySelector('.ov.ai-chat').innerText.includes('기본으로 다시 받은 답')); await idle(W); await sleep(150);
+  check(chats(from)[0].body.tier === 'basic' && (await foot(W)).grade === '', '다시 시도는 지금 고른 등급으로');
+  // 무료 수가 남아도 하루 수를 넘겨 잔액에서 나가면 잔액을 보임 → 무료로 돌아오면 무료 수
+  app.freeOff = true; mock.script([{ text: '잔액으로 받은 기본' }]); await ask(W, '무료 길이 막힘'); f = await foot(W);
+  check(/^보통 \d+번쯤 남음$/.test(f.left) && f.gauge && f.tiers === '기본* SMART' && !f.err, '무료 수가 남았어도 잔액에서 나갔으면 남은 양은 잔액으로', f); await shot360(W, 'basic-wallet');
+  app.freeOff = false; mock.script([{ text: '다시 무료' }]); await ask(W, '무료 길이 풀림'); check(/^무료 질문/.test((await foot(W)).left), '무료로 나가면 다시 무료 질문 수');
+  // 새로고침 뒤에도 고른 등급과 SMART 표시
+  app.purse(wuid, 443210); await tapTier('smart'); mock.script([{ text: '남을 답' }]); await ask(W, '새로고침 전'); await sleep(700);
+  await W.reload({ waitUntil: 'domcontentloaded' }); await signedIn(W); await W.waitForFunction(id => S.trip === id && FB.loaded.has(id), {}, wg); await openChat(W); await W.waitForFunction(() => /남음/.test(document.querySelector('.ov.ai-chat [data-ai-left]').textContent)); f = await foot(W);
+  check(f.tiers === '기본 SMART*' && f.left === '보통 9번쯤 남음' && f.grade === 'SMART', '새로고침 뒤에도 고른 등급과 답의 SMART 표시가 그대로', f);
+  check((await W.evaluate(() => { const d = document.createElement('div'); d.innerHTML = AI.settingsRowHTML(); return d.querySelector('.d').textContent; })) === 'SMART', '설정 줄에는 고른 등급');
+  // 영수증: 잔액에서 나간다고 보내기 전에
+  { const [c] = await Promise.all([W.waitForFileChooser(), W.click(`${CHAT} [data-ai="receipt"]`)]); await c.accept([RCPT]); await W.waitForSelector(`${RC} [data-ai-ok]`, { visible: true }); await sleep(420);
+    check((await look(W, '영수증 SMART', RC)).includes('SMART로 받고 잔액에서 써요.'), '영수증 확인 창: SMART로 받고 잔액에서 쓴다고'); await shot360(W, 'receipt-smart');
+    await W.evaluate(() => closeOverlay()); await W.waitForFunction(() => !document.querySelector('.ov.ai-rcov')); await sleep(420); }
+  // 다른 창(기기)이 같은 지갑을 쓰는 중
+  app.next('429:wallet_busy'); from = mock.requests.length; await ask(W, '겹친 질문'); f = await foot(W);
+  check(f.err === '다른 답을 받는 중이라 잔액을 쓸 수 없어요. 그 답이 끝난 뒤에 다시 시도해 주세요.' && f.retry === 1 && f.typing && chats(from).length === 1, 'wallet_busy: 끝난 뒤 다시', f);
+  mock.script([{ calls: [{ name: 'list_groups', args: {} }] }, { text: '기다렸다 받은 답' }]); app.next('ok', '429:wallet_busy', 'ok'); from = mock.requests.length; await ask(W, '도중에 겹침'); cs = chats(from); f = await foot(W);
+  check(cs.length === 3 && new Set(cs.map(c => c.body.turn)).size === 1 && !f.err && (await W.$eval(CHAT, o => o.innerText)).includes('기다렸다 받은 답'), 'wallet_busy 가 질문 도중에 오면 같은 turn 으로 저절로 기다렸다가 이어짐', [cs.length, f.err]);
+  app.next('402:wallet_low'); await ask(W, '너무 긴 대화'); f = await foot(W);
+  check(f.err === '대화가 길어서 남은 잔액으로는 받을 수 없어요. 새 대화에서 물어봐 주세요.' && f.fresh === 1 && f.code === 1 && !f.retry && f.typing, 'wallet_low: 새 대화와 코드 넣기', f); await look(W, 'wallet_low'); await shot360(W, 'low');
+  app.next('503:budget_paused'); await ask(W, '잔액 길이 쉼'); f = await foot(W);
+  check(f.err === '서비스 전체의 이번 달 사용 한도에 닿아서 지금은 잔액으로 물을 수 없어요. 내 잔액은 그대로 있어요.' && f.set === 1 && f.typing && !f.out, 'budget_paused 가 잔액 길에서 오면: 잔액은 그대로라고, 막지는 않음', f);
+  app.next('429:daily_cap'); await ask(W, '하루 수'); check((await foot(W)).err === '오늘 물어볼 수 있는 만큼 다 물어봤어요. 내일 다시 물어봐 주세요.', 'daily_cap 은 잔액 길에서도 같은 글');
+  await W.$eval(`${CHAT} [data-ai="new"]`, b => b.click()); await sleep(200);
+  // 도중에 바닥남: 받은 데까지 남고, 다음부터 기본
+  app.purse(wuid, 20000, 443210); mock.script([{ text: '앞부분은 받은 글.', calls: [{ name: 'list_groups', args: {} }] }]); app.next('ok', '402:wallet_stopped'); await ask(W, '바닥날 질문'); f = await foot(W);
+  check(f.err === '잔액을 다 써서 여기서 멈췄어요.' && f.grade === 'SMART' && f.retry === 1 && f.code === 1 && f.tiers === '기본* SMART' && /^무료 질문/.test(f.left) && (await W.$eval(CHAT, o => o.innerText)).includes('앞부분은 받은 글') && (await cfgW()).tier === 'basic', 'wallet_stopped: 받은 글은 남고, 등급은 기본으로 돌아가고, 다시 시도와 코드 넣기', f);
+  check((await W.evaluate(() => document.querySelector('#toasts').innerText)).includes('잔액을 다 써서 다음 질문부터 기본으로 받아요'), '기본으로 바뀐 것을 알림'); await look(W, 'wallet_stopped');
+  // 화면은 잔액이 있는 줄 알았는데 서버에는 없음
+  app.purse(wuid, 90000); await W.evaluate(() => document.querySelector('.ov.ai-chat [data-ai="wallet"]').click()); await W.waitForSelector(`${WL} .sheet-b`); await W.waitForFunction(s => /보통 40번쯤/.test(document.querySelector(`${s} .sheet-b`).innerText), {}, WL); await sleep(300); await closeWal();
+  await tapTier('smart'); app.purse(wuid, 0, 90000); from = mock.requests.length; await ask(W, '늦은 스마트'); f = await foot(W);
+  check(chats(from)[0].status === 402 && f.err === '잔액이 없어서 SMART로 받지 못했어요.' && f.retry === 1 && f.code === 1 && f.tiers === '기본* SMART' && f.typing, 'wallet_empty: 받지 못했다고 하고 기본으로', f);
+  // 기본: 무료를 다 쓰면 잔액에서, 잔액도 다 쓰면 막힘
+  app.purse(wuid, 4000, 90000); app.quota(wg, 1, 6); await closeAll(W); await openChat(W); await W.waitForFunction(() => /무료 질문 1번 남음/.test(document.querySelector('.ov.ai-chat [data-ai-left]').textContent));
+  mock.script([{ text: '무료 마지막' }]); await ask(W, '무료 마지막 질문'); f = await foot(W);
+  check(f.left === '보통 1번쯤 남음' && f.gauge && f.typing && !f.out, '무료를 다 쓰면 막히지 않고 잔액으로 이어짐', f);
+  mock.script([{ text: '잔액으로 하나' }]); await ask(W, '잔액 질문 하나'); f = await foot(W); check(f.left === '조금 남음' && f.typing, '한 번도 안 되게 남으면 ‘조금 남음’, 그래도 물을 수 있음', f);
+  mock.script([{ text: '잔액으로 둘' }]); await ask(W, '잔액 질문 둘'); f = await foot(W);
+  check(f.out === '이 모임의 무료 질문과 잔액을 다 썼어요.' && !f.typing && !f.tiers && !f.left && !f.retry && f.mykey === 1, '무료도 잔액도 없음: 한 줄과 단추 둘, 등급 고르기는 숨김', f); await look(W, '둘 다 없음'); await shot360(W, 'blocked');
+  await W.$eval(`${CHAT} [data-ai-out] [data-ai="wallet"]`, b => b.click()); await W.waitForSelector(WL); await sleep(420); wt = await walText(); check(wt.includes('잔액을 다 썼어요.') && !wt.includes('SMART는 잔액이'), '다 쓴 잔액 창', wt);
+  app.codes.set('F111AGA1', 500000); await putCode('F1LLAGA1'); await closeWal(); f = await foot(W);
+  check(f.typing && f.left === '보통 227번쯤 남음' && f.tiers === '기본* SMART' && !f.out, '막힌 데서 채우면 바로 풀리고, 등급은 기본 그대로', f);
+  app.paused = true; await closeAll(W); await openChat(W); await W.waitForFunction(() => /227번쯤/.test(document.querySelector('.ov.ai-chat [data-ai-left]').textContent)); mock.script([{ text: '쉬어도 잔액으로' }]); await ask(W, '무료가 쉴 때'); f = await foot(W); app.paused = false;
+  check(!f.err && f.typing && chats(0).slice(-1)[0].pay === 'wallet', '무료 길이 쉬어도(paused) 잔액이 있으면 물을 수 있음', f); await closeAll(W);
+  const bw = await group(W, '분량 없는 모임', 'meetup'); app.quota(bw, 0, 0); await openChat(W); await W.waitForFunction(() => /번쯤 남음/.test(document.querySelector('.ov.ai-chat [data-ai-left]').textContent)); f = await foot(W); check(f.typing && f.chips > 0, '잔액은 모임과 상관없이: 무료가 없는 모임에서도 물을 수 있음', f);
+  // 설정의 잔액 줄
+  await W.$eval(`${CHAT} [data-ai="settings"]`, b => b.click()); await W.waitForSelector(`${SET} [data-ai="wallet"]`); await sleep(420); wt = await look(W, '설정 잔액', SET); check(/잔액\s+보통 \d+번쯤 남음/.test(wt), 'AI 설정에 잔액 줄', wt); await shot360(W, 'settings-wallet');
+  await W.$eval(`${SET} [data-ai="wallet"]`, b => b.click()); await W.waitForSelector(WL); await sleep(300); check(!(await rawIn()), '설정에서도 숫자 없음');
+  await closeAll(W);
+  // 초안 · 장소 추천 · 여행지 추천도 보이는 등급 그대로
+  await openChat(W); await tapTier('smart'); await closeAll(W); from = mock.requests.length;
+  await W.evaluate(() => AI.draft()); await W.waitForSelector(`${CHAT} textarea`); await sleep(420); f = await foot(W); mock.script([{ text: '초안 답' }]); await ask(W, '독서 모임'); await closeAll(W);
+  await W.evaluate(() => goHub()); await W.waitForFunction(() => S.hub); await sleep(400); await W.evaluate(() => AI.suggestTrip()); await W.waitForSelector(`${CHAT} textarea`); await sleep(420); mock.script([{ text: '여행지 답' }]); const fh = await foot(W); await ask(W, '바다');
+  check(f.tiers === '기본 SMART*' && fh.tiers === '기본 SMART*' && chats(from).map(c => `${c.body.kind}:${c.body.tier}`).join() === 'draft:smart,trip:smart', '초안과 여행지 추천: 창에 보이는 등급 그대로', chats(from).map(c => [c.body.kind, c.body.tier]));
+  check(!mock.requests.some(r => r.provider === 'app' && r.body && r.body.request && r.body.request.tool_choice), '서버로 보내는 어떤 요청에도 tool_choice 가 없음'); await closeAll(W);
+  // 다른 계정으로 바뀌면 앞사람의 잔액이 보이지 않음
+  await W.close(); W = await open(ctxW, at('appwal2'), 'wal2'); await signedIn(W); await group(W, '남의 모임', 'meetup'); await openChat(W); await W.waitForFunction(() => /3번 남음/.test(document.querySelector('.ov.ai-chat [data-ai-left]').textContent)); f = await foot(W);
+  check(f.left === '무료 질문 3번 남음' && f.tiers === '기본* SMART', '같은 기기의 다른 계정: 잔액도 등급도 따로', f); await closeAll(W); await W.close(); await ctxW.close();
 
   check(!named.length, '앱이 주는 AI 의 화면 어디에도 모델 · 제공사 이름과 서버의 영어 글이 없음', named);
   check(!mock.requests.some(r => r.provider === 'app' && r.shapeError), '서버로 간 요청의 모양이 모두 약속대로', mock.requests.filter(r => r.shapeError).map(r => r.shapeError));
@@ -497,6 +633,39 @@ try {
   await sleep(420); await ask(B, 'PRIVATE_바다'); f = await foot(B);
   check(f.left === '이번 달 무료 질문 2번 남음' && !f.err, '여행지 추천도 진짜 함수로', f);
   check(!NAMES.test(await look(B, '진짜 함수')) && !up.requests.some(r => JSON.stringify(r.body).includes(bg)), '화면에 이름이 없고 제공사로 간 글에 모임 id 가 없음');
+  await closeAll(B);
+  // 코드 → 잔액 → SMART → 바닥 → 탈퇴
+  const FS = 'http://127.0.0.1:8080/v1/projects/demo-uritrip/databases/(default)/documents/', admin = { authorization: 'Bearer owner', 'content-type': 'application/json' };
+  const doc = async p => { const r = await fetch(FS + p, { headers: admin }); return r.ok ? (await r.json()).fields : null; };
+  const buid = await B.evaluate(() => myUid()), bal = async () => { const w = await doc(`aiWallets/${buid}`); return w ? Number(w.micro.integerValue) : null; };
+  const mk = (id, micro) => fetch(`${FS}aiCodes/${id}`, { method: 'PATCH', headers: admin, body: JSON.stringify({ fields: { micro: { integerValue: String(micro) }, max: { integerValue: '1' } } }) });
+  check((await mk('WA11ETB1', 100000)).ok && (await mk('WA11ETB2', 5000)).ok, '관리자가 코드 문서를 만듦 (에뮬레이터)');
+  await B.evaluate(id => openGroup(id), bg); await B.waitForFunction(id => S.trip === id && FB.loaded.has(id), {}, bg); await openChat(B); await B.waitForFunction(() => /다 썼어요/.test(document.querySelector('.ov.ai-chat [data-ai-out] p').textContent));
+  await B.$eval(`${CHAT} [data-ai-out] [data-ai="wallet"]`, b => b.click()); await B.waitForSelector('.ov.ai-walov.open input'); await sleep(420);
+  const code = async v => { await B.type('.ov.ai-walov input', v); await B.$eval('.ov.ai-walov form button', b => b.click()); await B.waitForFunction(() => !document.querySelector('.ov.ai-walov form button').disabled); await sleep(150); return B.$eval('.ov.ai-walov .f-err', e => (e.hidden ? '' : e.innerText)); };
+  check((await code('wallet-none')).startsWith('쓸 수 없는 코드예요.'), '진짜 /redeem: 없는 코드'); await B.$eval('.ov.ai-walov input', i => { i.value = ''; });
+  check(await code('wall-et-b1') === '' && await bal() === 100000 && /기본\s+보통 45번쯤 남음\s+SMART\s+보통 2번쯤 남음/.test(await B.$eval('.ov.ai-walov .sheet-b', o => o.innerText)), '진짜 /redeem: 헷갈리는 글자로 적어도 들어가고 게이지가 바로 바뀜', [await bal(), await B.$eval('.ov.ai-walov .sheet-b', o => o.innerText)]);
+  check((await code('WALLETB1')).startsWith('이미 넣은 코드예요.'), '같은 코드는 한 번만');
+  await B.evaluate(() => closeOverlay()); await sleep(450); f = await foot(B); check(f.typing && f.left === '보통 45번쯤 남음' && f.tiers === '기본* SMART', '막혔던 대화가 풀림', f);
+  await B.$eval(`${CHAT} [data-ai="tier"][data-v="smart"]`, b => b.click()); up.next({ usage: { input_tokens: 10000, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 }, output: 1000 });
+  await ask(B, 'PRIVATE_스마트 질문'); await sleep(300); f = await foot(B); const b1 = await bal();
+  check(up.last.body.model === TIERS.smart && b1 < 100000 && b1 > 0 && f.grade === 'SMART' && /^보통 \d번쯤 남음$/.test(f.left) && !f.err, 'SMART로 물으면 서버가 SMART 모델로 부르고 잔액이 줄어듦', [up.last.body.model === TIERS.smart, b1, f]);
+  await B.$eval(`${CHAT} [data-ai="tier"][data-v="basic"]`, b => b.click()); await ask(B, 'PRIVATE_기본을 잔액으로'); await sleep(300); f = await foot(B); const b2 = await bal();
+  check(up.last.body.model === TIERS.basic && b2 < b1 && !f.err && f.grade === '' && f.gauge, '무료를 다 쓴 모임에서 기본도 잔액에서 나감', [b1, b2, f]);
+  await B.$eval(`${CHAT} [data-ai="tier"][data-v="smart"]`, b => b.click()); up.next({ usage: { input_tokens: 3000, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 }, output: 8000 });
+  await ask(B, 'PRIVATE_바닥내기'); await sleep(500); f = await foot(B);
+  check(await bal() === 0 && !f.err && f.out === '이 모임의 무료 질문과 잔액을 다 썼어요.' && !f.typing && f.grade === 'SMART', '잔액보다 큰 질문: 답은 끝까지 받고 0 에서 막힘', [await bal(), f]);
+  await closeAll(B); await openChat(B); await sleep(1200); check((await foot(B)).out === '이 모임의 무료 질문과 잔액을 다 썼어요.', '다시 열어도 막혀 있음');
+  await B.$eval(`${CHAT} [data-ai-out] [data-ai="wallet"]`, b => b.click()); await B.waitForSelector('.ov.ai-walov.open input'); await sleep(420); check(await code('WA11ETB2') === '' && await bal() === 5000, '다시 채움'); await look(B, '진짜 잔액 창');
+  await closeAll(B);
+  // 회원 탈퇴: 지갑이 닫히고 넣은 기록에 지울 때가 적힘
+  await B.evaluate(() => openDeleteAccount()); await B.waitForSelector('.ov.open [data-next]'); await sleep(420);
+  check((await B.$eval('.ov.open .sheet-b', o => o.innerText)).includes('남은 잔액이 있으면 사라지고 되살릴 수 없어요'), '탈퇴 확인 창에 잔액이 사라진다는 한 줄');
+  await B.$$eval('.ov.open .wl li', l => l.find(x => x.innerText.includes('AI 잔액')).scrollIntoView({ block: 'center' })); await sleep(3600); await shot360(B, 'delete'); // 앞의 알림이 사라진 뒤에
+  await B.evaluate(() => { window.beforeWipe = true; }); await B.$eval('.ov.open [data-next]', b => b.click()); await B.waitForSelector('.ov.open input[name="v"]'); await sleep(420); await B.type('.ov.open input[name="v"]', '탈퇴'); await B.$eval('.ov.open [data-go]', b => b.click());
+  await B.waitForFunction(() => !window.beforeWipe && !!document.querySelector('#gate:not([hidden]) [data-action="login"]'), { timeout: 60000 });
+  const led = await doc(`aiLedger/code_${buid}_WA11ETB1`);
+  check(await bal() === null && !!led && !!led.expireAt && Date.parse(led.expireAt.timestampValue) > Date.now() + 170 * 864e5 && !(await doc(`users/${buid}`)), '탈퇴: 지갑이 지워지고, 채운 기록에는 6개월 뒤 지울 때가 적힘', [await bal(), led && led.expireAt]);
   await B.close(); await ctxB.close(); await up.close();
 } catch (e) {
   fatal = e;

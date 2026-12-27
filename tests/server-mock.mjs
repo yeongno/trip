@@ -2,6 +2,7 @@
 // next(모드…): 다음 요청부터 하나씩 꺼내 쓴다. 비면 ok
 //   ok · fail500 · fail400(받은 키와 본문을 오류 글에 되돌려 줌) · first-error(200 뒤 첫 이벤트가 오류) · cut(글 도중 끊김) · mid-error(글 도중 오류 이벤트)
 //   · silent(헤더도 안 옴) · slow(조각마다 100ms, 40조각) · long(10만 토큰 넘는 프롬프트의 사용량)
+//   · { usage, output, before, wait, gate }(정한 사용량으로 답함. before = 답이 시작될 때까지, wait = 첫 글자와 끝 사이의 밀리초, gate = wait 대신 기다릴 약속)
 import http from 'node:http';
 
 export const USAGE = {
@@ -32,9 +33,18 @@ export async function startUpstream(port) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     const raw = Buffer.concat(chunks).toString('utf8');
-    const mode = modes.shift() || 'ok';
+    const next = modes.shift() || 'ok', own = typeof next === 'object' ? next : null, mode = own ? 'own' : next;
     requests.push({ method: req.method, path: req.url, headers: req.headers, body: JSON.parse(raw), mode });
     res.on('close', () => { if (!res.writableFinished) closed++; });
+    if (own) {
+      await sleep(own.before || 0);
+      if (res.destroyed) return;
+      res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8' });
+      res.write([...start(own.usage || USAGE.start), text('답')].map(frame).join(''));
+      await (own.gate || sleep(own.wait || 0));
+      if (!res.destroyed) res.end(finish.map(e => frame(e.usage && own.output ? { ...e, usage: { output_tokens: own.output } } : e)).join(''));
+      return;
+    }
     if (mode === 'silent') return;
     if (mode.startsWith('fail')) {
       const status = Number(mode.slice(4));
@@ -66,7 +76,7 @@ export async function startUpstream(port) {
   });
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
   return {
-    requests, next: (...m) => modes.push(...m), get last() { return requests[requests.length - 1]; }, get closed() { return closed; },
+    requests, next: (...m) => modes.push(...m), drop: () => modes.splice(0), get last() { return requests[requests.length - 1]; }, get closed() { return closed; },
     close: () => { server.closeAllConnections(); return new Promise(r => server.close(r)); },
   };
 }
