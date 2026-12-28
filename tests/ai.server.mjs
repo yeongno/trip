@@ -260,7 +260,7 @@ try {
     app.next(...Array(times).fill(code)); from = mock.requests.length;
     await ask(P, `오류 ${code}`);
     f = await foot(P); cs = chats(from);
-    check(f.err === want && f.retry === again && f.set === 0 && f.typing && cs.length === times && new Set(cs.map(c => c.body.turn)).size === 1, `${code}: ${want}${times > 1 ? ' (같은 turn 으로 저절로 한 번 더 한 뒤)' : ''}`, { f, n: cs.length });
+    check(f.err === want && f.retry === again && f.fresh === Number(want.includes('새 대화')) && f.set === 0 && f.typing && cs.length === times && new Set(cs.map(c => c.body.turn)).size === 1, `${code}: ${want}${times > 1 ? ' (같은 turn 으로 저절로 한 번 더 한 뒤)' : ''}`, { f, n: cs.length });
     await look(P, code);
   }
   // 끊긴 뒤 다시 시도 = 새 turn
@@ -497,6 +497,8 @@ try {
   const closeWal = async () => { await W.evaluate(() => closeOverlay()); await W.waitForFunction(() => !document.querySelector('.ov.ai-walov')); await sleep(420); };
   /** 원가 단위의 숫자가 화면이나 DOM 에 없는지 */
   const rawIn = async () => { const w = app.wallet(wuid), t = await W.evaluate(() => document.documentElement.outerHTML); return [w.left, w.top].filter(x => x > 999).some(x => t.includes(String(x)) || t.includes(x.toLocaleString('ko-KR'))); };
+  app.statusFail = 99; await openChat(W); await W.evaluate(() => document.querySelector('.ov.ai-chat [data-ai="wallet"]').click()); await W.waitForSelector(`${WL} [data-wal="again"]`); await sleep(420);
+  check(await W.$$eval(`${WL} [data-wal]`, a => a.filter(b => b.getClientRects().length).map(b => b.dataset.wal).join()) === 'again', '잔액을 못 불러오면 보태기도 선물도 보이지 않고 다시 시도만'); app.statusFail = 0; await closeAll(W);
   await openChat(W); await W.waitForFunction(() => /6번 남음/.test(document.querySelector('.ov.ai-chat [data-ai-left]').textContent));
   for (const w of [360, 430]) {
     await W.setViewport({ width: w, height: 740, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(200);
@@ -678,7 +680,10 @@ try {
   app.giveLag = 500; await press(); await okBox(); await okTap(); await sleep(350); await press(); await press(); await G.waitForFunction(s => !document.querySelector(s), {}, GV); app.giveLag = 0; await sleep(420); p = await walP();
   let gr = gives(from);
   check(gr.length === 1 && gr[0].body.micro === 220000 && gr[0].body.group === pg && p.pot === '기본 보통 100번쯤 남음 SMART 보통 5번쯤 남음' && p.mine === '기본 보통 100번쯤 남음 SMART 보통 5번쯤 남음' && p.bars === 2 && (await toasts()).includes('모임에 보탰어요'), '보태기: 여러 번 눌러도 한 번, 두 게이지가 같이 바뀜', [gr.map(x => x.body), p]);
-  check(!(await rawP()), '두 구역에도 원가 단위 숫자가 없음'); await look(G, '두 구역', WL); await sleep(3600); await shot360(G, 'pot'); await back('.ov.ai-walov'); f = await foot(G);
+  check(!(await rawP()), '두 구역에도 원가 단위 숫자가 없음'); await look(G, '두 구역', WL); await sleep(3600); await shot360(G, 'pot');
+  await G.setViewport({ width: 360, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(250); await G.type(`${WL} input`, 'NOPE'); await G.$eval(`${WL} form`, x => x.requestSubmit()); await G.waitForFunction(s => !document.querySelector(`${s} form .f-err`).hidden, {}, WL); await sleep(150);
+  const ce = await G.evaluate(s => { const e = document.querySelector(`${s} form .f-err`).getBoundingClientRect(), b = document.querySelector(`${s} .sheet-b`).getBoundingClientRect(); return [e.top, e.bottom, b.top, b.bottom].map(Math.round); }, WL);
+  check(ce[0] >= ce[2] && ce[1] <= ce[3], '짧은 화면에서 두 잔액이 다 있어도 코드 오류가 창 안에 보임', ce); await G.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(200); await back('.ov.ai-walov'); f = await foot(G);
   check(f.left === '무료 질문 2번 남음', '보태도 무료가 남아 있으면 왼쪽은 무료 수', f);
 
   // 내는 순서: 무료 → 모임 → 내 잔액

@@ -66,8 +66,8 @@ export async function permsFlow(h) {
   await R.waitForFunction(() => { const r = document.querySelector('.ov.open [data-act="perms"]'); return r && r.textContent.includes('관리자만 고치는 것 1개'); });
   await tap(R, '.ov.open [data-act="perms"]');
   await sheetReady(R, '.ov.open [data-pm="plan"]');
-  check(await R.evaluate(() => [...document.querySelectorAll('.ov.open [data-pm],.ov.open [data-jr],.ov.open [data-exp]')].every(b => b.disabled) && document.querySelector('.ov.open .sheet-b').textContent.includes('주인과 관리자만 바꿀 수 있어요')),
-    '렉스(멤버): 권한 창의 고르기는 잠겨 있고 ‘주인과 관리자만 바꿀 수 있어요’');
+  check(await R.evaluate(() => [...document.querySelectorAll('.ov.open [data-pm],.ov.open [data-jr],.ov.open [data-exp]')].every(b => b.disabled) && document.querySelector('.ov.open [data-pmb]').firstElementChild.textContent.includes('주인과 관리자만 바꿀 수 있어요')),
+    '렉스(멤버): 권한 창의 고르기는 잠겨 있고 맨 위에 ‘주인과 관리자만 바꿀 수 있어요’');
   await shotsAt(R, 'perm-sheet-member', 360, 640);
   await closeSheets(R);
 
@@ -79,6 +79,7 @@ export async function permsFlow(h) {
   await sheetReady(R, '.ov.open form[data-form="edit"]');
   check(await R.evaluate(() => !document.querySelector('.ov.open [data-save]') && !document.querySelector('.ov.open [data-del]') && document.querySelector('.ov.open fieldset.ro-f').disabled && document.querySelector('.ov.open .sheet').textContent.includes('주인과 관리자만 고칠 수 있어요')),
     '렉스: 일정을 누르면 읽기만으로 열림 (칸 잠김 · 저장 · 삭제 없음 · 이유 한 줄)');
+  check(await R.$$eval('.ov.open .ro-f :is(.opt,.sw)', els => els.length > 0 && els.every(e => getComputedStyle(e).opacity === '1')), '읽기만 폼: 고르기 칸의 고른 값이 흐리지 않음');
   await shotsAt(R, 'perm-form-readonly', 360, 640);
   await closeSheets(R);
   const before = await R.evaluate(() => rowsOf('일정').length);
@@ -125,6 +126,18 @@ export async function permsFlow(h) {
     await V.waitForFunction(() => !!document.querySelector('#view .ro-bar') && document.querySelector('#fab').hidden);
   }
   check((await text(V, '#view .ro-bar')) === '보기만 할 수 있어요' && !(await shown(V, '#view [data-action="add"]')), '빅(보기 전용): 맨 위 ‘보기만 할 수 있어요’ · 일정 · 피드 · 더치페이 · 할 일 어디에도 추가 버튼이 없음');
+  // 정산 팀: 고칠 수 없으면 만들기를 권하지 않고, 있는 팀은 누를 수 없는 줄로 (주인에게는 버튼)
+  const bars = p => p.evaluate(() => { const t = { ...curTrip(), teams: {}, 정산단위: '' }, ks = memberList(t).map(m => m.key), n = h => { const d = document.createElement('div'); d.innerHTML = h; return `${d.querySelectorAll('.tbar-b').length}${d.querySelectorAll('button').length}`; }; return [ks.length >= 3, n(teamBarHTML(t)), n(teamBarHTML({ ...t, teams: { a: { name: '한 팀', members: ks.slice(0, 2), o: 1 } } }))].join(); });
+  check(await bars(V) === 'true,00,10' && await bars(P) === 'true,11,11', '빅(보기 전용): ‘정산 팀 만들기’가 없고 있는 팀은 보기만', [await bars(V), await bars(P)]);
+  // 비어 있을 때: 빈 띠도, 할 수 없는 일을 권하는 글도 없음 (주인에게는 그대로)
+  const bare = p => p.evaluate(() => {
+    const keep = S.data, t = curTrip();
+    try { S.data = { ...keep, 일정: [], 준비: [], 투표: [], 피드: [], 비용: [], 숙소: [], 항공: [], 투어: [] }; return [viewPrep(t), viewPlan({ ...t, 시작일: '', 종료일: '' }), homeNext({ ...t, 시작일: '', 종료일: '' }), homePolls(t), homePost(t), homeRoles(t), viewPolls(t), viewRsvp({ ...t, 시작일: '', 종료일: '' })].join(' '); } finally { S.data = keep; }
+  });
+  const invites = ['data-key="prep-sum"', '아래 버튼으로 추가해 보세요', '적어 두면 모두에게 보여요', '같이 정해 보세요', '남겨 보세요', '담당을 정해 보세요', '어디서 먹을지 투표로 정해요', '일정을 추가하면 참석 여부를 받아요'];
+  const vBare = await bare(V), pBare = await bare(P);
+  check(vBare.includes('할 일이 없어요') && !invites.some(s => vBare.includes(s)) && invites.every(s => pBare.includes(s)), '빅(보기 전용)의 빈 화면: 빈 흰 띠와 ‘추가해 보세요’가 없음, 피아(주인)에게는 그대로', { 빅: invites.filter(s => vBare.includes(s)), 피아: invites.filter(s => !pBare.includes(s)) });
+  check(await V.evaluate(() => { const b = document.createElement('button'); b.dataset.action = 'grp-menu'; b.textContent = 'x'; document.querySelector('#view').append(b); const w = b.offsetWidth, n = overlays.length; b.click(); b.remove(); return w === 0 && overlays.length === n; }), '빅(보기 전용): 할 일 그룹의 ⋯ 메뉴가 보이지 않고 열리지 않음');
   await goTab(V, 'home');
   await V.waitForSelector('#view .ro-bar');
   await shotsAt(V, 'perm-viewer-home', 360, 640);
@@ -222,6 +235,11 @@ export async function permsFlow(h) {
   await sheetReady(P, '.ov.open [data-key="inv-dead"]');
   check((await topText(P)).includes('초대 링크 기한이 지났어요') && !!(await P.$('.ov.open [data-key="inv-exp"] [data-exp="0"]')), '초대 창: ‘기한이 지났어요’ 한 줄 · 주인은 기한을 다시 고름(계속 · 7일)');
   await shotsAt(P, 'perm-invite-expired', 360, 640);
+  check(await P.$$eval('.ov.open [data-exp]', l => l.length === 2 && l.every(b => b.getAttribute('aria-pressed') === 'false')), '기한이 지나면 ‘계속’ · ‘7일’ 둘 다 고르지 않은 모양');
+  await tap(P, '.ov.open [data-exp="7"]');
+  await until(async () => (await doc(`groups/${gid}`)).inviteExp > Date.now(), '지난 기한을 7일로 다시');
+  await P.waitForFunction(() => !document.querySelector('.ov.open [data-key="inv-dead"]') && document.querySelector('.ov.open [data-exp="7"]').getAttribute('aria-pressed') === 'true');
+  ok('기한이 지난 뒤 ‘7일’을 바로 누르면 다시 7일');
   await tap(P, '.ov.open [data-exp="0"]');
   await until(async () => !(await doc(`groups/${gid}`)).inviteExp, '기한 없음');
   await closeSheets(P);

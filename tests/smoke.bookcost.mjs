@@ -196,6 +196,8 @@ export async function bookCostFlow(h) {
   await sheetReady(O, '.ov.open input[name="투어명"]');
   check(await O.evaluate(() => !document.querySelector('.ov.open input[name="인당 선결제(원)"]') && !!document.querySelector('.ov.open input[name="금액"]') && !!document.querySelector('.ov.open input[name="시간"]') && !!document.querySelector('.ov.open [data-geo-pick]')),
     '새 투어 폼: 예전 칸 없이 가격 · 시작 시간 · 지도 위치');
+  check(await O.evaluate(() => { const f = document.querySelector('.ov.open form'), lab = () => (f.querySelector('[data-geo] > .f-label') || {}).textContent; const a = lab(); setFormGeo(f, { lat: 9.9, lng: 123.3, 이름: '테스트 바다', 주소: '' }); const b = lab(), v = f.querySelector('[data-geo] input').value; setFormGeo(f, null); return a === '장소' && b === '장소' && v.includes('123.3') && lab() === '장소'; }),
+    '투어 폼: 지도에서 고르기에 이름표 ‘장소’, 고르거나 지워도 그대로');
   await closeSheets(O);
 
   /* ══════════ 7. 항공 · 투어가 일정 화면의 시간 자리에 ══════════ */

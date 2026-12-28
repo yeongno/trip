@@ -1122,7 +1122,11 @@ describe('23. 친구에게 선물', () => {
   });
   test('하루 횟수는 보태기와 합쳐서, 받는 것은 세지 않음', async () => {
     const [a, b] = [await user(), await user()], gid = await group(a); await friends(a, b); await fill(a, 1_000_000);
-    const rs = await Promise.all(Array.from({ length: C.GIVES_PER_DAY + 2 }, (_, i) => (i % 2 ? gift(a, b, MIN) : give(a, gid, MIN))));
+    // 에뮬레이터는 한 문서를 한꺼번에 고치는 트랜잭션을 단순한 잠금으로 다뤄서(공식 문서: 잠금이 풀리는 데 30초까지 걸림) 밀린 요청이 다시 시도를 다 쓰고 500 으로 끝나기도 한다.
+    // 그런 요청은 앱이 하듯 같은 열쇠 · 같은 양으로 다시 보낸다: 이미 옮겨졌으면 그 모습을 받고, 아니면 그때 옮기거나 하루 횟수에 걸린다 → 아래의 수와 돈은 그대로 엄격하게 본다
+    const keys = Array.from({ length: C.GIVES_PER_DAY + 2 }, newTurn), send = i => (i % 2 ? gift(a, b, MIN, keys[i]) : give(a, gid, MIN, keys[i]));
+    const rs = await Promise.all(keys.map((_, i) => send(i)));
+    for (let i = 0; i < rs.length; i++) for (let n = 0; rs[i].status === 500 && n < 3; n++) rs[i] = await send(i);
     assert.equal(rs.filter(r => r.status === 200).length, C.GIVES_PER_DAY); for (const r of rs.filter(r => r.status !== 200)) isError(r, 429, 'give_daily_cap');
     assert.equal((await purse(a)).micro, 1_000_000 - C.GIVES_PER_DAY * MIN); assert.equal((await purse(b)).micro + (await pool(gid)).micro, C.GIVES_PER_DAY * MIN);
     assert.equal((await status(a, '_hub')).json.give.left, 0); assert.equal((await status(b, '_hub')).json.give.left, C.GIVES_PER_DAY); assert.equal((await gift(b, a, MIN)).status, 200);

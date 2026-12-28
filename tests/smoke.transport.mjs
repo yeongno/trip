@@ -247,16 +247,30 @@ export async function transportFlow(h) {
   await P.evaluate(() => { S.seg = '항공'; setTab('book'); });
   await P.waitForSelector('#view .bk.air[data-id="tr-l2"]');
   /** 이름이 화면에서 몇 줄로, 어디서 끊기는지 (글자마다의 자리) */
-  const broken = () => P.evaluate(() => ['tr-l1', 'tr-l2'].flatMap(id => [...document.querySelectorAll(`#view .bk.air[data-id="${id}"] .ap b`)].map(b => {
+  const broken = (ids = ['tr-l1', 'tr-l2']) => P.evaluate(ids => ids.flatMap(id => [...document.querySelectorAll(`#view .bk.air[data-id="${id}"] .ap b`)].map(b => {
     let out = '', top = null; const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
     while (w.nextNode()) for (let i = 0; i < w.currentNode.length; i++) { const r = document.createRange(); r.setStart(w.currentNode, i); r.setEnd(w.currentNode, i + 1); const y = Math.round(r.getBoundingClientRect().top); if (top !== null && y > top + 4) out += '/'; top = y; out += w.currentNode.data[i]; }
     return out;
-  })));
+  })), ids);
   for (const w of [360, 390]) {
     await P.setViewport({ width: w, height: 780, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     const br = await broken();
     check(br.every(t => t.split('/').every(x => /(종합|시외|고속버스|여객선|터미널|렌터카|하우스|강릉항|강릉역)\s*$/.test(x))), `${w}px: 터미널과 역 이름이 낱말 사이에서만 끊김`, br);
   }
+  // 비행기도 같음: 공항 이름을 길게 적으면 한 단계 작게, 낱말 사이에서만 끊김. 도시 이름만 적은 카드는 큰 글자
+  await P.evaluate(d => {
+    createRow('항공', { id: 'tr-ap', 구간: '가는 편', 수단: '비행기', 날짜: d, 편명: '', 출발지: '인천국제공항 제2터미널', 도착지: '테스트국제공항', 출발시각: '', 도착시각: '', 예약담당: '', 상태: '미완', 메모: '' });
+    createRow('항공', { id: 'tr-ct', 구간: '오는 편', 수단: '비행기', 날짜: d, 편명: '', 출발지: '부산', 도착지: '인천', 출발시각: '', 도착시각: '', 예약담당: '', 상태: '미완', 메모: '' });
+  }, d3);
+  await settled(P);
+  await P.waitForSelector('#view .bk.air[data-id="tr-ct"]');
+  for (const w of [360, 390]) {
+    await P.setViewport({ width: w, height: 780, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const br = await broken(['tr-ap']);
+    check(br.length === 2 && br.every(t => t.split('/').every(x => /(인천|테스트|공항|제2|터미널)\s*$/.test(x))), `${w}px: 공항 이름도 낱말 사이에서만 끊김`, br);
+  }
+  const size = await P.evaluate(() => Object.fromEntries(['tr-ap', 'tr-ct', 'tr-l1'].map(id => [id, getComputedStyle(document.querySelector(`#view .bk.air[data-id="${id}"] .ap b`)).fontSize])));
+  check(size['tr-ap'] === size['tr-l1'] && parseFloat(size['tr-ct']) > parseFloat(size['tr-ap']), '긴 공항 이름은 다른 교통과 같은 크기, 도시 이름만 적은 카드는 큰 글자', size);
   await noSideScroll(P, '긴 터미널 이름 카드', false);
   await P.evaluate(() => { document.querySelectorAll('#toasts > *').forEach(t => t.remove()); document.querySelector('#view .bk.air[data-id="tr-l1"]').scrollIntoView({ block: 'center' }); });
   await shotsAt(P, 'transport-terminal', 360, 780);

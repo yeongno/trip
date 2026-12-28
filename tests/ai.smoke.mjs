@@ -162,7 +162,7 @@ function ui(page) {
     const rows = document.querySelectorAll('.ov.ai-chat .ai-msg.bot'), r = rows[rows.length - 1];
     if (!r) return null;
     const q = s => r.querySelector(s);
-    return { text: q('.ai-md') ? q('.ai-md').innerText : '', html: q('.ai-md') ? q('.ai-md').innerHTML : '', err: q('.ai-err .m') ? q('.ai-err .m').innerText.trim() : '', note: q('.ai-note') ? q('.ai-note').innerText.trim() : '', retry: !!q('[data-ai="retry"]'), set: !!q('.ai-err [data-ai="settings"]'), copy: !!q('[data-ai="copy"]') };
+    return { text: q('.ai-md') ? q('.ai-md').innerText : '', html: q('.ai-md') ? q('.ai-md').innerHTML : '', err: q('.ai-err .m') ? q('.ai-err .m').innerText.trim() : '', note: q('.ai-note') ? q('.ai-note').innerText.trim() : '', retry: !!q('[data-ai="retry"]'), set: !!q('.ai-err [data-ai="settings"]'), fresh: !!q('.ai-err [data-ai="new"]'), copy: !!q('[data-ai="copy"]') };
   });
   const type = async (sel, v) => { await page.waitForSelector(sel, { visible: true, timeout: T }); await page.$eval(sel, el => { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); }); await page.type(sel, v); };
   // 질문을 입력해 보내고 답(또는 오류)이 끝날 때까지 기다림
@@ -430,7 +430,7 @@ try {
     ['403', 'err', '권한이 없어요', { set: true }],
     ['404', 'err', '모델을 찾을 수 없어요', { set: true }],
     ['402', 'err', '결제 설정에 문제가 있어요', { retry: true }],
-    ['413', 'err', '너무 길어요', {}],
+    ['413', 'err', '너무 길어요', { fresh: true }],
     ['quota', 'err', '크레딧(잔액)이나 사용 한도를 다 썼어요', { retry: true }],
     ['500', 'err', '서버가 잠시 바쁘거나', { retry: true }],
     ['529', 'err', '서버가 잠시 바쁘거나', { retry: true }],
@@ -445,8 +445,8 @@ try {
     mock.setMode(mode);
     bot = await u.ask(`오류 확인 ${mode}`);
     const got = where === 'err' ? bot.err : bot.note;
-    const ok = got.includes(want) && (where === 'err' ? !!bot.err : !bot.err) && (!o.retry || bot.retry) && (!o.set || bot.set) && (!o.partial || bot.text.includes('여기까지는 받았고'));
-    check(`${mode} → “${want}”${o.partial ? ' (받은 데까지는 남김)' : ''}${o.retry ? ' + 다시 시도' : ''}${o.set ? ' + AI 설정' : ''}`, ok, bot);
+    const ok = got.includes(want) && (where === 'err' ? !!bot.err : !bot.err) && (!o.retry || bot.retry) && (!o.set || bot.set) && bot.fresh === !!o.fresh && (!o.partial || bot.text.includes('여기까지는 받았고'));
+    check(`${mode} → “${want}”${o.partial ? ' (받은 데까지는 남김)' : ''}${o.retry ? ' + 다시 시도' : ''}${o.set ? ' + AI 설정' : ''}${o.fresh ? ' + 새 대화' : ''}`, ok, bot);
   }
   check('404 안내에 모델 이름이 들어감', await page.evaluate(() => [...document.querySelectorAll('.ov.ai-chat .ai-err')].some(e => e.textContent.includes('claude-opus-5-5 모델을 찾을 수 없어요'))));
   await shot(page, '06-chat-error');
@@ -639,7 +639,7 @@ try {
     let res = posts[1] ? lastResults(pid, posts[1]) : [];
     const acts = await page.evaluate(() => { const r = [...document.querySelectorAll('.ov.ai-chat .ai-msg.bot')].pop(); return r.querySelector('.ai-acts') ? r.querySelector('.ai-acts').innerText : ''; });
     check(`${label}: 읽기 도구 왕복 (피드 + 내 여행 목록) → 결과가 다음 요청에 실리고 답이 이어짐`, posts.length === 2 && res.length === 2 && !res.some(x => x.err) && res[0].text.includes('FEEDMARK') && res[0].text.includes('COMMENTMARK') && res[0].text.includes('민아') && res[1].text.includes('OTHERTRIPMARK') && res[1].text.includes('세부') && bot.text.includes('READDONE') && !bot.err && posts.every(q => !q.echoError), { n: posts.length, res, err: bot.err, echo: posts.map(q => q.echoError) });
-    check(`${label}: 피드 결과에도 문서 id · uid · 이메일 · 사진 내용은 없음 / 화면에 무엇을 읽었는지 표시`, !['post-smoke', 'cmt-smoke', 'trip-other', 'trip-cebu', 'uid', '@'].some(s => res.map(x => x.text).join('\n').includes(s)) && acts.includes('피드 글 1개 · 댓글 1개를 읽었어요') && acts.includes('내 모임 목록을 봤어요'), acts);
+    check(`${label}: 피드 결과에도 문서 id · uid · 이메일 · 사진 내용은 없음 / 화면에 무엇을 읽었는지 표시`, !['post-smoke', 'cmt-smoke', 'trip-other', 'trip-cebu', 'uid', '@'].some(s => res.map(x => x.text).join('\n').includes(s)) && acts.includes('피드 글 1개, 댓글 1개를 읽었어요') && acts.includes('내 모임 목록을 봤어요'), acts);
     check(`${label}: 첫 요청의 system 에는 피드가 없음 (도구로 요청할 때만)`, !!posts[0] && !JSON.stringify(posts[0].body).includes('FEEDMARK'));
     if (pid === 'anthropic') {
       const prev = posts[1].body.messages[posts[1].body.messages.length - 2];

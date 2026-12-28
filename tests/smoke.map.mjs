@@ -113,6 +113,14 @@ export async function mapFlow(h) {
     '입력이 멈춘 뒤(450ms) 한 번만 찾음 · q 는 다 친 글자 · lang=default(공개 서버는 ko 를 받지 않음)', sent);
   await M.waitForFunction(() => { const m = topMap(); return m && m.map && m.map.loaded(); }, { timeout: 15000 });
   check(true, '가짜 지도 스타일로 지도가 열림 (WebGL)');
+  // 화면이 낮아도(작은 폰 · 키보드 · 눕힌 폰) 아래 동작 줄이 창 밖으로 밀리지 않음
+  const low = [];
+  for (const [w, h] of [[360, 640], [360, 360], [640, 360]]) {
+    await M.setViewport({ width: w, height: h, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(300);
+    low.push(await M.evaluate(() => { const q = s => document.querySelector('.ov.open ' + s).getBoundingClientRect(); return { h: innerHeight, ok: Math.round(q('[data-pp-ok]').bottom), res: Math.round(q('.pp-res').height) }; }));
+  }
+  await M.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(300);
+  check(low.every(x => x.ok <= x.h && x.res >= 40), '결과가 보이는 동안 화면이 낮아도 ‘이 장소로’와 결과가 보임', low);
   await shotsAt(M, 'map-picker-results', 390, 844);
   await tap(M, '.ov.open .pp-r[data-i="1"]');
   await M.waitForFunction(() => document.querySelector('.ov.open [data-pp-sel]').textContent.includes('바다 해 테스트 시장') && !document.querySelector('.ov.open [data-pp-ok]').disabled);
@@ -177,6 +185,8 @@ export async function mapFlow(h) {
   await M.evaluate(() => document.querySelector('.ov.open [data-rt-pin="plan-mc"]').click());
   await M.waitForFunction(() => document.querySelector('.ov.open .rt-row[data-rt="plan-mc"]').classList.contains('on'));
   check(await M.evaluate(() => document.querySelectorAll('.ov.open .rt-row.on').length === 1 && document.querySelector('.ov.open [data-rt-pin="plan-mc"]').classList.contains('on')), '핀을 누르면 그 줄이 강조됨');
+  const reach = await M.evaluate(() => [...document.querySelectorAll('.ov.open .mk')].map(e => parseFloat(getComputedStyle(e, '::before').width)));
+  check(reach.length === 4 && reach.every(w => w >= 44), '핀의 누르는 곳은 44px', reach);
   await M.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove()));
   await shotsAt(M, 'map-route-pin', 390, 844);
   await tap(M, '.ov.open [data-rt-go="plan-mb"]');
@@ -223,6 +233,8 @@ export async function mapFlow(h) {
   const failT = await text(M, '.ov.open .map-st > span');
   check(failT === '지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요' && await M.evaluate(() => document.querySelectorAll('.ov.open [data-rt-go]').length === 4 && !!document.querySelector('.ov.open [data-gdir]')),
     '지도 그림을 못 받으면: 한 줄 안내 · 목록과 길찾기 버튼은 그대로', failT);
+  const failH = await M.evaluate(() => { const b = document.querySelector('.ov.open .map-box'); return { days: !!document.querySelector('.ov.open .rt-days:not([hidden])'), box: b.offsetHeight, note: b.querySelector('.map-st').offsetHeight }; });
+  check(failH.days && failH.box <= failH.note + 32, '날짜 줄이 있어도 지도 자리에는 안내 상자만 남음 (빈 칸 없음)', failH);
   await M.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove()));
   await shotsAt(M, 'map-fail', 390, 844);
   // ‘다시 시도’: 연결이 돌아온 뒤 누르면 같은 창에서 지도를 다시 불러옴

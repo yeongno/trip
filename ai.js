@@ -64,17 +64,17 @@ if (window.AI) return;
 const PROV = {
   anthropic: {
     label: 'Claude', company: 'Anthropic', to: 'Anthropic(Claude)로', base: 'https://api.anthropic.com',
-    keyUrl: 'https://platform.claude.com/keys/api-keys', keySite: 'Claude Console', keyPh: 'sk-ant-… 로 시작하는 키',
+    keyUrl: 'https://platform.claude.com/keys/api-keys', keySite: 'Claude Console', keyPh: 'sk-ant-…로 시작하는 키',
     prefer: ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-opus-5-5', 'claude-fable-5-2', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
   },
   openai: {
     label: 'OpenAI', company: 'OpenAI', to: 'OpenAI로', base: 'https://api.openai.com',
-    keyUrl: 'https://platform.openai.com/settings/organization/api-keys', keySite: 'OpenAI Platform', keyPh: 'sk-… 로 시작하는 키',
+    keyUrl: 'https://platform.openai.com/settings/organization/api-keys', keySite: 'OpenAI Platform', keyPh: 'sk-…로 시작하는 키',
     prefer: ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'],
   },
   gemini: {
     label: 'Gemini', company: 'Google', to: 'Google(Gemini)로', base: 'https://generativelanguage.googleapis.com',
-    keyUrl: 'https://aistudio.google.com/apikey', keySite: 'Google AI Studio', keyPh: 'AI Studio 에서 만든 키',
+    keyUrl: 'https://aistudio.google.com/apikey', keySite: 'Google AI Studio', keyPh: 'AI Studio에서 만든 키',
     prefer: ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-neon', 'gemini-4-carbon'],
   },
 };
@@ -286,10 +286,10 @@ const isReady = () => useApp() || !!(cfgFor && cfg.key[cfg.provider] && cfg.mode
 // 제공사가 준 원문 메시지는 분류에만 쓰고 화면에는 내보내지 않는다(키 일부가 섞여 올 수 있음).
 const ERR_FLAG = {
   key: { set: 1 }, cors_org: { set: 1 }, perm: { set: 1 }, model: { set: 1 }, rate: { retry: 1 }, quota: { retry: 1, set: 1 },
-  billing: { retry: 1 }, too_large: {}, bad: { retry: 1, set: 1 }, bad_image: { retry: 1, set: 1 }, server: { retry: 1 }, network: { retry: 1 }, offline: { retry: 1 },
+  billing: { retry: 1 }, too_large: { fresh: 1 }, bad: { retry: 1, set: 1 }, bad_image: { retry: 1, set: 1 }, server: { retry: 1 }, network: { retry: 1 }, offline: { retry: 1 },
   cut: { retry: 1 }, stream: { retry: 1 }, internal: {},
   // 앱이 주는 AI 의 서버 (functions/README.md 의 오류 표)
-  free: { retry: 1 }, paused: { retry: 1 }, cap: {}, signin: { retry: 1 }, member: {}, turn: { retry: 1 }, refused: {}, upstream: { retry: 1 }, slow: { retry: 1 },
+  free: { retry: 1 }, paused: { retry: 1 }, cap: {}, signin: { retry: 1 }, member: {}, turn: { retry: 1 }, refused: { fresh: 1 }, upstream: { retry: 1 }, slow: { retry: 1 },
   // 잔액 (pot…: 모임 잔액에서). fill: ‘코드 넣기’ · fresh: ‘새 대화’ 단추도
   empty: { retry: 1, fill: 1 }, low: { fresh: 1, fill: 1 }, stopped: { retry: 1, fill: 1 }, potStopped: { retry: 1, fill: 1 }, busy: { retry: 1 }, potBusy: { retry: 1 }, rest: { set: 1 },
   // 떠안는 돈의 달 상한이 찬 동안 잔액이 남았는데도 못 받음. 다시 시도를 권하지 않음: 채우지 않고 누르면 또 못 받거나, 앞부분만 또 받고 잔액이 줄어듦
@@ -1314,7 +1314,7 @@ function readFeed(args) {
   if (!posts.length) lines.push('(글이 없어요)');
   let out = lines.join('\n');
   if (out.length > CAP.feed) out = `${out.slice(0, CAP.feed)}\n…(길어서 줄였어요)`;
-  return { out, act: `피드 글 ${posts.length}개${ncm ? ` · 댓글 ${ncm}개` : ''}를 읽었어요` };
+  return { out, act: `피드 글 ${posts.length}개${ncm ? `, 댓글 ${ncm}개` : ''}를 읽었어요` };
 }
 /** 내 모임 목록 (이름 · 종류 · 날짜 · 인원). list_groups · 예전 이름 list_trips 둘 다 */
 function listGroups() {
@@ -1892,7 +1892,7 @@ function mdHTML(src) {
 
 /* ═══════════════════════════ 스타일 ═══════════════════════════ */
 const CSS = `
-.ai-chat [hidden],.ai-set [hidden]{display:none!important}
+.ai-chat [hidden],.ai-set [hidden],.ai-walov [hidden],.ai-giveov [hidden]{display:none!important}
 .ov.ai-chat{top:var(--ai-top,0px);bottom:auto;height:var(--ai-h,100%)}
 .ov.ai-chat .sheet{position:relative;height:calc(100% - max(10px,env(safe-area-inset-top)));max-height:none}
 .ov.ai-chat.ai-kb .sheet{height:100%;border-radius:0}
@@ -1932,6 +1932,7 @@ const CSS = `
 .ai-cl-more{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-right:calc(-1 * var(--s2));border-radius:var(--r-ctl);color:var(--muted)}
 .ai-cl-all{margin:var(--s3) 0 0 calc(-1 * var(--s2))}
 .ai-list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:var(--s4) var(--s4) var(--s3);display:flex;flex-direction:column;gap:var(--s3)}
+.ai-list:focus-visible,.ai-list li[data-at]:focus-visible{outline-offset:-3px}
 .ai-msg{display:flex;min-width:0;flex:none}
 .ai-msg.me{justify-content:flex-end}
 .ai-col{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;max-width:100%;width:100%}
@@ -2100,6 +2101,7 @@ const CSS = `
 .ov.ai-chat.ai-kb .ai-fine{display:none}
 .ai-form{display:flex;align-items:flex-end;gap:var(--s2)}
 .ai-form textarea{flex:1;display:block;height:48px;max-height:140px}
+.ai-form textarea::placeholder{white-space:nowrap} /* 빈 칸의 높이(growTa)를 자리글이 늘리지 않게 */
 .ai-send{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:48px;height:48px;border-radius:var(--r-ctl);background:var(--accent);color:var(--on-accent);font-weight:600;font-size:var(--fs-14)}
 .ai-send.stop{padding:0 var(--s3) 0 var(--s2);background:var(--surface);border:1.5px solid var(--ink);color:var(--ink)}
 .ai-pay{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin:calc(-1 * var(--s1)) 0 var(--s1)}
@@ -2143,6 +2145,7 @@ const CSS = `
 .ai-code input{flex:1;min-width:0;text-transform:uppercase}
 .ai-code input::placeholder{text-transform:none}
 .ai-code .btn{flex:none;min-width:88px}
+.ai-code .f-err{scroll-margin-bottom:var(--s3)}
 .ai-mode{margin-top:var(--s4)}
 .ai-fine{margin:6px var(--s1) 0;font-size:var(--fs-12);line-height:1.5;color:var(--muted);text-align:center}
 .ai-set .seg{margin-top:var(--s4)}
@@ -2178,7 +2181,9 @@ const CSS = `
 .ai-switch[aria-checked="true"]::after{transform:translateX(20px)}
 .ai-switch:disabled{opacity:.45}
 .set-row .ico .i,.hbtn .i{flex:none}
-@media (prefers-reduced-motion:reduce){.ai-dots i{animation:none;opacity:.6}.ai-switch::before,.ai-switch::after{transition:none}}
+@media (prefers-reduced-motion:reduce){.ai-dots i{animation:none;opacity:.6}.ai-switch::before,.ai-switch::after{transition:none}
+/* 페이지의 .01ms 전환이 높이에도 걸려 한 프레임 늦게 바뀜 → fit 이 맨 아래에 못 붙음 */
+.ov.ai-chat,.ov.ai-chat .sheet,.ov.ai-chat .sheet *{transition-duration:0s!important}}
 `;
 (function addCSS() {
   if (document.getElementById('ai-css')) return;
@@ -2888,7 +2893,7 @@ function cardHTML(m, ci, busy) {
   const pending = card.changes.filter(c => c.st === 'pending' && allowed(c)).length;
   const blocked = card.changes.filter(c => c.st === 'pending' && !allowed(c)).length;
   const lock = busy || card.busy ? ' disabled' : '';
-  const btn = (act, i, label, cls) => `<button type="button"${cls ? ` class="${cls}"` : ''} data-ai="card-${act}" data-m="${m.idx}" data-c="${ci}" data-i="${i}"${lock}>${label}</button>`;
+  const btn = (act, i, label, cls) => `<button type="button"${cls ? ` class="${cls}"` : ''} data-ai="card-${act}" data-m="${m.idx}" data-c="${ci}" data-i="${i}" aria-label="${h(`${clip(card.changes[i].title, 80)} ${label}`)}"${lock}>${label}</button>`;
   const res = c => {
     if (c.st === 'ok') return `<p class="cp-res ok">${I.check()}적용됨</p>`;
     if (c.st === 'cancelled') return '<p class="cp-res no">취소함</p>';
@@ -2905,7 +2910,7 @@ function cardHTML(m, ci, busy) {
     else if (c.op === 'close') dl = `<dt>마감</dt><dd>더는 표를 넣거나 바꿀 수 없어요${c.cur && toNum(c.cur.마감) > 0 ? ` (원래 ${h(safe(() => deadlineText(toNum(c.cur.마감)), ''))} 마감)` : ''}</dd>`;
     else if (c.op === 'update') dl = keys.map(k => `<dt>${h(kn(k))}</dt><dd><s>${showVal(c.tab, k, c.before[k], c.cur)}</s><span class="ar" aria-label="에서">${pico('arrow', 'sm')}</span><span class="to">${showVal(c.tab, k, c.fields[k], { ...c.cur, ...c.fields })}</span></dd>`).join('');
     const acts = many && c.st === 'pending' ? `<div class="cp-acts">${allowed(c) ? btn('apply', i, '적용') : ''}${btn('cancel', i, '취소', 'no')}</div>` : '';
-    return `<li class="cp-row op-${c.op} st-${c.st}"><div class="cp-main"><div class="cp-top"><span class="cp-op">${opWord[c.op]}</span><span class="cp-tab">${h(c.tab === '여행' ? `${gNoun(curG())} 정보` : tabLabel(curG(), c.tab))}</span><span class="cp-t">${h(clip(c.title, 80))}</span></div>${dl ? `<dl>${dl}</dl>` : ''}${res(c)}</div>${acts}</li>`;
+    return `<li class="cp-row op-${c.op} st-${c.st}" data-at="c${m.idx}-${ci}-${i}" tabindex="-1"><div class="cp-main"><div class="cp-top"><span class="cp-op">${opWord[c.op]}</span><span class="cp-tab">${h(c.tab === '여행' ? `${gNoun(curG())} 정보` : tabLabel(curG(), c.tab))}</span><span class="cp-t">${h(clip(c.title, 80))}</span></div>${dl ? `<dl>${dl}</dl>` : ''}${res(c)}</div>${acts}</li>`;
   }).join('');
   let foot;
   if (!pending && blocked) {
@@ -2918,7 +2923,7 @@ function cardHTML(m, ci, busy) {
     const msg = ok && !bad && !no ? `${ok}건 적용됨` : !ok && !bad ? '취소함' : !ok ? `적용 안 됨${no ? ` (${no}건 취소)` : ''}` : `일부만 적용됨: ${[`${ok}건 적용`, no && `${no}건 취소`, bad && `${bad}건 안 됨`].filter(Boolean).join(', ')}`;
     foot = `<div class="cp-f"><p class="cp-done ${cls}" role="status">${ok ? I.check() : pico('alert')}${h(msg)}</p></div>`;
   }
-  return `<section class="ai-prop" data-card="${m.idx}-${ci}" aria-label="변경 제안 ${card.n}"><div class="cp-h">${I.list()}<b>변경 제안</b><span class="cp-n">${card.changes.length}건</span></div>
+  return `<section class="ai-prop" data-card="${m.idx}-${ci}" data-at="c${m.idx}-${ci}" tabindex="-1" aria-label="변경 제안 ${card.n}"><div class="cp-h">${I.list()}<b>변경 제안</b><span class="cp-n">${card.changes.length}건</span></div>
     <p class="cp-sum">${h(card.summary)}</p><ul class="cp-list">${rows}</ul>${foot}</section>`;
 }
 const placedRow = it => (it.done && rowsIn('일정').find(x => x.id === it.done.id)) || null; // 이 목록에서 넣은 행 (되돌렸거나 지웠으면 없음)
@@ -2948,7 +2953,7 @@ function placesHTML(m, si) {
     const add = can && !ok ? `<button type="button" class="ai-pl-add" data-ai="pl-add" ${at(i)} aria-label="${h(`${p.이름} ${p.날짜 ? `${safe(() => md(p.날짜, false), p.날짜)} 일정에 넣기` : '넣기'}`)}"${p.날짜 ? '' : ` aria-expanded="${!!it.pick}"`}${it.busy ? ' disabled' : ''}>${it.busy ? '<span class="spin"></span>' : pico('plus')}</button>` : '';
     const pick = add && it.pick && !p.날짜 ? `<div class="ai-pl-pick">${dayPick(it)}<button type="button" class="btn primary" data-ai="pl-day" ${at(i)}${it.busy ? ' disabled' : ''}>일정에 넣기</button><button type="button" class="btn" data-ai="pl-hold" ${at(i)}${it.busy ? ' disabled' : ''}>보류에 담기</button></div>` : '';
     const go = set.dest ? `<div class="ai-pl-go"><button type="button" class="ai-act" data-ai="tr-make" ${at(i)}>이 여행 만들기</button></div>` : '';
-    return `<li><div class="ai-pl">${main}${add}</div>${pick}${go}</li>`;
+    return `<li data-at="p${m.idx}-${si}-${i}" tabindex="-1"><div class="ai-pl">${main}${add}</div>${pick}${go}</li>`;
   }).join('');
   const poll = here && canPoll(set) ? `<div class="f-poll"><button type="button" class="btn text" data-ai="pl-poll" data-m="${m.idx}" data-p="${si}">${pico('vote', 'sm')}투표로 올리기</button></div>` : '';
   return `<section class="ai-pls" aria-label="${set.dest ? '여행지 추천' : '장소 추천'}"><ul>${rows}</ul>${poll}</section>${set.dest ? '' : '<p class="ai-pls-fine">가기 전에 영업하는지 확인해 주세요.</p>'}`;
@@ -3029,9 +3034,9 @@ function msgHTML(m, i, chat) {
     if (note) extra += `<div class="ai-note ${note[1]}">${note[1] ? '' : pico('alert', 'sm')}<span>${h(note[0])}</span></div>`;
     const grade = m.tier === 'smart' && body ? `<span class="ai-grade"><span class="sr">이 답의 등급 </span>${TIER.smart}</span>` : '';
     if (m.err) {
-      const fl = useApp() ? ERR_FLAG[m.err.kind] || {} : {};
+      const fl = ERR_FLAG[m.err.kind] || {};
       if (grade) extra = `<div class="ai-tools">${grade}</div>${extra}`;
-      const acts = `${fl.fresh && lastM ? `<button type="button" class="ai-act go" data-ai="new">${pico('plus', 'sm')}새 대화</button>` : ''}${m.err.retry && lastM && !stuck ? `<button type="button" class="ai-act go" data-ai="${go ? go[0] : 'retry'}">${pico('refresh', 'sm')}${go ? go[1] : '다시 시도'}</button>` : ''}${m.err.set ? `<button type="button" class="ai-act" data-ai="settings">${I.key('sm')}AI 설정</button>` : ''}${fl.fill && lastM && !stuck ? `<button type="button" class="ai-act" data-ai="wallet">${pico('wallet', 'sm')}코드 넣기</button>` : ''}`;
+      const acts = `${fl.fresh && lastM ? `<button type="button" class="ai-act go" data-ai="new">${pico('plus', 'sm')}새 대화</button>` : ''}${m.err.retry && lastM && !stuck ? `<button type="button" class="ai-act go" data-ai="${go ? go[0] : 'retry'}">${pico('refresh', 'sm')}${go ? go[1] : '다시 시도'}</button>` : ''}${m.err.set ? `<button type="button" class="ai-act" data-ai="settings">${I.key('sm')}AI 설정</button>` : ''}${fl.fill && useApp() && lastM && !stuck ? `<button type="button" class="ai-act" data-ai="wallet">${pico('wallet', 'sm')}코드 넣기</button>` : ''}`;
       extra += `<div class="ai-err" role="alert"><div class="m">${pico('alert')}<span>${h(m.err.message)}</span></div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
     } else {
       const again = lastM && key && key !== 'max' && !stuck;
@@ -3120,7 +3125,9 @@ function draftHTML(g) {
     <div class="ai-ex" role="group" aria-label="예시">${draftEx(g).map(x => `<button type="button" class="ai-chip ex" data-ai="ex" data-v="${h(x)}">${pico('edit')}<span>예: ${h(x)}</span></button>`).join('')}</div>
     <button type="button" class="ai-txt" data-ai="draft-off">초안 그만두기</button></div>`;
 }
-const toBottom = () => { const l = chatOv && q('[data-ai-list]'); if (l) l.scrollTop = l.scrollHeight; };
+const hasMsgs = () => !!shown && shown.msgs.length > 0;
+/** 맨 아래로. 말이 없는 첫 화면은 제목과 안내가 먼저 보이게 맨 위로 */
+const toBottom = () => { const l = chatOv && q('[data-ai-list]'); if (l) l.scrollTop = hasMsgs() ? l.scrollHeight : 0; };
 function paintBar() {
   const bar = q('[data-ai-bar]');
   const pid = cfg.provider, ready = isReady();
@@ -3182,16 +3189,29 @@ async function pickTier(v) {
   setTier(v);
   paintFoot();
 }
+/** 다시 그려도 초점이 문서 처음으로 떨어지지 않게: 그리기 전에 부르고, 돌려받은 함수를 그린 뒤에 부름.
+ *  같은 단추 → 없어졌거나 꺼졌으면 그 줄 → 그 묶음 → 목록 (다음 단추로 옮기지 않음: Enter 를 누르고 있으면 그것까지 눌림) */
+function keepFocus(list) {
+  const el = document.activeElement;
+  if (!el || el === list || !list.contains(el)) return () => {};
+  const KEY = ['ai', 'm', 'c', 'p', 'i', 'v'], b = el.closest('[data-ai]'), was = b && { ...b.dataset }, ups = [];
+  for (let x = el.closest('[data-at]'); x; x = x.parentElement.closest('[data-at]')) ups.push(x.dataset.at);
+  return () => {
+    const same = was && [...list.querySelectorAll('[data-ai]')].find(x => !x.disabled && KEY.every(k => x.dataset[k] === was[k]));
+    (same || ups.map(v => q(`[data-at="${v}"]`, list)).find(Boolean) || list).focus({ preventScroll: true });
+  };
+}
 let rowsWait = 0;
 function paint() {
   if (!chatOv) return;
   const chat = shown, list = q('[data-ai-list]');
   if (!chat) { list.innerHTML = ''; list.setAttribute('aria-busy', 'true'); paintTabs(); paintBar(); paintFoot(); return; } // 저장된 대화를 읽는 중: 빈 첫 화면을 보이지 않음
-  const top = list.scrollTop;
+  const top = list.scrollTop, refocus = keepFocus(list);
   trimLog(chat);
   list.innerHTML = (chat.msgs.length ? logHTML(chat, chat.from, chat.msgs.length) : missHTML(chat.box)) + (chat.msgs.length && isReady() ? '' : emptyHTML(chat));
+  refocus();
   list.setAttribute('aria-busy', String(chat.busy));
-  const ta = q('textarea'), ph = chat.draft ? `예: ${draftEx(curG())[0]}` : hubMode ? '예: 4월에 2박 3일' : chat.places ? '예: 숙소에서 가까운 카페' : `${gNoun(curG())}에 대해 물어보세요`; // 여행 · 모임
+  const ta = q('textarea'), ph = chat.draft ? `예: ${draftEx(curG())[0].split(',')[0]}` : hubMode ? '예: 4월에 2박 3일' : chat.places ? '예: 숙소에서 가까운 카페' : `${gNoun(curG())}에 대해 물어보세요`; // 여행 · 모임
   if (ta && ta.placeholder !== ph) ta.placeholder = ph;
   paintTabs(); paintBar(); paintFoot();
   if (stick) toBottom(); else list.scrollTop = top;
@@ -3297,7 +3317,7 @@ function paintLive(chat, m) {
 function jumpState() {
   const l = chatOv && q('[data-ai-list]'), j = chatOv && q('[data-ai="jump"]');
   if (!l || !j) return;
-  const off = stick || l.scrollHeight - l.clientHeight < 80;
+  const off = stick || !hasMsgs() || l.scrollHeight - l.clientHeight < 80;
   if (j.hidden !== off) { j.hidden = off; j.parentElement.hidden = off; }
 }
 // 화면 키보드가 올라와도 입력칸이 보이게: 보이는 영역(visualViewport)에 맞춰 높이를 잡는다
@@ -3749,7 +3769,7 @@ function open(opt) {
     if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
     window.addEventListener('resize', fit);
   }
-  list.addEventListener('scroll', () => { stick = list.scrollHeight - list.scrollTop - list.clientHeight < 56; jumpState(); growLog(); }, { passive: true });
+  list.addEventListener('scroll', () => { stick = hasMsgs() ? list.scrollHeight - list.scrollTop - list.clientHeight < 56 : list.scrollTop < 1; jumpState(); growLog(); }, { passive: true });
   const submit = async () => {
     const v = ta.value.trim(), chat = shown;
     if (!v || !chat || chat.busy || chat.wait || isAway(chat)) return;
@@ -4225,7 +4245,7 @@ function openWallet(opt) {
       : walHTML(wallet, '아직 넣은 잔액이 없어요.', '내 잔액을 다 썼어요.'));
   };
   const load = ov.aiLoad = async () => { miss = ''; ov.aiPaint(); if (!(await loadQuota(key))) miss = 'fail'; if (walOv === ov) ov.aiPaint(); };
-  const showErr = t => { err.textContent = t; err.hidden = !t; };
+  const showErr = t => { err.textContent = t; err.hidden = !t; if (t) err.scrollIntoView({ block: 'nearest' }); }; // 짧은 화면에서는 창 아래 끝 밖에 생김
   ov.addEventListener('click', e => {
     if (e.target.closest('[data-wal="again"]')) load();
     const to = e.target.closest('[data-wal="give"],[data-wal="gift"]');
@@ -4251,7 +4271,7 @@ function openWallet(opt) {
         if (!(await loadQuota(key)) || !wallet || wallet.left <= was) throw er;
       }
       if (who !== storeName('ai')) return; // 그사이 계정이 바뀜
-      if (now) { setMoney(key, { wallet: now }); caps = null; await loadQuota(key); } // 비어 있으면 위에서 다시 읽은 것이 이미 들어가 있음. 옮길 수 있는 양은 응답에 없어서 다시 물음
+      if (now) { setMoney(key, { wallet: now }); const had = caps; caps = null; if (!(await loadQuota(key))) caps = had; } // 비어 있으면 위에서 다시 읽은 것이 이미 들어가 있음. 옮길 수 있는 양은 응답에 없어서 다시 물음 (못 받으면 앞의 값: 보태기 · 선물 단추가 사라지지 않게, 옮길 때 서버가 다시 확인)
       if (who !== storeName('ai')) return;
       input.value = '';
       const smart = want && !!wallet && wallet.left > 0;
@@ -4304,7 +4324,7 @@ function openMove(to) {
     const label = busy ? `<span class="spin" aria-hidden="true"></span><span class="sr">${to.wait}</span>` : sent || st === 'fail' ? '다시 시도' : st === 'code' ? '코드 넣기' : to.go;
     if (btn.aiHTML !== label) btn.innerHTML = btn.aiHTML = label;
   };
-  const showErr = t => { err.textContent = t; err.hidden = !t; };
+  const showErr = t => { err.textContent = t; err.hidden = !t; if (t) err.scrollIntoView({ block: 'nearest' }); };
   const load = async () => { loading = true; ov.aiPaint(); await loadQuota(key); loading = false; if (giveOv === ov) ov.aiPaint(); };
   const run = async () => {
     if (busy) return;
@@ -4484,7 +4504,7 @@ function openSettings(opt) {
     if (cin) { cin.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyCustom(); } }); setTimeout(() => cin.focus({ preventScroll: true }), 30); }
   };
   ov.aiPaint = () => { if (!ui.mine) paintSet(); }; // 잔액이 바뀜 (키를 넣던 화면은 건드리지 않음)
-  const showErr = msg => { const el = body.querySelector('[data-ai-err]'); if (el) { el.textContent = msg; el.hidden = !msg; } };
+  const showErr = msg => { const el = body.querySelector('[data-ai-err]'); if (el) { el.textContent = msg; el.hidden = !msg; if (msg) el.scrollIntoView({ block: 'nearest' }); } };
   const setBusy = (btn, on, label) => {
     ui.busy = on;
     if (!btn || !btn.isConnected) return;

@@ -282,6 +282,15 @@ export async function plan2Flow(h) {
   await saved(h1, f => f.보류 === '예' && f.날짜 === '', '되돌리기 저장');
   ok('‘되돌리기’ → 다시 보류 (날짜도 비움, 에뮬레이터에서도)');
   await Y.waitForFunction((LH, h1) => !!document.querySelector(`${LH} .tl-w[data-pid="${h1}"]`), { timeout: 20000 }, LH, h1);
+  // 두 주가 넘는 여행의 날짜 칸은 한 줄, 고른 날이 보임
+  const line = await O.evaluate(async id => {
+    const g = curTrip(), end = g.종료일; g.종료일 = addDays(g.시작일, 29); openUnhold(id); await new Promise(r => setTimeout(r, 450));
+    const f = document.querySelector('.ov.open form'), box = f.querySelector('.opts.line'), i = f.querySelector('input[name="날짜"]'); i.value = g.종료일; i.dispatchEvent(new Event('input', { bubbles: true }));
+    const on = box.querySelector('[aria-pressed="true"]').getBoundingClientRect(), r = { n: box.children.length, h: box.offsetHeight, seen: on.left >= 0 && on.right <= innerWidth };
+    g.종료일 = end; closeOverlay(); return r;
+  }, h1);
+  check(line.n === 30 && line.h < 60 && line.seen, '30일 여행: 날짜 칸이 한 줄이고 날짜를 바꾸면 고른 날이 보임', line);
+  await sleep(400);
   // 폼에서 보류를 끄고 날짜를 넣어도 옮겨짐
   await O.evaluate(id => openForm('일정', id), h1);
   await sheetReady(O, '.ov.open [data-sw="보류"]');

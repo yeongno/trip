@@ -157,11 +157,12 @@ export async function orderFlow(h) {
   await sheetReady(O, '.ov.open [data-mv="-1"]');
   const m1 = await O.evaluate(() => ({ title: document.querySelector('.ov.open .sheet-h h3').textContent, up: document.querySelector('.ov.open [data-mv="-1"]').disabled, dn: document.querySelector('.ov.open [data-mv="1"]').disabled, hint: (document.querySelector('.ov.open .f-hint') || {}).textContent || '' }));
   check(m1.title === '점심' && m1.up && m1.dn && (await helpText(O)).includes('시간 순서대로'), '손잡이를 누르면 메뉴: 점심(13:00)은 위로(박물관 11:00 앞)도 아래로(마지막)도 못 함 + 안내(? 도움말)', m1);
+  check(await O.evaluate(() => { const n = [...document.querySelectorAll('.ov.open .mem-note')]; return n.length === 1 && n[0].textContent.includes('시간 순서대로 놓여요'); }), '둘 다 막혔을 때는 이유 한 줄이 화면에도 보임');
   await noSideScroll(O, '순서 바꾸기 메뉴');
   await closeSheets(O);
   await O.evaluate(sel => document.querySelector(`${sel} [data-pid="ord-u1"] .tl-grip`).click(), L);
   await sheetReady(O, '.ov.open [data-mv="1"]');
-  check(await O.evaluate(() => !document.querySelector('.ov.open [data-mv="-1"]').disabled && !document.querySelector('.ov.open [data-mv="1"]').disabled && !document.querySelector('.ov.open .f-hint')), '시간 미정 일정(산책)은 위로 · 아래로 둘 다');
+  check(await O.evaluate(() => !document.querySelector('.ov.open [data-mv="-1"]').disabled && !document.querySelector('.ov.open [data-mv="1"]').disabled && !document.querySelector('.ov.open .f-hint') && !document.querySelector('.ov.open .mem-note')), '시간 미정 일정(산책)은 위로 · 아래로 둘 다');
   await tap(O, '.ov.open [data-mv="1"]');
   await O.waitForFunction(sel => [...document.querySelectorAll(`${sel} > .tl-w`)].map(w => w.dataset.pid).join(' ') === 'ord-a ord-u2 ord-c ord-u1 ord-b ord-d', {}, L);
   await settled(O);

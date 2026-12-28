@@ -246,6 +246,187 @@ async function goTab(page, tab) {
   await sleep(150);
 }
 const closeSheets = async page => { await page.evaluate(() => { while (overlays.length) closeOverlay(); }); await sleep(380); };
+/** 모임 기능 화면의 자잘한 약속 (데모의 간단 모임 예시에서, 끝나면 데이터는 처음대로) */
+async function modulesDetail(D, img) {
+  await D.evaluate(() => { window.__keep = [S.data, loadLS('me', '')]; saveLS('me', '민아'); });
+  const top = '.ov.open textarea[name="text"]', topVal = () => D.$eval(top, e => e.value);
+  // 쓰던 새 글: 뒤로 · Esc · 가림막 · 끌어내리기로 닫히면 남고(메모리에만), 취소와 X 는 버림
+  const write = async () => { await D.evaluate(() => { openCompose(); }); await sheetReady(D, top); };
+  const photosReady = () => D.waitForFunction(() => document.querySelectorAll('.ov.open .cmp-ph img').length === 1 && !document.querySelector('.ov.open .cmp-ph .spin') && !document.querySelector('.ov.open [data-ok]').disabled);
+  await write(); await D.type(top, '쓰다 만 글');
+  await (await D.$('.ov.open input[type=file]')).uploadFile(img); await photosReady();
+  const drag = async () => { const [x, y] = await D.$eval('.ov.open .sheet-grab', e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await D.mouse.move(x, y); await D.mouse.down(); await D.mouse.move(x, y + 80); await D.mouse.move(x, y + 160); await D.mouse.up(); };
+  const left = [];
+  const slips = [() => D.keyboard.press('Escape'), () => D.goBack(), () => D.$eval('.ov.open .scrim', e => e.click()), drag];
+  for (const out of slips) {
+    await out(); await D.waitForFunction(() => !overlays.length); await sleep(380);
+    await write(); await photosReady(); left.push(await topVal());
+  }
+  check(left.every(v => v === '쓰다 만 글') && !(await D.evaluate(() => JSON.stringify({ ...localStorage }).includes('쓰다 만 글'))), '새 글: Esc · 뒤로 · 가림막 · 끌어내리기로 닫혀도 다시 열면 글과 사진이 그대로, 저장소에는 없음', left);
+  const thrown = [];
+  for (const sel of ['.ov.open .sheet-f [data-close]', '.ov.open .sheet-h .x']) { await tap(D, sel); await write(); thrown.push(await topVal(), await D.$$eval('.ov.open .cmp-ph', e => e.length)); await D.type(top, '또 쓰다 만 글'); }
+  check(thrown.join() === ',0,,0', '새 글: 취소와 X 는 버림', thrown);
+  await D.keyboard.press('Escape'); await sleep(380);
+  check(await D.evaluate(() => { const had = DRAFTS.size; dropAiChats(S.trip); return had === 1 && DRAFTS.size === 0; }), '나가거나 지운 모임의 쓰던 글은 비움');
+  // 적던 폼: 같은 네 길로 닫으면 ‘다시 열기’로 그대로 살아남. 안 바꾼 폼 · X · 저장 · 앱이 닫은 때는 알림 없음
+  const clearT = () => D.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove())), fTitle = '.ov.open input[name="제목"]';
+  const says = () => D.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent)), openPlan = async () => { await D.evaluate(() => openForm('일정')); await sheetReady(D, fTitle); };
+  const gone = async () => { await D.waitForFunction(() => !overlays.length); await sleep(380); }, reopen = async () => { await tap(D, '#toasts .toast:last-child button'); await sheetReady(D, fTitle); };
+  await clearT(); await openPlan(); await D.keyboard.press('Escape'); await gone();
+  check(!(await says()).length, '바꾼 것이 없는 폼: 닫아도 알림 없음', await says());
+  await openPlan(); await D.type(fTitle, '적던 일정'); await tap(D, '.ov.open [data-sw="반복"]');
+  const kept = [];
+  for (const out of slips) {
+    await out(); await gone(); kept.push((await says()).join());
+    await reopen(); kept.push(await D.evaluate(() => { const f = document.querySelector('.ov.open form'); return [f.제목.value, f.반복.value, f.querySelector('[data-sw="반복"]').getAttribute('aria-checked'), !f.querySelector('.when[data-when="반복"]').hidden, overlays.length].join(); }));
+  }
+  check(kept.every((v, i) => v === (i % 2 ? '적던 일정,예,true,true,1' : '저장하지 않고 닫았어요.다시 열기')), '적던 폼: Esc · 뒤로 · 가림막 · 끌어내리기로 닫으면 알리고, ‘다시 열기’로 적던 값 그대로', kept);
+  await D.keyboard.press('Escape'); await gone(); await D.evaluate(() => setTab('plan')); await sleep(200); await openPlan(); await D.type(fTitle, '다른 일정'); await D.keyboard.press('Escape'); await gone();
+  check((await says()).length === 1, '‘다시 열기’는 하나만 (되돌리기 알림을 밀어내지 않게)', await says());
+  const at0 = await D.evaluate(() => [S.trip, S.tab]); await D.evaluate(() => goHub()); await D.waitForFunction(() => S.hub); await reopen();
+  const at1 = await D.evaluate(() => [S.hub, S.trip, S.tab, overlays.length, document.querySelector('.ov.open form').제목.value]);
+  check(at0[1] === 'plan' && at1.join('|') === [false, ...at0, 1, '다른 일정'].join('|'), '내 모임으로 나간 뒤에도 ‘다시 열기’는 그 모임의 보던 탭으로 돌아가 적던 값 그대로', [at0, at1]);
+  await D.keyboard.press('Escape'); await gone();
+  // 알림이 떠 있는 동안 다른 창을 열면 ‘다시 열기’를 거두고 들고 있던 폼(첨부)도 정리
+  await D.evaluate(() => { window.__att = 0; window.__attClosed = attClosed; window.attClosed = st => { window.__att++; window.__attClosed(st); }; });
+  const off0 = [await says(), await D.evaluate(() => window.__att)]; await D.evaluate(() => { openForm('비용'); }); await sheetReady(D, '.ov.open form');
+  const off1 = await D.evaluate(() => [!!REOPEN, window.__att, overlays.length]); check(off0[0].join() === '저장하지 않고 닫았어요.다시 열기' && off0[1] === 0 && !(await says()).length && off1.join() === 'false,1,1', '알림이 떠 있는 동안 다른 창을 열면 ‘다시 열기’가 사라지고 들고 있던 폼의 첨부도 정리', [off0, off1]);
+  await closeSheets(D); await D.evaluate(() => { window.attClosed = window.__attClosed; });
+  // 다시 연 폼을 저장: 행은 하나, 값 그대로
+  await openPlan(); await D.type(fTitle, '다시 연 일정'); await D.type('.ov.open input[name="장소"]', '연남동'); await D.keyboard.press('Escape'); await gone(); await reopen(); await tap(D, '.ov.open [data-save]');
+  await D.waitForFunction(() => S.pending === 0 && !overlays.length && rowsOf('일정').some(r => r.제목 === '다시 연 일정')); await sleep(400);
+  const back1 = await D.evaluate(() => rowsOf('일정').filter(r => r.제목 === '다시 연 일정').map(r => r.장소)); check(back1.join() === '연남동' && !(await says()).some(t => t.includes('다시 열기')), '다시 연 폼을 저장하면 행이 하나만 생기고 값이 맞음, ‘다시 열기’는 다시 뜨지 않음', [back1, await says()]);
+  // 올린 새 글은 초안으로 남지 않음
+  await clearT(); await write(); await D.type(top, '올릴 글'); await D.keyboard.press('Escape'); await gone(); await write(); const dr1 = await topVal(); await tap(D, '.ov.open [data-ok]'); await gone();
+  await D.waitForFunction(() => rowsOf('피드').some(r => r.본문 === '올릴 글')); await write(); const dr2 = [await topVal(), await D.evaluate(() => DRAFTS.size)]; await D.keyboard.press('Escape'); await gone();
+  check(dr1 === '올릴 글' && dr2.join() === ',0', '남은 초안을 다시 열어 올리면 다음 새 글 창은 비어 있음', [dr1, dr2]);
+  // 날짜 칸: 누르면 그날로 내려가고 날짜 줄도 그 칸으로 · 월이 붙은 칸도 양옆이 6px 이상
+  await clearT(); await D.evaluate(() => { const r0 = rowsOf('일정')[0]; window.__plans = S.data.일정; S.data = { ...S.data, 일정: S.data.일정.concat(['2027-10-16', '2027-10-23', '2027-11-20', '2027-11-21', '2027-11-22', '2027-12-18', '2027-12-19', '2027-12-25'].map((x, i) => ({ ...r0, id: `jd-${i}`, 날짜: x, 시리즈: '', 반복: '' }))) }; setTab('home'); setTab('plan'); }); await sleep(300);
+  const pads = await D.evaluate(() => [...document.querySelectorAll('#view .daybtn')].map(b => { const n = b.querySelector('.n'), g = document.createRange(); g.selectNodeContents(n); const x = g.getBoundingClientRect(), r = b.getBoundingClientRect(); return [n.textContent, Math.round(Math.min(x.left - r.left, r.right - x.right) * 10) / 10]; }));
+  check(pads.some(x => x[0] === '11/20') && pads.every(x => x[1] >= 6), '날짜 줄: 월이 붙은 칸도 글자 양옆이 6px 이상', pads);
+  await D.evaluate(() => { window.scrollTo(0, 0); document.querySelector('#view .days').scrollLeft = 0; }); await sleep(200);
+  const jd0 = await D.evaluate(() => [scrollY, document.querySelector('#view .days').scrollLeft]); await D.$eval('#view .daybtn[data-date="2027-11-21"]', b => b.click());
+  await D.waitForFunction(() => { const s = document.getElementById('day-2027-11-21').getBoundingClientRect(), b = document.querySelector('#view .days').getBoundingClientRect(); return scrollY > 0 && s.top >= b.bottom - 2 && s.top < innerHeight / 2; });
+  const jd1 = await D.evaluate(() => { const b = document.querySelector('#view .daybtn[data-date="2027-11-21"]').getBoundingClientRect(); return [scrollY, document.querySelector('#view .days').scrollLeft, b.left >= 0 && b.right <= innerWidth]; });
+  check(jd0.join() === '0,0' && jd1[0] > 0 && jd1[1] > 0 && jd1[2], '날짜 칸을 누르면 본문이 그날로 스크롤되고 날짜 줄도 그 칸을 보여 줌', [jd0, jd1]);
+  await D.evaluate(() => { S.data = { ...S.data, 일정: window.__plans }; render(); window.scrollTo(0, 0); }); await openPlan(); await D.type(fTitle, '또 다른 일정'); await D.keyboard.press('Escape'); await gone();
+  const lift = () => D.evaluate(() => { const f = document.querySelector('#fab'), r = f.getBoundingClientRect(), t = document.querySelector('#toasts').getBoundingClientRect(); return { w: Math.round(r.width), name: f.textContent.trim(), said: (c => c.display !== 'none' && c.visibility !== 'hidden')(getComputedStyle(f.querySelector('#fab-label'))) && !f.closest('[aria-hidden="true"]') && !f.getAttribute('aria-label'), up: f.style.getPropertyValue('--fab-up'), over: t.height > 0 && r.bottom > t.top, seen: f.hidden || document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('#fab') === f }; });
+  await D.evaluate(() => setTab('plan')); await sleep(200); const up1 = await lift(); await reopen(); const up2 = await lift();
+  await tap(D, '.ov.open .sheet-h .x'); await gone(); const up3 = await lift();
+  check(!up1.over && up1.seen && up1.up !== '0px' && up2.up === '0px' && up3.up === '0px' && up3.seen, '알림이 있는 동안 추가 버튼은 그 위에, 창이 열리거나 알림이 없으면 제자리', [up1, up2, up3]);
+  check(up1.w === 52 && up3.w > 52 && up1.name === up3.name && up1.name.length > 1 && up1.said, '올라가 있는 동안 추가 버튼은 아이콘만(52), 이름은 읽어 주는 글로 남고 알림이 사라지면 다시 보임', [up1, up3]);
+  check(!(await says()).length, 'X 로 닫으면 알림 없음', await says());
+  await openPlan(); await D.type(fTitle, 'ㅁ'); await closeSheets(D); check(!(await says()).length, '앱이 닫은 폼은 알림 없음', await says());
+  // 아래 동작 줄이 없는 창: 알림이 마지막 줄을 가리지 않음
+  await D.evaluate(() => { openGroupCardMenu(S.trip); toast('알림', { ms: 8000 }); }); await sheetReady(D, '.ov.open .set-row');
+  const room = () => D.evaluate(() => { const b = document.querySelector('.ov.open .sheet-b'); return [b.style.marginBottom, [...b.querySelectorAll('.set-row')].pop().getBoundingClientRect().bottom <= document.querySelector('#toasts').getBoundingClientRect().top]; });
+  const rm1 = await room(); await clearT(); await sleep(60); const rm2 = await room();
+  check(rm1[0] && rm1[1] && rm2[0] === '', '메뉴 창의 알림은 마지막 줄 아래에, 사라지면 빈칸도 없음', [rm1, rm2]); await closeSheets(D);
+  await D.evaluate(() => { const ov = openOverlay(sheetShell('숨은 줄', '<p>글</p>', '<button class="btn">x</button>')); ov.querySelector('.sheet-f').hidden = true; ov.querySelector('.sheet-f').style.display = 'none'; toast('알림', { ms: 8000 }); }); await sleep(300);
+  check(await D.evaluate(() => { const r = document.querySelector('#toasts').getBoundingClientRect(); return r.top > innerHeight / 2 && r.bottom <= innerHeight; }), '아래 동작 줄이 숨은 창의 알림도 화면 안 아래에');
+  await D.evaluate(() => { const f = document.querySelector('.ov.open .sheet-f'); f.hidden = false; f.style.display = ''; }); await sleep(200);
+  check(await D.evaluate(() => document.querySelector('#toasts').getBoundingClientRect().bottom <= document.querySelector('.ov.open .sheet-f').getBoundingClientRect().top), '숨었던 아래 동작 줄이 나타나면 알림은 그 위로'); await clearT(); await closeSheets(D);
+  check(await D.evaluate(() => { const g = curTrip(), keep = S.data; S.data = { ...keep, 비용: [], 여행: keep.여행.map(t => (t.여행 === g.여행 ? { ...t, teams: { t1: { name: '모두', members: memberList(g).map(m => m.key), o: 0 } } } : t)) }; const h = homeDutch(curTrip()); S.data = keep; return h.includes('아직 낸 돈이 없어요') && !h.includes('친구가 들어오면'); }), '여럿이 한 팀이어도 홈 정산 칸이 혼자인 모임처럼 말하지 않음');
+  await D.evaluate(() => { openOverlay('<div class="lb"><div class="lb-track"></div><div class="lb-who">민아, 방금</div></div>', { label: '사진 크게 보기', cls: 'full' }); toast('사진을 저장했어요.', { ms: 8000 }); }); await sleep(300);
+  check(await D.evaluate(() => document.querySelector('#toasts').getBoundingClientRect().bottom <= document.querySelector('.lb-who').getBoundingClientRect().top), '사진 크게 보기의 알림은 쓴 사람 글을 가리지 않음'); await clearT(); await closeSheets(D);
+  // 더치페이: 참석한 사람이 많아도 화면이 옆으로 밀리지 않음 · 받았어요를 두 번 두드려도 한 사람만 · 이름과 되돌리기 · 초점
+  await D.evaluate(() => {
+    const who = '민아, 세윤, 지호, 영노, 호균, 서준, 하윤, 도윤, 지우, 수아', k = S.trip;
+    S.data = { ...S.data, 송금: [], 비용: [normRow('비용', { id: 'q-c', 여행: k, 항목: '고깃집', 분류: '식비', 금액: 186000, 통화: '원', 결제자: '민아', 지불: '완료', 날짜: '', 메모: '', 일정id: 'mplan-01' })],
+      여행: S.data.여행.map(t => (t.여행 === k ? { ...t, 멤버: who } : t)), 참석: who.split(', ').map(n => normRow('참석', { id: `rsvp-mplan-01-${n}`, 여행: k, 일정id: 'mplan-01', 이름: n, 답: '참석', 메모: '' })) };
+    setTab('money'); window.scrollTo(0, 0);
+  });
+  await D.waitForSelector('#view .settle.xt .xf-b');
+  const wide = await D.evaluate(() => [innerWidth, document.documentElement.scrollWidth, screen.width, document.querySelector('#view .split-tag').textContent]);
+  check(wide[0] === wide[2] && wide[1] <= wide[0] && wide[3].includes('참석 10명') && wide[3].includes('수아'), '비용 줄의 이름 열 개가 접혀서 화면이 옆으로 밀리지 않음', wide);
+  const first = await D.$eval('#view .settle.xt .xf-b', b => { b.click(); return b.dataset.from; });
+  await D.$eval('#view .settle.xt .xf-b[aria-pressed="false"]', b => b.click()); await sleep(600);
+  const xf = await D.evaluate(() => [rowsOf('송금').map(r => r.보낸쪽).join(), document.activeElement.dataset.from, [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).join()]);
+  check(xf[0] === first && xf[1] === first && xf[2] === `${first}에게 받았다고 표시했어요.되돌리기`, '받았어요: 바로 이어 눌린 다음 사람 것은 무시, 누구 것인지와 되돌리기를 알리고 초점은 그 버튼에', [first, xf]);
+  await tap(D, '#toasts button'); await D.waitForFunction(() => !rowsOf('송금').length); ok('송금 표시도 되돌리기로 지움');
+  await sleep(600); await clearT(); await D.$eval('#view .settle.xt .xf-b', b => b.click()); await sleep(600); await D.$eval('#view .xf-b[aria-pressed="true"]', b => b.click()); await sleep(300);
+  const offed = await says(), cnt = await D.evaluate(() => rowsOf('송금').length); await tap(D, '#toasts button'); await D.waitForFunction(() => rowsOf('송금').length === 1);
+  check(offed.join() === '표시를 지웠어요.되돌리기' && cnt === 0, '표시를 지우면 앞의 ‘표시했어요’ 알림은 사라지고, 되돌리기는 표시를 되살림', [offed, cnt]);
+  // 통화 이름이 긴 외화: 숫자는 한 줄, 이름은 다음 줄로 (티켓의 절취선을 넘지 않음)
+  await D.setViewport({ width: 360, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(200);
+  const tk = await D.evaluate(() => { const d = document.createElement('div'); document.querySelector('#view').prepend(d); const t = settlement(curTrip()).flatMap(x => x.transfers)[0];
+    const out = [[12345.67, 'NZD'], [8999999.55, 'USD'], [9999999, '원']].map(([amount, cur]) => { d.innerHTML = xferCardHTML(curTrip(), cur, { ...t, amount }); const r = s => d.querySelector(s).getBoundingClientRect(), pad = parseFloat(getComputedStyle(d.querySelector('.tk-main')).paddingRight) || 0; return Math.round(r('.tk-main').right - pad - Math.max(r('.big .n').right, r('.big small').right)); }); d.remove(); return out; });
+  check(tk.every(x => x >= 0), '360 폭: 긴 금액과 긴 통화 이름도 송금 티켓 본문 안에', tk);
+  // 좁고 낮은 화면: 알림 때문에 올라간 추가 버튼이 방금 누른 버튼을 많이 덮게 되면 알림이 있는 동안 숨음 (덮은 채로 두면 표시를 풀려다 비용 폼이 열림). 스크롤만 하고 앱이 스스로 다시 보는지
+  await clearT(); await sleep(700);
+  const cov = await D.evaluate(async () => {
+    const nap = ms => new Promise(r => setTimeout(r, ms)), fab = document.querySelector('#fab'), has = c => fab.classList.contains(c);
+    const part = (r, f) => { const w = Math.min(r.right, f.right) - Math.max(r.left, f.left), h = Math.min(r.bottom, f.bottom) - Math.max(r.top, f.top); return w > 0 && h > 0 ? Math.round((w * h * 100) / (r.width * r.height)) : 0; };
+    document.querySelector('#view .xf-b[aria-pressed="false"]').click(); await nap(700);
+    const a = document.activeElement; if (!a || !a.classList.contains('xf-b')) return { err: '초점이 누른 버튼에 없음' };
+    window.scrollBy(0, Math.round(a.getBoundingClientRect().top - fab.getBoundingClientRect().top)); await nap(300);
+    const r = a.getBoundingClientRect(), f = fab.getBoundingClientRect(), at = document.elementFromPoint(Math.min(r.right, f.right) - 4, Math.max(r.top, f.top) + 4);
+    const out = { part: part(r, f), raised: has('raised'), away: has('away'), mine: !!at && at.closest('.xf-b') === a };
+    window.scrollBy(0, -200); await nap(300); out.free = !part(a.getBoundingClientRect(), fab.getBoundingClientRect()) && !has('away') && has('raised');
+    window.scrollBy(0, 200); await nap(300); out.again = has('away');
+    document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); await nap(150); out.back = !has('away') && !has('raised') && getComputedStyle(fab).visibility === 'visible';
+    // 화면 폭을 다 쓰는 줄(고치고 저장하면 초점이 그 줄로 돌아옴)은 끝만 덮임: 추가 버튼은 올라간 채 그대로 보임
+    const row = document.querySelector('#view [data-key="won-list"] button.row'); if (!row) return { ...out, err: '비용 줄이 없음' };
+    row.focus({ preventScroll: true }); toast('저장했어요.', { ms: 8000 }); await nap(200);
+    window.scrollBy(0, Math.round(row.getBoundingClientRect().top - fab.getBoundingClientRect().top)); await nap(300);
+    const q = row.getBoundingClientRect(), g = fab.getBoundingClientRect(), hit = document.elementFromPoint(g.x + g.width / 2, g.y + g.height / 2);
+    out.row = { part: part(q, g), wide: q.width > innerWidth / 2, raised: has('raised'), away: has('away'), seen: !!hit && hit.closest('#fab') === fab };
+    document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); await nap(150);
+    return out;
+  });
+  check(cov.part > 25 && cov.raised && cov.away && cov.mine && cov.free && cov.again && cov.back, '360×640: 올라간 추가 버튼이 방금 누른 받았어요를 덮게 되면 숨고(그 자리를 누르면 그 버튼), 스크롤로 비켜나면 다시 보이고, 알림이 사라지면 돌아옴', cov);
+  check(cov.row && cov.row.part > 0 && cov.row.part <= 25 && cov.row.wide && cov.row.raised && !cov.row.away && cov.row.seen, '화면 폭을 다 쓰는 줄은 끝만 덮여서, 알림이 있는 동안에도 추가 버튼이 그대로 보임', cov.row);
+  const dueT = await D.evaluate(() => { const keep = S.data, d = document.createElement('div'); S.data = { ...keep, 비용: keep.비용.map(c => ({ ...c, 지불: '예정' })) }; try { d.innerHTML = viewMoney(curTrip()); } finally { S.data = keep; } return d.querySelector('[data-key="won-list"] .card-h').textContent; });
+  check(dueT === '낼 돈186,000원', '더치페이의 내역도 낼 예정뿐이면 제목이 ‘낼 돈’과 그 합계', dueT);
+  await D.evaluate(() => window.scrollTo(0, 0));
+  await D.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(200);
+  // 날짜 투표로 정하기: 시간 없는 후보를 고르면 시간 칸도 비움, 직접 적은 시간은 그대로
+  const tm = await D.evaluate(async () => {
+    S.data = { ...S.data, 투표: S.data.투표.concat(normRow('투표', { id: 'q-day', 여행: S.trip, 질문: '언제', 종류: '날짜', 선택지: ['2027-04-10 18:30', '2027-04-24'], 진행: '열림', 표: { 민아: ['2027-04-10 18:30'] }, 작성자: '민아', 작성시각: isoLocal() })) };
+    openDecide('q-day'); await sleep(200);
+    const f = document.querySelector('.ov form[data-form="decide"]'), pick = i => { f.querySelectorAll('[data-o]')[i].click(); return f.tm.value; };
+    const out = [f.tm.value, pick(1), pick(0)]; f.tm.value = '19:10'; f.tm.dispatchEvent(new Event('input', { bubbles: true })); return out.concat(pick(1));
+  });
+  check(tm.join() === '18:30,,18:30,19:10', '이 날로 정하기: 후보를 바꾸면 시간도 그 후보의 것(없으면 빈 칸), 직접 적었으면 그대로', tm);
+  await closeSheets(D);
+  // 지운 투표 되살리기: 표는 못 살린다고 말함
+  await D.evaluate(() => { document.querySelectorAll('#toasts > *').forEach(t => t.remove()); deleteRow('투표', 'q-day', { undo: { msg: '투표를 지웠어요.' } }); });
+  await tap(D, '#toasts button'); await hasToast(D, '되돌렸어요. 표는 되돌릴 수 없어요.');
+  ok('투표를 지우고 되돌리면: 표는 되돌릴 수 없다고 알림');
+  // 더보기: 탭의 수 = 창 안의 수를 더한 것, 숨은 기능을 보는 중이면 그 기능의 수만
+  await tap(D, '#tabbar [data-tab="more"]'); await sheetReady(D, '.ov.open [data-k="prep"]');
+  const more = await D.evaluate(() => ({ tab: document.querySelector('#tabbar [data-tab="more"] .badge').textContent, rows: [...document.querySelectorAll('.ov.open [data-k] .count-dot')].map(e => +e.textContent), aria: document.querySelector('#tabbar [data-tab="more"]').getAttribute('aria-label') }));
+  check(more.rows.length > 0 && more.rows.reduce((a, b) => a + b, 0) === +more.tab && more.rows.every(n => new RegExp(` ${n}(,|$)`).test(more.aria)), '더보기: 탭의 수가 창 안에서 어느 기능의 것인지 보임 (화면 읽기 이름에도)', more);
+  await closeSheets(D);
+  await D.evaluate(() => setTab('share'));
+  await D.waitForFunction(() => { const t = document.querySelector('#tabbar [data-tab="more"]'); return t.textContent.includes('공유함') && !t.querySelector('.badge') && !!t.querySelector('.ndot'); });
+  ok('공유함을 보는 중에는 다른 기능의 수가 공유함 옆에 붙지 않고 점만');
+  // 자기 수도 있고 다른 기능의 수도 있으면 배지와 점을 함께 (겹치지 않게)
+  for (const w of [360, 390]) {
+    await D.setViewport({ width: w, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const two = await D.evaluate(async () => {
+      S.data = { ...S.data, 공지: S.data.공지.map(r => (r.여행 === S.trip ? { ...r, 작성자: '세윤', 읽음: {} } : r)) }; setTab('home'); setTab('prep'); await new Promise(r => setTimeout(r, 200));
+      const t = document.querySelector('#tabbar [data-tab="more"]'), q = s => { const e = t.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, w: r.width, c: getComputedStyle(e).backgroundColor }; }, b = t.getBoundingClientRect();
+      return { n: tabBadges(curTrip()), text: t.textContent, badge: q('.badge'), dot: q('.ndot'), ic: q('.ic svg'), l: b.left, r: b.right, bar: getComputedStyle(document.querySelector('#tabbar')).backgroundColor };
+    });
+    check(two.n.prep > 0 && two.n.notice > 0 && two.badge && two.dot && two.text.trim().endsWith(String(two.n.prep)) && two.badge.w >= 16 && two.dot.w === 8 && two.dot.r + 2 <= two.badge.l && two.dot.l >= two.l && two.badge.r <= two.r && two.dot.c !== two.bar, `${w} 폭: 더보기 안의 기능에 자기 수가 있고 다른 기능에도 수가 있으면 배지와 점이 둘 다 보임`, two);
+  }
+  // 참석 창에 눌러도 아무 일 없는 줄이 없음 · 글과 댓글과 공유함 메모의 주소는 링크 · 글만 있는 글의 삭제 문장
+  await D.evaluate(() => openRsvpList('mplan-01')); await sheetReady(D, '.ov.open .who-row');
+  check(await D.evaluate(() => !document.querySelector('.ov.open .rs-who') && document.querySelectorAll('.ov.open .rs-b').length === 3), '참석 명단 창: 응답 버튼과 명단만');
+  await closeSheets(D);
+  const links = await D.evaluate(() => { const t = '여기 https://example.com/a', n = h => { const d = document.createElement('div'); d.innerHTML = h; return d.querySelectorAll('a.lnk[target="_blank"][rel="noopener noreferrer"]').length; }; return [n(postHTML(normRow('피드', { id: 'q-p', 여행: S.trip, 작성자: '민아', 본문: t }))), n(shareCardHTML(curTrip(), { id: 'q-s', 종류: '메모', 제목: 'a', 메모: t }))]; });
+  check(links.join() === '1,1', '피드 글과 공유함 메모의 인터넷 주소는 링크', links);
+  const folded = await D.evaluate(() => { const r = normRow('피드', { id: 'q-long', 여행: S.trip, 작성자: '민아', 본문: `${'긴 글이에요\n'.repeat(6)}https://example.com/hidden` }), n = () => { const d = document.createElement('div'); d.innerHTML = postHTML(r); return [d.querySelectorAll('.post-text.clamp').length, [...d.querySelectorAll('a.lnk')].map(a => a.getAttribute('tabindex')).join()].join(':'); }; const a = n(); EXPANDED.add('q-long'); const b = n(); EXPANDED.delete('q-long'); return [a, b]; });
+  check(folded.join() === '1:-1,0:', '접힌 글의 링크는 Tab 순서에 없고, 펴면 보통 링크', folded);
+  await D.evaluate(() => { S.data = { ...S.data, 피드: S.data.피드.concat(normRow('피드', { id: 'q-p', 여행: S.trip, 작성자: getMe(), 본문: '글 https://example.com/a', 작성시각: isoLocal() })) }; openComments('q-p'); });
+  await sheetReady(D, '.ov.open .cm-list a.lnk'); await closeSheets(D);
+  await D.evaluate(() => { deletePost('q-p'); }); await sheetReady(D, '.ov.open .confirm-msg');
+  check((await text(D, '.ov.open .confirm-msg')) === '글이 지워지고 되돌릴 수 없어요.', '사진도 댓글도 없는 글의 삭제 확인 문장');
+  await closeSheets(D);
+  await D.evaluate(() => { S.data = window.__keep[0]; saveLS('me', window.__keep[1]); persist(); setTab('home'); render(); document.querySelectorAll('#toasts > *').forEach(t => t.remove()); });
+  await sleep(300);
+}
 /* ── 내 모임 (첫 화면) ── */
 const onHub = page => page.waitForFunction(() => S.hub && !document.querySelector('#app').hidden && !!document.querySelector('#view .hub-top'));
 async function toHub(page) {
@@ -439,6 +620,13 @@ try {
     '로그인 화면: 가입 안내 · 받는 정보 안내 (로그인 없이 둘러보기는 없음)');
   await noSideScroll(L, '로그인 화면');
   await fits(L, '로그인 화면');
+  // 눕힌 폰: 로고 · 이름 · 소개가 겹치지 않고 로그인 버튼이 스크롤 없이 다 보임
+  for (const [w, h] of [[640, 360], [844, 390], [932, 430]]) {
+    await phone(L, w, h); await sleep(150);
+    const g = await L.evaluate(() => { const r = s => { const x = document.querySelector(`#gate ${s}`).getBoundingClientRect(); return [x.top, x.bottom]; }; return { h: innerHeight, y: document.querySelector('#gate').scrollTop + scrollY, seq: ['.gate-brand svg', '.gate-brand h1', '.gate-top p', '[data-action="login"]'].map(r) }; });
+    check(g.y === 0 && g.seq[0][0] >= 0 && g.seq.every((x, i) => !i || x[0] >= g.seq[i - 1][1]) && g.seq[3][1] <= g.h, `눕힌 폰 ${w}×${h}: 로고 · 이름 · 소개가 겹치지 않고 로그인 버튼이 첫 화면에 다 보임`, g);
+  }
+  await phone(L); await sleep(150);
   await shots3(L, 'gate-login');
 
   // 개인정보·데이터 안내: 로그인 화면의 안내 줄에서 열리고, ‘뒤로’로 닫힘
@@ -593,6 +781,11 @@ try {
   check(new RegExp(`^${BASE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\?join=${seedId}\\.[\\w-]{20,}&t=세부&by=Alice$`).test(decodeURIComponent(invite)), 'A: 초대 링크가 <주소>?join=<여행id>.<초대코드>&t=<여행 이름>&by=<보낸 사람> 모양');
   await noSideScroll(A, '친구 초대');
   await shots(A, 'invite');
+  // 도움말: 줄 맨 앞의 굵은 말만 제목 한 줄, 문장 가운데의 모임 이름은 문장 안에 (‘세부 여행을’)
+  await tap(A, '.ov.open [data-help="invite"]');
+  await sheetReady(A, '#help-sheet .help-row');
+  const invHelp = await A.$$eval('#help-sheet .help-row b', l => l.map(b => ({ t: b.textContent, d: getComputedStyle(b).display })));
+  check(invHelp[0].d === 'block' && invHelp[1].t === '세부' && invHelp[1].d === 'inline' && (await text(A, '#help-sheet')).includes('로그인하면 세부 여행을 함께 보고'), '초대 도움말: 문장 가운데의 모임 이름에서 줄이 끊기지 않음', invHelp);
   await closeSheets(A);
 
   /* ── 초대 링크로 연 로그인 화면 ── */
@@ -605,6 +798,24 @@ try {
   await noSideScroll(L, '로그인 화면(초대)');
   await fits(L, '로그인 화면(초대)');
   await shots3(L, 'gate-invite');
+  // 초대 + 기억한 계정 + 로그인 창 닫힘: 낮은 화면에서도 소개 글과 할 수 있는 일이 겹치지 않고, 눕힌 폰은 넘치는 만큼 스크롤
+  await L.evaluate(() => { saveLS('last', { name: '민아', email: 'mina@example.com', photo: 'av:2' }); FB.loginErr = authErr({ code: 'auth/popup-closed-by-user' }); renderGate(); });
+  await fits(L, '로그인 화면(초대, 계정 기억, 오류)');
+  const gateLow = [];
+  for (const err of [true, false]) {
+    if (!err) await L.evaluate(() => { FB.loginErr = null; renderGate(); });
+    for (const [w, h] of [[360, 640], [360, 560], [740, 360]]) {
+      await phone(L, w, h);
+      await sleep(150);
+      gateLow.push(await L.evaluate(() => {
+        const g = document.querySelector('#gate'), box = s => g.querySelector(s).getBoundingClientRect(), f = box('.gate-feats');
+        return { at: `${innerWidth}×${innerHeight}`, logo: Math.round(box('.gate-brand svg').top + g.scrollTop), gap: f.height ? Math.round(f.top - box('.gate-top p').bottom) : 0, panel: Math.round(box('.gate-panel').top - box('.gate-tk').bottom), scroll: g.scrollHeight + 1 >= Math.round(box('.gate-panel').bottom + g.scrollTop) };
+      }));
+    }
+  }
+  check(gateLow.every(r => r.logo >= 0 && r.gap >= 0 && r.panel >= 0 && r.scroll), '초대 로그인 화면은 낮거나 눕힌 폰에서도 로고가 잘리거나 글이 겹치지 않음', gateLow);
+  await phone(L);
+  await L.evaluate(() => { delLS('last'); FB.loginErr = null; renderGate(); });
   // 초대 링크의 t · by 는 꾸밈일 뿐: 태그·스크립트는 글자로만, 길이는 잘림, 둘 다 없으면 기본 문구
   const rlo = String.fromCharCode(0x202e);
   await L.goto(`${BASE}?emu&join=${seedId}.${'x'.repeat(22)}&t=${encodeURIComponent(`<img src=x onerror="window.hacked=1">${'가'.repeat(80)}`)}&by=${encodeURIComponent(`<b>말로리</b>${rlo}`)}`, { waitUntil: 'domcontentloaded' });
@@ -663,6 +874,8 @@ try {
   await A.keyboard.press('Enter');
   await viewHas(A, 'A가 오프라인에서 추가');
   await A.waitForFunction(() => document.querySelector('#sync-text').textContent === '오프라인, 저장 대기');
+  const wait1 = await A.evaluate(() => [innerWidth, document.querySelector('#sync-text').innerText.trim(), document.querySelector('#sync').getAttribute('aria-label')]);
+  check(wait1.join('|') === '390|저장 대기|연결 상태: 오프라인, 저장 대기', '좁은 화면(390)의 머리에는 ‘저장 대기’만 (이름이 줄지 않고, 올라가지 않은 변경이 있다는 것은 보임), 읽어 주는 글은 그대로', wait1);
   await sleep(1200);
   check(await B.evaluate(() => !S.data.준비.some(r => r.할일 === 'A가 오프라인에서 추가')), 'A: 오프라인에서 추가한 할 일이 화면에 바로 보이고 ‘오프라인, 저장 대기’로 표시됨 (B에는 아직 없음)');
   await A.setOfflineMode(false);
@@ -710,6 +923,7 @@ try {
   await A.waitForFunction(() => document.querySelector('.ov.open .cm-list').textContent.includes('B가 댓글 쓰는 중'));
   check(await B.$$eval('.ov.open .cm-list [data-del]', els => els.length) === 1 && await A.$$eval('.ov.open .cm-list [data-del]', els => els.length) === 2,
     '댓글 삭제 버튼: B는 자기 댓글만, 여행을 만든 A는 둘 다');
+  check((await text(A, '.ov.open .sheet-h h3')) === '댓글 2' && (await text(B, '.ov.open .sheet-h h3')) === '댓글 2', '댓글 창 제목의 수: 내가 단 것도 남이 단 것도 바로 맞음');
   await closeSheets(A); await closeSheets(B);
 
   /* ── B는 A의 글을 지우거나 고칠 수 없음 (규칙이 막음) ── */
@@ -952,6 +1166,7 @@ try {
   const dHome = await text(D, '#view');
   check(dTabs === '홈|일정|투표|피드|더치페이|더보기2' && ['모임까지', '3월 모임 안내', '다음 일정', '저녁 모임', '18:30', '역 앞 식당', '참석2', '미정1', '4월 모임 언제 할까요?', '할 일', '케이크 주문', '최근 글', '더치페이', '지호', '11,000원'].every(s => dHome.includes(s)) && !dHome.includes('환율'),
     '데모의 간단 모임 예시: 탭(홈·일정·투표·피드·더치페이·더보기) · 홈에 고정 공지 · 다음 일정(날짜·시간·장소)과 참석 · 진행 중인 투표 · 할 일 · 최근 글 · 더치페이 요약', { dTabs, dHome: dHome.slice(0, 400) });
+  await modulesDetail(D, img);
 
   /* ── 도움말(?): 설명 글은 섹션마다 ? 하나에. 데모의 두 모임에서 화면 · 창마다 모든 ? 를 마우스와 키보드로 열고 닫아 봄 ── */
   {
@@ -1163,7 +1378,7 @@ try {
   check(/&k=m$/.test(inviteO) && new URL(inviteO).searchParams.get('t') === '스모크 모임', '간단 모임의 초대 링크에는 종류(k=m)가 붙음', inviteO);
   await L.goto(`${inviteO}&emu`, { waitUntil: 'domcontentloaded' });
   await L.waitForSelector('#gate .inv-t');
-  check((await text(L, '#gate .inv-t')) === 'Olive님이 스모크 모임 모임에 초대했어요', '간단 모임 초대 링크로 연 로그인 화면: ‘…모임에 초대했어요’');
+  check((await text(L, '#gate .inv-t')) === 'Olive님이 스모크 모임에 초대했어요', '간단 모임 초대 링크로 연 로그인 화면: ‘스모크 모임에 초대했어요’(이름이 ‘모임’으로 끝나면 한 번 더 붙이지 않음)');
   const ctxP = await browser.createBrowserContext(), ctxQ = await browser.createBrowserContext();
   const P = await open(ctxP, `${inviteO}&emu&as=pete`, 'P');
   await signedIn(P);
