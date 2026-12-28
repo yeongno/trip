@@ -10,6 +10,7 @@ rules_version = '2';
 //   멤버        모임 정보(이름·날짜·메모·토픽 등)와 내용 고치기, 자기 글·댓글, 나가기
 // 친구: "B 가 A 의 것에 X 를 해도 되나"는 늘 exists(/users/A/friends/B) — A 만 고치는 A 의 목록. 내 친구 목록은 남에게 내 것만 열어 준다.
 // 조회(get/getAfter/exists/existsAfter)는 쓰기 하나에 서로 다른 문서 최대 2개 → 클라이언트 batch는 10개씩.
+//   예외(3~4개): 그룹(circles)에 드나드는 쓰기 · 알림함의 초대 · 그룹에 든 모임에 비밀번호로 들어오기와 승인 요청 만들기 — 모두 한 건씩 따로 보내는 쓰기라 한도(문서 하나 10 · 묶음 20) 안
 // 4단계: 새 소식(모임 문서 activity · users.seen) 조회 0 · 행의 수정자/수정시각 0 · 송금 표시 = 모임 문서(같은 문서) 1 · 친구 수락 알림 1 · 내 템플릿 0
 // 정산 팀: 모임 문서 teams · 정산방식 모양 검사 조회 0 · 팀 송금 표시(팀원 확인) = 같은 모임 문서 1 · 비용의 나누는 방식 0
 // 권한 설정(모임 문서의 선택 칸, 없으면 예전과 같음): viewers[] 보기 전용 · perms{기능: all|admin} · joinRole member|viewer · banned[] · inviteExp(밀리초)
@@ -130,6 +131,13 @@ service cloud.firestore {
     function circleData(cid) { return get(/databases/$(database)/documents/circles/$(cid)).data; }
     // 운영진 = 그룹장(owner) · 부그룹장(admins). 껍데기(지운 그룹)에는 두 칸이 없어서 아무도 아님
     function runs(c) { return me() == c.get('owner', '') || me() in c.get('admins', []); }
+    // 그룹에 든 모임에 들어올 수 있는 사람: 그룹이 없는 모임 = 누구나(조회 0), 지운 그룹(껍데기)을 가리키는 모임 = 누구나, 그 밖은 지금 그 그룹의 멤버(조회 1).
+    //   batch 뒤 상태(getAfter)로 봄: 그룹을 나가면서 같은 batch 로 모임에 들어올 수 없음.
+    //   껍데기를 통과시키므로 읽기 · 모집처럼 그룹 사람에게만 여는 규칙에 쓰지 말 것(그쪽은 멤버인지를 직접 봄)
+    function lets(c, u) { return c.get('gone', false) || u in c.memberUids; }
+    function circleLets(g, u) {
+      return g.get('circle', '') == '' || lets(getAfter(/databases/$(database)/documents/circles/$(g.circle)).data, u);
+    }
 
     // ───── 내 계정 (본인만) ─────
     // 즐겨찾기 fav[]: 모임 id 목록, 100개까지 (규칙은 목록의 칸마다 볼 수 없어서 종류 · 개수만, 앱은 arrayUnion/Remove 로 글자 id 만). 조회 0
@@ -169,7 +177,7 @@ service cloud.firestore {
       }
       // 받은 알림함 (종류 type): 받는 사람(uid)이 나를 친구로 두었거나, 같은 그룹 · 같은 모임이고 나를 막지 않은 경우에만 남이 넣음.
       //   초대(type 없음 = 예전 그대로, 문서 id = 모임 id): 내가 멤버인 모임의 지금 초대 코드로만 (내보낸 사람 · 기한 지난 링크 · 초대 권한 없음은 거부).
-      //     친구가 아니면 via = 둘이 함께 든 그룹(보낼 자격의 증거). circle · circleName = 그 모임이 든 그룹 (선택, 있으면 모임 문서와 같아야 함 — 지금은 빈 글자뿐)
+      //     친구가 아니면 via = 둘이 함께 든 그룹(보낼 자격의 증거). circle · circleName = 그 모임이 든 그룹 (선택, 있으면 모임 문서의 값과 같아야 함 — 그룹 문서의 새 이름이 아니라)
       //     조회 많아야 4 (모임 문서 · 친구 항목 · via 그룹 · 막은 사람), 친구에게 보내는 것은 예전 그대로 2
       //     gift- · fa- · c- 로 시작하는 id 는 아래 세 알림의 자리라 거부: 모임을 그 id 로 만들어 남이 보낸 알림을 초대로 덮어쓰지 못하게 (앱이 만드는 모임 id 는 trip-…)
       //   circleInvite(문서 id = c-<cid>): 그룹 초대. 보낸 사람이 지금 운영진이고, 받는 사람은 멤버 · 내보낸 사람이 아님. 친구가 아니면 viaGroup = 둘이 함께 든 모임.
@@ -241,11 +249,14 @@ service cloud.firestore {
         allow read, delete: if signedIn() && me() == uid;
         allow create, update: if signedIn() && me() == uid && tplOk();
       }
-      // 친구에게 보이는 모임 카드: 그 모임의 주인만 자기 아래에 쓰고, 주인이 친구로 둔 사람만 읽음. 조회: 읽기 1 · 쓰기 1
+      // 친구에게 보이는 모임 카드: 그 모임의 주인만 자기 아래에 쓰고, 주인이 친구로 둔 사람만 읽음. 지우기는 나, 그리고 그 모임의 주인 · 관리자(넘긴 뒤 남은 옛 주인의 카드 — 읽지는 못함).
+      //   circle = 그 모임이 든 그룹 (선택: 예전 앱의 카드에는 없음. 있으면 모임 문서와 같아야 함). 그룹에 든 모임의 카드는 친구 공개가 켜져 있을 때만
+      //   조회: 읽기 1 · 쓰기 1 · 내 카드 지우기 0 · 남의 카드 지우기 1
       match /cards/{gid} {
         function cardOk() {
           let d = request.resource.data;
-          return d.keys().hasOnly(['name', 'kind', 'date', 'next', 'memberCount', 'mode', 'pv', 'at'])
+          let g = groupData(gid);
+          return d.keys().hasOnly(['name', 'kind', 'date', 'next', 'memberCount', 'mode', 'pv', 'at', 'circle'])
             && d.keys().hasAll(['name', 'kind', 'mode', 'memberCount', 'at'])
             && d.name is string && d.name.size() <= 80
             && d.kind in ['trip', 'meetup', 'event']
@@ -254,12 +265,14 @@ service cloud.firestore {
             && d.memberCount is int && d.memberCount >= 1 && d.memberCount <= 30
             && d.mode in ['password', 'approval']
             && d.get('pv', 1) in [1, 2] // 비밀번호 해시 방식 (들어오는 친구가 어떤 해시를 보낼지)
-            && d.at == request.time;
+            && d.at == request.time
+            && g.owner == me()
+            && (!('circle' in d) || d.circle == g.get('circle', ''))
+            && (g.get('circle', '') == '' || friendMode(g) != 'off');
         }
         allow read: if signedIn() && (me() == uid || listedBy(uid));
-        allow create, update: if signedIn() && me() == uid && cardOk()
-          && get(/databases/$(database)/documents/groups/$(gid)).data.owner == me();
-        allow delete: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() == uid && cardOk();
+        allow delete: if signedIn() && (me() == uid || canManage(gid));
       }
     }
 
@@ -338,16 +351,17 @@ service cloud.firestore {
           && bn is list && bn.size() <= 50 && !bn.hasAny(d.memberUids)
           && pm is map && pm.keys().hasOnly(['plan', 'book', 'money', 'prep', 'feed', 'share', 'poll', 'info', 'invite']) && pm.values().hasOnly(['all', 'admin'])
           && d.get('joinRole', 'member') in ['member', 'viewer']
-          && d.get('inviteExp', 0) is int && d.get('inviteExp', 0) >= 0;
+          && d.get('inviteExp', 0) is number && d.get('inviteExp', 0) >= 0; // is int 가 아님: diff 가 정수와 같은 수의 실수를 같은 값으로 봐서 멤버 누구나 형식만 바꿀 수 있고, 그러면 멤버 · 권한이 바뀌는 쓰기가 모두 막힘
       }
       // 사진 장수: photoCount 는 사진 한 장을 만들거나 지우는 쓰기와 같은 batch 에서만 1씩, photoLast = 그 사진 id (그 사진이 이 batch 에서 생기거나 없어짐).
       //   300장까지. 예전 모임(칸 없음)은 0부터 셈. 조회: 그 사진 문서 1 (exists + existsAfter)
+      //   is int 로 보지 말 것: diff 가 5 와 5.0 을 같은 값으로 봐서 멤버 누구나 5.0 으로 바꿔 둘 수 있고, 거기에 increment(1) 은 6.0 이라 올리기가 막힘. 정수인지는 앞 값에서 딱 1 차이가 지킴
       function photoPath(id) { return /databases/$(database)/documents/groups/$(groupId)/photos/$(id); }
       function photoOk(d, b) {
         let n = d.get('photoCount', 0);
         let o = b.get('photoCount', 0);
         let id = d.get('photoLast', '');
-        return n is int && id is string && id.matches('[A-Za-z0-9_-]{1,100}') && (
+        return n is number && id is string && id.matches('[A-Za-z0-9_-]{1,100}') && (
           (n == o + 1 && n <= 300 && !exists(photoPath(id)) && existsAfter(photoPath(id)))
           || (n == o - 1 && n >= 0 && exists(photoPath(id)) && !existsAfter(photoPath(id))));
       }
@@ -413,72 +427,103 @@ service cloud.firestore {
           && viewersOf(d) == viewersOf(b).removeAll([me()]);
       }
       // 나 하나만 멤버 끝에 더함 (들어오기 공통): 내보낸 사람(banned)이 아니고, 들어올 때의 역할(joinRole)이 보기만이면 viewers 에도 나를
-      function selfAdded(d, b, ch) {
+      function selfAdded(d, b, ch, u) {
         let v = viewersOf(b);
-        return !(me() in b.get('banned', []))
+        return !(u in b.get('banned', []))
           && ch.hasOnly(['memberUids', 'viewers'])
           && b.memberUids.size() < 30
-          && d.memberUids == b.memberUids.concat([me()])
-          && viewersOf(d) == (b.get('joinRole', 'member') == 'viewer' ? v.concat([me()]) : v);
+          && d.memberUids == b.memberUids.concat([u])
+          && viewersOf(d) == (b.get('joinRole', 'member') == 'viewer' ? v.concat([u]) : v);
       }
-      // 초대 링크로 들어오기: 같은 batch에서 쓴 joins/{내 uid}.code가 초대 코드와 같고 링크 기한(inviteExp) 전 (조회 1)
-      function joinUpdate(d, b, ch) {
-        return selfAdded(d, b, ch) && inviteLive(b)
-          && getAfter(/databases/$(database)/documents/groups/$(groupId)/joins/$(me())).data.get('code', '') == b.inviteCode;
+      // 들어오는 두 길(초대 코드 · 비밀번호)은 updateOk 의 마지막 갈래가 selfAdded · circleLets(그룹에 든 모임이면 그 그룹의 멤버만)를 한 번씩 본 뒤에 부름
+      // 초대 링크: 같은 batch에서(또는 먼저) 쓴 joins/{내 uid}.code가 지금 초대 코드와 같고 링크 기한(inviteExp) 전 (조회 1, 그룹에 든 모임이면 2)
+      function codeIn(b, u) {
+        return inviteLive(b)
+          && getAfter(/databases/$(database)/documents/groups/$(groupId)/joins/$(u)).data.get('code', '') == b.inviteCode;
       }
       // 친구 공개 + 비밀번호: 먼저 따로 쓴 joins/{내 uid} 의 시도(batch 전 상태 get — 같은 batch 에서 시도와 들어오기를 같이 보내면
-      //   틀렸을 때 시도 기록까지 되돌려져 30초 제한이 안 걸리므로 막음)가 passHash 와 같고, 내가 주인의 친구일 때 (조회 2: joins · 주인의 친구 항목)
+      //   틀렸을 때 시도 기록까지 되돌려져 30초 제한이 안 걸리므로 막음)가 passHash 와 같고, 내가 주인의 친구일 때
+      //   (조회 2: joins · 주인의 친구 항목, 그룹에 든 모임이면 그룹 문서까지 3 — 혼자 보내는 쓰기라 한도 10 안)
       //   해시 방식 2(PBKDF2)면 pass, 예전 방식이면 pass1(새 앱이 같이 보낸 SHA-256) 또는 pass(예전 앱)
       function passMatch(g, j) { return (g.get('passV', 1) == 2 ? j.get('pass', '-') : j.get('pass1', j.get('pass', '-'))) == g.get('passHash', '+'); }
-      function passJoinUpdate(d, b, ch) {
-        return selfAdded(d, b, ch)
-          && friendMode(b) == 'password'
-          && passMatch(b, get(/databases/$(database)/documents/groups/$(groupId)/joins/$(me())).data)
+      function passIn(b, u) {
+        return friendMode(b) == 'password'
+          && passMatch(b, get(/databases/$(database)/documents/groups/$(groupId)/joins/$(u)).data)
           && listedBy(b.owner);
       }
-      // 친구 공개 + 승인: 주인·관리자가 requests/{uid} 가 있는 사람 하나를 멤버 끝에 더함 (같은 batch 에서 요청을 지움 · 조회 1).
+      // 친구 공개 + 승인: 주인·관리자가 requests/{uid} 가 있는 사람 하나를 멤버 끝에 더함 (같은 batch 에서 요청을 지움 · 조회 1, 그룹에 든 모임이면 2).
       //   수락하는 사람이 역할을 고름: viewers 는 그대로이거나 그 사람만 더함. 내보낸 사람은 거부
+      //   그룹에 든 모임: 새 사람이 지금 그 그룹의 멤버(요청한 뒤에 빠졌으면 거부)이고, 요청이 같은 batch 에서 지워져야 함(그룹 없는 모임은 예전처럼 안 지워도 됨)
+      //   누가 수락하는지는 여기서 보지 않음 → updateOk 의 주인 · 관리자 갈래에만 둘 것(멤버 아님 갈래에 두면 요청한 사람이 스스로 수락함)
       function approveUpdate(d, b, ch) {
         let n = b.memberUids.size();
         let v = viewersOf(b);
+        let x = d.memberUids[n]; // 새로 들어올 사람
         return friendMode(b) == 'approval'
           && ch.hasOnly(['memberUids', 'viewers'])
           && n < 30
           && d.memberUids.size() == n + 1
-          && d.memberUids == b.memberUids.concat([d.memberUids[n]])
-          && !(d.memberUids[n] in b.memberUids)
-          && !(d.memberUids[n] in b.get('banned', []))
-          && (viewersOf(d) == v || viewersOf(d) == v.concat([d.memberUids[n]]))
-          && exists(/databases/$(database)/documents/groups/$(groupId)/requests/$(d.memberUids[n]));
+          && d.memberUids == b.memberUids.concat([x])
+          && !(x in b.memberUids)
+          && !(x in b.get('banned', []))
+          && (viewersOf(d) == v || viewersOf(d) == v.concat([x]))
+          && exists(/databases/$(database)/documents/groups/$(groupId)/requests/$(x))
+          && (b.get('circle', '') == '' || (circleLets(b, x) && !existsAfter(/databases/$(database)/documents/groups/$(groupId)/requests/$(x))));
       }
-      // 그룹 칸(circles/{cid} 와 잇는 칸) 일곱: 지금은 아무도 넣지도 바꾸지도 못함(만들기에는 아예 없어야 함). 예전 앱의 쓰기에는 이 칸이 없어서 그대로 됨. 조회 0
-      //   [2단계가 여는 자리] 만들기(circle · circleNo · circleName)와 updateOk 맨 앞의 갈래(빼기 · 이름 맞추기), 들어오기 셋의 circleLets. [3단계] circleAsk 와 넣기. [5단계] circleOpen · circleMax · circleUntil
-      // 종류(kind)는 만든 뒤 아무도 못 바꿈 → 잠근 칸과 한 번에 봄.
+      // 그룹 칸(circles/{cid} 와 잇는 칸) 일곱: circle 그 그룹의 id('' = 빠짐) · circleNo 몇 번째로 들었는지(정수) · circleName 그룹 이름의 사본 · 나머지 넷은 뒤 단계.
+      //   하나라도 바뀌는 쓰기는 역할 갈래로 가지 않고 이 함수만 봄. circle · circleName 두 칸만 바뀔 수 있고 다른 칸(새 소식 포함)을 섞으면 거부 → gatesOk 를 안 거쳐도 됨
+      //   빼기: 모임 주인 · 관리자(조회 0), 또는 그 그룹의 운영진(모임 멤버가 아니어도, 조회 1). 두 칸을 빈 글자로(칸을 지우는 것은 거부), circleNo 는 그대로 남김.
+      //     지운 그룹(껍데기)을 가리키는 모임은 모임 주인 · 관리자가 비움(껍데기에는 운영진이 없음)
+      //   이름 맞추기: 모임 주인 · 관리자이면서 지금 그 그룹의 멤버가 그룹 문서의 지금 이름으로 (조회 1)
+      //   [3단계] circleAsk 와 이미 있는 모임 넣기(뺀 모임 다시 넣기 포함) [5단계] circleOpen · circleMax · circleUntil 은 아직 아무도 못 바꿈
+      //     circleNo 의 값은 못 바꿔도 저장 형식(1 → 1.0)은 멤버 누구나 바꿀 수 있음(diff 가 못 가름) → 3단계의 번호 검사에서 앞 값은 int(b.get('circleNo', 0)) + 1 로만 보고,
+      //     앱은 increment 가 아니라 다음 번호를 정수로 보냄(1.0 에 increment 하면 2.0 이라 is int 에서 거부)
+      function circleUpdate(d, b, ch, u) {
+        let mine = b.get('owner', '') == u || u in adminsOf(b);
+        return b.get('circle', '') != '' && ch.hasOnly(['circle', 'circleName']) && (
+          ch.hasAny(['circle'])
+            ? d.get('circle', 'x') == '' && d.get('circleName', 'x') == '' && (mine || runs(circleData(b.circle)))
+            : mine && nameNow(d, circleData(b.circle), u));
+      }
+      function nameNow(d, c, u) { return u in c.memberUids && d.circleName == c.name; }
+      // 종류(kind)는 만든 뒤 아무도 못 바꿈 → 그룹 칸과 한 번에 갈라 circleUpdate 의 칸 목록이 막음.
       // 누구인지로 먼저 가르고 그 사람의 길만 봄 (식 개수: 들어오는 길은 역할 갈래를, 관리자 길은 주인 갈래를 안 셈). 뜻은 차례로 다 보던 때와 같음:
       //   주인 · 관리자는 늘 memberUids 안(만들기 · 넘기기 · 내보내기 · roleFieldsOk 가 지킴) → 마지막 갈래는 멤버가 아닌 사람뿐,
       //   멤버가 할 수 있는 고치기는 주인 · 관리자 길에 모두 들어 있음, 주인은 관리자 목록에 없음(adminsOk)
       // 첫 갈래의 get: 주인 칸이 없는 문서(콘솔로 만든 것)에서 오류로 모두 막지 않고 예전처럼 관리자 · 멤버 길로
       function updateOk(d, b, ch) {
         let u = me();
-        return !ch.hasAny(['kind', 'circle', 'circleNo', 'circleName', 'circleAsk', 'circleOpen', 'circleMax', 'circleUntil']) && gatesOk(d, b, ch) && (
+        return ch.hasAny(['kind', 'circle', 'circleNo', 'circleName', 'circleAsk', 'circleOpen', 'circleMax', 'circleUntil']) ? circleUpdate(d, b, ch, u) : (gatesOk(d, b, ch) && (
           b.get('owner', '') == u ? (ownerUpdate(d, b, ch, u) || transferUpdate(d, b, ch) || approveUpdate(d, b, ch))
           : u in adminsOf(b) ? (adminUpdate(d, b, ch) || resignUpdate(d, b, ch) || leaveUpdate(d, b, ch) || approveUpdate(d, b, ch))
           : u in b.memberUids ? (memberUpdate(b, ch) || leaveUpdate(d, b, ch))
-          : (joinUpdate(d, b, ch) || passJoinUpdate(d, b, ch)));
+          : (selfAdded(d, b, ch, u) && circleLets(b, u) && (codeIn(b, u) || passIn(b, u)))));
       }
 
       allow get, list: if signedIn() && me() in resource.data.memberUids;
+      // 그룹 안에서 만들기: 지금 그 그룹의 멤버가 세 칸을 함께 (circleNo 는 정수 1, 이름은 그룹 문서의 지금 이름). 그룹 없는 모임에는 일곱 칸이 아예 없어야 함(빈 값도 거부). 조회 1
+      //   지운 그룹(껍데기)에는 멤버가 없어서 거부됨. batch 전 상태(get)라 그룹 만들기와 한 batch 로 묶을 수 없음
+      //   모임 주인이 모임 문서만 지우고 같은 id 로 다시 만들면 예전 행이 남은 채 번호가 1 로 돌아감(남은 행이 있는지는 규칙이 못 봄) → 번호만으로 ‘그때 그 소속’을 보장하지 못함
+      function circleBorn(d, u) {
+        let c = circleData(d.circle);
+        return !d.keys().hasAny(['circleAsk', 'circleOpen', 'circleMax', 'circleUntil'])
+          && d.circle.matches('[A-Za-z0-9_-]{20,64}')
+          && d.circleNo is int && d.circleNo == 1
+          && nameNow(d, c, u);
+      }
       // 만들기: 모든 칸의 모양을 한 번에 봐서 이 규칙에서 식 여유가 가장 적은 길 가운데 하나 → 새 문서는 인자 d 로 한 번만 (tests/rules.probe.mjs 의 create)
       function createOk(d) {
-        return d.owner == me()
-          && d.memberUids == [me()]
+        let u = me();
+        let ps = d.get('people', {});
+        return d.owner == u
+          && d.memberUids == [u]
           && adminsOf(d) == []
           && d.kind in ['trip', 'meetup', 'event']
-          && d.get('people', {}).keys().hasOnly([me()])
-          && (!(me() in d.get('people', {})) || personOk(d.people[me()]))
-          && d.get('pn', {}).keys().hasOnly([me()])
-          && d.get('pn', {}).get(me(), '') in ['', d.get('people', {}).get(me(), {}).get('name', '')]
-          && !d.keys().hasAny(['circle', 'circleNo', 'circleName', 'circleAsk', 'circleOpen', 'circleMax', 'circleUntil'])
+          && ps.keys().hasOnly([u])
+          && (!(u in ps) || personOk(ps[u]))
+          && d.get('pn', {}).keys().hasOnly([u])
+          && d.get('pn', {}).get(u, '') in ['', ps.get(u, {}).get('name', '')]
+          && (!d.keys().hasAny(['circle', 'circleNo', 'circleName', 'circleAsk', 'circleOpen', 'circleMax', 'circleUntil']) || circleBorn(d, u))
           && d.get('photoCount', 0) == 0 && !('photoLast' in d)
           && validModules(d)
           && validBar(d)
@@ -497,6 +542,7 @@ service cloud.firestore {
 
       // 들어올 때 낸 것: 초대 코드 { code, at } · 비밀번호 시도 { pass(해시), pass1(예전 방식 해시, 선택), passAt(서버 시각) } — 같은 문서의 다른 칸
       //   비밀번호 시도는 주인의 친구만(내보낸 사람은 거부), 한 사람 30초에 1번 (passAt 은 앞으로만 가고, 30초 안에는 지워서 되돌릴 수도 없음)
+      //   그룹에 든 모임도 그룹 밖 사람이 미리 적어 둘 수 있음(그룹에 든 뒤 모임 문서만 고쳐 들어옴) — 맞는지는 들어올 때 모임 문서의 규칙이 봄
       //   조회: 코드 0 · 비밀번호 시도 2(모임 문서 · 주인의 친구 항목) · 읽기/지우기 1
       match /joins/{uid} {
         function nd() { return request.resource.data; }
@@ -519,11 +565,12 @@ service cloud.firestore {
         allow delete: if signedIn() && (resource == null || canManage(groupId) || (me() == uid && (cooled() || isMember(groupId))));
       }
 
-      // 승인 요청: 주인의 친구가 승인제일 때 자기 요청 하나 (내보낸 사람은 거부). 주인·관리자가 보고 수락(멤버에 더함 + 요청 지움)·거절. 조회: 만들기 2 · 읽기/지우기 1
+      // 승인 요청: 주인의 친구가 승인제일 때 자기 요청 하나 (내보낸 사람은 거부). 주인·관리자가 보고 수락(멤버에 더함 + 요청 지움)·거절. 그룹에 든 모임이면 그 그룹의 멤버만.
+      //   조회: 만들기 2(그룹에 든 모임이면 3) · 읽기/지우기 1
       match /requests/{uid} {
         function askOk() {
           let g = groupData(groupId);
-          return friendMode(g) == 'approval' && !(me() in g.memberUids) && !(me() in g.get('banned', [])) && g.memberUids.size() < 30 && listedBy(g.owner);
+          return friendMode(g) == 'approval' && !(me() in g.memberUids) && !(me() in g.get('banned', [])) && g.memberUids.size() < 30 && listedBy(g.owner) && circleLets(g, me());
         }
         allow get: if signedIn() && (me() == uid || canManage(groupId));
         allow list: if signedIn() && canManage(groupId);
@@ -586,6 +633,7 @@ service cloud.firestore {
         // 글의 폭(그룹 전체) 칸 폭 · 폭번: 지금은 피드에 아무도 넣지 못함 (빈 폭은 없는 것과 같음). 예전 앱은 이 칸을 모름. 피드의 갈래에서만 봄(다른 표의 식 수는 그대로)
         //   → 다른 표의 행과 사진 문서에는 이 칸이 들어갈 수 있음(읽기에 안 쓰여 뜻이 없음, tab 은 못 바꿔서 피드가 되지도 못함)
         //   [6단계가 여는 자리] 만들기 = 비었거나 지금 열린 그룹의 글, 고치기 = 폭을 비우는 것만, 읽기(rows · photos 의 get) = 꼭 tab == '피드' 인 행의 폭만 믿을 것
+        //     폭번은 circleNo 와 == 로만 견줌(앞 값에 is int 를 바라지 말 것: 1.0 일 수 있음). 모임을 지웠다 다시 만들면 번호가 되돌아감(circleBorn)
         function noWide() { return request.resource.data.get('폭', '') == '' && !('폭번' in request.resource.data); }
         function sameWide() { return !rowChanged().hasAny(['폭', '폭번']); }
         // 참석: 사람마다 행 하나 (id = rsvp-<일정id>-<uid>, 일정id 가 g 이면 모임 날 자체)

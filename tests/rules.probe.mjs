@@ -3,11 +3,12 @@
 // 실행: firebase emulators:start --only firestore --project demo-uritrip 을 띄워 두고 tests 폴더에서
 //   FULL=1 N=30 OPS=adminFull,name node rules.probe.mjs   (CAL=1 은 burn 만의 한도 ≈ 37칸, RULES=다른 규칙 파일)
 //   들어오기 셋(joinCode · joinPass · approve)은 29명인 꽉 찬 모임에 한 명 더. 여유는 burn 칸 수와 식 개수 어림(한 칸 27개 + 나머지를 5개 단위로)
+//   그룹에 든 모임(…C · unlink… · renameC): 같은 꽉 찬 모임에 그룹 칸 셋 + 꽉 찬 그룹(50명). joinCodeGone 은 지운 그룹(껍데기)을 가리키는 모임
 //   ROW=1 FULL=1 N=30 node rules.probe.mjs : 행(rows) 쓰기의 여유 — 팀 송금 표시(가장 무거운 길) · 꽉 찬 반복 일정 · 각자 체크 (burn 은 rows 의 create/update 규칙 앞에)
 //   CIRCLE=1 node rules.probe.mjs : 그룹(circles) 쓰기의 여유 — 꽉 찬 그룹(50명 · 부그룹장 10명 · 막은 사람 49명)의 들어오기 · 내보내기 · 나가기 등과 알림함의 초대 둘
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, deleteField, FieldPath, serverTimestamp, Timestamp, setLogLevel, writeBatch, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, deleteField, FieldPath, serverTimestamp, Timestamp, setLogLevel, writeBatch, arrayUnion, arrayRemove, increment, Bytes } from 'firebase/firestore';
 setLogLevel('silent');
 const base0 = readFileSync(process.env.RULES || new URL('../firestore.rules', import.meta.url), 'utf8');
 const MARK0 = ['allow update: if signedIn() && updateOk(', 'allow update: if signedIn() && gatesOk(', 'allow update: if signedIn() && teamsWriteOk('].find(m => base0.includes(m));
@@ -30,6 +31,11 @@ const grp = () => ({
     joinRole: 'viewer', banned: Array.from({ length: 50 }, (_, i) => `x${i}`), inviteExp: 1796860952000, photoCount: 120, photoLast: 'p1' } : {}),
 });
 const fullPatch = who => ({ teams: many(6), 정산방식: '사람', teamsBy: who, teamsAt: serverTimestamp(), 지역: '', 외화: 'EUR', 환율: 1500.5, 환율자동: false, 환율시각: '', 'activity.money': serverTimestamp() });
+// 그룹(circles)에 든 모임: 모임 문서의 그룹 칸 셋과 꽉 찬 그룹 문서. ad0 = 부그룹장이지만 모임 밖
+const CIR = 'circle-abcdefghijkl-0123', CNAME = '가'.repeat(40), INC = { circle: CIR, circleNo: 1, circleName: CNAME };
+const seedCircle = (d, extra = {}) => { const m = ['alice', 'bob', 'dave', 'zed', ...Array.from({ length: 46 }, (_, i) => (i < 10 ? `ad${i}` : `c${i}`))];
+  return setDoc(doc(d, 'circles', CIR), { name: CNAME, memo: '나'.repeat(500), owner: 'alice', admins: m.slice(4, 14), memberUids: m, banned: Array.from({ length: 49 }, (_, i) => `banned-user-${i}`), at: Timestamp.now(), ...extra }); };
+const seedShell = d => setDoc(doc(d, 'circles', CIR), { gone: true, memberUids: [], at: Timestamp.now() });
 const OPS = {
   peopleOnly: [ 'bob', d => updateDoc(doc(d, 'groups', 'g'), new FieldPath('people', 'bob'), { name: '밥', photo: '' }) ],
   leaveNoPn: [ 'bob', d => updateDoc(doc(d, 'groups', 'g'), new FieldPath('memberUids'), uids.filter(u => u !== 'bob')) ],
@@ -58,6 +64,8 @@ const OPS = {
   leaveAdmin: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), new FieldPath('memberUids'), arrayRemove('dave'), new FieldPath('admins'), arrayRemove('dave'), new FieldPath('pn', 'dave'), deleteField(), new FieldPath('people', 'dave'), deleteField()) ],
   transfer: [ 'alice', d => updateDoc(doc(d, 'groups', 'g'), { owner: 'bob', admins: ['dave', 'alice'] }) ],
   resign: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), { admins: arrayRemove('dave') }) ],
+  // 사진 올리기: 사진 문서 + 장수 1 (보기 전용이 아닌 멤버)
+  photoUp: [ 'bob', d => { const b = writeBatch(d); b.set(doc(d, 'groups', 'g', 'photos', 'p2'), { post: 'x', uid: 'bob', mime: 'image/jpeg', w: 1, h: 1, data: Bytes.fromUint8Array(new Uint8Array(9)) }); b.update(doc(d, 'groups', 'g'), { photoCount: increment(1), photoLast: 'p2' }); return b.commit(); } ],
   // 들어오기 셋: 29명인 꽉 찬 모임에 30번째 사람 (셋째 칸 = 모임 문서에 덮을 값, 넷째 칸 = 먼저 넣어 둘 문서)
   joinCode: [ 'zed', d => { const b = writeBatch(d); b.set(doc(d, 'groups', 'g', 'joins', 'zed'), { code: CODE, at: 'x' }, { merge: true }); b.update(doc(d, 'groups', 'g'), joinArgs('zed')); return b.commit(); }, () => ROOM() ],
   joinPass: [ 'zed', d => updateDoc(doc(d, 'groups', 'g'), joinArgs('zed')), () => ({ ...ROOM(), joinMode: { friends: 'password' }, passHash: 'a'.repeat(64), passV: 2 }),
@@ -67,6 +75,19 @@ const OPS = {
   // 만들기 (burn 은 모임의 allow create 앞에): 탭바 · 다음 일정 · 권한 칸까지 채운 새 모임 (팀 6개까지 채우면 예전 규칙에서도 한도를 넘음, 앱은 만들 때 팀 · 새 소식을 안 씀)
   create: [ 'alice', d => setDoc(doc(d, 'groups', 'g2'), { ...grp(), admins: [], memberUids: ['alice'], people: { alice: grp().people.alice }, pn: { alice: 'ALICE' }, viewers: [], photoCount: 0, photoLast: deleteField(), activity: deleteField(), teams: {}, 정산방식: '' }, { merge: true }) ],
 };
+// 그룹에 든 모임의 같은 길들 (들어오기 셋 · 멤버의 한꺼번에 고치기 · 만들기)과 새 갈래(빼기 · 이름 맞추기)
+const both = (f, g) => async d => { await f(d); await g(d); };
+Object.assign(OPS, {
+  joinCodeC: [ 'zed', OPS.joinCode[1], () => ({ ...ROOM(), ...INC }), seedCircle ],
+  joinPassC: [ 'zed', OPS.joinPass[1], () => ({ ...OPS.joinPass[2](), ...INC }), both(OPS.joinPass[3], seedCircle) ],
+  approveC: [ 'dave', OPS.approve[1], () => ({ ...OPS.approve[2](), ...INC }), both(OPS.approve[3], seedCircle) ],
+  joinCodeGone: [ 'zed', OPS.joinCode[1], () => ({ ...ROOM(), ...INC }), seedShell ],
+  memberFullC: [ 'bob', OPS.memberFull[1], () => INC, seedCircle ],
+  unlinkAdmin: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), { circle: '', circleName: '' }), () => INC, seedCircle ],
+  unlinkRun: [ 'ad0', d => updateDoc(doc(d, 'groups', 'g'), { circle: '', circleName: '' }), () => INC, seedCircle ],
+  renameC: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), { circleName: '새 이름' }), () => INC, d => seedCircle(d, { name: '새 이름' }) ],
+  createC: [ 'alice', d => setDoc(doc(d, 'groups', 'g2'), { ...grp(), ...INC, admins: [], memberUids: ['alice'], people: { alice: grp().people.alice }, pn: { alice: 'ALICE' }, viewers: [], photoCount: 0, photoLast: deleteField(), activity: deleteField(), teams: {}, 정산방식: '' }, { merge: true }), null, seedCircle ],
+});
 const ROOM = () => ({ memberUids: uids.slice(0, Math.min(N, 29)), inviteExp: FULL ? Date.now() + 864e5 : 0 });
 const joinArgs = u => (FULL ? { memberUids: arrayUnion(u), viewers: arrayUnion(u) } : { memberUids: arrayUnion(u) });
 let env = null;
@@ -182,7 +203,7 @@ async function tryK(opName, k, j) {
       function t5() { return t1() && t1() && t1() && t1() && t1(); }
       function t25() { return t5() && t5() && t5() && t5() && t5(); }`;
   const head = MARK.replace('CALX ', '');
-  const cut = opName === 'create' ? base.indexOf('match /groups/{groupId}') : 0, mark = cut ? 'allow create: if signedIn()' : MARK;
+  const cut = opName.startsWith('create') ? base.indexOf('match /groups/{groupId}') : 0, mark = cut ? 'allow create: if signedIn()' : MARK;
   const rules = base.slice(0, cut) + base.slice(cut).replace(mark, `${fn5}
       ${cut ? `allow create: if ${burn}signedIn()` : head.replace('if signedIn() && ', 'if ' + burn + 'signedIn() && ').replace(/if $/, 'if ' + burn)}`);
   if (env) await env.cleanup();
