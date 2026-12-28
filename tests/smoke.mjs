@@ -16,6 +16,7 @@ import { BLOCK_REAL_HOSTS, guardBrowser, guardPage, guardSummary, realHits, mapS
 import { seedPage } from './fixtures/seed.mjs';
 import { groupModules } from './smoke.groups.mjs';
 import { friendsFlow } from './smoke.friends.mjs';
+import { circlesFlow } from './smoke.circles.mjs';
 import { polishFlow } from './smoke.polish.mjs';
 import { teamsFlow } from './smoke.teams.mjs';
 import { mapFlow } from './smoke.map.mjs';
@@ -428,9 +429,9 @@ async function modulesDetail(D, img) {
   await sleep(300);
 }
 /* ── 내 모임 (첫 화면) ── */
-const onHub = page => page.waitForFunction(() => S.hub && !document.querySelector('#app').hidden && !!document.querySelector('#view .hub-top'));
+const onHub = page => page.waitForFunction(() => S.hub && !S.circle && !document.querySelector('#app').hidden && !!document.querySelector('#view .hub-top'));
 async function toHub(page) {
-  if (await page.evaluate(() => S.hub)) return;
+  if (await page.evaluate(() => S.hub && !S.circle)) return;
   await closeSheets(page);
   await tap(page, '#back');
   await onHub(page);
@@ -589,7 +590,7 @@ guardBrowser(browser);
 let failed = null;
 try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
-  // SMOKE_ONLY=groups | friends | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region | transport | place | ads | heic: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
+  // SMOKE_ONLY=groups | friends | circles | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region | transport | place | ads | heic: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = (process.env.SMOKE_ONLY || '').split(',').filter(Boolean), only = k => !ONLY.length || ONLY.includes(k); // 쉼표로 여러 개, main = 이 파일의 앞부분만
   if (only('main')) {
 
@@ -1657,10 +1658,12 @@ try {
   // 화면에서 일부러 거절당하는 흐름(틀린 비밀번호 등): 그동안 SDK 가 찍는 권한 오류는 세지 않음
   const quietDenied = async fn => { expectDenied++; try { return await fn(); } finally { await sleep(400); expectDenied--; } };
   const helpers = { browser, BASE, open, check, ok, tap, sheetReady, text, topText, helpText, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard, showCard, showFcard,
-    shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied: deniedAs, quietDenied, authUser, SHOTS, join, png, mapServed };
+    shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied: deniedAs, quietDenied, authUser, SHOTS, join, png, mapServed, stubLogin, fits };
   if (only('groups')) await groupModules(helpers);
   /* ══════════════════ 3단계: 친구 (tests/smoke.friends.mjs) ══════════════════ */
   if (only('friends')) await friendsFlow(helpers);
+  /* ══════════════════ 그룹(circles): 그룹 줄 · 만들기 · 그룹 화면 (tests/smoke.circles.mjs) ══════════════════ */
+  if (only('circles')) await circlesFlow(helpers);
   /* ══════════════════ 4단계: 다듬기 (tests/smoke.polish.mjs) ══════════════════ */
   if (only('polish')) await polishFlow(helpers);
   /* ══════════════════ 정산 팀 · 비용마다 나누는 방식 (tests/smoke.teams.mjs) ══════════════════ */
