@@ -52,8 +52,13 @@ let step = 0;
 const ok = msg => console.log(`ok ${++step} - ${msg}`);
 function check(cond, msg, detail) { if (!cond) throw new Error(`확인 실패: ${msg}${detail !== undefined ? `\n  ${JSON.stringify(detail).slice(0, 900)}` : ''}`); ok(msg); }
 
-/* 콘솔 오류 모으기. 일부러 거절당해 보는 구간(expectDenied)에서 SDK 가 찍는 권한 오류만 예외 */
+/* 콘솔 오류 모으기. 일부러 거절당해 보는 구간(expectDenied)에서 SDK 가 찍는 권한 오류만 예외.
+ * 트랜잭션의 겹침은 오류로 세지 않고 따로 셈(txRetries): 웹 SDK 의 트랜잭션은 읽은 문서가 그새 바뀌면 커밋(documents:commit)이 400 · 409 로 거절되고 SDK 가 스스로 다시 돌림
+ * (https://firebase.google.com/docs/firestore/transaction-data-contention). 여러 계정이 함께 누르는 흐름에서는 생기는 일이고, 끝내 못 하면 앱이 실패를 알려 그 흐름의 확인이 떨어짐.
+ * 보통 쓰기는 이 주소를 쓰지 않음(쓰기 줄기로 감). 끝없이 되풀이되는 것만 막음(TX_RETRY_MAX) */
 const problems = [];
+const txRetries = [];
+const TX_RETRY_MAX = 40;
 const pages = [];
 let expectDenied = 0;
 function watch(page, name) {
@@ -64,7 +69,9 @@ function watch(page, name) {
     if (aiServer.down && /status of 500/.test(t)) return; // 일부러 안 되게 한 AI 서버
     if (expectDenied && /permission|PERMISSION_DENIED|403/i.test(t)) return;
     if (page.offline && /net::ERR_|Failed to load resource|Could not reach Cloud Firestore backend/.test(t)) return; // 일부러 끊은 동안의 연결 실패
-    problems.push(`[${name}] console.error: ${t}`);
+    const at = /Failed to load resource/.test(t) ? String((m.location() || {}).url || '').split('?')[0] : ''; // 어느 요청인지 (없으면 빈 글자)
+    if (/status of (400|409)\b/.test(t) && /\/documents:commit$/.test(at)) { txRetries.push(`[${name}] ${t.replace(/^.*status of /, '')}`); return; }
+    problems.push(`[${name}] console.error: ${t}${at ? ` (${at})` : ''}`);
   });
   page.requests = [];
   page.on('request', r => page.requests.push(r.url()));
@@ -1700,6 +1707,7 @@ try {
   if (only('heic')) await heicFlow(helpers);
 
   check(problems.length === 0, `콘솔 오류 없음${problems.length ? `\n  ${problems.join('\n  ')}` : ''}`);
+  check(txRetries.length <= TX_RETRY_MAX, `겹쳐서 다시 돌린 트랜잭션이 지나치게 많지 않음 (${txRetries.length}번)`, txRetries.slice(0, 20));
   check(!realHits.length, `${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);
 } catch (e) {
   failed = e;
@@ -1716,4 +1724,5 @@ if (failed) {
   process.exit(1);
 }
 console.log(`# ${guardSummary()}`);
+if (txRetries.length) console.log(`# 겹쳐서 다시 돌린 트랜잭션 ${txRetries.length}번: ${txRetries.join(' · ')}`);
 console.log(`\n# 스모크 테스트 통과 (${step}개 확인) · 화면 캡처: tests/shots/`);

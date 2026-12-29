@@ -1,15 +1,10 @@
 // 스모크 테스트: 그룹(circles) 1단계 ① 바탕과 화면(basics) · ② 참가 신청(asks) · ③ 초대와 바로 들어오는 링크(invites) · ④ 멤버 관리와 마무리(manages) (tests/smoke.mjs 가 부름 · 같은 브라우저 · 같은 도우미). 개발 중: SMOKE_ONLY=circles
 // 그룹 줄 · 새 모임 창의 입구 · 만들기 · 그룹 화면(멤버) · 새로고침과 ‘뒤로’ · 실시간 · 없어진 그룹 · 사람 읽기(loadPeople)
 // 두 계정: 두리(Duri, 그룹장) · 나비(Nabi, 나중에 들어온 사람). 멤버는 관리자 REST 로 넣고 뺌(들어오는 화면은 ② · ③ 에서)
+// 개발 중에는 몇 묶음만: SMOKE_ONLY=circles CIRCLES_ONLY=puts,accepts
 export async function circlesFlow(h) {
-  await basics(h);
-  await asks(h);
-  await invites(h);
-  await manages(h);
-  await meets(h);
-  await mingles(h);
-  await outsiders(h);
-  await tidies(h);
+  const only = (process.env.CIRCLES_ONLY || '').split(',').filter(Boolean);
+  for (const part of [basics, asks, invites, manages, meets, mingles, outsiders, tidies, puts, accepts, turns, runs, closes]) if (!only.length || only.includes(part.name)) await part(h);
 }
 /** 묶음들이 같이 쓰는 도우미 */
 function kit({ restGet, fields, sleep }) {
@@ -530,6 +525,8 @@ async function asks(h) {
   // 그새 취소한 신청
   /** 나리가 다시 신청: 서버가 받았는지와 신청 문서까지 봄 (여기서 어긋나면 운영진 화면에 줄이 안 나타나는 까닭을 알 수 없음) */
   const askAgain = async () => {
+    // 운영진의 다시 읽기가 끝난 다음에 신청: 겹치면 에뮬레이터가 ‘그 문서는 없음’을 새 신청보다 늦은 시각으로 답해서, SDK 가 새 신청을 옛 것으로 보고 계속 빈 목록을 냄 (진짜 서버는 읽은 시각이 어긋나지 않음)
+    await H.waitForFunction(() => !CR.asks.busy);
     const r = await N.evaluate(async (c, by) => { const r = await askCircle(c, { by, name: '회사 점심' }); render(); return { r, toasts: [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent), reqs: CR.reqs }; }, cid, haru);
     check(r.r === 'ok' && !!(await doc(`circles/${cid}/requests/${nari}`)), '다시 신청하면 서버가 받고 신청 문서가 있음', r);
   };
@@ -1358,17 +1355,17 @@ async function manages(h) {
   /* ══════════ 그룹 지우기 ══════════ */
   await patch(base, { memberUids: [garam, noeul] }); await G.waitForFunction(() => curCircle().memberUids.length === 2);
   await N.waitForFunction(c => !!circleById(c), {}, cid); await N.evaluate(c => showCircle(c), cid); await inCircle(N, cid); await clearT(N);
-  for (let i = 0; i < 12; i++) { await patch(`${base}/requests/mg-r${i}`, { name: `신청${i}`, at: new Date() }); await patch(`${base}/joins/mg-j${i}`, { code: 'j'.repeat(24), at: new Date() }); await patch(`${base}/cuts/mg-c${i}`, { at: new Date() }); }
+  for (let i = 0; i < 12; i++) { await patch(`${base}/requests/mg-r${i}`, { name: `신청${i}`, at: new Date() }); await patch(`${base}/joins/mg-j${i}`, { code: 'j'.repeat(24), at: new Date() }); await patch(`${base}/cuts/mg-c${i}`, { at: new Date() }); await patch(`${base}/asks/mg-a${i}`, { name: `모임${i}`, kind: 'trip', date: '', count: 1, no: 1, by: 'mg-x', byName: '', at: new Date() }); }
   const at0 = (await raw(base)).at.timestampValue;
   await setup(G); await tap(G, '.ov.open [data-cs="del"]'); const dl = await topHas(G, '일요 등산 그룹을 지울까요?');
   check(dl.includes('멤버 2명의 목록에서 사라지고 되돌릴 수 없어요. 모임은 지워지지 않고 그룹 없는 모임이 돼요. 내가 못 보는 모임도 있을 수 있어요.'), '지우기 확인 창', dl);
   await noSideScroll(G, '그룹 지우기 창'); await shotsAt(G, 'circle-del', 360, 640);
-  await G.evaluate(() => { const real = wipeRefs; let n = 0; wipeRefs = r => { if (++n === 2) { wipeRefs = real; return Promise.reject(Object.assign(new Error('끊김'), { code: 'unavailable' })); } return real(r); }; });
+  await G.evaluate(() => { const real = wipeRefs; let n = 0; wipeRefs = r => { if (++n === 3) { wipeRefs = real; return Promise.reject(Object.assign(new Error('끊김'), { code: 'unavailable' })); } return real(r); }; });
   await press(G, '그룹 지우기'); await hasToast(G, '그룹을 다 지우지 못했어요. 다시 눌러 주세요');
-  check(!(await restList(`${base}/requests`)).length && (await restList(`${base}/joins`)).length === 12 && (await doc(base)).owner === garam && await G.evaluate(() => !!curCircle()), '중간에 멈추면: 그룹은 아직 살아 있고 알림');
+  check(!(await restList(`${base}/asks`)).length && !(await restList(`${base}/requests`)).length && (await restList(`${base}/joins`)).length === 12 && (await doc(base)).owner === garam && await G.evaluate(() => !!curCircle()), '중간에 멈추면: 그룹은 아직 살아 있고 알림');
   await sleep(700); await clearT(G); await tap(G, '.ov.open [data-cs="del"]'); await topHas(G, '지울까요?'); await press(G, '그룹 지우기'); await hasToast(G, '일요 등산 그룹을 지웠어요.'); await onHub(G); await noSheet(G);
-  const shell = await raw(base), left = (await Promise.all(['requests', 'joins', 'cuts', 'secret'].map(x => restList(`${base}/${x}`)))).map(x => x.length).join();
-  check(Object.keys(shell).sort().join() === 'at,gone,memberUids' && shell.gone.booleanValue === true && !(shell.memberUids.arrayValue.values || []).length && shell.at.timestampValue === at0 && left === '0,0,0,0', '다시 누르면 이어서: 껍데기(gone · 빈 멤버 · 만든 때)만 남고 아래 문서는 없음', { shell, left });
+  const shell = await raw(base), left = (await Promise.all(['asks', 'requests', 'joins', 'cuts', 'secret'].map(x => restList(`${base}/${x}`)))).map(x => x.length).join();
+  check(Object.keys(shell).sort().join() === 'at,gone,memberUids' && shell.gone.booleanValue === true && !(shell.memberUids.arrayValue.values || []).length && shell.at.timestampValue === at0 && left === '0,0,0,0,0', '다시 누르면 이어서: 껍데기(gone · 빈 멤버 · 만든 때)만 남고 아래 문서는 없음', { shell, left });
   await onHub(N); await hasToast(N, '일요 등산 그룹이 지워졌거나 멤버에서 빠졌어요.');
   check(!(await N.$('.cir-row')) && !(await G.$('.cir-row')) && !(await toasts(G)).includes('빠졌어요') && !(await toasts(G)).includes('지우는 중'), '모두의 그룹 줄에서 사라짐 (지운 사람에게는 지웠다는 알림만)');
   const solo = await G.evaluate(async () => { const id = await createCircle('혼자 그룹'); showCircle(id); return id; }); await inCircle(G, solo); await setup(G);
@@ -1857,11 +1854,11 @@ async function mingles(h) {
   const sh = await helpText(M, '.ov.open [data-help="set-circle"]'); check(sh.includes('이 모임에는 그룹 멤버만 들어올 수 있어요') && sh.includes('막으려면 초대 링크를 새로 만들어요') && !/[·•—–!]/.test(sh), '그룹 구역의 도움말', sh);
   await M.$eval('.ov.open [data-setc]', e => e.scrollIntoView({ block: 'center' })); await noSideScroll(M, '설정(그룹 구역)'); await shots(M, 'set-circle'); await shotsAt(M, 'set-circle', 360, 640);
   await tap(M, '.ov.open [data-act="circle-go"]'); await inCircle(M, cid, 'meets'); await M.waitForFunction(() => !overlays.length && !backDone); await M.goBack(); await onHub(M); check(true, '설정의 그룹 줄 → 그룹 화면, 뒤로는 내 모임');
-  // 그룹 없는 모임: 아무 줄도 없음
+  // 그룹 없는 모임: 내 그룹이 있는 관리자의 설정에 ‘그룹에 넣기’ 하나뿐
   await M.evaluate(() => setHubTab('meetup')); await tap(M, `#view [data-key="g-${walk}"] [data-action="open-group"]`); await opened(M, '산책'); await openSet(M);
   const plain = { set: await set(M), home: !!(await M.$('#view [data-key="h-circle"]')) }; await closeSheets(M); await M.evaluate(() => openInvite()); await sheetReady(M, '.ov.open [data-inv="friends"]');
   const inv = (p = M) => p.evaluate(() => { const o = document.querySelector('.ov.open .sheet-b'), u = new URL(inviteURL(curTrip())); return { rows: [...o.querySelectorAll('[data-inv].set-row')].map(b => b.dataset.inv).join(), top: o.firstElementChild.dataset.key || o.firstElementChild.className, line: (o.querySelector('[data-key="inv-circle"]') || { textContent: '' }).textContent, c: u.searchParams.get('c'), cn: u.searchParams.get('cn') }; });
-  let v = await inv(); const vh = await helpText(M); check(plain.set === null && !plain.home && v.rows === 'friends,mates,renew' && !v.line && v.c === null && v.cn === null && vh.includes('함께 보고 고쳐요. 함께할 사람에게만 보내 주세요.'), '그룹 없는 모임: 홈 · 설정 · 초대 창 · 링크가 예전 그대로', [plain, v, vh]); await closeSheets(M); await toHub(M);
+  let v = await inv(); const vh = await helpText(M); check(plain.set === '그룹에 넣기|BUTTON' && !plain.home && v.rows === 'friends,mates,renew' && !v.line && v.c === null && v.cn === null && vh.includes('함께 보고 고쳐요. 함께할 사람에게만 보내 주세요.'), '그룹 없는 모임: 홈 · 초대 창 · 링크가 예전 그대로, 설정에는 ‘그룹에 넣기’만', [plain, v, vh]); await closeSheets(M); await toHub(M);
 
   /* ══════════ 초대 창 ══════════ */
   await M.evaluate(g => openGroup(g), g1); await opened(M, '가을 산행'); await M.evaluate(() => openInvite()); await sheetReady(M, '.ov.open [data-inv="mates"]'); v = await inv();
@@ -1916,14 +1913,14 @@ async function mingles(h) {
   });
   // 주인: 설정에서
   await M.evaluate(g => openGroup(g), g1); await opened(M, '가을 산행'); await openSet(M); await M.waitForFunction(() => jm(curTrip()) === 'approval'); await tap(M, '.ov.open [data-act="uncircle"]'); await M.waitForFunction(() => overlays.length === 2); await sleep(300); let q = await topText(M);
-  check(q.includes('가을 산행 모임을 일요 등산 그룹에서 뺄까요?') && q.includes('멤버와 내용은 그대로예요. 뺀 뒤로는 그룹에 없는 사람도 초대를 받으면 들어올 수 있어요. 친구에게 보이기도 켜져 있어요. 지금은 다시 넣을 수 없어요.') && q.includes('그룹에서 빼기'), '빼기 확인 창 (친구에게 보이기가 켜진 글)', q); await noSideScroll(M, '빼기 확인 창'); await shots(M, 'uncircle-ask'); await shotsAt(M, 'uncircle-ask', 360, 640);
+  check(q.includes('가을 산행 모임을 일요 등산 그룹에서 뺄까요?') && q.includes('멤버와 내용은 그대로예요. 뺀 뒤로는 그룹에 없는 사람도 초대를 받으면 들어올 수 있어요. 친구에게 보이기도 켜져 있어요.') && !q.includes('다시 넣을 수 없어요') && q.includes('그룹에서 빼기'), '빼기 확인 창 (친구에게 보이기가 켜진 글)', q); await noSideScroll(M, '빼기 확인 창'); await shots(M, 'uncircle-ask'); await shotsAt(M, 'uncircle-ask', 360, 640);
   await press(M, '취소'); await M.waitForFunction(() => overlays.length === 1); await sleep(300); check((await doc(`groups/${g1}`)).circle === cid, '취소하면 그대로'); await clearT(M);
   await M.evaluate(() => { const real = window.__realF = window.__realF || FB.F; const wait = new Promise(r => { window.__go = r; }); FB.F = { ...real, runTransaction: async (...a) => { await wait; return real.runTransaction(...a); } }; });
   await tap(M, '.ov.open [data-act="uncircle"]'); await M.waitForFunction(() => overlays.length === 2); await sleep(300); await press(M, '그룹에서 빼기'); await M.waitForFunction(() => overlays.length === 1 && !!document.querySelector('.ov.open [data-act="uncircle"]:disabled'));
   check((await set(M)) === '일요 등산|BUTTON,그룹에서 빼기|BUTTON|꺼짐' && !!(await M.$('#view [data-key="h-circle"]')) && !(await toasts(M)).length, '답을 기다리는 동안 줄은 꺼지고 화면은 아직 그대로', await set(M));
   const was = await raw(`groups/${g1}`); await untrap(M); await hasToast(M, '일요 등산 그룹에서 뺐어요.'); const out = await raw(`groups/${g1}`);
   check(out.circle.stringValue === '' && out.circleName.stringValue === '' && out.circleNo.integerValue === '1' && keys(out) === keys(was) && keys(was).split(',').every(x => /^circle/.test(x) || JSON.stringify(out[x]) === JSON.stringify(was[x])), '서버: circle · circleName 만 비고 나머지는 그대로', keys(out));
-  check((await set(M)) === null && !(await M.$('#view [data-key="h-circle"]')) && (await toasts(M)).join() === '일요 등산 그룹에서 뺐어요.', '설정의 구역과 홈의 줄이 사라지고 되돌리기는 없음', await toasts(M)); await closeSheets(M);
+  check((await set(M)) === '그룹에 넣기|BUTTON' && !(await M.$('#view [data-key="h-circle"]')) && (await toasts(M)).join() === '일요 등산 그룹에서 뺐어요.', '설정의 구역은 ‘그룹에 넣기’로 바뀌고 홈의 줄이 사라짐, 되돌리기는 없음', await toasts(M)); await closeSheets(M);
   await until(async () => { const c = await raw(`users/${mina}/cards/${g1}`); return c && !('circle' in c); }, '카드에서 그룹 칸이 빠짐'); check(true, '빼도 친구 카드는 남고 circle 칸만 빠짐 (주인의 앱이 고침)');
   await M.evaluate(() => openInvite()); await sheetReady(M, '.ov.open [data-inv="friends"]'); v = await inv(); check(!v.line && v.c === null && v.rows === 'friends,mates,renew', '뺀 뒤의 초대 창과 링크에는 그룹이 없음', v); await closeSheets(M);
   await toHub(M); await M.waitForFunction(g => !document.querySelector(`#view [data-key="g-${g}"] [data-gc-ci]`), {}, g1);
@@ -2425,7 +2422,7 @@ async function tidies(h) {
   const ex = await S1.evaluate(async () => { const o = await buildExport(); return { by: Object.fromEntries(o.모임.map(g => [g.정보.이름, [g.정보.그룹 === undefined ? '없음' : g.정보.그룹, Object.keys(g.정보).filter(k => /^circle/.test(k)).join()]])), t: JSON.stringify(o) }; });
   check(JSON.stringify(ex.by['3월 산행']) === '["토요 등산",""]' && JSON.stringify(ex.by['나라네 산행']) === '["토요 등산",""]' && JSON.stringify(ex.by['그룹 밖 모임']) === '["없음",""]' && !ex.t.includes(cid), '내보내기 파일: 그룹에 든 모임은 그룹 이름 한 칸, 그룹 칸들과 그룹 id 는 없음', ex.by);
   await S1.evaluate(() => openPrivacy()); await has(S1, '개인정보와 데이터 안내'); let pv = ''; for (const k of ['pv-0', 'pv-1', 'pv-3']) pv += await helpText(S1, `.ov.open [data-help="${k}"]`); await closeSheets(S1);
-  check(['모임이 그룹에 들어 있으면 그 그룹의 이름도 모임 정보에 저장해요.', '보낸 참가 신청과 그 신청이 수락되면 들어갈 모임 목록, 초대를 받지 않는 사람도 여기에 있고 나만 읽어요.', '신청하는 동안 받은 초대 코드나 바꿔 적은 비밀번호는 그 모임에 두고, 나와 그 모임의 주인, 관리자만 읽어요. 신청이 끝나면 지워요. 비밀번호는 적은 지 30초가 지나야 지울 수 있어서, 그 전에 앱을 닫거나 탈퇴하면 남을 수 있어요.', '모임의 카드(모임 이름, 날짜, 다음 일정, 인원, 그룹에 든 모임인지).', '그룹에 든 모임에는 그 그룹의 멤버만 들어올 수 있어요.', '그룹에 든 모임의 멤버는 그룹에 없어도 그룹 이름을 봐요. 참가 신청에는 어느 모임 때문인지 적지 않아요.', '내가 속한 모든 모임의 내용과 모임이 든 그룹의 이름'].every(x => pv.includes(x)), '개인정보 안내에 그룹 안의 모임이 적힘');
+  check(['모임이 그룹에 들어 있거나 넣는 중이면 그 그룹의 이름도 모임 정보에 저장해요.', '모임을 그룹에 넣겠다고 신청하면 모임의 이름과 종류, 날짜, 인원, 신청한 사람의 이름과 계정 id, 시각을 그 그룹에 저장해요. 수락하거나 거절하거나 그만두면 지워요.', '넣기 신청은 그룹장과 부그룹장, 그 모임의 주인과 관리자만 봐요. 그 모임에 들지 않은 그룹장과 부그룹장도 신청에 적힌 것은 볼 수 있지만 모임의 내용은 볼 수 없어요. 모임을 그룹에 넣으려는 주인과 관리자는 자기가 그 그룹의 멤버이면 모임 멤버 가운데 누가 아직 그룹에 없는지 봐요.', '내가 보낸 넣기 신청', '탈퇴하기 전에 나온 모임의 넣기 신청에 적힌 이름은 그 신청이 끝날 때까지 남을 수 있어요.', '보낸 참가 신청과 그 신청이 수락되면 들어갈 모임 목록, 초대를 받지 않는 사람도 여기에 있고 나만 읽어요.', '신청하는 동안 받은 초대 코드나 바꿔 적은 비밀번호는 그 모임에 두고, 나와 그 모임의 주인, 관리자만 읽어요. 신청이 끝나면 지워요. 비밀번호는 적은 지 30초가 지나야 지울 수 있어서, 그 전에 앱을 닫거나 탈퇴하면 남을 수 있어요.', '모임의 카드(모임 이름, 날짜, 다음 일정, 인원, 그룹에 든 모임인지).', '그룹에 든 모임에는 그 그룹의 멤버만 들어올 수 있어요.', '그룹에 들었거나 넣는 중인 모임의 멤버는 그룹에 없어도 그룹 이름을 봐요.', '참가 신청에는 어느 모임 때문인지 적지 않아요.', '내가 속한 모든 모임의 내용과 모임이 든 그룹의 이름'].every(x => pv.includes(x)), '개인정보 안내에 그룹 안의 모임이 적힘');
 
   /* ── 그룹에서 연 모임: 주인을 넘기고 나가기 ── */
   await S1.evaluate(g => setJoinMode(g, 'approval'), g2); await until(() => raw(`users/${sora}/cards/${g2}`), '친구 카드');
@@ -2460,4 +2457,635 @@ async function tidies(h) {
   await quietDenied(async () => { await N.evaluate(() => { const real = window.__f = FB.F; window.__g = 0; FB.F = { ...real, getDocFromServer: ref => { if (ref.path.startsWith('circles/')) window.__g++; return real.getDocFromServer(ref); } }; }); for (let i = 0; i < 2; i++) { await N.evaluate(g => openGroup(g), g3); await opened(N, '나라네 산행'); await sleep(900); await toHub(N); } });
   const f3 = await doc(`groups/${g3}`); check(f3.circle === other && f3.circleName === '예전 이름' && !(await toasts(N)).length && await N.evaluate(() => { FB.F = window.__f; return window.__g; }) === 1, '내가 들지 않은 살아 있는 그룹이면 칸도 이름도 그대로, 서버에는 한 번만 물어봄', f3);
   for (const c of [ctxS, ctxK, ctxN]) await c.close();
+}
+
+/** 넣기(3단계) 묶음들이 같이 쓰는 것: 사람 · 모임 · 설정의 그룹 구역 · 넣기 창 */
+function putKit(h) {
+  const { tap, sheetReady, mkGroup, sleep, topText } = h, { patch, doc, until } = kit(h), { raw } = formKit(h);
+  const names = {}; // uid → 화면 이름
+  const people = uids => Object.fromEntries(uids.map(u => [u, { name: names[u] || u, photo: '' }]));
+  /** p 의 모임 하나. members · admins 는 관리자 REST 로 */
+  const moim = async (p, 이름, members = null, { more = {}, admins = [], kind = 'meetup' } = {}) => {
+    const id = await mkGroup(p, { kind, 이름, 시작일: '2031-03-06', ...more }); await p.waitForFunction(id => !FB.fresh.has(id) && S.pending === 0 && !!groupById(id), {}, id); await sleep(200);
+    if (members) { await patch(`groups/${id}`, { memberUids: members, admins, people: people(members) }); await p.waitForFunction((g, n) => groupById(g).memberUids.length === n && !FB.tripDocs.some(d => d.pending), {}, id, members.length); }
+    return id;
+  };
+  const openSet = async (p, g) => { await p.evaluate(g => { if (S.hub || S.trip !== g) openGroup(g); openSettings(); }, g); await sheetReady(p, '.ov.open [data-act="members"]'); };
+  /** 설정의 그룹 구역: 줄마다 글|설명|태그|꺼짐 (없으면 null) */
+  const set = p => p.evaluate(() => { const g = document.querySelector('.ov.open [data-setc] .set-group'); return g && [...g.querySelectorAll('.set-row')].map(r => `${r.querySelector('.t').textContent}|${(r.querySelector('.d') || { textContent: '' }).textContent}|${r.tagName}${r.disabled ? '|꺼짐' : ''}`).join(); });
+  /** 넣기 창의 지금 모습 */
+  const win = p => p.evaluate(() => {
+    const o = [...document.querySelectorAll('.ov.open')].find(x => x.querySelector('[data-putb]')); if (!o) return null;
+    const b = o.querySelector('[data-putb]'), t = s => { const e = b.querySelector(s); return e ? e.textContent.trim() : ''; };
+    return { title: o.querySelector('h3').textContent, head: t('.pj-head b'), sub: t('.pj-head small'), msg: t('.confirm-msg'), role: b.querySelector('.confirm-msg') ? b.querySelector('.confirm-msg').getAttribute('role') : null, lbl: t('.fr-lbl'), who: [...b.querySelectorAll('.mem-row .t')].map(e => `${e.firstChild.textContent}${e.querySelector('small') ? `(${e.querySelector('small').textContent})` : ''}`).join(),
+      rows: [...b.querySelectorAll('.set-row')].map(r => `${r.querySelector('.t').textContent}${r.querySelector('.count, .count-dot') ? r.querySelector('.count, .count-dot').textContent : ''}${r.disabled ? '(꺼짐)' : ''}`).join(), names: t('[data-key="put-names"]'), link: t('[data-key="put-link"]'), err: t('[data-key="put-err"]'), tag: t('[data-key="put-tag"]'), wait: t('.wait-box'), slow: t('[data-key="put-slow"]'),
+      foot: [...o.querySelectorAll('.sheet-f .btn')].map(b => b.textContent.trim() + (b.disabled ? '(꺼짐)' : '')).join(), focus: document.activeElement ? document.activeElement.textContent.trim() : '' };
+  });
+  const winHas = async (p, t) => { await p.waitForFunction(t => { const o = [...document.querySelectorAll('.ov.open')].find(x => x.querySelector('[data-putb]')); return o && o.textContent.includes(t); }, {}, t); await sleep(300); return win(p); };
+  const none = p => p.waitForFunction(() => !overlays.length && !backDone && !document.querySelector('.ov'));
+  /** 설정에서 ‘그룹에 넣기’(또는 넣는 중 줄)를 눌러 넣기 창까지 */
+  const start = async (p, g, wait = '그룹') => { await openSet(p, g); await tap(p, '.ov.open [data-act="put"]'); return winHas(p, wait); };
+  const cir = async g => { const f = await raw(`groups/${g}`) || {}; return ['circle', 'circleNo', 'circleName', 'circleAsk'].map(k => (f[k] ? Object.values(f[k])[0] : '-')).join('|'); };
+  /** 트랜잭션을 붙들거나(hold) 보내고 답을 잃음 · 센 수는 window.__tx */
+  const hold = p => p.evaluate(() => { const real = window.__realF = window.__realF || FB.F, wait = new Promise(r => { window.__go = r; }); window.__tx = 0; FB.F = { ...real, runTransaction: async (...a) => { window.__tx++; await wait; return real.runTransaction(...a); } }; });
+  const asks = (c, g) => raw(`circles/${c}/asks/${g}`);
+  const hasAsk = (c, g) => until(() => asks(c, g), '넣기 신청');
+  const say = async (p, t) => { await p.waitForFunction(t => { const o = [...document.querySelectorAll('.ov.open')].pop(); return o && o.textContent.includes(t); }, {}, t); await sleep(300); return topText(p); };
+  return { names, people, moim, openSet, set, win, winHas, none, start, cir, hold, asks, hasAsk, say };
+}
+
+/* ══════════════════ ⑨ 있던 모임을 그룹에 넣기(3단계): 바로 넣기 · 다시 넣기 · 그룹 화면의 입구 · 준비 · 넣기 신청 · 그만두기 · 답을 기다리는 동안 ══════════════════
+ * 가온(그룹장) · 비나(그룹의 보통 멤버, 모임 주인) · 다나(비나 모임의 관리자, 그룹 밖) · 루미(모임의 보통 멤버, 그룹 밖) · 파로(그룹이 없는 사람) */
+async function puts(h) {
+  const { check, tap, sheetReady, toHub, onHub, closeSheets, hasToast, helpText, topText, text, shots, shotsAt, noSideScroll, sleep, quietDenied } = h;
+  const { patch, doc, until, inCircle } = kit(h);
+  const { raw, drop, clearT, toasts, login, press, opened, untrap, chip, noKeys } = formKit(h);
+  const { names, people, moim, openSet, set, win, winHas, none, start, cir, hold, asks, hasAsk, say } = putKit(h);
+  const clean = t => !/[·•—–!]/.test(t);
+
+  /* ══════════ 그룹이 없는 사람: 설정 · 새 모임 창 · 폼 · 저장이 예전 그대로 ══════════ */
+  const [P, paro, ctxP] = await login('paro'); names[paro] = 'Paro';
+  const solo = await moim(P, '파로 모임'); await openSet(P, solo);
+  const p0 = await P.evaluate(() => ({ row: !!document.querySelector('.ov.open [data-act="put"], .ov.open [data-help="set-circle"]'), box: document.querySelector('.ov.open [data-setc]').innerHTML }));
+  await closeSheets(P); await P.evaluate(() => openInvite()); await sheetReady(P, '.ov.open [data-inv="friends"]'); const pi = await P.$$eval('.ov.open .start-hint', e => e.length); await closeSheets(P);
+  await toHub(P); await tap(P, '[data-action="new-group"]'); await sheetReady(P, '.ov.open .tpl'); const pn = await P.evaluate(() => ({ put: !!document.querySelector('.ov.open [data-put-pick]'), mk: !!document.querySelector('.ov.open [data-new-circle]') })); await closeSheets(P);
+  check(!p0.row && p0.box === '' && !pi && !pn.put && pn.mk && noKeys(await raw(`groups/${solo}`)) && !(await P.$('#view [data-action="put-open"], #view [data-action="put-pick"]')), '그룹이 없는 사람: 설정에 그룹 구역이 없고 새 모임 창 · 초대 창 · 모임 문서가 예전 그대로', [p0, pi, pn]);
+  await P.evaluate(g => openPutCircle(g), solo); await sleep(300); check(!(await P.evaluate(() => overlays.length)), '그룹이 없으면 넣기 창이 열리지 않음'); await ctxP.close();
+
+  /* ══════════ 운영진 + 모두 그룹에 있음: 바로 넣기 ══════════ */
+  const [[G, goeun, ctxG], [B, bina, ctxB], [D, dana, ctxD], [R, rumi, ctxR]] = [await login('goeun'), await login('bina'), await login('dana'), await login('rumi')];
+  Object.assign(names, { [goeun]: 'Goeun', [bina]: 'Bina', [dana]: 'Dana', [rumi]: 'Rumi' });
+  const cid = await G.evaluate(() => createCircle('등산 모임')), base = `circles/${cid}`;
+  await patch(base, { memberUids: [goeun, bina] }); await B.waitForFunction(c => !!circleById(c), {}, cid); await G.waitForFunction(c => circleById(c).memberUids.length === 2, {}, cid);
+  const g1 = await moim(G, '3월 산행', [goeun, bina]);
+  await openSet(G, g1); check((await set(G)) === '그룹에 넣기||BUTTON', '모임 설정: 그룹에 없는 모임의 관리자에게 ‘그룹에 넣기’', await set(G));
+  const sh = await helpText(G, '.ov.open [data-help="set-circle"]'); check(sh.includes('모임의 멤버가 모두 그룹에 있을 때 넣을 수 있어요.') && sh.includes('넣기 신청을 보내고 수락을 기다려요.') && clean(sh), '그 구역의 도움말', sh);
+  await G.$eval('.ov.open [data-setc]', e => e.scrollIntoView({ block: 'center' })); await noSideScroll(G, '설정(그룹에 넣기)'); await shots(G, 'set-put'); await shotsAt(G, 'set-put', 360, 640);
+  await G.evaluate(g => { FB.fresh.add(g); liveViews.forEach(f => f()); }, g1); check((await set(G)) === '그룹에 넣기|아직 서버에 올라가지 않았어요|BUTTON|꺼짐', '서버에 아직 안 올라간 모임: 줄이 꺼지고 까닭이 줄 안에', await set(G)); await shots(G, 'set-put-off'); await G.evaluate(g => { FB.fresh.delete(g); liveViews.forEach(f => f()); }, g1);
+  await tap(G, '.ov.open [data-act="put"]'); let w = await winHas(G, '모두 그룹에 있어요');
+  check(w.title === '그룹에 넣기' && w.head === '등산 모임' && w.sub === '3월 산행 모임을 이 그룹에 넣어요' && w.msg === '멤버 2명이 모두 그룹에 있어요.' && w.link === '넣으면 전에 보낸 초대 링크로는 그룹 사람만 들어올 수 있어요.' && !w.rows && !w.lbl && w.foot === '취소,그룹에 넣기', '그룹이 하나면 바로 넣기 창: 모두 있음 · 바로 넣기', w);
+  const wh = await helpText(G); check(['지금 함께하는 사람과 모임의 내용은 그대로예요', '넣은 뒤에 복사한 링크를 받으면 참가 신청부터 할 수 있어요', '넣기 신청에는 모임의 이름과 종류, 날짜, 인원, 내 이름이 적혀요', '넣은 뒤에도 그룹에서 뺄 수 있어요'].every(x => wh.includes(x)) && clean(wh), '넣기 창의 도움말', wh);
+  await noSideScroll(G, '넣기 창(바로)'); await shots(G, 'put-now'); await shotsAt(G, 'put-now', 360, 640);
+  // 오프라인
+  await G.evaluate(() => Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })); await clearT(G); await press(G, '그룹에 넣기'); await hasToast(G, '인터넷에 연결된 뒤에 할 수 있어요.'); w = await win(G); await G.evaluate(() => { delete navigator.onLine; });
+  check(w.foot === '취소,그룹에 넣기' && !w.err && (await cir(g1)) === '-|-|-|-', '오프라인이면 알리고 창은 그대로', w); await clearT(G);
+  // 답을 붙들어 둔 동안
+  const was = await raw(`groups/${g1}`); await hold(G); await press(G, '그룹에 넣기'); await G.waitForFunction(() => window.__tx === 1); await sleep(300); w = await win(G);
+  check(w.foot === '취소(꺼짐),넣는 중…(꺼짐)' && await G.evaluate(g => !groupById(g).circle && document.querySelector('.ov.open [data-put="in"]').getAttribute('aria-busy') === 'true' && !document.querySelector('#view [data-key="h-circle"]') && CR.doing.has(`put:${g}`), g1), '답을 기다리는 동안: 두 버튼이 꺼지고 목록과 화면은 아직 그대로', w); await shots(G, 'put-busy');
+  await sleep(8200 - 1500); w = await winHas(G, '연결이 느려요'); check(w.slow === '연결이 느려요. 창을 닫아도 이어서 해요.', '8초가 넘으면 느리다고 알림', w); await shots(G, 'put-slow'); await clearT(G);
+  await untrap(G); w = await winHas(G, '등산 모임 그룹에 넣었어요'); const f1 = await raw(`groups/${g1}`);
+  check(f1.circle.stringValue === cid && f1.circleNo.integerValue === '1' && f1.circleName.stringValue === '등산 모임' && f1.circleAsk.stringValue === '' && !(await asks(cid, g1)) && Object.keys(was).every(x => /^circle/.test(x) || JSON.stringify(f1[x]) === JSON.stringify(was[x])) && Object.keys(f1).length === Object.keys(was).length + 4, '서버: 네 칸만 쓰고(circleNo 정수 1 · circleAsk 빈 글자) 나머지는 그대로, 넣기 신청은 없음', Object.keys(f1));
+  check(w.title === '그룹에 넣기' && w.sub === '3월 산행 모임이 들어 있어요' && w.msg === '등산 모임 그룹에 넣었어요. 전에 보낸 초대 링크로는 이제 그룹 사람만 들어올 수 있어요.' && w.role === 'status' && !w.link && !w.rows && w.foot === '새 링크 복사,확인' && w.focus === '확인' && !(await toasts(G)).length, '같은 창이 끝 모습으로: 달라진 것 한 줄 · 새 링크 복사 · 초점은 ‘확인’ · 알림은 없음', [w, await toasts(G)]);
+  await noSideScroll(G, '넣기 창(끝)'); await shots(G, 'put-done'); await shotsAt(G, 'put-done', 360, 640);
+  await G.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copied = t; }; }); await press(G, '새 링크 복사'); await hasToast(G, '초대 링크를 복사했어요.');
+  const u = new URL(await G.evaluate(() => window.__copied)); check(u.searchParams.get('c') === cid && u.searchParams.get('cn') === '등산 모임' && u.searchParams.get('join').includes(was.inviteCode.stringValue) && !!(await win(G)), '새 링크에 그룹(c · cn)이 붙고 초대 코드는 그대로, 창은 열어 둠', String(u));
+  await press(G, '확인'); await none(G); check((await text(G, '#view [data-key="h-circle"]')) === '등산 모임 그룹', '넣은 뒤 모임 홈에 그룹 이름'); await openSet(G, g1); check((await set(G)) === '등산 모임||BUTTON,그룹에서 빼기||BUTTON', '설정은 그룹에 든 모임의 모습으로', await set(G)); await closeSheets(G);
+  await toHub(G); await G.waitForSelector(`#view [data-key="g-${g1}"] [data-gc-ci]`); check((await text(G, `#view [data-key="g-${g1}"] [data-gc-ci]`)).includes('등산 모임'), '내 모임 카드에 그룹 이름');
+
+  /* ══════════ 뺐다가 다시 넣기 ══════════ */
+  const outOf = async g => { await openSet(G, g); await tap(G, '.ov.open [data-act="uncircle"]'); const q = await say(G, '그룹에서 뺄까요?'); await press(G, '그룹에서 빼기'); await hasToast(G, '등산 모임 그룹에서 뺐어요.'); await until(async () => (await doc(`groups/${g}`)).circle === '', '빼기'); await closeSheets(G); await clearT(G); return q; };
+  const q1 = await outOf(g1); check(!q1.includes('다시 넣을 수 없어요') && (await cir(g1)) === '|1||', '빼기 확인 창에 ‘다시 넣을 수 없어요’가 없음 · 빼도 번호는 남음', [q1, await cir(g1)]);
+  await start(G, g1); await press(G, '그룹에 넣기'); await winHas(G, '넣었어요'); const f2 = await raw(`groups/${g1}`); check(f2.circle.stringValue === cid && f2.circleNo.integerValue === '2' && f2.circleAsk.stringValue === '', '다시 넣으면 번호 2', await cir(g1)); await closeSheets(G);
+  await outOf(g1); // 멤버가 저장 형식을 소수로 바꿔 둔 모임
+  await fetch(`http://127.0.0.1:8080/v1/projects/demo-uritrip/databases/(default)/documents/groups/${g1}?updateMask.fieldPaths=circleNo`, { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'content-type': 'application/json' }, body: JSON.stringify({ fields: { circleNo: { doubleValue: 2 } } }) });
+  await until(async () => 'doubleValue' in (await raw(`groups/${g1}`)).circleNo, '소수로 저장된 번호');
+  // 창을 닫아도 이어서: 끝나면 알림
+  await start(G, g1); await hold(G); await press(G, '그룹에 넣기'); await G.waitForFunction(() => window.__tx === 1); await closeSheets(G); await clearT(G); await untrap(G); await hasToast(G, '3월 산행 모임이 등산 모임 그룹에 들어갔어요. 전에 보낸 초대 링크로는 이제 그룹 사람만 들어올 수 있어요.');
+  check((await raw(`groups/${g1}`)).circleNo.integerValue === '3' && await G.$eval('#toasts .toast button', b => b.textContent) === '링크 복사' && !(await win(G)), '저장 형식이 소수여도 다음 번호를 정수로 · 창을 닫았으면 알림과 ‘링크 복사’', [await cir(g1), await toasts(G)]);
+  await shotsAt(G, 'toast-put-in', 360, 640); await G.evaluate(() => { window.__copied = ''; }); await G.evaluate(() => { const b = document.querySelector('#toasts .toast button'); if (b) b.click(); }); await clearT(G);
+
+  /* ══════════ 그룹 화면의 입구 ══════════ */
+  const cid2 = await G.evaluate(() => createCircle('회사 점심')); await toHub(G); await tap(G, chip(cid2)); await inCircle(G, cid2, 'meets');
+  const past = await moim(G, '지난 봄 나들이', [goeun, rumi], { kind: 'trip', more: { 시작일: '2024-05-01', 종료일: '2024-05-01', 멤버: '' } }), ev = await moim(G, '날짜 없는 송년회', [goeun, bina], { kind: 'event', more: { 시작일: '' } }), notMine = await moim(B, '비나의 모임', [bina, goeun]), going = await moim(G, '넣는 중인 모임', [goeun, bina]);
+  await patch(`groups/${going}`, { circleAsk: cid, circleName: '등산 모임' }); await G.waitForFunction((a, b, c) => groupById(a) && groupById(a).circleAsk && groupById(b) && S.pending === 0, {}, going, notMine); await toHub(G); await tap(G, chip(cid2)); await inCircle(G, cid2, 'meets');
+  const em = await G.$$eval('#view .hub-empty .btn', b => b.map(x => x.textContent).join()); const mh = await helpText(G, '#view [data-help="circle-meets"]');
+  check(em === '새 모임,있던 모임 넣기' && mh.includes('있던 모임도 넣을 수 있어요. 새 모임을 누르면 맨 아래에 있어요.') && clean(mh), '빈 [모임] 칸: ‘새 모임’ 다음에 ‘있던 모임 넣기’ · 도움말 한 줄', [em, mh]); await noSideScroll(G, '빈 [모임] 칸(넣기)'); await shots(G, 'circle-meets-empty-put'); await shotsAt(G, 'circle-meets-empty-put', 360, 640);
+  await tap(G, '#fab'); await sheetReady(G, '.ov.open [data-put-pick]'); check((await text(G, '.ov.open [data-put-pick]')) === '있던 모임 넣기이미 있는 모임을 이 그룹에 넣어요' && !(await G.$('.ov.open [data-new-circle]')), '추가 버튼은 그대로 새 모임 창, 그 맨 아래에 ‘있던 모임 넣기’'); await G.$eval('.ov.open [data-put-pick]', e => e.scrollIntoView({ block: 'end' })); await noSideScroll(G, '새 모임 창(넣기 줄)'); await shots(G, 'picker-circle-put'); await shotsAt(G, 'picker-circle-put', 360, 640);
+  await tap(G, '.ov.open [data-put-pick]'); await sheetReady(G, '.ov.open [data-pp]'); await sleep(300);
+  const pp = () => G.evaluate(() => { const o = document.querySelector('.ov.open'); return { lbl: (o.querySelector('.fr-lbl') || { textContent: '' }).textContent, rows: [...o.querySelectorAll('[data-pp]')].map(b => [b.querySelector('.t').textContent, ...[...b.querySelectorAll('.d')].map(s => s.textContent)].join('|')), none: (o.querySelector('.cm-empty') || { textContent: '' }).textContent }; });
+  let l = await pp(); check(l.lbl === '넣을 수 있는 모임 2개' && l.rows.length === 2 && l.rows[0] === '날짜 없는 송년회|행사, 날짜 미정|아직 그룹에 없는 사람 1명' && /^지난 봄 나들이\|여행, 2024년 5월 1일 \(수\)\|아직 그룹에 없는 사람 1명$/.test(l.rows[1]), '있던 모임 넣기: 관리하지 않는 · 이미 그룹에 든 · 넣는 중인 모임은 없고, 지난 모임도 있음', l);
+  const ph = await helpText(G); check(ph.includes('내가 주인이나 관리자인 모임만 보여요.') && ph.includes('다른 그룹에 든 모임은 먼저 그 그룹에서 빼야 해요.') && clean(ph), '고르기 창의 도움말', ph); await noSideScroll(G, '있던 모임 넣기'); await shots(G, 'put-meets'); await shotsAt(G, 'put-meets', 360, 640);
+  for (const g of [past, ev]) await patch(`groups/${g}`, { circleAsk: cid, circleName: '등산 모임' }); await G.waitForFunction(() => !!document.querySelector('.ov.open .cm-empty')); l = await pp(); check(l.none === '넣을 수 있는 모임이 없어요.' && !l.rows.length, '보는 동안 마지막 하나가 사라지면 그렇게 적음', l);
+  await hasAsk(cid, ev); await G.waitForFunction(() => !CR.doing.size); for (const g of [past, ev]) await patch(`groups/${g}`, { circleAsk: '', circleName: '' }); await drop(`${base}/asks/${ev}`); await G.waitForSelector(`.ov.open [data-pp="${ev}"]`); await tap(G, `.ov.open [data-pp="${ev}"]`); w = await winHas(G, '아직 그룹에 없는 사람'); check(w.head === '회사 점심' && w.sub === '날짜 없는 송년회 모임을 이 그룹에 넣어요' && w.who === 'Bina' && w.foot === '취소,넣기 준비', '고르면 그 그룹의 넣기 창', w); await press(G, '취소'); await none(G); check(await G.evaluate(c => S.hub && S.circle === c, cid2), '취소하면 시작한 그룹 화면 그대로');
+  // 그룹이 둘: 설정에서는 먼저 고름
+  await openSet(G, ev); await tap(G, '.ov.open [data-act="put"]'); await say(G, '어느 그룹에 넣을까요?'); const cs = await G.$$eval('.ov.open [data-m]', b => b.map(x => `${x.querySelector('.t').textContent}|${x.querySelector('.d').textContent}`).join());
+  check(cs === '등산 모임|모두 그룹에 있어요,회사 점심|아직 그룹에 없는 사람 1명', '그룹이 둘이면 고르기: 모두 있는지 줄마다', cs); await noSideScroll(G, '어느 그룹에 넣을까요'); await shots(G, 'put-circles'); await shotsAt(G, 'put-circles', 360, 640); await tap(G, `.ov.open [data-m="${cid}"]`); w = await winHas(G, '모두 그룹에 있어요'); check(w.head === '등산 모임' && w.foot === '취소,그룹에 넣기', '고른 그룹의 넣기 창', w); await closeSheets(G);
+
+  /* ══════════ 그새 바뀜 ══════════ */
+  const stale = async fn => { await G.evaluate(() => { FB.tripsOff(); FB.tripsOff = null; }); await fn(); await clearT(G); await press(G, '그룹에 넣기'); };
+  const back = () => G.evaluate(() => fbStart());
+  await start(G, going, '지금 넣을 수 있어요'); await stale(() => patch(`groups/${going}`, { memberUids: [goeun, bina, rumi], people: people([goeun, bina, rumi]) })); w = await winHas(G, '모임 멤버가 바뀌어서'); check(w.err === '모임 멤버가 바뀌어서 지금은 넣을 수 없어요.' && w.foot.startsWith('취소,그룹에 넣기') && (await cir(going)) === `-|-|등산 모임|${cid}`, '그새 그룹 밖 사람이 들어왔으면 까닭을 창 안에, 서버는 그대로', w); await shots(G, 'put-no'); await back(); w = await winHas(G, '아직 그룹에 없는 사람 1명'); check(w.who.startsWith('Rumi') && w.foot === '확인' && !w.err, '목록이 오면 없는 사람이 보이고, 넣지 못한 까닭은 거둠', w); await closeSheets(G);
+  await openSet(G, ev); await tap(G, '.ov.open [data-act="put"]'); await say(G, '어느 그룹에 넣을까요?'); await tap(G, `.ov.open [data-m="${cid}"]`); await winHas(G, '모두 그룹에 있어요'); await stale(() => patch(`groups/${ev}`, { circleAsk: cid2, circleName: '회사 점심' })); await hasToast(G, '이미 회사 점심 그룹에 넣는 중이에요.'); await none(G); check((await cir(ev)) === `-|-|회사 점심|${cid2}`, '그새 다른 그룹으로 준비했으면 창을 닫고 알림', await cir(ev)); await back(); await G.waitForFunction(g => groupById(g).circleAsk, {}, ev);
+  await patch(`groups/${ev}`, { circleAsk: '', circleName: '' }); await G.waitForFunction(g => !groupById(g).circleAsk, {}, ev); await openSet(G, ev); await tap(G, '.ov.open [data-act="put"]'); await say(G, '어느 그룹에 넣을까요?'); await tap(G, `.ov.open [data-m="${cid}"]`); await winHas(G, '모두 그룹에 있어요'); await clearT(G); await patch(`groups/${ev}`, { circle: cid, circleNo: 1, circleName: '등산 모임' }); await hasToast(G, '이미 등산 모임 그룹에 들어 있어요.'); await none(G); check(true, '창을 보는 사이에 다른 사람이 넣었으면 창을 닫고 알림');
+
+  /* ══════════ 그만두는 동안 아래 버튼도 꺼짐 (운영진: 바로 넣을 수 있는 준비 중 모임) ══════════ */
+  const halt = await moim(G, '그만둘 모임', [goeun, bina]); await patch(`groups/${halt}`, { circleAsk: cid, circleName: '등산 모임' }); await hasAsk(cid, halt); await G.waitForFunction(g => CR.putSt.get(g) === 'on' && !CR.doing.size, {}, halt); w = await start(G, halt, '지금 넣을 수 있어요'); check(w.foot === '취소,그룹에 넣기' && w.rows === '넣기 그만두기', '준비가 끝난 모임의 창', w);
+  await hold(G); await press(G, '넣기 그만두기'); await say(G, '그만둘까요?'); await G.evaluate(() => [...document.querySelectorAll('.ov.open')].pop().querySelector('[data-ok]').click()); await G.waitForFunction(() => window.__tx === 1); await sleep(400); w = await win(G); check(w.foot === '취소,그룹에 넣기(꺼짐)' && w.rows === '넣기 그만두기(꺼짐)', '그만두기의 답을 기다리는 동안 ‘그룹에 넣기’도 누를 수 없음', w);
+  await clearT(G); await untrap(G); await hasToast(G, '넣기를 그만뒀어요.'); await none(G); check((await cir(halt)) === '-|-||' && !(await asks(cid, halt)), '그만두면 두 칸과 신청이 비고 창이 닫힘', await cir(halt)); await clearT(G);
+
+  /* ══════════ 없는 사람이 있음: 준비 (비나 = 그룹의 보통 멤버) ══════════ */
+  const camp = await moim(B, '여름 캠프', [bina, goeun, dana, rumi], { kind: 'trip', admins: [dana], more: { 멤버: 'Bina, 철수, 영희', 지역: '국내', 종료일: '2031-03-07' } });
+  for (const p of [G, D, R]) await p.waitForFunction(g => !!groupById(g), {}, camp);
+  w = await start(B, camp); check(w.lbl === '아직 그룹에 없는 사람 2명' && w.who === 'Dana,Rumi' && w.msg === '이 사람들이 모두 그룹에 들어와야 넣을 수 있어요. 준비를 시작하면 그 사람들의 홈에 참가 신청 안내가 떠요.' && w.names === '이름만 적어 둔 2명은 계정이 없어서 그룹에 있는지 알 수 없어요.' && !w.link && !w.rows && w.foot === '취소,넣기 준비' && w.sub === '여름 캠프 여행을 이 그룹에 넣어요', '없는 사람의 이름 · 이름만 적힌 사람 한 줄 · ‘넣기 준비’', w); await noSideScroll(B, '넣기 창(준비 전)'); await shots(B, 'put-prep'); await shotsAt(B, 'put-prep', 360, 640);
+  await hold(B); await press(B, '넣기 준비'); await B.waitForFunction(() => window.__tx === 1); await sleep(200); w = await win(B); check(w.foot === '취소(꺼짐),준비하는 중…(꺼짐)' && await B.evaluate(g => !groupById(g).circleAsk, camp) && (await cir(camp)) === '-|-|-|-', '준비의 답을 기다리는 동안도 화면이 먼저 바뀌지 않음', w); await clearT(B); await untrap(B); w = await winHas(B, '저절로 가요');
+  check((await cir(camp)) === `-|-|등산 모임|${cid}` && !(await asks(cid, camp)) && w.msg === '이 사람들이 모두 그룹에 들어온 뒤 앱을 열면 넣기 신청이 저절로 가요.' && w.who === 'Dana,Rumi' && w.rows === '신청 링크 보내기,넣기 그만두기' && w.foot === '확인' && w.focus === '확인' && await B.$eval('.ov.open [data-key="put-said"]', e => e.textContent === '준비를 시작했어요.' && e.getAttribute('role') === 'status') && !(await toasts(B)).length, '준비: 서버에는 circleAsk · circleName 둘뿐이고 넣기 신청은 없음, 창은 준비 중 모습으로', [w, await cir(camp)]);
+  const bh = await helpText(B); check(bh.includes('누가 신청했는지는 그룹장과 부그룹장만 볼 수 있어요.') && clean(bh), '운영진이 아닌 관리자의 도움말에 한 줄 더', bh); await noSideScroll(B, '넣기 창(준비 중)'); await shots(B, 'put-wait-missing'); await shotsAt(B, 'put-wait-missing', 360, 640);
+  await tap(B, '.ov.open [data-put="link"]'); check((await say(B, '신청 링크')).includes('초대하기') && await B.evaluate(() => overlays.length === 2 && document.querySelectorAll('.ov.open .inv-link')[0].textContent.includes('circle=')), '신청 링크 보내기 → 그룹의 신청 링크 창', await topText(B)); await B.evaluate(() => closeOverlay()); await B.waitForFunction(() => overlays.length === 1 && !backDone); await closeSheets(B);
+  // 준비 중인 모임의 다른 화면
+  await openSet(B, camp); check((await set(B)) === '등산 모임 그룹에 넣는 중|아직 그룹에 없는 사람 2명|BUTTON', '설정의 준비 줄(관리자)', await set(B)); const bs = await helpText(B, '.ov.open [data-help="set-circle"]'); check(bs.includes('넣기 전까지는 달라지는 것이 없어요. 초대 링크도 그대로 쓸 수 있어요.') && bs.includes('넣기를 그만두려면 이 줄을 눌러요.') && clean(bs), '준비 중인 구역의 도움말', bs); await B.$eval('.ov.open [data-setc]', e => e.scrollIntoView({ block: 'center' })); await noSideScroll(B, '설정(넣는 중)'); await shots(B, 'set-putting'); await shotsAt(B, 'set-putting', 360, 640); await closeSheets(B);
+  await B.evaluate(() => openInvite()); await sheetReady(B, '.ov.open [data-inv="friends"]'); const iv = await B.evaluate(() => { const o = document.querySelector('.ov.open'), v = new URL(inviteURL(curTrip())); return { t: (o.querySelector('[data-key="inv-put"]') || { textContent: '' }).textContent, c: !!o.querySelector('[data-key="inv-circle"]'), url: v.searchParams.get('c') }; }); check(iv.t === '등산 모임 그룹에 넣는 중이에요. 새로 들어온 사람도 그룹에 들어가야 해요.' && !iv.c && iv.url === null, '초대 창: 넣는 중이라는 한 줄, 링크는 아직 예전 모양', iv); await noSideScroll(B, '초대 창(넣는 중)'); await shots(B, 'invite-putting'); await closeSheets(B); check(!(await B.$('#view [data-key="h-circle"]')), '모임 홈에는 그룹 줄이 없음');
+  await toHub(B); check(!(await B.$(`#view [data-key="g-${camp}"] [data-gc-ci]`)), '내 모임 카드에도 표시하지 않음'); await tap(B, chip(cid)); await inCircle(B, cid, 'meets'); const cl = () => B.$eval(`#view [data-key="cp-mine-${camp}"]`, e => [e.querySelector('.t').textContent, e.querySelector('.d').textContent, e.querySelector('button').getAttribute('aria-label')].join('|')); check((await cl()) === '여름 캠프 여행을 넣는 중|아직 그룹에 없는 사람 2명|여름 캠프 여행 넣기 보기', '그룹 [모임] 칸의 ‘넣는 중’ 줄 (관리자에게)', await cl()); await noSideScroll(B, '[모임] 칸(넣는 중)'); await shots(B, 'circle-putting-line'); await shotsAt(B, 'circle-putting-line', 360, 640);
+  await tap(B, `#view [data-key="cp-mine-${camp}"] button`); w = await winHas(B, '저절로 가요'); check(w.sub.startsWith('여름 캠프'), '‘보기’ → 넣기 창'); await closeSheets(B); await toHub(G); await tap(G, chip(cid)); await inCircle(G, cid, 'meets'); check(!(await G.$(`#view [data-key="cp-mine-${camp}"]`)) && !!(await G.$(`#view [data-key="cp-mine-${going}"]`)), '그 모임의 보통 멤버에게는 그룹장이어도 줄이 없고, 자기가 관리하는 모임의 줄은 있음');
+  // 그룹 밖 관리자 · 보통 멤버
+  await openSet(D, camp); check((await set(D)) === '등산 모임 그룹에 넣는 중|나도 그룹에 들어가야 해요|BUTTON', '설정(그룹 밖 관리자)', await set(D)); await tap(D, '.ov.open [data-act="put"]'); w = await winHas(D, '참가 신청이 필요해요'); check(w.head === '등산 모임' && w.msg === '이 그룹에 들어 있지 않아서 누가 더 들어와야 하는지 볼 수 없어요. 나도 참가 신청이 필요해요.' && !w.who && !w.names && w.rows === '넣기 그만두기' && w.foot === '취소,참가 신청', '그룹 밖 관리자: 목록 대신 한 줄 · 참가 신청', w); await noSideScroll(D, '넣기 창(그룹 밖)'); await shots(D, 'put-wait-out'); await shotsAt(D, 'put-wait-out', 360, 640);
+  await quietDenied(async () => { await press(D, '참가 신청'); const t = await say(D, '참가 신청 보내기'); check(t.includes('등산 모임') && !t.includes('링크에'), '참가 신청 창으로 이음', t); await closeSheets(D); });
+  // 참가 신청을 보낸 관리자: 설정의 줄과 넣기 창이 ‘보냈다’로 바뀌고, 그 창에서 신청을 볼 수 있음
+  await quietDenied(async () => { await start(D, camp, '참가 신청이 필요해요'); await press(D, '참가 신청'); await say(D, '참가 신청 보내기'); await press(D, '참가 신청 보내기'); await until(() => raw(`${base}/requests/${dana}`), '다나의 참가 신청'); await hasToast(D, '참가 신청을 보냈어요.'); await none(D); });
+  await openSet(D, camp); check((await set(D)) === '등산 모임 그룹에 넣는 중|참가 신청을 보냈어요|BUTTON', '신청한 관리자의 설정: 보냈다고 적음', await set(D)); await tap(D, '.ov.open [data-act="put"]'); w = await winHas(D, '이 그룹에 들어 있지 않아서'); check(w.msg === '이 그룹에 들어 있지 않아서 누가 더 들어와야 하는지 볼 수 없어요. 참가 신청을 보냈어요. 수락을 기다리고 있어요.' && w.foot === '취소,참가 신청 보기' && w.rows === '넣기 그만두기', '신청한 관리자의 넣기 창', w); await noSideScroll(D, '넣기 창(그룹 밖, 신청함)'); await shots(D, 'put-wait-out-sent'); await shotsAt(D, 'put-wait-out-sent', 360, 640);
+  await press(D, '참가 신청 보기'); const dw = await say(D, '수락을 기다리는 중'); check(dw.includes('신청 취소'), '‘참가 신청 보기’ → 기다리는 창', dw); await closeSheets(D);
+  await start(D, camp, '수락을 기다리고 있어요'); await drop(`${base}/requests/${dana}`); await clearT(D); await quietDenied(async () => { await D.evaluate(() => { CR.reqsAt = 1; crBack(); }); await hasToast(D, '등산 모임 그룹의 참가 신청이 수락되지 않았어요.'); }); w = await winHas(D, '나도 참가 신청이 필요해요'); check(w.foot === '취소,참가 신청', '넣기 창을 보는 사이에 신청이 거절되면 그 창도 처음 모습으로', w); await closeSheets(D); await clearT(D);
+  await openSet(R, camp); check((await set(R)) === '등산 모임 그룹에 넣는 중|참가 신청이 필요해요|BUTTON', '설정(그룹 밖 보통 멤버)', await set(R)); const rs = await helpText(R, '.ov.open [data-help="set-circle"]'); check(!rs.includes('그만두려면'), '보통 멤버의 도움말에는 그만두기가 없음', rs); await R.$eval('.ov.open [data-setc]', e => e.scrollIntoView({ block: 'center' })); await shots(R, 'set-putting-member');
+  await quietDenied(async () => { await tap(R, '.ov.open [data-act="put-join"]'); await say(R, '참가 신청 보내기'); await press(R, '참가 신청 보내기'); await until(() => raw(`${base}/requests/${rumi}`), '루미의 참가 신청'); }); await closeSheets(R); await openSet(R, camp); check((await set(R)) === '등산 모임 그룹에 넣는 중|참가 신청을 보냈어요|BUTTON', '신청하면 그 줄이 바뀜', await set(R)); await closeSheets(R);
+  await openSet(G, camp); check((await set(G)) === '등산 모임 그룹에 넣는 중||DIV', '설정(보통 멤버이고 그룹에는 있음): 누르지 않는 줄', await set(G)); await closeSheets(G);
+  // 화면을 속여 열어도: 보통 멤버에게는 창이 없음
+  await clearT(R); await R.evaluate(g => openPutCircle(g), camp); await hasToast(R, '그사이 바뀌었어요. 다시 확인해 주세요.'); check(!(await R.evaluate(() => overlays.length)), '모임을 관리하지 않으면 넣기 창이 열리지 않음');
+
+  /* ══════════ 운영진의 준비 중 창 · 자리 ══════════ */
+  await patch(base, { banned: ['pt-ban'] }); names['pt-ban'] = '막힌 사람'; names['pt-old'] = '초대한 사람'; await G.evaluate((c, u) => { const v = loadLS('cinv', {}) || {}; saveLS('cinv', { ...v, [c]: { ...(v[c] || {}), [u]: Date.now() } }); }, cid, 'pt-old');
+  const pic = await moim(G, '사진 모임', [goeun, bina, rumi, 'pt-ban', 'pt-old']); w = await (async () => { await openSet(G, pic); await tap(G, '.ov.open [data-act="put"]'); await say(G, '어느 그룹에 넣을까요?'); await tap(G, `.ov.open [data-m="${cid}"]`); return winHas(G, '넣기 준비'); })();
+  check(w.who === 'Rumi,막힌 사람(다시 못 들어오게 한 사람이에요),초대한 사람', '운영진에게는 다시 못 들어오게 한 사람을 표시', w); await press(G, '넣기 준비'); await winHas(G, '들어오면 넣을 수 있어요'); await G.waitForFunction(() => !!document.querySelector('.ov.open [data-put="asks"]')); w = await win(G);
+  check(w.msg === '이 사람들이 모두 그룹에 들어오면 넣을 수 있어요.' && w.who === 'Rumi(참가 신청을 보냈어요),막힌 사람(다시 못 들어오게 한 사람이에요),초대한 사람(초대를 보냈어요)' && w.rows === '그룹 초대 보내기,참가 신청 보기1,넣기 그만두기' && w.foot === '확인', '운영진의 준비 중 창: 신청함 · 초대함 표시, 초대와 참가 신청으로 가는 줄', w); await noSideScroll(G, '넣기 창(준비 중, 운영진)'); await shots(G, 'put-wait-run'); await shotsAt(G, 'put-wait-run', 360, 640);
+  const dot = await G.$eval('.ov.open [data-put="asks"]', b => { const n = b.querySelector('.count-dot'); return n && [n.getAttribute('aria-label'), n.textContent, getComputedStyle(n).backgroundColor !== 'rgba(0, 0, 0, 0)'].join('|'); }); check(dot === '참가 신청 1개|1|true', '참가 신청 보기의 수: 다른 곳과 같은 배지이고 무엇의 수인지 이름이 있음', dot);
+  await tap(G, '.ov.open [data-put="invite"]'); await say(G, '사진 모임 멤버'); check(await G.evaluate(() => overlays.length === 2), '그룹 초대 보내기 → 이 모임 멤버가 맨 위인 사람 고르기'); await G.evaluate(() => closeOverlay()); await G.waitForFunction(() => overlays.length === 1 && !backDone); await sleep(350);
+  await patch(base, { memberUids: [goeun, bina, ...Array.from({ length: 46 }, (x, i) => `pt-m${i}`)] }); w = await winHas(G, '50명까지'); check(w.msg === '그룹은 50명까지예요. 지금 48명이라 이 사람들이 모두 들어올 수 없어요.' && w.role === 'alert' && w.rows === '넣기 그만두기' && w.foot === '확인', '준비한 뒤에 그룹이 차면 까닭을 적음', w); await shots(G, 'put-wait-full'); await closeSheets(G);
+  const full = await moim(G, '꽉 찬 모임', [goeun, 'pt-a', 'pt-b', 'pt-c']); await openSet(G, full); await tap(G, '.ov.open [data-act="put"]'); await say(G, '어느 그룹에 넣을까요?'); await tap(G, `.ov.open [data-m="${cid}"]`); w = await winHas(G, '50명까지'); check(w.msg === '그룹은 50명까지예요. 지금 48명이라 이 모임의 멤버가 모두 들어올 수 없어요.' && w.foot === '확인', '시작하기 전에 자리가 모자라면 막음', w); await shots(G, 'put-full'); await closeSheets(G); await patch(base, { memberUids: [goeun, bina] });
+  await tap(G, '#back').catch(() => { }); await G.waitForFunction(() => !overlays.length); 
+  // 이름 스무 개
+  const many = Array.from({ length: 20 }, (x, i) => `pt-n${i}`); many.forEach((u, i) => { names[u] = i ? `이름이 조금 긴 사람 ${i}` : '아주아주아주아주아주아주긴이름의사람'; }); const big = await moim(B, '스무 명이 넘게 모이는 이름이 아주 긴 가을 단풍 산행', [bina, ...many]); w = await start(B, big); check(w.who.split(',').length === 20 && w.lbl === '아직 그룹에 없는 사람 20명', '스무 명도 모두 보임', w.lbl); await noSideScroll(B, '넣기 창(스무 명)'); await shots(B, 'put-prep-many'); await shotsAt(B, 'put-prep-many', 360, 640); await closeSheets(B);
+
+  /* ══════════ 그만두기 ══════════ */
+  await until(async () => (await doc(base)).memberUids.length === 2, '그룹 멤버'); w = await start(B, camp, '저절로 가요'); await press(B, '넣기 그만두기'); let q = await say(B, '그만둘까요?');
+  check(q.includes('등산 모임 그룹에 넣기를 그만둘까요?') && q.includes('참가 신청 안내가 사라져요. 이미 그룹에 들어간 사람은 그대로 그룹에 남아요.') && !q.includes('보낸 넣기 신청도'), '그만두기 확인 창 (신청이 가기 전)', q); await noSideScroll(B, '그만두기 확인 창'); await shots(B, 'put-stop'); await shotsAt(B, 'put-stop', 360, 640);
+  await press(B, '취소'); await B.waitForFunction(() => overlays.length === 1); check((await cir(camp)) === `-|-|등산 모임|${cid}`, '취소하면 그대로'); await sleep(350); await clearT(B); await press(B, '넣기 그만두기'); await say(B, '그만둘까요?'); await B.evaluate(() => [...document.querySelectorAll('.ov.open')].pop().querySelector('[data-ok]').click()); await hasToast(B, '넣기를 그만뒀어요.'); await none(B);
+  check((await cir(camp)) === '-|-||' && !(await asks(cid, camp)) && (await toasts(B)).length === 1, '그만두면 서버의 두 칸이 비고 창이 닫힘', [await cir(camp), await toasts(B)]); await R.waitForFunction(g => !groupById(g).circleAsk, {}, camp); await openSet(R, camp); check((await set(R)) === null, '다른 멤버의 설정에서도 구역이 사라짐', await set(R)); await closeSheets(R);
+  // 넣기 신청까지 간 것 (모두 있음 + 운영진 아님 = 한 묶음) → 그만두면 신청도
+  const s1 = await moim(B, '가을 산행', [bina, goeun]); w = await start(B, s1); check(w.msg === '멤버 2명이 모두 그룹에 있어요. 신청을 보내면 그룹장이나 부그룹장이 수락했을 때 들어가요.' && w.foot === '취소,넣기 신청' && !!w.link, '모두 있고 운영진이 아님: 넣기 신청', w); await shots(B, 'put-ask'); await shotsAt(B, 'put-ask', 360, 640); await clearT(B); await press(B, '넣기 신청'); await hasToast(B, '등산 모임 그룹에 넣기 신청을 보냈어요.'); await none(B); const a1 = await asks(cid, s1), d1 = await raw(`groups/${s1}`);
+  check((await cir(s1)) === `-|-|등산 모임|${cid}` && Object.keys(a1).sort().join() === 'at,by,byName,count,date,kind,name,no' && a1.name.stringValue === '가을 산행' && a1.kind.stringValue === 'meetup' && a1.date.stringValue === d1.시작일.stringValue && a1.count.integerValue === '2' && a1.no.integerValue === '1' && a1.by.stringValue === bina && a1.byName.stringValue === 'Bina' && !!a1.at.timestampValue, '준비와 넣기 신청을 한 번에: 신청은 여덟 칸 그대로', a1);
+  await sleep(900); check((await toasts(B)).length <= 1 && (await asks(cid, s1)).at.timestampValue === a1.at.timestampValue, '보낸 뒤 앱이 신청을 또 쓰지 않음', await toasts(B)); w = await start(B, s1, '수락하면'); check(w.msg === '그룹장이나 부그룹장이 수락하면 그룹에 들어가요.' && w.tag === '수락을 기다리는 중' && w.rows === '넣기 그만두기' && !w.link && w.foot === '확인', '신청이 가 있는 준비 중 창', w); await shots(B, 'put-wait-sent'); await shotsAt(B, 'put-wait-sent', 360, 640);
+  await clearT(B); await press(B, '넣기 그만두기'); q = await say(B, '그만둘까요?'); check(q.includes('보낸 넣기 신청도 취소돼요. 참가 신청 안내가 사라져요.'), '신청이 가 있으면 그것도 취소된다고 적음', q); await B.evaluate(() => [...document.querySelectorAll('.ov.open')].pop().querySelector('[data-ok]').click()); await hasToast(B, '넣기를 그만뒀어요.'); await none(B); check((await cir(s1)) === '-|-||' && !(await asks(cid, s1)), '두 칸이 비고 넣기 신청도 없어짐', await cir(s1));
+  await sleep(700); check(!(await asks(cid, s1)) && (await cir(s1)) === '-|-||', '그만둔 뒤 앱이 다시 만들지 않음');
+  // 그룹 밖 관리자도 그만둘 수 있음
+  await patch(`groups/${camp}`, { circleAsk: cid, circleName: '등산 모임' }); await D.waitForFunction(g => !!groupById(g).circleAsk, {}, camp); await openSet(D, camp); await tap(D, '.ov.open [data-act="put"]'); await winHas(D, '참가 신청이 필요해요'); await press(D, '넣기 그만두기'); await say(D, '그만둘까요?'); await D.evaluate(() => [...document.querySelectorAll('.ov.open')].pop().querySelector('[data-ok]').click()); await hasToast(D, '넣기를 그만뒀어요.'); check((await cir(camp)) === '-|-||', '그룹 밖 관리자도 그만둘 수 있음', await cir(camp));
+
+  /* ══════════ 뒤로 가기: 그룹에서 시작한 넣기 ══════════ */
+  await toHub(G); await tap(G, chip(cid)); await inCircle(G, cid); await tap(G, '#view [data-ct="meets"]'); await inCircle(G, cid, 'meets'); const last = await moim(G, '마지막 모임', [goeun]); await G.waitForSelector('#fab'); await tap(G, '#fab'); await sheetReady(G, '.ov.open [data-put-pick]'); await tap(G, '.ov.open [data-put-pick]'); await sheetReady(G, `.ov.open [data-pp="${last}"]`); await tap(G, `.ov.open [data-pp="${last}"]`); w = await winHas(G, '넣으면 전에'); check(!w.msg && w.foot === '취소,그룹에 넣기', '나 혼자인 모임: 상태 글 없이 달라지는 것 한 줄만', w); await press(G, '그룹에 넣기'); await winHas(G, '넣었어요'); await press(G, '확인'); await none(G); await G.waitForSelector(`#view [data-key="g-${last}"]`); check(await G.evaluate(c => S.hub && S.circle === c && history.state.c === c && !history.state.g, cid), '확인하면 시작한 그룹 화면이고 카드가 보임'); await G.goBack(); await onHub(G); await G.waitForFunction(() => !S.circle); check(true, '그 뒤의 ‘뒤로’ 한 번에 내 모임');
+
+  /* ══════════ 일반 저장 길은 그룹 칸을 안 건드림 ══════════ */
+  await patch(`groups/${s1}`, { circleAsk: cid, circleName: '등산 모임' }); await hasAsk(cid, s1); await B.evaluate(g => openGroup(g), s1); await opened(B, '가을 산행'); const c0 = await cir(s1);
+  await B.evaluate(g => { updateRow('여행', g, { 메모: '물 챙기기', circleAsk: 'x'.repeat(20), circle: 'x'.repeat(20), circleNo: 9, circleName: '몰래' }); }, s1); await until(async () => (await doc(`groups/${s1}`)).메모 === '물 챙기기', '메모'); const tpl = await B.evaluate(() => JSON.stringify(buildTemplate(curTrip(), '틀', true))), exp = await B.evaluate(async g => { const o = await buildExport(); return JSON.stringify(o.모임.find(x => x.정보.이름 === '가을 산행').정보); }, s1);
+  check((await cir(s1)) === c0 && !/circle|등산 모임/.test(tpl) && !/circle|"그룹"/.test(exp), '일반 저장 · 템플릿 · 내보내기: 넣는 중의 그룹 칸이 바뀌거나 새어 나가지 않음', [await cir(s1), exp.slice(0, 200)]);
+  for (const c of [ctxG, ctxB, ctxD, ctxR]) await c.close();
+}
+
+/* ══════════════════ ⑩ 모두 그룹 멤버가 됐을 때(3단계): 관리자의 앱이 넣기 신청을 조용히 · 관리자가 여럿일 때 하나 · 다시 든 때 · 운영진은 한 번 눌러 넣음 · 화면을 속인 쓰기 ══════════════════
+ * 세찬(그룹장) · 유나(그룹의 보통 멤버, 모임 주인) · 태린(유나 모임의 관리자) */
+async function accepts(h) {
+  const { BASE, check, tap, sheetReady, signedIn, toHub, closeSheets, hasToast, shots, shotsAt, noSideScroll, sleep, quietDenied } = h;
+  const { patch, doc, until, inCircle } = kit(h);
+  const { raw, drop, clearT, toasts, login, press, chip } = formKit(h);
+  const { names, people, moim, openSet, set, win, winHas, none, start, cir, asks, hasAsk, say } = putKit(h);
+  const [[C, sechan, ctxC], [Y, yebin, ctxY], [T, taerin, ctxT]] = [await login('sechan'), await login('yebin'), await login('taerin')];
+  Object.assign(names, { [sechan]: 'Sechan', [yebin]: 'Yebin', [taerin]: 'Taerin', 'at-m': '무무' });
+  const cid = await C.evaluate(() => createCircle('등산 모임')), base = `circles/${cid}`, folk = async (...u) => { await patch(base, { memberUids: [sechan, ...u] }); };
+  await folk(yebin, taerin); for (const p of [Y, T]) await p.waitForFunction(c => !!circleById(c), {}, cid);
+
+  /* ══════════ 마지막 사람이 듦 → 모임을 열지 않아도 신청이 감 ══════════ */
+  const g1 = await moim(Y, '3월 산행', [yebin, sechan, 'at-m']); await start(Y, g1); await press(Y, '넣기 준비'); await winHas(Y, '저절로 가요'); await closeSheets(Y); await toHub(Y); await clearT(Y); check(!(await asks(cid, g1)), '없는 사람이 있는 동안에는 신청이 없음');
+  await folk(yebin, taerin, 'at-m'); await hasAsk(cid, g1); await hasToast(Y, '모두 등산 모임 그룹에 들어와서 3월 산행 모임의 넣기 신청을 보냈어요.'); const a1 = await asks(cid, g1);
+  check(a1.name.stringValue === '3월 산행' && a1.count.integerValue === '3' && a1.no.integerValue === '1' && a1.by.stringValue === yebin && Object.keys(a1).length === 8 && await Y.evaluate(() => S.hub && !overlays.length) && (await toasts(Y)).length === 1 && (await cir(g1)) === `-|-|등산 모임|${cid}`, '모두 들어오면 관리자의 앱이 내 모임 화면에서도 넣기 신청을 올림 (화면은 그대로, 알림 하나)', a1); await shotsAt(Y, 'toast-put-sent', 360, 640);
+  await Y.evaluate(() => { CR.putTried.clear(); crPuts(); }); await sleep(6000); check((await asks(cid, g1)).at.timestampValue === a1.at.timestampValue && (await toasts(Y)).length <= 1, '이미 있는 신청은 다시 쓰지 않고 알리지도 않음');
+  // 앱을 다시 켜도
+  await clearT(Y); await Y.reload({ waitUntil: 'domcontentloaded' }); await Y.waitForFunction(g => CR.putSt.get(g) === 'on' && !CR.doing.size, {}, g1); check((await asks(cid, g1)).at.timestampValue === a1.at.timestampValue && !(await toasts(Y)).length, '앱을 다시 켜면 있는지 한 번 볼 뿐');
+  // 알림의 ‘보기’와 넣기 창에서 보는 중에 들어온 경우
+  await openSet(Y, g1); check((await set(Y)) === '등산 모임 그룹에 넣는 중|수락을 기다리는 중|BUTTON', '설정의 줄: 수락을 기다리는 중', await set(Y)); await closeSheets(Y);
+  const g2 = await moim(Y, '4월 산행', [yebin, 'at-n']); names['at-n'] = '노노'; await start(Y, g2); await press(Y, '넣기 준비'); await winHas(Y, '저절로 가요'); await clearT(Y); await folk(yebin, taerin, 'at-m', 'at-n'); const w1 = await winHas(Y, '수락하면'); check(w1.tag === '수락을 기다리는 중' && !!(await asks(cid, g2)) && !(await toasts(Y)).length, '넣기 창을 보는 중이면 창이 바뀌고 알림은 없음', [w1, await toasts(Y)]);
+  // 신청이 거절되고(신청만 지워짐) 한 명이 빠졌다 다시 듦 → 앱을 다시 켜지 않아도
+  await closeSheets(Y); await drop(`${base}/asks/${g2}`); await folk(yebin, taerin, 'at-m'); await Y.waitForFunction(c => !circleById(c).memberUids.includes('at-n'), {}, cid); await sleep(300); await folk(yebin, taerin, 'at-m', 'at-n'); await hasAsk(cid, g2); check(true, '한 명이 그룹에서 빠졌다가 다시 들면 신청이 다시 감');
+  // 모두 든 채로 신청이 없어진 것: 넣기 창을 열면 다시 올림
+  await sleep(500); await drop(`${base}/asks/${g2}`); const w2 = await start(Y, g2, '수락하면'); check(!!(await hasAsk(cid, g2)) && w2.foot === '확인', '넣기 창을 열었는데 신청이 없으면 다시 올림', w2); await closeSheets(Y);
+  // 연결 문제: 다시 시도
+  await drop(`${base}/asks/${g2}`); await Y.evaluate(() => { const real = window.__realF = FB.F; FB.F = { ...real, runTransaction: async () => { throw Object.assign(new Error('x'), { code: 'unavailable' }); } }; CR.putSt.clear(); }); let w3 = await start(Y, g2, '확인하지 못했어요'); check(w3.msg === '넣기 신청을 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.' && w3.role === 'alert' && w3.rows === '넣기 그만두기' && w3.foot === '취소,다시 시도', '신청을 확인하지 못했으면 그렇게 적고 다시 시도', w3); await shots(Y, 'put-wait-err');
+  await closeSheets(Y); await openSet(Y, g2); check((await set(Y)) === '등산 모임 그룹에 넣는 중|넣기 신청을 확인하지 못했어요|BUTTON', '확인하지 못한 동안 설정의 줄도 기다리는 중이라고 하지 않음', await set(Y)); await closeSheets(Y);
+  // 그룹 화면의 ‘넣는 중’ 줄: 보는 동안 바뀌어도 따라감 (바뀐 문서가 없어서 스냅샷은 오지 않음)
+  const mine2 = t => Y.waitForFunction((g, t) => { const d = document.querySelector(`#view [data-key="cp-mine-${g}"] .d`); return !!d && d.textContent === t; }, {}, g2, t);
+  await Y.evaluate(() => { FB.F = window.__realF; crPuts(); }); await Y.waitForFunction(g => CR.putSt.get(g) === 'on' && !CR.doing.size, {}, g2); await Y.evaluate(c => showCircle(c, { tab: 'meets' }), cid); await mine2('수락을 기다리는 중');
+  await drop(`${base}/asks/${g2}`); await Y.evaluate(() => { FB.F = { ...window.__realF, runTransaction: async () => { throw Object.assign(new Error('x'), { code: 'unavailable' }); } }; CR.putTried.clear(); CR.putSt.clear(); crPuts(); }); await mine2('넣기 신청을 확인하지 못했어요'); await noSideScroll(Y, '[모임] 칸(확인하지 못함)'); await shotsAt(Y, 'circle-putting-err', 360, 640);
+  // 다시 해 보는 사이에 그룹 화면이 그려지고 또 실패함: 넣기 창을 열었다 닫고 칸을 오감
+  await Y.evaluate(() => { FB.F = { ...window.__realF, runTransaction: () => new Promise((_, no) => { const bad = () => no(Object.assign(new Error('x'), { code: 'unavailable' })); if (window.__no) bad(); else window.__no = bad; }) }; }); // 첫 번째만 붙듦
+  await tap(Y, `#view [data-key="cp-mine-${g2}"] [data-action="put-open"]`); await winHas(Y, '넣기'); await Y.waitForFunction(g => !!window.__no && CR.doing.has(`put:${g}`), {}, g2); await closeSheets(Y);
+  await tap(Y, '#view [data-ct="members"]'); await inCircle(Y, cid); await sleep(1500); await tap(Y, '#view [data-ct="meets"]'); await inCircle(Y, cid, 'meets'); await mine2('수락을 기다리는 중'); await Y.evaluate(() => window.__no()); await Y.waitForFunction(() => !CR.doing.size); await sleep(500);
+  const m2 = await Y.$eval(`#view [data-key="cp-mine-${g2}"] .d`, e => e.textContent); check(m2 === '넣기 신청을 확인하지 못했어요' && !(await asks(cid, g2)), '다시 해 본 것도 실패하면 그사이 그려진 줄이 기다리는 중으로 남지 않음', m2);
+  await Y.evaluate(() => { FB.F = window.__realF; crPuts(); }); await Y.waitForFunction(g => CR.putSt.get(g) === 'on' && !CR.doing.size, {}, g2); await mine2('수락을 기다리는 중'); check(!!(await asks(cid, g2)), '보던 그룹 화면의 줄이 확인하지 못함에서 기다리는 중으로 저절로 바뀌고 신청이 올라감'); await toHub(Y);
+  await drop(`${base}/asks/${g2}`); await Y.evaluate(() => { FB.F = { ...window.__realF, runTransaction: async () => { throw Object.assign(new Error('x'), { code: 'unavailable' }); } }; CR.putSt.clear(); }); await start(Y, g2, '확인하지 못했어요');
+  await Y.evaluate(() => { FB.F = window.__realF; }); await press(Y, '다시 시도'); w3 = await winHas(Y, '수락하면'); check(!!(await asks(cid, g2)), '다시 시도하면 올라감', w3); await closeSheets(Y); await toHub(Y);
+
+  /* ══════════ 관리자 둘이 함께 켜 둠 → 신청 하나 (거절된 쓰기가 있으면 콘솔 오류로 실패함) ══════════ */
+  const g3 = await moim(Y, '5월 산행', [yebin, taerin, 'at-o'], { admins: [taerin] }); names['at-o'] = '오오'; await T.waitForFunction(g => !!groupById(g) && canManage(groupById(g)), {}, g3); await toHub(T); await start(Y, g3); await press(Y, '넣기 준비'); await winHas(Y, '저절로 가요'); await closeSheets(Y); await toHub(Y); await T.waitForFunction(g => !!groupById(g).circleAsk, {}, g3); await clearT(Y); await clearT(T);
+  for (const p of [Y, T]) await p.evaluate(() => { const real = window.__realF = FB.F; window.__set = 0; FB.F = { ...real, runTransaction: (db, fn) => real.runTransaction(db, tx => fn({ get: r => tx.get(r), update: (...a) => tx.update(...a), delete: (...a) => tx.delete(...a), set: (...a) => { window.__set++; return tx.set(...a); } })) }; });
+  await folk(yebin, taerin, 'at-m', 'at-n', 'at-o'); const a3 = await hasAsk(cid, g3); for (const p of [Y, T]) await p.waitForFunction(g => CR.putSt.get(g) === 'on' && !CR.doing.size, {}, g3); await sleep(1500); const n3 = await Promise.all([Y, T].map(p => p.evaluate(() => { FB.F = window.__realF; return window.__set; }))), t3 = (await toasts(Y)).concat(await toasts(T)).filter(x => x.includes('5월 산행'));
+  check((await asks(cid, g3)).at.timestampValue === a3.at.timestampValue && t3.length === 1 && n3[0] + n3[1] >= 1 && n3[0] + n3[1] <= 2, '관리자 둘의 앱이 함께 봐도 신청은 하나, 알림도 만든 쪽 하나, 되풀이해 쓰지 않음', [n3, t3]);
+
+  /* ══════════ 준비한 관리자가 그룹에서 빠졌다 든 사이 다른 관리자가 이음 ══════════ */
+  const g4 = await moim(Y, '6월 산행', [yebin, taerin, 'at-p'], { admins: [taerin] }); names['at-p'] = '포포'; await start(Y, g4); await press(Y, '넣기 준비'); await winHas(Y, '저절로 가요'); await closeSheets(Y); await folk(taerin, 'at-m', 'at-n', 'at-o'); await Y.waitForFunction(c => !circleById(c), {}, cid); await openSet(Y, g4); check((await set(Y)) === '등산 모임 그룹에 넣는 중|나도 그룹에 들어가야 해요|BUTTON', '그룹에서 빠진 관리자의 설정', await set(Y)); await closeSheets(Y);
+  await toHub(Y); await Y.goto('about:blank'); await toHub(T); await openSet(T, g4); check((await set(T)) === '등산 모임 그룹에 넣는 중|아직 그룹에 없는 사람 2명|BUTTON', '남은 관리자에게는 두 사람이 없음', await set(T)); await closeSheets(T); await toHub(T); await clearT(T);
+  await folk(yebin, taerin, 'at-m', 'at-n', 'at-o', 'at-p'); const a4 = await hasAsk(cid, g4); check(a4.by.stringValue === taerin && a4.byName.stringValue === 'Taerin', '준비한 사람의 앱이 꺼져 있어도 다른 관리자의 앱이 이음', a4); await hasToast(T, '6월 산행 모임의 넣기 신청을 보냈어요.');
+
+  /* ══════════ 운영진인 관리자: 저절로 넣지 않고 한 번 눌러 넣음 ══════════ */
+  const g5 = await moim(C, '7월 산행', [sechan, 'at-q']); names['at-q'] = '큐큐'; await start(C, g5); await press(C, '넣기 준비'); await winHas(C, '들어오면 넣을 수 있어요'); await closeSheets(C); await toHub(C); await clearT(C); await folk(yebin, taerin, 'at-m', 'at-n', 'at-o', 'at-p', 'at-q'); await hasAsk(cid, g5); await hasToast(C, '모두 등산 모임 그룹에 들어왔어요. 이제 7월 산행 모임을 넣을 수 있어요.'); await sleep(700);
+  check((await cir(g5)) === `-|-|등산 모임|${cid}`, '운영진의 앱도 저절로 넣지 않음', await cir(g5)); await C.evaluate(() => { const b = [...document.querySelectorAll('#toasts .toast')].find(t => t.textContent.includes('7월 산행')).querySelector('button'); b.click(); }); const w5 = await winHas(C, '지금 넣을 수 있어요'); check(w5.msg === '모두 그룹에 들어왔어요. 지금 넣을 수 있어요.' && !!w5.link && w5.rows === '넣기 그만두기' && w5.foot === '취소,그룹에 넣기' && await C.evaluate(() => S.hub), '알림의 ‘보기’ → 넣기 창 (화면은 그대로)', w5); await noSideScroll(C, '넣기 창(넣을 수 있음)'); await shots(C, 'put-wait-ready'); await shotsAt(C, 'put-wait-ready', 360, 640);
+  await press(C, '그룹에 넣기'); await winHas(C, '넣었어요'); check((await cir(g5)) === `${cid}|1|등산 모임|` && !(await asks(cid, g5)), '넣으면 네 칸과 함께 넣기 신청이 없어짐', await cir(g5)); await press(C, '확인'); await none(C);
+
+  /* ══════════ 화면을 속인 쓰기: 규칙이 거절 ══════════ */
+  const g6 = await moim(C, '속이는 모임', [sechan, 'at-out']), g7 = await moim(T, '태린의 모임', [taerin, sechan]), g8 = await moim(C, '번호 모임', [sechan]); await patch(`groups/${g3}`, { 메모: '' });
+  await quietDenied(async () => {
+    const w = (p, fn, ...a) => p.evaluate(fn, cid, ...a);
+    const put = (c, g, no, more = {}) => { const { F, db } = FB, b = F.writeBatch(db); b.update(tripRef(g), { circle: c, circleNo: no, circleName: '등산 모임', circleAsk: '', ...more }); b.delete(circleSub(c, 'asks', g)); return b.commit().then(() => 'ok', e => e.code); };
+    const ask = (c, g, more) => { const d = FB.tripDocs.find(x => x.id === g).data; return FB.F.setDoc(circleSub(c, 'asks', g), { ...askRec(d), ...more }).then(() => 'ok', e => e.code); };
+    const out = { '그룹 밖 멤버가 있는 모임': await w(C, put, g6, 1), '준비 없는 남의 모임': await w(C, put, g7, 1), '이름을 섞음': await w(C, put, g8, 1, { 이름: '몰래' }), '번호 건너뛰기': await w(C, put, g8, 2), '보통 멤버가 넣기': await w(T, put, g7, 1), '원본과 다른 인원': await w(T, ask, g3, { count: 9 }), '원본과 다른 이름': await w(T, ask, g3, { name: '가짜' }), '모르는 칸': await w(T, ask, g3, { memo: 'x' }),
+      '보통 멤버의 준비': await w(C, (c, g) => FB.F.updateDoc(tripRef(g), { circleAsk: c, circleName: '등산 모임' }).then(() => 'ok', e => e.code), g7), '준비에 새 소식을 섞음': await w(C, (c, g) => FB.F.updateDoc(tripRef(g), { circleAsk: c, circleName: '등산 모임', 메모: 'x' }).then(() => 'ok', e => e.code), g8) };
+    check(Object.values(out).every(x => x === 'permission-denied') && (await cir(g6)) === '-|-|-|-' && (await cir(g7)) === '-|-|-|-' && (await cir(g8)) === '-|-|-|-' && (await asks(cid, g3)).by.stringValue === a3.by.stringValue, '화면을 속인 쓰기는 서버가 모두 거절', out);
+  });
+  check(!!(await C.evaluate(g => putInCircle(g, S.circle || CR.list[0].id), g8)) && (await cir(g8)) === `${cid}|1|등산 모임|`, '같은 모임도 앱의 길로는 넣어짐 (위의 거절이 모양 때문임을 확인)', await cir(g8));
+
+  /* ══════════ 신청이 올라간 뒤 없어짐: 앱을 켜 둔 다른 관리자가 다시 올림 ══════════ */
+  await Y.goto(`${BASE}?emu&as=yebin`, { waitUntil: 'domcontentloaded' }); await signedIn(Y); await Y.waitForFunction(c => CR.fresh && !!circleById(c), {}, cid);
+  const g9 = await moim(Y, '8월 산행', [yebin, taerin], { admins: [taerin] }); await T.waitForFunction(g => groupById(g) && canManage(groupById(g)), {}, g9); await start(T, g9); await press(T, '넣기 신청'); await hasToast(T, '넣기 신청을 보냈어요.'); await none(T); check((await hasAsk(cid, g9)).by.stringValue === taerin, '태린이 올린 신청'); await Y.waitForFunction(g => CR.putSt.get(g) === 'on' && !CR.doing.size, {}, g9);
+  await T.evaluate(() => openMembers()); await sheetReady(T, '.ov.open [data-leave]'); await tap(T, '.ov.open [data-leave]'); await say(T, '이 모임에서 나갈까요?'); await press(T, '나가기'); await until(async () => (await doc(`groups/${g9}`)).memberUids.join() === yebin, '모임에서 나가기'); await Y.waitForFunction(g => groupById(g).memberUids.length === 1, {}, g9); await sleep(6000);
+  check((await asks(cid, g9)).by.stringValue === taerin, '신청한 사람이 모임에서만 나가면 신청은 그대로'); await clearT(Y); await C.evaluate(c => showCircle(c, { tab: 'members' }), cid); await inCircle(C, cid); await C.evaluate((c, u) => { kickFromCircle(c, u, 'Taerin님'); }, cid, taerin); await say(C, '내보낼까요?'); await press(C, '내보내기'); await until(async () => !(await doc(base)).memberUids.includes(taerin), '그룹에서 내보내기');
+  const a9 = await until(async () => { const a = await asks(cid, g9); return a && a.by.stringValue === yebin ? a : null; }, '남은 관리자의 새 신청'); await hasToast(Y, '모두 등산 모임 그룹에 들어와서 8월 산행 모임의 넣기 신청을 보냈어요.'); check(a9.byName.stringValue === 'Yebin' && a9.count.integerValue === '1' && (await cir(g9)) === `-|-|등산 모임|${cid}` && (await toasts(Y)).filter(t => t.includes('8월 산행')).length === 1 && await Y.evaluate(() => S.hub && !overlays.length), '신청한 사람이 모임에서 나간 뒤 그룹에서 내보내지면, 켜 둔 다른 관리자의 앱이 제 이름으로 다시 올림', [a9, await toasts(Y)]);
+  // 멤버가 그대로인데 신청만 없어진 것은 앱으로 돌아왔을 때 (30초에 한 번까지)
+  await Y.waitForFunction(() => !CR.doing.size); await drop(`${base}/asks/${g9}`); await sleep(1200); check(!(await asks(cid, g9)), '아무것도 바뀌지 않으면 스스로는 모름'); const seen9 = await Y.evaluate(() => [1, 2].map(() => { CR.putTried.set('x', 'y'); crBack(); return CR.putTried.has('x'); }).join()); await hasAsk(cid, g9);
+  check(seen9 === 'false,true' && (await asks(cid, g9)).by.stringValue === yebin, '앱으로 돌아오면 신청이 있는지 다시 보고 없으면 올림, 잇달아 돌아와도 다시 보는 것은 한 번', seen9);
+
+  /* ══════════ 신청한 기기를 꺼 둔 사이 다른 관리자가 그만두고 다른 그룹으로 준비 ══════════ */
+  await patch(base, { memberUids: [sechan, yebin, taerin, 'at-m', 'at-n', 'at-o', 'at-p', 'at-q'] }); await T.waitForFunction(c => !!circleById(c), {}, cid); const ga = await moim(Y, '9월 산행', [yebin, taerin], { admins: [taerin] }); await T.waitForFunction(g => groupById(g) && canManage(groupById(g)), {}, ga); await start(Y, ga); await press(Y, '넣기 신청'); await hasToast(Y, '넣기 신청을 보냈어요.'); await none(Y); await hasAsk(cid, ga); const put0 = await Y.evaluate(g => (lsObj('crputs')[g] || {}).c, ga); await Y.goto('about:blank');
+  const cid2 = await T.evaluate(() => createCircle('탁구 모임')); await T.waitForFunction(c => !!circleById(c), {}, cid2); await toHub(T); await start(T, ga, '수락하면'); await press(T, '넣기 그만두기'); await say(T, '그만둘까요?'); await T.evaluate(() => [...document.querySelectorAll('.ov.open')].pop().querySelector('[data-ok]').click()); await hasToast(T, '넣기를 그만뒀어요.'); await none(T);
+  await openSet(T, ga); await tap(T, '.ov.open [data-act="put"]'); await say(T, '어느 그룹에 넣을까요?'); await tap(T, `.ov.open [data-m="${cid2}"]`); await winHas(T, '넣기 준비'); await press(T, '넣기 준비'); await winHas(T, '들어오면 넣을 수 있어요'); await closeSheets(T); check((await cir(ga)) === `-|-|탁구 모임|${cid2}` && !(await asks(cid, ga)) && put0 === cid, '태린이 다른 그룹으로 준비함', [await cir(ga), put0]);
+  await Y.goto(`${BASE}?emu&as=yebin`, { waitUntil: 'domcontentloaded' }); await signedIn(Y); await hasToast(Y, '9월 산행 모임은 등산 모임 그룹에 들어가지 않았어요. 신청이 거절됐거나 다른 관리자가 그만뒀어요.'); await sleep(900); check((await toasts(Y)).filter(t => t.includes('9월 산행')).length === 1 && await Y.evaluate(g => !lsObj('crputs')[g], ga), '켜면 신청했던 그룹에 들어가지 않았다고 한 번 알리고 기록을 지움', await toasts(Y));
+  await clearT(Y); await Y.reload({ waitUntil: 'domcontentloaded' }); await signedIn(Y); await Y.waitForFunction(() => putsReady()); await sleep(900); check(!(await toasts(Y)).some(t => t.includes('9월 산행')), '다시 켜도 두 번 알리지 않음', await toasts(Y));
+  for (const c of [ctxC, ctxY, ctxT]) await c.close();
+}
+
+/* ══════════════════ ⑪ 넣는 중인 그룹에 없는 사람(3단계): 홈의 ‘내 차례’ 줄 · 참가 신청 창 · 신청함 · 수락 · 거절 · 받은 초대 · 줄 닫기 ══════════════════
+ * 소리(그룹장, 모임 주인) · 나무(그룹 밖 멤버) · 하늘(그룹 밖, 보기 전용) */
+async function turns(h) {
+  const { check, tap, sheetReady, toHub, closeSheets, hasToast, helpText, topText, text, shots, shotsAt, noSideScroll, sleep, quietDenied } = h;
+  const { patch, doc, until } = kit(h);
+  const { raw, drop, clearT, toasts, login, press } = formKit(h);
+  const { names, moim, openSet, set, winHas, none, start, cir, say } = putKit(h);
+  const clean = t => !/[·•—–!]/.test(t);
+  const [[S, sori, ctxS], [N, namu, ctxN], [H, haneul, ctxH]] = [await login('sori'), await login('namu'), await login('haneul')];
+  Object.assign(names, { [sori]: 'Sori', [namu]: 'Namu', [haneul]: 'Haneul' });
+  const cid = await S.evaluate(() => createCircle('등산 모임')), base = `circles/${cid}`; await S.waitForFunction(c => !!circleById(c), {}, cid);
+  const secs = p => p.$$eval('#view section[data-key], #view .card[data-key]', els => [...new Set(els.map(e => e.dataset.key))].join());
+  /** 그 줄의 지금 모습: 글|설명|아이콘|칸 제목의 수|칸의 줄 수 (없으면 null) */
+  const turn = p => p.evaluate(() => { const r = document.querySelector('#view [data-key="hm-put"]'); if (!r) return null; const c = r.closest('.card'); return [r.querySelector('.t').textContent, r.querySelector('.d').textContent, r.querySelector('.ico use').getAttribute('href').replace('#i-', ''), (c.querySelector('.count') || { textContent: '' }).textContent, c.querySelectorAll('.list > *').length].join('|'); });
+  const turnIs = async (p, part) => { await p.waitForFunction(t => { const r = document.querySelector('#view [data-key="hm-put"]'); return !!r && r.textContent.includes(t); }, {}, part); return turn(p); };
+  const noTurn = p => p.waitForFunction(() => !document.querySelector('#view [data-key="hm-put"]'));
+  const home = async (p, g) => { await p.waitForFunction(g => !!groupById(g), {}, g); await p.evaluate(g => openGroup(g), g); await p.waitForFunction(g => !S.hub && S.trip === g && !notLoaded(curTrip()) && !!document.querySelector('#view .card'), {}, g); await sleep(300); };
+  const NEW = '등산 모임 그룹 참가 신청|이 모임을 그룹에 넣으려고 해요|users', SENT = '등산 모임 그룹 참가 신청|신청함, 수락을 기다리고 있어요|clock';
+
+  /* ══════════ 여행의 그룹 밖 멤버: 새로고침 없이 줄이 생김 ══════════ */
+  const trip = await moim(S, '가을 여행', [sori, namu], { kind: 'trip', more: { 지역: '국내', 종료일: '2031-03-07', 멤버: '' } });
+  await S.evaluate(g => { openGroup(g); createRow('준비', { 여행: g, 할일: '숙소 정하기', 상태: '할일', 담당: '' }); }, trip); await S.waitForFunction(() => S.pending === 0);
+  await home(N, trip); await N.waitForFunction(() => rowsOf('준비').length === 1); await sleep(300); const before = await secs(N);
+  check(before.includes('h-todo') && !before.includes('h-mine') && !(await turn(N)), '넣기 전: 홈에 ‘지금 할 일’만 있고 참가 신청 줄은 없음', before);
+  await start(S, trip); await press(S, '넣기 준비'); await winHas(S, '아직 그룹에 없는 사람 1명'); await closeSheets(S);
+  const t1 = await turnIs(N, '참가 신청'), after = await secs(N);
+  check(t1 === `${NEW}|1|1` && after.split(',').filter(k => k !== 'h-mine').join() === before && after.includes('h-mine'), '준비를 시작하면 없는 사람의 홈 ‘내 차례’에 새로고침 없이 한 줄, ‘지금 할 일’ 칸은 그대로', [t1, before, after]);
+  check(await N.$eval('#view [data-key="hm-put"]', r => r.querySelector('.ib').getAttribute('aria-label') === '등산 모임 그룹 참가 신청 안내 닫기' && [...r.querySelectorAll('button')].every(b => { const x = b.getBoundingClientRect(); return x.height >= 44 && x.width >= 44; })) && clean(t1.replace(/\|/g, '')), '줄과 닫기 단추: 이름이 있고 44px 이상');
+  check(!(await turn(S)) && !(await S.$('#view [data-key="hm-put"]')), '그룹에 이미 있는 사람(준비한 사람)에게는 줄이 없음');
+  await noSideScroll(N, '홈(참가 신청 줄)'); await shots(N, 'home-turn-put'); await shotsAt(N, 'home-turn-put', 360, 640);
+
+  /* ══════════ 줄 → 참가 신청 창 → 보냄 ══════════ */
+  await quietDenied(async () => { await tap(N, '#view [data-key="hm-put"] .body'); await say(N, '신청을 보내면'); }); const w = await topText(N);
+  check(w.includes('참가 신청') && w.includes('등산 모임') && w.includes('가을 여행을 이 그룹에 넣으려고 해요') && !w.includes('Sori') && !w.includes('초대'), '참가 신청 창: 어느 모임 때문인지 적고, 누가 준비했는지는 적지 않음', w);
+  const ah = await helpText(N); check(ah.includes('신청에는 내 이름과 사진이 적혀요. 그룹장과 부그룹장만 봐요.') && !ah.includes('링크를 보낸 사람') && clean(ah), '그 창의 도움말에 링크 이야기가 없음', ah);
+  await noSideScroll(N, '참가 신청 창(넣는 중)'); await shots(N, 'circle-ask-put'); await shotsAt(N, 'circle-ask-put', 360, 640);
+  await quietDenied(async () => { await press(N, '참가 신청 보내기'); await until(() => raw(`${base}/requests/${namu}`), '참가 신청'); }); await hasToast(N, '참가 신청을 보냈어요.'); await none(N);
+  const rq = await raw(`${base}/requests/${namu}`), mine = (await doc(`users/${namu}`)).circleReqs[cid], t2 = await turnIs(N, '신청함');
+  check(((rq.by || {}).stringValue || '') === '' && !mine.meets && !(await raw(`groups/${trip}/joins/${namu}`)), '서버의 참가 신청: 초대한 사람은 비어 있고, 모임을 걸어 두지 않음 (이미 그 모임의 멤버)', [rq, mine]);
+  check(t2 === `${SENT}||1` && (await secs(N)) === after, '신청한 뒤: ‘신청함’으로 남고 수에 세지 않음, 다른 칸은 그대로', t2); await noSideScroll(N, '홈(신청함)'); await shots(N, 'home-turn-sent'); await shotsAt(N, 'home-turn-sent', 360, 640);
+  await tap(N, '#view [data-key="hm-put"] .body'); check((await say(N, '수락을 기다리는 중')).includes('신청 취소'), '‘신청함’ 줄을 누르면 기다리는 창 (취소할 수 있음)'); await closeSheets(N);
+
+  /* ══════════ 거절됨: 모임만 여는 사람도 돌아왔을 때 앎 → 줄은 다시 신청할 수 있게 ══════════ */
+  await drop(`${base}/requests/${namu}`); await clearT(N); await quietDenied(async () => { await N.evaluate(() => { CR.reqsAt = 1; crBack(); }); await hasToast(N, '등산 모임 그룹의 참가 신청이 수락되지 않았어요.'); }); const t3 = await turnIs(N, '넣으려고 해요');
+  check(t3 === `${NEW}|1|1` && !((await doc(`users/${namu}`)).circleReqs || {})[cid] && await N.evaluate(g => !S.hub && S.trip === g, trip), '거절되면 모임 안에서도 한 번 알리고 줄이 처음 모습으로', t3); await clearT(N);
+
+  /* ══════════ 꽉 참 · 막힘: 신청할 수 없음 ══════════ */
+  await patch(base, { banned: [namu] }); await quietDenied(async () => { await tap(N, '#view [data-key="hm-put"] .body'); await say(N, '신청을 보내면'); await press(N, '참가 신청 보내기'); await say(N, '지금은 이 그룹에 신청할 수 없어요'); }); const no = await topText(N);
+  check(no.includes('지금은 이 그룹에 신청할 수 없어요. 그룹이 꽉 찼을 수 있어요. 모임의 주인이나 관리자에게 물어봐 주세요.') && !/막|내보|링크/.test(no) && !(await raw(`${base}/requests/${namu}`)), '신청이 거절되면 막혔다는 말 없이 물어볼 사람을 적음', no); await noSideScroll(N, '참가 신청 창(할 수 없음)'); await shots(N, 'circle-ask-no'); await shotsAt(N, 'circle-ask-no', 360, 640);
+  await closeSheets(N); await patch(base, { banned: [] });
+
+  /* ══════════ 다시 신청 → 그룹장이 수락 → 줄이 사라짐 ══════════ */
+  await quietDenied(async () => { await tap(N, '#view [data-key="hm-put"] .body'); await say(N, '신청을 보내면'); await press(N, '참가 신청 보내기'); await none(N); }); await turnIs(N, '신청함'); await clearT(N);
+  await S.evaluate(c => showCircle(c, { tab: 'members' }), cid); await S.evaluate(readAsks); await S.waitForSelector(`#view [data-action="circle-ask-ok"][data-uid="${namu}"]`); await tap(S, `#view [data-action="circle-ask-ok"][data-uid="${namu}"]`);
+  await noTurn(N); await hasToast(N, '등산 모임 그룹에 들어갔어요.'); check((await secs(N)) === before && await N.evaluate(g => !S.hub && S.trip === g && !overlays.length, trip), '수락되면 보던 홈 그대로 줄과 ‘내 차례’ 칸이 사라짐', await secs(N));
+  await S.waitForFunction((c, u) => circleById(c).memberUids.includes(u), {}, cid, namu); await closeSheets(S);
+
+  /* ══════════ 일정 · 예약 · 피드만 켠 모임의 보기 전용 멤버 ══════════ */
+  const few = await moim(S, '봄 여행', [sori, haneul], { kind: 'trip', more: { 지역: '국내', 종료일: '2031-03-07', 멤버: '', modules: ['plan', 'book', 'feed'] } });
+  await patch(`groups/${few}`, { viewers: [haneul] }); await home(H, few); await H.waitForFunction(() => isViewer(curTrip())); check(!(await turn(H)) && !(await secs(H)).includes('h-mine'), '일정 · 예약 · 피드만 켠 모임에는 ‘내 차례’ 칸이 없음', await secs(H));
+  await start(S, few); await press(S, '넣기 준비'); await winHas(S, '아직 그룹에 없는 사람 1명'); await closeSheets(S); const t4 = await turnIs(H, '참가 신청');
+  check(t4 === `${NEW}|1|1` && await H.$eval('#view [data-key="hm-put"] .body', b => getComputedStyle(b).display !== 'none' && !b.disabled), '그런 모임에서도, 보기 전용이어도 줄이 보임', t4); await noSideScroll(H, '홈(줄 하나뿐인 내 차례)'); await shots(H, 'home-turn-only'); await shotsAt(H, 'home-turn-only', 360, 640);
+  const LONG = '가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허고노도로모보소오조초코토'; await toHub(S); await patch(`groups/${few}`, { circleName: LONG }); await turnIs(H, LONG); await sleep(700); await noSideScroll(H, '홈(긴 그룹 이름)'); await shotsAt(H, 'home-turn-long', 360, 640); const lt = await turn(H); check(lt.startsWith(`${LONG} 그룹 참가 신청|`), '찍는 동안에도 긴 이름 그대로 (모임의 관리자 화면이 되돌리지 않음)', lt); await patch(`groups/${few}`, { circleName: '등산 모임' }); await turnIs(H, '등산 모임 그룹 참가 신청');
+
+  /* ══════════ 줄 닫기 ══════════ */
+  await tap(H, '#view [data-key="hm-put"] .ib'); await noTurn(H); check(!(await secs(H)).includes('h-mine') && await H.evaluate(() => document.activeElement && document.activeElement !== document.body && !!document.activeElement.closest('#view')) && !(await toasts(H)).length, '닫으면 그 줄만 사라지고 초점은 화면 안에', await secs(H));
+  await H.reload({ waitUntil: 'domcontentloaded' }); await H.waitForFunction(g => S.landed && !S.hub && S.trip === g && CR.loaded && CR.reqsLoaded && FB.meta.trips && !FB.meta.trips.fromCache && CR.fresh, {}, few); await sleep(500); check(!(await turn(H)) && !!(await H.evaluate(() => loadLS('crhide', null))), '앱을 다시 열어도 닫은 채로');
+  await openSet(H, few); check((await set(H)) === '등산 모임 그룹에 넣는 중|참가 신청이 필요해요|BUTTON', '설정에는 그대로 있음', await set(H));
+  await quietDenied(async () => { await tap(H, '.ov.open [data-act="put-join"]'); await H.waitForFunction(() => { const o = [...document.querySelectorAll('.ov.open')].pop(); return o && !!o.querySelector('[data-cq="send"]'); }); await sleep(300); }); check((await topText(H)).includes('봄 여행을 이 그룹에 넣으려고 해요'), '설정에서는 계속 신청할 수 있음 (같은 창)', await topText(H)); await closeSheets(H);
+  // 그만두고 다시 시작 → 다시 보임
+  await start(S, few, '아직 그룹에 없는 사람 1명'); await press(S, '넣기 그만두기'); await say(S, '그만둘까요?'); await S.evaluate(() => [...document.querySelectorAll('.ov.open')].pop().querySelector('[data-ok]').click()); await none(S); await H.waitForFunction(g => !groupById(g).circleAsk && !loadLS('crhide', null), {}, few); await openSet(H, few); check((await set(H)) === null, '넣기를 그만두면 설정의 줄도, 닫은 기억도 없어짐', await set(H)); await closeSheets(H);
+  await start(S, few); await press(S, '넣기 준비'); await winHas(S, '아직 그룹에 없는 사람 1명'); await closeSheets(S); check((await turnIs(H, '참가 신청')) === `${NEW}|1|1`, '다시 시작하면 다시 보임');
+
+  /* ══════════ 받은 초대가 있음 ══════════ */
+  await clearT(H); await S.evaluate((c, u) => sendCircleInvites(c, [{ uid: u, name: 'Haneul' }]), cid, haneul); const t5 = await turnIs(H, '들어가기');
+  check(t5 === '등산 모임 그룹 들어가기|이 모임을 그룹에 넣으려고 해요. 받은 초대가 있어요|users|1|1', '그 그룹의 초대를 받았으면 그렇게 적음', t5); await noSideScroll(H, '홈(받은 초대)'); await shots(H, 'home-turn-inv'); await shotsAt(H, 'home-turn-inv', 360, 640);
+  await quietDenied(async () => { await tap(H, '#view [data-key="hm-put"] .body'); await say(H, '바로 들어갈 수 있어요'); }); check((await topText(H)).includes('Sori'), '초대 창에는 초대를 보낸 사람 (알림함에 적힌 사람)', await topText(H)); await press(H, '들어가기'); await until(async () => (await doc(base)).memberUids.includes(haneul), '들어가기'); await H.waitForFunction(c => !!circleById(c), {}, cid);
+  check(!(await raw(`${base}/requests/${haneul}`)), '초대로 들어가면 참가 신청은 남지 않음');
+
+  /* ══════════ 마지막 사람이 듦 → 주인(그룹장)의 앱이 신청을 올리고, 넣으면 그 사람 화면에 그룹 이름 ══════════ */
+  await H.waitForFunction(() => !overlays.length || document.querySelector('.ov.open')); await closeSheets(H); await toHub(H); await S.waitForFunction((c, u) => circleById(c).memberUids.includes(u), {}, cid, haneul); await start(S, few, '지금 넣을 수 있어요'); await press(S, '그룹에 넣기'); await winHas(S, '넣었어요'); await press(S, '확인'); await none(S);
+  await home(H, few); check(!(await turn(H)) && (await text(H, '#view [data-key="h-circle"]')).includes('등산 모임') && (await cir(few)) === `${cid}|1|등산 모임|`, '넣은 뒤 그 사람의 홈: 줄은 없고 그룹 이름이 있음');
+
+  /* ══════════ 기기 기억은 로그아웃하면 지워짐 ══════════ */
+  await H.evaluate(() => { saveLS('crhide', { 'a|b': 1 }); saveLS('crputs', { a: { c: 'b', n: 'x', no: 0 } }); FB.tripsLoaded = false; FB.A.signOut(FB.auth); }); await H.waitForFunction(() => !FB.user); await sleep(300); check(await H.evaluate(() => !loadLS('crhide', null) && !loadLS('crputs', null)), '로그아웃하면 닫은 안내와 알림 기록이 기기에서 지워짐');
+  for (const c of [ctxS, ctxN, ctxH]) await c.close();
+}
+
+/* ══════════════════ ⑫ 넣기 신청을 받는 운영진(3단계): 수와 배지 · 수락 · 거절 · 그새 바뀜 · 신청한 쪽의 알림 · 넣은 뒤 그룹 밖 사람 ══════════════════
+ * 보라(그룹장) · 선아(부그룹장) · 준서(그룹의 보통 멤버, 모임 주인) · 단비(그룹 밖 사람) */
+async function runs(h) {
+  const { browser, BASE, open, check, tap, sheetReady, signedIn, toHub, closeSheets, hasToast, helpText, topText, text, shots, shotsAt, noSideScroll, sleep, quietDenied } = h;
+  const { patch, doc, until, inCircle } = kit(h);
+  const { raw, drop, clearT, toasts, login, press, chip, tabs } = formKit(h);
+  const { names, people, moim, openSet, winHas, none, start, cir, asks, hasAsk, say } = putKit(h);
+  const clean = t => !/[·•—–!]/.test(t);
+  const [[B, bora, ctxB], [E, seona, ctxE], [J, junseo, ctxJ], [D, danbi, ctxD]] = [await login('bora'), await login('seona'), await login('junseo'), await login('danbi')];
+  Object.assign(names, { [bora]: 'Bora', [seona]: 'Seona', [junseo]: 'Junseo', [danbi]: 'Danbi' });
+  const cid = await B.evaluate(() => createCircle('등산 모임')), base = `circles/${cid}`, all = [bora, seona, junseo, 'ru-a', 'ru-b', 'ru-c', 'ru-d'];
+  await patch(base, { memberUids: all, admins: [seona] }); for (const p of [E, J]) await p.waitForFunction(c => !!circleById(c), {}, cid); await B.waitForFunction((c, n) => circleById(c).memberUids.length === n, {}, cid, all.length);
+  /** 준서의 모임 하나를 넣기 신청까지 */
+  const asked = async (이름, members, opt) => { const g = await moim(J, 이름, members, opt); await start(J, g); await press(J, '넣기 신청'); await hasToast(J, '넣기 신청을 보냈어요.'); await none(J); await hasAsk(cid, g); await clearT(J); return g; };
+  const row = (p, g) => p.evaluate(g => { const r = document.querySelector(`#view [data-key="cp-put-${g}"]`); return r && [r.querySelector('.t').firstChild.textContent, ...[...r.querySelectorAll('small')].map(s => s.textContent), [...r.querySelectorAll('.sbtn')].map(b => b.textContent + (b.disabled ? '(꺼짐)' : '')).join('/')].join('|'); }, g);
+  const rows = p => p.$$eval('#view [data-key^="cp-put-"]', els => els.length), putN = p => p.evaluate(() => (document.querySelector('#view [data-key="ci-puts"] .count') || { textContent: '' }).textContent);
+  const see = async (p, g) => { await p.evaluate(c => showCircle(c, { tab: 'meets' }), cid); await inCircle(p, cid, 'meets'); await p.evaluate(async () => { while (CR.puts.busy) await new Promise(r => setTimeout(r, 30)); await loadCirclePuts(curCircle(), { force: true }); }); if (g) await p.waitForSelector(`#view [data-key="cp-put-${g}"]`); };
+  const act = (p, g, yes) => tap(p, `#view [data-action="put-${yes ? 'ok' : 'no'}"][data-gid="${g}"]`);
+  const okTop = p => p.evaluate(() => [...document.querySelectorAll('.ov.open')].pop().querySelector('[data-ok]').click());
+  const noRow = (p, g) => p.waitForFunction(g => !document.querySelector(`#view [data-key="cp-put-${g}"]`), {}, g);
+
+  /* ══════════ 신청이 없을 때: 띠도 배지도 없음 ══════════ */
+  await see(B); check(!(await B.$('#view [data-key="ci-puts"]')) && (await tabs(B)) === '모임*,멤버', '넣기 신청이 없으면 띠도 배지도 없음', await tabs(B)); await toHub(B);
+
+  /* ══════════ 수와 배지 ══════════ */
+  const g1 = await asked('3월 산행', [junseo, seona, 'ru-a', 'ru-b', 'ru-c']); await B.evaluate(() => refreshCircleCounts({ age: 0 })); await B.waitForFunction(c => CR.putCounts[c] === 1, {}, cid);
+  await B.waitForSelector(`${chip(cid)} .count-dot`); const c1 = await B.evaluate(s => { const b = document.querySelector(s); return `${b.getAttribute('aria-label')}|${b.querySelector('.count-dot').textContent}`; }, chip(cid));
+  check(c1 === '등산 모임 그룹 열기, 넣기 신청 1개|1', '내 모임의 그룹 줄: 넣기 신청 수', c1); await noSideScroll(B, '내 모임(넣기 신청 배지)'); await shots(B, 'circle-row-put'); await shotsAt(B, 'circle-row-put', 360, 640);
+  await B.evaluate(() => openFriends()); await B.waitForSelector('.ov.open [data-key="l-ci"]'); await sleep(300); const f1 = await B.evaluate(c => [document.querySelector('.ov.open [data-key="l-ci"]').textContent.trim(), document.querySelector(`.ov.open [data-ci-open="${c}"]`) ? document.querySelector(`.ov.open [data-ci-open="${c}"]`).closest('[data-key]').querySelector('small').textContent : ''].join('|'), cid);
+  check(f1 === '그룹 신청 1|넣기 신청 1개', '친구 창: ‘그룹 신청’과 그 그룹의 줄', f1); await noSideScroll(B, '친구 창(넣기 신청)'); await shots(B, 'friends-put'); await shotsAt(B, 'friends-put', 360, 640);
+  await tap(B, `.ov.open [data-ci-open="${cid}"]`); await inCircle(B, cid, 'meets'); check((await tabs(B)).startsWith('모임*'), '넣기 신청뿐이면 [모임] 칸부터 (친구 창에서)', await tabs(B));
+  await patch(`${base}/requests/${danbi}`, { name: 'Danbi', photo: '', by: '', at: new Date() });
+  await toHub(B); await B.evaluate(() => refreshCircleCounts({ age: 0 })); await B.waitForFunction(c => CR.counts[c] === 1 && CR.putCounts[c] === 1, {}, cid); const c2 = await B.$eval(chip(cid), b => `${b.getAttribute('aria-label')}|${b.querySelector('.count-dot').textContent}`); check(c2 === '등산 모임 그룹 열기, 참가 신청 1개, 넣기 신청 1개|2', '두 가지가 함께 기다리면 더한 수와 둘의 이름', c2);
+  await tap(B, chip(cid)); await inCircle(B, cid); const tb = await B.$eval('#view [data-ct="meets"]', b => b.getAttribute('aria-label')); check((await tabs(B)) === '모임1,멤버*' && tb === '모임, 넣기 신청 1개', '참가 신청이 함께면 [멤버]부터, [모임]에 넣기 신청의 수', [await tabs(B), tb]); await shots(B, 'circle-tabs-put'); await drop(`${base}/requests/${danbi}`);
+
+  /* ══════════ 띠 ══════════ */
+  await see(B, g1); await B.waitForFunction(() => document.querySelector('#view [data-key="ci-puts"]').textContent.includes('Junseo님이')); const r1 = await row(B, g1); check(/^3월 산행\|간단 모임, 5명\|Junseo님이 신청, (방금|\d+분 전)\|거절\/수락$/.test(r1) && (await putN(B)) === '1' && clean(r1.replace(/\|/g, '')), '띠의 줄: 모임 이름, 종류와 인원, 누가 언제', r1);
+  check(await B.$eval(`#view [data-key="cp-put-${g1}"]`, r => [...r.querySelectorAll('.sbtn')].map(b => b.getAttribute('aria-label')).join() === '3월 산행 모임의 넣기 신청 거절,3월 산행 모임의 넣기 신청 수락') && (await tabs(B)).startsWith('모임*'), '버튼의 이름에 어느 모임인지', await tabs(B));
+  const ph = await helpText(B, '#view [data-help="circle-puts"]'); check(['모임의 멤버가 모두 그룹에 있을 때 와요', '이름과 인원은 신청할 때의 값이에요', '내 화면에 나오지 않아요', '한 번 알려요'].every(x => ph.includes(x)) && clean(ph), '띠의 도움말', ph); const mh = await helpText(B, '#view [data-help="circle-meets"]'); check(mh.includes('내가 들지 않은 모임은 넣기 신청에 적힌 것만 봐요.'), '[모임] 도움말: 운영진에게 한 줄', mh);
+  await noSideScroll(B, '그룹 [모임] 칸(넣기 신청)'); await shots(B, 'circle-puts'); await shotsAt(B, 'circle-puts', 360, 640);
+  await J.evaluate(c => showCircle(c, { tab: 'meets' }), cid); await inCircle(J, cid, 'meets'); check(!(await J.$('#view [data-key="ci-puts"]')) && !(await helpText(J, '#view [data-help="circle-meets"]')).includes('넣기 신청에 적힌') && !!(await J.$(`#view [data-key="cp-mine-${g1}"]`)), '보통 멤버에게는 띠도 그 도움말도 없고, 신청한 사람에게는 ‘넣는 중’ 줄'); await toHub(J);
+
+  /* ══════════ 수락: 내가 들지 않은 모임 ══════════ */
+  const at1 = (await asks(cid, g1)).at.timestampValue; await act(B, g1, true); let q = await say(B, '그룹에 넣을까요?'); check(q.includes('3월 산행 모임을 그룹에 넣을까요?') && /간단 모임, 2031년 3월 6일 \(목\), 5명이에요\. 내가 들지 않은 모임이라 넣은 뒤에도 내 화면에는 나오지 않고, 빼는 일은 모임의 주인이나 관리자가 해요\./.test(q) && clean(q), '들지 않은 모임의 수락은 되돌릴 수 없어서 물어봄 (날짜도 여기서)', q); await noSideScroll(B, '수락 확인 창'); await shots(B, 'put-ok-ask'); await shotsAt(B, 'put-ok-ask', 360, 640);
+  await press(B, '취소'); await none(B); check((await asks(cid, g1)).at.timestampValue === at1 && (await cir(g1)) === `-|-|등산 모임|${cid}` && !!(await row(B, g1)), '취소하면 그대로');
+  await clearT(B); await clearT(J); await act(B, g1, true); await say(B, '넣을까요?'); await okTop(B); await hasToast(B, '3월 산행 모임을 그룹에 넣었어요.'); await noRow(B, g1);
+  check((await cir(g1)) === `${cid}|1|등산 모임|` && !(await asks(cid, g1)) && (await raw(`groups/${g1}`)).circleNo.integerValue === '1' && !(await B.$('#view [data-key="ci-puts"]')) && await B.evaluate(c => CR.putCounts[c] === 0, cid), '수락: 서버의 네 칸이 맞고 신청은 없어짐, 띠와 수도 사라짐', await cir(g1));
+  await hasToast(J, '3월 산행 모임이 등산 모임 그룹에 들어갔어요. 전에 보낸 초대 링크로는 이제 그룹 사람만 들어올 수 있어요.'); await sleep(600); check((await toasts(J)).length === 1 && await J.evaluate(() => S.hub && !overlays.length && document.querySelector('#toasts .toast button').textContent === '링크 복사' && !loadLS('crputs', null)), '신청한 기기에 한 번 알림 (‘링크 복사’)', await toasts(J)); await shotsAt(J, 'toast-put-in2', 360, 640);
+  await J.reload({ waitUntil: 'domcontentloaded' }); await J.waitForFunction(() => CR.loaded && CR.reqsLoaded && FB.meta.trips && !FB.meta.trips.fromCache && CR.fresh && S.landed); await sleep(900); check(!(await toasts(J)).length, '다시 켜도 두 번 알리지 않음', await toasts(J));
+
+  /* ══════════ 수락: 내가 든 모임 (부그룹장) · 신청을 보는 중에 다른 운영진이 처리 ══════════ */
+  const g2 = await asked('4월 산행', [junseo, seona]); await E.waitForFunction(g => !!groupById(g), {}, g2); await see(E, g2); await see(B, g2); await clearT(E); await act(E, g2, true); await hasToast(E, '4월 산행 모임을 그룹에 넣었어요.'); check(!(await E.evaluate(() => overlays.length)) && (await cir(g2)) === `${cid}|1|등산 모임|` && !!(await E.waitForSelector(`#view [data-key="g-${g2}"]`)), '내가 든 모임은 묻지 않고 바로, 카드가 나타남', await cir(g2));
+  await clearT(B); await act(B, g2, true); await say(B, '넣을까요?'); await okTop(B); await hasToast(B, '이미 처리했거나 취소한 신청이에요.'); await noRow(B, g2); check((await cir(g2)) === `${cid}|1|등산 모임|`, '낡은 띠에서 누르면 그렇게 알리고 다시 읽음 (번호는 그대로)', await cir(g2)); await hasToast(J, '4월 산행 모임이'); await clearT(J);
+  // 내가 든 모임을 다른 운영진이 넣으면 띠에서도 사라짐
+  const g2b = await asked('든 모임', [junseo, seona]); await see(E, g2b); await see(B, g2b); await act(B, g2b, true); await say(B, '넣을까요?'); await okTop(B); await noRow(E, g2b); check(!(await E.$('#view [data-key="ci-puts"]')) && await E.evaluate(c => !CR.putCounts[c], cid), '다른 운영진이 수락한, 내가 든 모임은 다시 읽지 않아도 띠에서 빠짐'); await hasToast(J, '든 모임'); await clearT(J);
+
+  /* ══════════ 거절 · 신청한 기기의 알림 (앱을 닫았다 켠 것도) ══════════ */
+  const g3 = await asked('5월 산행', [junseo, 'ru-a']), g4 = await asked('6월 산행', [junseo, 'ru-b']), g5 = await asked('7월 산행', [junseo, 'ru-c']); await toHub(J);
+  await see(B, g5); check((await rows(B)) === 3 && (await putN(B)) === '3' && await B.$$eval('#view [data-key^="cp-put-"] .t', e => e.map(x => x.firstChild.textContent).join()) === '5월 산행,6월 산행,7월 산행', '오래 기다린 것부터');
+  await act(B, g3, false); q = await say(B, '거절할까요?'); check(q.includes('5월 산행 모임의 넣기 신청을 거절할까요?') && q.includes('모임은 그대로 있고 그룹에는 들어오지 않아요. 다시 넣으려면 모임의 주인이나 관리자가 새로 신청해야 해요.') && clean(q), '거절도 물어봄', q); await noSideScroll(B, '거절 확인 창'); await shots(B, 'put-no-ask'); await shotsAt(B, 'put-no-ask', 360, 640);
+  await clearT(B); await okTop(B); await hasToast(B, '5월 산행 모임의 넣기 신청을 거절했어요.'); await noRow(B, g3); check((await cir(g3)) === '-|-||' && !(await asks(cid, g3)) && (await rows(B)) === 2 && (await putN(B)) === '2', '거절: 모임의 두 칸이 비고 신청은 없어짐', await cir(g3));
+  await hasToast(J, '5월 산행 모임은 등산 모임 그룹에 들어가지 않았어요. 신청이 거절됐거나 다른 관리자가 그만뒀어요.'); await sleep(800); check((await toasts(J)).length === 1 && !(await asks(cid, g3)), '신청한 기기에 한 번 알림, 신청을 다시 올리지 않음', await toasts(J)); await shotsAt(J, 'toast-put-out', 360, 640); await clearT(J);
+  await J.goto('about:blank'); await act(B, g4, false); await say(B, '거절할까요?'); await okTop(B); await noRow(B, g4); await act(B, g5, true); await say(B, '넣을까요?'); await okTop(B); await noRow(B, g5);
+  await J.goto(`${BASE}?emu&as=junseo`, { waitUntil: 'domcontentloaded' }); await signedIn(J); await hasToast(J, '6월 산행 모임은 등산 모임 그룹에 들어가지 않았어요.'); await hasToast(J, '7월 산행 모임이 등산 모임 그룹에 들어갔어요.'); check(await J.evaluate(() => !loadLS('crputs', null)), '앱을 닫아 둔 사이에 끝난 것도 켤 때 한 번 알림', await toasts(J)); await clearT(J);
+
+  /* ══════════ 넣기 창을 보는 중에 수락됨 · 스스로 그만둠 ══════════ */
+  const g6 = await asked('8월 산행', [junseo, 'ru-a']); await start(J, g6, '수락하면'); await see(B, g6); await clearT(J); await act(B, g6, true); await say(B, '넣을까요?'); await okTop(B); await noRow(B, g6); await none(J); await hasToast(J, '8월 산행 모임이 등산 모임 그룹에 들어갔어요.'); await sleep(600); check((await toasts(J)).length === 1, '넣기 창을 보는 중에 수락되면 창이 닫히고 알림은 하나', await toasts(J)); await clearT(J);
+  const g7 = await asked('9월 산행', [junseo, 'ru-a']); await see(B, g7); await start(J, g7, '수락하면'); await press(J, '넣기 그만두기'); await say(J, '그만둘까요?'); await okTop(J); await hasToast(J, '넣기를 그만뒀어요.'); await none(J); await sleep(600); check((await toasts(J)).length === 1 && await J.evaluate(() => !loadLS('crputs', null)), '스스로 그만두면 ‘들어가지 않았어요’는 없음', await toasts(J));
+  await clearT(B); await act(B, g7, false); await say(B, '거절할까요?'); await okTop(B); await hasToast(B, '이미 처리했거나 취소한 신청이에요.'); await noRow(B, g7); check(!(await B.$('#view [data-key="ci-puts"]')), '그사이 취소한 신청을 거절하면 그렇게 알림');
+  /* ══════════ 거절된 모임을 다시 신청 · 운영진이 자기 신청을 띠에서 수락 ══════════ */
+  await start(J, g3); await press(J, '넣기 신청'); await hasToast(J, '넣기 신청을 보냈어요.'); await none(J); const a3 = await hasAsk(cid, g3); await clearT(J); await see(B, g3); check((await cir(g3)) === `-|-|등산 모임|${cid}` && a3.no.integerValue === '1' && a3.by.stringValue === junseo && (await rows(B)) === 1, '거절된 모임도 다시 신청할 수 있음', a3);
+  await clearT(B); await act(B, g3, true); await say(B, '넣을까요?'); await okTop(B); await noRow(B, g3); check((await cir(g3)) === `${cid}|1|등산 모임|` && !(await asks(cid, g3)), '다시 신청한 것을 수락하면 들어감', await cir(g3)); await hasToast(J, '5월 산행 모임이 등산 모임 그룹에 들어갔어요.'); await sleep(600); check((await toasts(J)).length === 1, '이번에는 들어갔다고 한 번 알림', await toasts(J)); await clearT(J);
+  const gb = await moim(B, '보라의 산행', [bora, 'ru-z']); names['ru-z'] = '지지'; await start(B, gb); await press(B, '넣기 준비'); await winHas(B, '들어오면 넣을 수 있어요'); await closeSheets(B); await clearT(B); await patch(base, { memberUids: [...all, 'ru-z'] }); await hasAsk(cid, gb); await hasToast(B, '이제 보라의 산행 모임을 넣을 수 있어요.'); await see(B, gb); const rb = await row(B, gb), pb = await B.evaluate(g => (lsObj('crputs')[g] || {}).c, gb); check(/^보라의 산행\|간단 모임, 2명\|내가 신청, /.test(rb) && pb === cid, '운영진의 앱이 올린 신청은 띠에 ‘내가 신청’', [rb, pb]);
+  await clearT(B); await act(B, gb, true); await hasToast(B, '보라의 산행 모임을 그룹에 넣었어요.'); await noRow(B, gb); await sleep(900); check((await toasts(B)).join() === '보라의 산행 모임을 그룹에 넣었어요.' && (await cir(gb)) === `${cid}|1|등산 모임|` && await B.evaluate(g => !lsObj('crputs')[g], gb), '자기 신청을 띠에서 수락하면 알림은 하나이고 기기의 기록도 지워짐', await toasts(B)); await clearT(B); await patch(base, { memberUids: all });
+
+  /* ══════════ 수락하기 전에 그룹 밖 사람이 모임에 들어옴 ══════════ */
+  const g8 = await asked('10월 산행', [junseo, 'ru-a']); await see(B, g8); const in8 = `${(await J.evaluate(g => inviteURL(groupById(g)), g8)).replace(/^[^?]*/, BASE)}&emu`; await D.goto(in8, { waitUntil: 'domcontentloaded' }); await signedIn(D); await until(async () => (await doc(`groups/${g8}`)).memberUids.includes(danbi), '초대 링크로 들어오기'); check(!new URL(in8).searchParams.get('c') && (await doc(`groups/${g8}`)).memberUids.join() === [junseo, 'ru-a', danbi].join() && (await cir(g8)) === `-|-|등산 모임|${cid}`, '넣는 중인 모임에는 그룹 밖 사람도 초대 링크로 바로 들어옴', await cir(g8)); await D.waitForFunction(g => !!groupById(g), {}, g8); await D.evaluate(g => { if (S.hub || S.trip !== g) openGroup(g); }, g8); await D.waitForSelector('#view [data-key="hm-put"]');
+  await clearT(B); await quietDenied(async () => { await act(B, g8, true); await say(B, '넣을까요?'); await okTop(B); await hasToast(B, '모임 멤버가 바뀌어서 지금은 넣을 수 없어요.'); }); await noRow(B, g8); check((await cir(g8)) === `-|-|등산 모임|${cid}` && !(await asks(cid, g8)), '수락이 거절되고 신청만 없어짐, 모임은 준비 중 그대로', await cir(g8));
+  check((await text(D, '#view [data-key="hm-put"]')).includes('등산 모임 그룹 참가 신청'), '새로 들어온 사람의 홈에 참가 신청 줄'); await sleep(500); check(!(await toasts(J)).some(t => t.includes('10월 산행')), '준비가 이어지므로 신청한 사람에게 끝났다고 알리지 않음', await toasts(J));
+  await clearT(J); await patch(base, { memberUids: [...all, danbi] }); await hasAsk(cid, g8); await hasToast(J, '10월 산행 모임의 넣기 신청을 보냈어요.'); check((await asks(cid, g8)).count.integerValue === '3', '그 사람이 그룹에 들면 앱을 다시 켜지 않아도 새 신청이 감'); await D.waitForFunction(() => !document.querySelector('#view [data-key="hm-put"]')); await clearT(J);
+
+  /* ══════════ 그룹 이름이 막 바뀜 → 새 이름으로 한 번 더 ══════════ */
+  await see(B, g8); await B.evaluate(() => { CR.off(); }); await patch(base, { name: '산악회' }); await clearT(B); await quietDenied(async () => { await act(B, g8, true); await say(B, '넣을까요?'); await okTop(B); await hasToast(B, '10월 산행 모임을 그룹에 넣었어요.'); }); check((await cir(g8)) === `${cid}|1|산악회|`, '이름이 막 바뀐 그룹: 새 이름으로 다시 보내 넣음', await cir(g8));
+  await B.reload({ waitUntil: 'domcontentloaded' }); await B.waitForFunction(c => circleById(c) && circleById(c).name === '산악회', {}, cid); await patch(base, { name: '등산 모임' }); await B.waitForFunction(c => circleById(c).name === '등산 모임', {}, cid); await hasToast(J, '10월 산행 모임이'); await clearT(J);
+
+  /* ══════════ 지워진 모임의 신청 · 연결 문제 ══════════ */
+  const g9 = await asked('지울 모임', [junseo, 'ru-a']), g10 = await asked('남길 모임', [junseo, 'ru-a']); await see(B, g10); await drop(`groups/${g9}`); await clearT(B); await quietDenied(async () => { await act(B, g9, false); await say(B, '거절할까요?'); await okTop(B); await hasToast(B, '지울 모임의 넣기 신청을 거절했어요.'); }); check(!(await asks(cid, g9)) && !(await raw(`groups/${g9}`)) && (await rows(B)) === 1, '이미 지워진 모임의 신청도 치울 수 있고 모임이 되살아나지 않음');
+  await B.evaluate(() => { const real = window.__realF = FB.F; FB.F = { ...real, runTransaction: async () => { throw Object.assign(new Error('x'), { code: 'unavailable' }); } }; }); await clearT(B); await act(B, g10, true); await say(B, '넣을까요?'); await okTop(B); await hasToast(B, '넣기 신청을 수락하지 못했어요'); await B.waitForFunction(() => !CR.doing.size); await B.evaluate(() => { FB.F = window.__realF; }); check(!!(await asks(cid, g10)) && (await row(B, g10)).endsWith('거절/수락'), '연결이 끊기면 신청을 건드리지 않고 다시 누를 수 있음', await row(B, g10));
+  await clearT(B); await B.evaluate(() => { const real = window.__realF = FB.F; FB.F = { ...real, getDocsFromServer: async () => { throw Object.assign(new Error('x'), { code: 'unavailable' }); } }; CR.puts = { cid: '', list: null }; return loadCirclePuts(curCircle(), { force: true }); }); await B.waitForSelector('#view [data-key="cp-err"]'); check((await text(B, '#view [data-key="cp-err"]')) === '넣기 신청을 불러오지 못했어요.', '읽지 못하면 그렇게 적음'); await noSideScroll(B, '넣기 신청(오류)'); await shots(B, 'circle-puts-err'); await B.evaluate(() => { FB.F = window.__realF; }); await tap(B, '#view [data-action="circle-puts"]'); await B.waitForSelector(`#view [data-key="cp-put-${g10}"]`); check((await rows(B)) === 1, '다시 시도하면 나옴');
+
+  /* ══════════ 신청한 사람을 그룹에서 내보냄 → 그 사람의 신청도 ══════════ */
+  await toHub(J); await clearT(J); await B.evaluate((c, u) => { kickFromCircle(c, u, 'Junseo님'); }, cid, junseo); q = await say(B, '내보'); await okTop(B); await until(async () => !(await doc(base)).memberUids.includes(junseo), '내보내기'); await until(async () => !(await asks(cid, g10)), '내보낸 사람의 신청'); await noRow(B, g10); check((await cir(g10)) === `-|-|등산 모임|${cid}`, '내보낸 사람이 올린 넣기 신청이 없어지고 띠에서도 빠짐', await cir(g10)); await closeSheets(B);
+  await J.waitForFunction(c => !circleById(c), {}, cid); await J.evaluate(g => openGroup(g), g10); await J.waitForSelector('#view [data-key="hm-put"]'); check(true, '내보내진 주인의 홈에는 참가 신청 줄'); await toHub(J); await patch(base, { memberUids: [...all, danbi] }); await hasAsk(cid, g10); await B.evaluate(() => loadCirclePuts(curCircle(), { force: true })); await B.waitForSelector(`#view [data-key="cp-put-${g10}"]`); check(true, '다시 들면 신청이 다시 감'); await act(B, g10, false); await say(B, '거절할까요?'); await okTop(B); await noRow(B, g10);
+
+  /* ══════════ 많이 쌓임: 오래된 30개까지, 처리하면 이어서 읽음 ══════════ */
+  const t0 = Date.now() - 864e5; for (let i = 0; i < 32; i++) await patch(`${base}/asks/many-${String(i).padStart(2, '0')}`, { name: i === 1 ? '가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허고노도로모보소오조초코토' : `모임 ${i + 1}`, kind: 'trip', date: '', count: 3, no: 1, by: 'ru-a', byName: '루아', at: new Date(t0 + i * 1000) });
+  await see(B, 'many-00'); await B.evaluate(() => refreshCircleCounts({ age: 0 })); await B.waitForFunction(c => CR.putCounts[c] === 32, {}, cid); await sleep(300); check((await rows(B)) === 30 && (await putN(B)) === '32' && !(await row(B, 'many-30')), '서른 개까지 보이고 수는 모두 셈', [await rows(B), await putN(B)]); await B.waitForFunction(() => document.querySelector('#view [data-key="cp-put-many-00"]').textContent.includes('탈퇴한 사람이 신청')); check(/^모임 1\|여행, 3명\|탈퇴한 사람이 신청, (어제|\d+시간 전|1일 전)/.test(await row(B, 'many-00')), '프로필이 없는 사람의 신청', await row(B, 'many-00')); await noSideScroll(B, '넣기 신청(긴 이름)'); await shotsAt(B, 'circle-puts-many', 360, 640);
+  await quietDenied(async () => { await act(B, 'many-00', false); q = await say(B, '거절할까요?'); await okTop(B); await B.waitForSelector('#view [data-key="cp-put-many-30"]'); }); check((await rows(B)) === 30 && (await putN(B)) === '31' && !(await row(B, 'many-00')), '하나를 처리하면 다음 것이 이어서 나옴', [await rows(B), await putN(B)]);
+  for (let i = 1; i < 32; i++) await drop(`${base}/asks/many-${String(i).padStart(2, '0')}`);
+
+  /* ══════════ 내 모임을 거치지 않고 모임이 바로 열린 운영진에게 한 번 알림 ══════════ */
+  const own = await moim(B, '보라네', [bora]); const g11 = await asked('11월 산행', [junseo, 'ru-a']); await B.evaluate(g => openGroup(g), own); await sleep(300); await B.reload({ waitUntil: 'domcontentloaded' }); await hasToast(B, '등산 모임 그룹에 넣기 신청 1개가 기다리고 있어요.'); await B.evaluate(() => [...document.querySelectorAll('#toasts .toast')].find(t => t.textContent.includes('넣기 신청')).querySelector('button').click()); await inCircle(B, cid, 'meets'); await B.waitForSelector(`#view [data-key="cp-put-${g11}"]`); check(true, '켤 때 한 번 알리고 ‘보기’는 [모임] 칸으로'); await clearT(B);
+
+  /* ══════════ 넣은 뒤 그룹 밖 사람: 넣기 전의 링크 · 받은 초대 · 승인 요청 ══════════ */
+  await patch(base, { memberUids: all }); await D.waitForFunction(c => !circleById(c), {}, cid); await toHub(D);
+  const old = `${(await J.evaluate(g => inviteURL(groupById(g)), g11)).replace(/^[^?]*/, BASE)}&emu`; check(!new URL(old).searchParams.get('c'), '넣기 전의 링크에는 그룹이 없음', old); const code = (await raw(`groups/${g11}`)).inviteCode.stringValue;
+  await patch(`groups/${g11}`, { joinMode: { friends: 'approval' } }); await patch(`groups/${g11}/requests/${danbi}`, { name: 'Danbi', photo: '', at: new Date() }); await patch(`users/${danbi}/inbox/${g11}`, { groupName: '11월 산행', kind: 'meetup', code, fromUid: junseo, fromName: 'Junseo', fromPhoto: '', at: new Date() }); await D.waitForFunction(g => FR.inbox.some(i => i.gid === g), {}, g11);
+  await act(B, g11, true); await say(B, '넣을까요?'); await okTop(B); await noRow(B, g11); await J.waitForFunction(g => !!groupById(g).circle, {}, g11);
+  await quietDenied(async () => { await tap(D, `#view [data-action="inbox-join"][data-gid="${g11}"]`); await hasToast(D, '초대가 만료됐거나 그룹에 든 모임이에요. 새 초대를 받아 주세요.'); }); check(!(await doc(`groups/${g11}`)).memberUids.includes(danbi), '넣기 전에 받은 초대로는 들어오지 못하고 그렇게 알림');
+  await quietDenied(async () => { await D.goto(old, { waitUntil: 'domcontentloaded' }); await hasToast(D, '초대 링크가 만료됐거나 그룹에 든 모임이에요. 새 링크를 받아 주세요.'); }); check(!(await doc(`groups/${g11}`)).memberUids.includes(danbi), '넣기 전의 링크로도');
+  const now = `${(await J.evaluate(g => inviteURL(groupById(g)), g11)).replace(/^[^?]*/, BASE)}&emu`; await quietDenied(async () => { await D.goto(now, { waitUntil: 'domcontentloaded' }); await say(D, '먼저 들어가야 해요'); }); check(new URL(now).searchParams.get('c') === cid && (await topText(D)).includes('등산 모임') && !!(await D.$('.ov.open [data-cq="send"]')), '새 링크를 받으면 참가 신청부터 할 수 있음', await topText(D)); await closeSheets(D);
+  await J.evaluate(g => openJoinMode(g), g11); await J.waitForSelector(`.ov.open [data-jr-ok="${danbi}"]`); check(await J.$eval(`.ov.open [data-key="jr-${danbi}"]`, (e, u) => e.textContent.includes('지금 그룹에 없는 사람이에요') && e.querySelector(`[data-jr-ok="${u}"]`).disabled && !e.querySelector(`[data-jr-no="${u}"]`).disabled, danbi), '기다리던 승인 요청: 그룹에 없는 사람이라고 적고 수락은 꺼짐'); await closeSheets(J);
+
+  /* ══════════ 화면을 속인 수락 · 거절 ══════════ */
+  await clearT(J); const g12 = await asked('12월 산행', [junseo, 'ru-a']);
+  await quietDenied(async () => {
+    const f = (c, g, m, delFirst) => { const { F, db } = FB, b = F.writeBatch(db); if (m) b.update(tripRef(g), m); if (delFirst) b.delete(circleSub(c, 'asks', g)); return b.commit().then(() => 'ok', e => e.code); };
+    const put = { circle: cid, circleNo: 1, circleName: '등산 모임', circleAsk: '' }, out = {
+      '신청한 사람이 스스로 수락': await J.evaluate(f, cid, g12, put, true), '신청을 남긴 수락': await B.evaluate(f, cid, g12, put, false), '번호를 건너뛴 수락': await B.evaluate(f, cid, g12, { ...put, circleNo: 2 }, true), '다른 칸을 섞은 수락': await B.evaluate(f, cid, g12, { ...put, 이름: '몰래' }, true), '신청을 남긴 거절': await B.evaluate(f, cid, g12, { circleAsk: '', circleName: '' }, false),
+      '들지 않은 모임 읽기': await B.evaluate(g => FB.F.getDocFromServer(tripRef(g)).then(() => 'ok', e => e.code), g12), '보통 멤버의 목록 읽기': await J.evaluate(c => FB.F.getDocsFromServer(FB.F.collection(FB.db, CIRCLES, c, 'asks')).then(() => 'ok', e => e.code), cid) };
+    check(Object.values(out).every(x => x === 'permission-denied') && (await cir(g12)) === `-|-|등산 모임|${cid}` && !!(await asks(cid, g12)), '화면을 속인 수락과 거절, 읽기는 서버가 모두 거절', out);
+  });
+  // 부그룹장에서 막 빠졌는데 화면이 아직 모름: 띠에서 눌러도 서버는 그대로
+  await see(E, g12); await E.evaluate(() => { CR.off(); }); const at12 = (await asks(cid, g12)).at.timestampValue; await patch(base, { admins: [] }); await clearT(E); await quietDenied(async () => { await act(E, g12, true); await say(E, '넣을까요?'); await okTop(E); await hasToast(E, '그사이 바뀌었어요. 다시 확인해 주세요.'); }); check((await asks(cid, g12) || { at: {} }).at.timestampValue === at12 && (await cir(g12)) === `-|-|등산 모임|${cid}` && (await toasts(E)).length === 1, '더는 운영진이 아니면 그렇게 알리고 신청과 모임은 그대로', [await cir(g12), await toasts(E)]);
+  for (const c of [ctxB, ctxE, ctxJ, ctxD]) await c.close();
+}
+
+/* ══════════════════ ⑬ 끝내는 길: 넣는 중인 모임과 그룹이 지워지거나, 신청한 사람이 나가거나 탈퇴함 · 오가는 순서와 ‘뒤로’ · 거절될 쓰기를 멤버로 보지 않음 ══════════════════
+ * 라온(Raon, 그룹장) · 별(Byeol, 모임 주인) · 미래(Mirae, 모임 관리자이자 신청한 사람, 탈퇴함) · 온유(Onyu, 모임 주인이었다가 그룹에서 나감) */
+async function closes(h) {
+  const { BASE, check, tap, sheetReady, onHub, toHub, signedIn, closeSheets, hasToast, helpText, topText, text, shots, shotsAt, noSideScroll, sleep, quietDenied } = h;
+  const { patch, doc, until, inCircle } = kit(h);
+  const { drop, raw, clearT, toasts, login, press, opened } = formKit(h);
+  const { names, moim, openSet, set, win, none, start, cir, asks, hasAsk, say } = putKit(h);
+  const [[R, raon, ctxR], [Q, byeol, ctxQ], [P, mirae, ctxP], [W, onyu, ctxW]] = [await login('raon'), await login('byeol'), await login('mirae'), await login('onyu')];
+  Object.assign(names, { [raon]: 'Raon', [byeol]: 'Byeol', [mirae]: 'Mirae', [onyu]: 'Onyu', 'cl-x': '없는이' });
+  const cid = await R.evaluate(() => createCircle('등산 모임')), base = `circles/${cid}`, folk = (...u) => patch(base, { memberUids: [raon, ...u] });
+  await folk(byeol, mirae, onyu); for (const p of [Q, P, W]) await p.waitForFunction(c => !!circleById(c), {}, cid);
+  /** p 의 앱이 넣기 신청을 올림 */
+  const put = async (p, g) => { await p.waitForFunction(g => groupById(g) && canManage(groupById(g)), {}, g); const r = await p.evaluate((g, c) => prepCircle(g, c, true), g, cid); if (r !== 'ok') throw new Error(`넣기 신청을 못 올림: ${JSON.stringify(r)}`); await hasAsk(cid, g); };
+  const by = async g => ((await asks(cid, g)) || { by: {} }).by.stringValue || '', left = async () => (await h.restList(`${base}/asks`)).length;
+
+  /* ══════════ 그룹과 모임을 오가는 순서와 ‘뒤로’ ══════════ */
+  const spot = () => R.evaluate(() => ({ hub: S.hub, c: S.circle, st: history.state })), back = () => R.evaluate(() => history.back());
+  const cB = await R.evaluate(() => createCircle('바둑')), A = cid, mA = await moim(R, '산에 든 모임'), mB = await moim(R, '바둑에 든 모임'), alone = await moim(R, '혼자인 모임'), alone2 = await moim(R, '또 혼자인 모임');
+  await patch(`groups/${mA}`, { circle: A, circleNo: 1, circleName: '등산 모임' }); await patch(`groups/${mB}`, { circle: cB, circleNo: 1, circleName: '바둑' }); await R.waitForFunction((a, b) => groupById(a).circle && groupById(b).circle, {}, mA, mB);
+  const calm = () => R.waitForFunction(() => !backDone && !skipPops && !overlays.length);
+  const enter = async (g, c = '') => { await R.evaluate((g, c) => openGroup(g, { circle: c }), g, c); await R.waitForFunction(g => !S.hub && S.trip === g, {}, g); await sleep(120); await calm(); };
+  /** 차례대로 열고 ‘뒤로’를 눌러 지나는 곳: 모임 이름 · 그룹 이름 · 내 모임. 내 모임에 오면 그 자리에 그룹도 모임도 남지 않아야 함 */
+  const walk = async (...steps) => {
+    await R.evaluate(() => { if (!S.hub) goHub(); }); await sleep(250); if (await R.evaluate(() => !!S.circle)) { await tap(R, '#back'); } await onHub(R); await R.waitForFunction(() => !S.circle); await sleep(150); await calm();
+    const clean = await spot(); if (clean.st && (clean.st.c || clean.st.g)) return `시작부터 남음 ${JSON.stringify(clean)}`;
+    if (!steps.length) return '';
+    for (const s of steps) await s();
+    const seen = [];
+    for (let i = 0; i < 6; i++) {
+      await back(); await sleep(250); await calm();
+      const x = await R.evaluate(() => (S.hub ? (S.circle ? circleById(S.circle).name : '내 모임') : curTrip().이름)); seen.push(x);
+      if (x === '내 모임') break;
+    }
+    const e = await spot(); return seen.join(' > ') + (e.st && (e.st.c || e.st.g) ? ` (남음 ${JSON.stringify(e.st)})` : '');
+  };
+  const see = c => async () => { await R.evaluate(c => showCircle(c, { tab: 'meets' }), c); await inCircle(R, c, 'meets'); }, inA = () => enter(mA, A), inB = () => enter(mB, cB), lone = () => enter(alone), lone2 = () => enter(alone2);
+  const went = {
+    '그룹 > 모임': [await walk(see(A), inA), '등산 모임 > 내 모임'],
+    '그룹의 모임 > 혼자인 모임': [await walk(see(A), inA, lone), '내 모임'],
+    '그룹의 모임 > 혼자 > 또 혼자': [await walk(see(A), inA, lone, lone2), '내 모임'],
+    '혼자 > 그룹의 모임': [await walk(lone, inA), '등산 모임 > 내 모임'],
+    '그룹의 모임 > 혼자 > 그 모임': [await walk(see(A), inA, lone, inA), '등산 모임 > 내 모임'],
+    '그룹의 모임 > 다른 그룹의 모임': [await walk(see(A), inA, inB), '바둑 > 내 모임'],
+    '그룹의 모임 > 다른 그룹의 모임 > 혼자': [await walk(see(A), inA, inB, lone), '내 모임'],
+    '그룹의 모임 > 다른 그룹의 모임 > 처음 그룹의 모임': [await walk(see(A), inA, inB, inA), '등산 모임 > 내 모임'],
+    '혼자 > 다른 그룹 화면 > 그 모임': [await walk(lone, () => R.evaluate(c => goCircle(c, 'meets'), cB), inB), '바둑 > 내 모임'],
+    '그룹 화면 > 다른 그룹 화면': [await walk(see(A), see(cB)), '내 모임']
+  };
+  check(Object.values(went).every(([a, b]) => a === b), '그룹의 모임, 그룹 없는 모임, 다른 그룹의 모임을 어떤 순서로 오가도 ‘뒤로’는 그룹에 한 번, 내 모임에 한 번', Object.entries(went).filter(([, [a, b]]) => a !== b));
+  // 곧바로 잇달아 열어도 (history 를 걷는 동안)
+  const quick = await walk(see(A), inA, async () => { await R.evaluate((l, b, c) => { openGroup(l); openGroup(b, { circle: c }); }, alone, mB, cB); await sleep(500); await calm(); }); check(quick === '바둑 > 내 모임', '걷는 사이에 이어서 열어도', quick);
+  // 다른 그룹의 모임에서 돌아온 그 그룹 화면에서 창을 ‘뒤로’로 닫음
+  await walk(); await see(A)(); await inA(); await inB(); await back(); await inCircle(R, cB, 'meets'); await calm(); await tap(R, '#set-btn'); await say(R, '그룹 설정'); await back(); await R.waitForFunction(() => !overlays.length && !document.querySelector('.ov')); await sleep(200); const s1 = await spot();
+  check(s1.hub && s1.c === cB && s1.st && s1.st.c === cB && !s1.st.g, '다른 그룹의 모임에서 돌아온 그룹 화면에서 창을 ‘뒤로’로 닫으면 그 그룹 그대로', s1);
+  // 모임 안에 있는 동안 그 그룹이 내 목록에서 없어짐
+  await walk(); await see(cB)(); await inB(); await patch(`circles/${cB}`, { memberUids: [mirae], owner: mirae }); await R.waitForFunction(c => !circleById(c) && !S.circle, {}, cB); await back(); await onHub(R); await sleep(300); await calm(); const s2 = await spot();
+  check(s2.hub && !(s2.st && (s2.st.c || s2.st.g)), '모임 안에 있는 동안 그룹이 없어지면 ‘뒤로’ 한 번에 내 모임, 남는 자리 없음', s2);
+  // 보던 그룹이 없어짐
+  await patch(`circles/${cB}`, { memberUids: [mirae, raon] }); await R.waitForFunction(c => !!circleById(c), {}, cB); await see(cB)(); await patch(`circles/${cB}`, { memberUids: [mirae] }); await hasToast(R, '바둑 그룹이 지워졌거나 멤버에서 빠졌어요.'); await onHub(R); await sleep(300); await calm(); const s3 = await spot();
+  check(s3.hub && !(s3.st && s3.st.c), '보던 그룹이 없어져 내 모임으로 와도 남는 자리 없음', s3); await clearT(R);
+
+  /* ══════════ 그룹 없는 모임을 연 채 지움: 그 모임의 자리도 남지 않음 ══════════ */
+  const wipe = async (p, g) => { await openSet(p, g); await tap(p, '.ov.open [data-act="trip"]'); await sheetReady(p, '.ov.open [data-del]'); await tap(p, '.ov.open [data-del]'); await say(p, '모임을 지울까요?'); await press(p, '모임 지우기'); await hasToast(p, '모임을 지웠어요.'); await p.waitForFunction(() => !overlays.length && !backDone && !skipPops && !document.querySelector('.ov')); await sleep(400); await clearT(p); };
+  const at0 = p => p.evaluate(() => ({ hub: S.hub, c: S.circle, t: S.hub ? '' : S.trip, st: history.state })), bare = x => x.hub && !x.c && !(x.st && (x.st.g || x.st.c));
+  await walk(); const gone1 = await moim(R, '지울 혼자 모임'); await toHub(R); await calm(); await enter(gone1); await wipe(R, gone1); await onHub(R); const s4 = await at0(R); await enter(alone); await back(); await sleep(300); await calm(); const s5 = await at0(R);
+  check(bare(s4) && bare(s5) && !(await raw(`groups/${gone1}`)), '연 모임을 지워 내 모임으로 와도 남는 자리가 없고, 다음 모임에서 ‘뒤로’ 한 번에 내 모임', [s4, s5]);
+  // 지운 뒤 하나만 남아 그 모임이 바로 열리는 사람 · 다른 관리자가 지운 것처럼 보던 모임이 없어짐
+  const solo = await moim(W, '온유의 남는 모임'), gone2 = await moim(W, '온유의 지울 모임'); await toHub(W); await W.evaluate(g => openGroup(g), gone2); await opened(W, '온유의 지울 모임'); await wipe(W, gone2); await opened(W, '온유의 남는 모임'); const s6 = await at0(W); await W.evaluate(() => history.back()); await onHub(W); await sleep(300); const s7 = await at0(W);
+  check(s6.t === solo && !s6.hub && bare(s7), '지운 뒤 하나 남은 모임이 바로 열려도 ‘뒤로’ 한 번에 내 모임, 남는 자리 없음', [s6, s7]);
+  const gone3 = await moim(R, '사라질 혼자 모임'); await toHub(R); await calm(); await enter(gone3); await drop(`groups/${gone3}`); await onHub(R); await sleep(400); await calm(); const s8 = await at0(R); check(bare(s8), '보던 모임을 다른 사람이 지워도 남는 자리 없음', s8); await clearT(R);
+  // 창이 열린 동안 모임이 없어짐: 창이 닫힌 다음에 걷음. 멤버 창에서 나가기 · 주인이 넘기고 나가기 · 일정 폼을 연 채 없어진 모임(‘뒤로’와 닫기 버튼)
+  const settled = async () => { await R.waitForFunction(() => !overlays.length && !document.querySelector('.ov')); await onHub(R); await sleep(400); await calm(); const a = await at0(R); await enter(alone); await back(); await sleep(300); await calm(); const b = await at0(R); await toHub(R); await calm(); await clearT(R); return [a, b]; };
+  const quit = await moim(Q, '나갈 별의 모임', [byeol, raon]); await R.waitForFunction(g => !!groupById(g), {}, quit); await walk(); await enter(quit); await R.evaluate(() => openMembers()); await sheetReady(R, '.ov.open [data-leave]'); await tap(R, '.ov.open [data-leave]'); await say(R, '이 모임에서 나갈까요?'); await press(R, '나가기'); await hasToast(R, '모임에서 나갔어요.');
+  const s9 = await settled(); check(s9.every(bare) && (await doc(`groups/${quit}`)).memberUids.join() === byeol, '멤버 창에서 나가도 남는 자리가 없고, 다음 모임에서 ‘뒤로’ 한 번에 내 모임', s9);
+  const give = await moim(R, '넘길 라온의 모임', [raon, byeol]); await walk(); await enter(give); await R.evaluate(() => openMembers()); await sheetReady(R, '.ov.open [data-leave]'); await tap(R, '.ov.open [data-leave]'); await say(R, '새 주인 고르기'); await tap(R, `.ov.open [data-m="${byeol}"]`); await say(R, 'Byeol님에게 넘기고 나갈까요?'); await press(R, '넘기고 나가기'); await hasToast(R, 'Byeol님에게 주인을 넘기고 나갔어요.');
+  const s10 = await settled(), dG = await doc(`groups/${give}`); check(s10.every(bare) && dG.owner === byeol && dG.memberUids.join() === byeol, '주인을 넘기고 나가도 남는 자리 없음', s10);
+  for (const [how, close] of [['‘뒤로’로', back], ['닫기 버튼으로', () => tap(R, '.ov.open [data-close].x')]]) {
+    const g = await moim(R, '폼을 연 채 사라질 모임'); await toHub(R); await calm(); await enter(g); await R.evaluate(() => openForm('일정')); await sheetReady(R, '.ov.open form[data-form="edit"]'); await drop(`groups/${g}`); await R.waitForFunction(() => S.hub); await sleep(300);
+    check(await R.evaluate(() => overlays.length === 1 && history.state.ov === 1), `모임이 없어져도 열어 둔 폼은 그대로 (${how} 닫기 전)`); await close(); const s = await settled(); check(s.every(bare), `열어 둔 폼을 ${how} 닫으면 없어진 모임의 자리도 걷음`, s);
+  }
+
+  /* ══════════ 아직 서버가 받지 않은 쓰기로 목록에 보이는 모임은 ‘이미 멤버’가 아님 ══════════ */
+  const cG = await Q.evaluate(() => createCircle('밴드')), gG = await moim(Q, '봄 합주'); await patch(`groups/${gG}`, { circle: cG, circleNo: 1, circleName: '밴드' }); await Q.waitForFunction(g => groupById(g).circle, {}, gG);
+  const url = `${(await Q.evaluate(g => inviteURL(groupById(g)), gG)).replace(/^[^?]*/, BASE)}&emu`;
+  await quietDenied(async () => { await P.goto(url, { waitUntil: 'domcontentloaded' }); await say(P, '먼저 들어가야 해요'); await press(P, '참가 신청 보내기'); await hasToast(P, '참가 신청을 보냈어요.'); }); await none(P); await signedIn(P); await P.waitForFunction(c => CR.loaded && CR.reqsLoaded && !!CR.reqs[c] && !!CR.reqs[c].meets, {}, cG);
+  await P.evaluate((g, c) => { // 거절될 가입 쓰기의 사본이 목록에 잠깐 보이는 것을 흉내: runMeets 가 도는 동안만
+    window.__seen = 0; const ghost = { id: g, pending: true, data: { 이름: '봄 합주', kind: 'meetup', owner: 'x', admins: [], memberUids: [myUid()], people: {}, circle: c, circleName: '밴드' } };
+    const real = FB.F; FB.F = { ...real, getDocFromServer: async ref => { const q = await real.getDocFromServer(ref); if (ref.path === `users/${myUid()}` && CR.meeting.has(c) && !window.__seen++) { FB.tripDocs = FB.tripDocs.concat(ghost); S.data.여행 = S.data.여행.concat({ ...ghost.data, id: g, 여행: g }); setTimeout(() => { FB.tripDocs = FB.tripDocs.filter(d => d !== ghost); S.data.여행 = S.data.여행.filter(t => t.id !== g || isJoined(g)); }, 700); } return q; } };
+  }, gG, cG);
+  await drop(`circles/${cG}/requests/${mirae}`); await patch(`circles/${cG}`, { memberUids: [byeol, mirae] }); // 수락 한 묶음과 같은 모양
+   await P.waitForFunction(() => window.__seen > 0); await P.waitForFunction(c => !CR.meeting.has(c) && !CR.reqs[c], {}, cG); await sleep(500);
+  const mG = (await doc(`groups/${gG}`)).memberUids; check(mG.includes(mirae), '수락된 순간 거절될 쓰기로 목록에 보여도, 서버의 멤버가 될 때까지 들어가기를 끝내지 않음', mG); await clearT(P); await toHub(P);
+
+  /* ══════════ 넣는 중인 모임을 지움 · 모임만 지워지고 남은 신청 ══════════ */
+  const g1 = await moim(W, '지울 산행', [onyu, byeol]); await put(W, g1); await toHub(W); await W.evaluate(() => { const real = window.__realF = FB.F; window.__del = []; FB.F = { ...real, writeBatch: db => { const b = real.writeBatch(db), d = [], o = b.delete.bind(b), c = b.commit.bind(b); b.delete = r => { d.push(r.path.split('/')[0]); return o(r); }; b.commit = () => { window.__del.push(d.join()); return c(); }; return b; }, deleteDoc: r => { window.__del.push(`한 장 ${r.path.split('/')[0]}`); return real.deleteDoc(r); } }; });
+  check(await W.evaluate(g => deleteTrip(g), g1), '넣는 중인 모임을 지울 수 있음'); const del = await W.evaluate(() => { FB.F = window.__realF; return window.__del; });
+  check(!(await raw(`groups/${g1}`)) && !(await asks(cid, g1)) && del.includes('groups,circles'), '모임을 지우면 넣기 신청이 같은 묶음에서 없어짐', del); await toHub(W);
+  const g0 = await moim(W, '그냥 산행'); await W.evaluate(() => { const real = window.__realF = FB.F; window.__del = []; FB.F = { ...real, deleteDoc: r => { window.__del.push(r.path.split('/')[0]); return real.deleteDoc(r); }, writeBatch: db => { const b = real.writeBatch(db), o = b.delete.bind(b); b.delete = r => { window.__del.push(`묶음 ${r.path.split('/')[0]}`); return o(r); }; return b; } }; }); await W.evaluate(g => deleteTrip(g), g0);
+  const del0 = await W.evaluate(() => { FB.F = window.__realF; return window.__del; }); check(!(await raw(`groups/${g0}`)) && del0.includes('groups') && !del0.some(x => x.includes('circles')), '그룹과 상관없는 모임은 예전과 같은 쓰기로 지움', del0);
+  const g2 = await moim(W, '사라진 산행', [onyu, byeol]); await put(W, g2); await toHub(W); await drop(`groups/${g2}`); await toHub(R); await see(cid)(); await R.waitForSelector(`#view [data-key="cp-put-${g2}"]`); await quietDenied(async () => { await R.evaluate(g => { const b = [...document.querySelectorAll(`#view [data-key="cp-put-${g}"] .sbtn`)].find(b => b.textContent === '거절'); b.click(); }, g2); await say(R, '거절할까요?'); await press(R, '거절'); await until(async () => !(await asks(cid, g2)), '남은 신청'); await sleep(500); }); await R.waitForFunction(g => !document.querySelector(`#view [data-key="cp-put-${g}"]`), {}, g2); check(true, '모임만 지워지고 남은 넣기 신청은 운영진이 거절하면 치워짐'); await clearT(R);
+
+  /* ══════════ 그룹 이름을 바꿈: 넣는 중인 모임에 적힌 이름도 ══════════ */
+  const gR = await moim(R, '라온의 산행', [raon, 'cl-x']), gQ = await moim(Q, '별의 산행', [byeol, mirae], { admins: [mirae] }); await R.evaluate((g, c) => prepCircle(g, c), gR, cid); await put(P, gQ); await toHub(Q); const at = c => `-|-|${c}|${cid}`;
+  check((await cir(gR)) === at('등산 모임') && (await cir(gQ)) === at('등산 모임') && (await by(gQ)) === mirae, '넣는 중인 모임 둘'); await see(cid)(); await tap(R, '#set-btn'); await say(R, '그룹 설정'); await tap(R, '.ov.open [data-cs="info"]'); await say(R, '그룹 이름과 메모');
+  await R.$eval('.ov.open input[name="name"]', e => { e.value = '일요 등산'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await press(R, '저장'); await hasToast(R, '그룹 정보를 저장했어요.'); await until(async () => (await cir(gR)) === at('일요 등산'), '넣는 중인 모임의 이름'); check((await cir(gQ)) === at('등산 모임'), '그룹 이름을 바꾸면 내가 관리하는 넣는 중 모임의 이름도 바뀜 (남의 모임은 그대로)', await cir(gQ)); await closeSheets(R);
+  await Q.waitForFunction(c => circleById(c).name === '일요 등산', {}, cid); await clearT(Q); await Q.evaluate(g => openGroup(g), gQ); await until(async () => (await cir(gQ)) === at('일요 등산'), '연 모임의 이름'); check(!(await toasts(Q)).length && (await by(gQ)) === mirae, '남의 모임은 그 모임의 관리자가 열 때 조용히', await toasts(Q)); await toHub(Q);
+  const ex = await Q.evaluate(async () => { const o = await buildExport(), g = o.모임.find(x => x.정보.이름 === '별의 산행'); return { keys: Object.keys(g.정보).filter(k => /^circle|그룹/.test(k)), t: JSON.stringify(o) }; }); check(!ex.keys.length && !ex.t.includes(cid), '내보내기 파일: 넣는 중인 모임에는 그룹 칸이 없음', ex.keys);
+
+  /* ══════════ 신청이 있는 그룹장이 그룹장을 넘기고 나감 ══════════ */
+  const cV = await R.evaluate(() => createCircle('볼링')); await patch(`circles/${cV}`, { memberUids: [raon, byeol] }); await R.waitForFunction(c => circleById(c) && circleById(c).memberUids.length === 2, {}, cV); const gV = await moim(R, '볼링 치는 날', [raon, byeol]); await toHub(R); await R.evaluate((g, c) => prepCircle(g, c, true), gV, cV); const aV = await hasAsk(cV, gV); await clearT(R);
+  await see(cV)(); await tap(R, '#set-btn'); await say(R, '그룹 설정'); await tap(R, '.ov.open [data-cs="leave"]'); await say(R, '새 그룹장 고르기'); await tap(R, `.ov.open [data-m="${byeol}"]`); await say(R, 'Byeol님에게 넘기고 나갈까요?'); await press(R, '넘기고 나가기'); await hasToast(R, 'Byeol님에게 그룹장을 넘기고 나갔어요.'); await until(async () => !(await asks(cV, gV)), '넘기고 나간 사람의 신청');
+  const dV = await doc(`circles/${cV}`); check(aV.by.stringValue === raon && dV.owner === byeol && dV.memberUids.join() === byeol && (await cir(gV)) === `-|-|볼링|${cV}`, '그룹장을 넘기고 나가도 내가 관리하는 모임의 넣기 신청이 없어지고 모임은 넣는 중 그대로', [dV.owner, await cir(gV)]); await onHub(R); await clearT(R);
+
+  /* ══════════ 신청한 사람이 그룹에서 나감 ══════════ */
+  const g4 = await moim(W, '온유의 산행', [onyu, byeol], { admins: [byeol] }); await Q.waitForFunction(g => canManage(groupById(g)), {}, g4); await put(W, g4); await toHub(W); await clearT(W); await W.evaluate(c => showCircle(c), cid); await inCircle(W, cid, 'meets'); await tap(W, '#set-btn'); await say(W, '그룹 설정'); await tap(W, '.ov.open [data-cs="leave"]'); await say(W, '나갈까요?'); await press(W, '나가기'); await hasToast(W, '일요 등산 그룹에서 나갔어요.'); await until(async () => !(await asks(cid, g4)), '나간 사람의 신청');
+  check((await cir(g4)) === at('일요 등산'), '그룹에서 나가면 내가 보낸 넣기 신청은 없어지고 모임은 넣는 중 그대로', await cir(g4)); await onHub(W); await W.evaluate(g => openGroup(g), g4); await W.waitForSelector('#view [data-key="hm-put"]'); const turn = await W.evaluate(() => document.querySelector('#view').textContent); check(turn.includes('이 모임을 그룹에 넣으려고 해요'), '나간 사람의 홈에는 참가 신청 줄이 뜸', turn.slice(0, 200)); await toHub(W);
+  await Q.waitForFunction((c, u) => !circleById(c).memberUids.includes(u), {}, cid, onyu); await W.goto('about:blank'); await folk(byeol, mirae, onyu); await hasAsk(cid, g4); check((await by(g4)) === byeol, '다시 들면 남은 관리자의 앱이 이어서 신청', await by(g4)); await clearT(Q);
+
+  /* ══════════ 신청한 사람이 탈퇴함 ══════════ */
+  const g5 = await moim(Q, '물러난 산행', [byeol, mirae], { admins: [mirae] }); await put(P, g5); await patch(`groups/${g5}`, { admins: [] }); await P.waitForFunction(g => !canManage(groupById(g)), {}, g5); // 신청한 뒤 관리자에서 물러남
+  const g6 = await moim(Q, '별이 신청한 산행', [byeol, mirae], { admins: [mirae] }); await put(Q, g6); const at6 = (await asks(cid, g6)).at.timestampValue; await P.waitForFunction(g => groupById(g).circleAsk && canManage(groupById(g)), {}, g6);
+  await toHub(Q); await Q.goto('about:blank'); await toHub(P); await P.evaluate(() => { window.beforeWipe = true; const real = FB.F; window.__del = []; FB.F = { ...real, deleteDoc: r => { if (r.path.includes('/asks/')) window.__del.push(r.path.split('/')[3]); return real.deleteDoc(r); } }; });
+  await quietDenied(async () => { await tap(P, '[data-action="settings"]'); await sheetReady(P, '.ov.open [data-act="delete-account"]'); await tap(P, '.ov.open [data-act="delete-account"]'); await sheetReady(P, '.ov.open [data-next]'); await tap(P, '.ov.open [data-next]'); await sheetReady(P, '.ov.open input[name="v"]'); await P.type('.ov.open input[name="v"]', '탈퇴'); await tap(P, '.ov.open [data-go]'); await P.waitForFunction(() => !window.beforeWipe && !!document.querySelector('#gate:not([hidden]) [data-action="login"]'), { timeout: 60000 }); });
+  const after = [await asks(cid, gQ), await asks(cid, g5), (await asks(cid, g6) || { at: {} }).at.timestampValue]; check(!after[0] && !after[1] && after[2] === at6 && !(await raw(`users/${mirae}`)) && !(await doc(`groups/${gQ}`)).memberUids.includes(mirae), '탈퇴하면 내가 보낸 넣기 신청만 없어짐 (관리자에서 물러난 뒤에도, 남이 보낸 것은 그대로)', after);
+  await Q.goto(`${BASE}?emu&as=byeol`, { waitUntil: 'domcontentloaded' }); await signedIn(Q); await hasAsk(cid, gQ); await hasAsk(cid, g5); const a5 = await asks(cid, g5); check((await by(gQ)) === byeol && a5.by.stringValue === byeol && a5.count.integerValue === '1', '남은 관리자의 앱이 제 이름과 지금 인원으로 다시 올림', a5); await Q.waitForFunction(() => !CR.doing.size); await sleep(500);
+
+  /* ══════════ 그룹을 지움 ══════════ */
+  await clearT(R); await toHub(R); await folk(byeol, onyu); check((await left()) >= 4, '지우기 전에 넣기 신청이 여럿', await left());
+  await Q.evaluate(g => openGroup(g), g5); await opened(Q, '물러난 산행'); await clearT(Q); await start(Q, g5, '수락하면'); // 넣기 창을 보는 동안
+  await see(cid)(); await tap(R, '#set-btn'); await say(R, '그룹 설정'); await tap(R, '.ov.open [data-cs="del"]'); await say(R, '일요 등산 그룹을 지울까요?'); await press(R, '그룹 지우기'); await hasToast(R, '일요 등산 그룹을 지웠어요.'); await until(async () => (await cir(gR)) === '-|-||' || (await cir(gR)) === '-|-|-|-', '내가 관리하는 넣는 중 모임'); await sleep(500);
+  check((await left()) === 0 && (await doc(base)).gone === true && (await toasts(R)).join() === '일요 등산 그룹을 지웠어요.', '그룹을 지우면 넣기 신청이 하나도 남지 않고, 내가 관리하는 넣는 중 모임의 두 칸이 비며, 알림은 지웠다는 것 하나', [await left(), await toasts(R)]);
+  await R.evaluate(g => openGroup(g), gR); await opened(R, '라온의 산행'); await sleep(600); check(!(await toasts(R)).some(x => x.includes('지워져서')), '스스로 지운 사람에게는 모임마다 알리지 않음', await toasts(R));
+  await hasToast(Q, '일요 등산 그룹이 지워져서 물러난 산행 모임을 넣지 못했어요.'); await Q.waitForFunction(() => ![...document.querySelectorAll('.ov.open')].some(x => x.querySelector('[data-putb]'))); await sleep(400); const tq = await toasts(Q);
+  check(tq.length === 1 && ['-|-||', '-|-|-|-'].includes(await cir(g5)), '넣기 창을 보던 관리자: 창이 닫히고 알림은 하나, 두 칸이 빔', [tq, await cir(g5)]); await noSideScroll(Q, '그룹이 지워져서 넣지 못함'); await shotsAt(Q, 'toast-put-gone', 360, 640); await closeSheets(Q);
+  check((await cir(gQ)) === at('일요 등산'), '열지 않은 모임은 아직 그대로', await cir(gQ)); await clearT(Q); await toHub(Q); await Q.evaluate(g => openGroup(g), gQ); await hasToast(Q, '일요 등산 그룹이 지워져서 별의 산행 모임을 넣지 못했어요.'); check(['-|-||', '-|-|-|-'].includes(await cir(gQ)), '그 모임을 열면 비우고 한 번 알림', await cir(gQ));
+  await clearT(Q); await toHub(Q); await Q.evaluate(g => openGroup(g), gQ); await opened(Q, '별의 산행'); await sleep(700); check(!(await toasts(Q)).length, '다시 열어도 알림은 한 번뿐', await toasts(Q));
+  for (const c of [ctxR, ctxQ, ctxP, ctxW]) await c.close();
 }
