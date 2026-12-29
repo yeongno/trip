@@ -1,4 +1,4 @@
-// 글을 다루는 순수 함수와 스크립트 문법 테스트 (에뮬레이터 없이 돎): 뒤돌아보기 정규식 금지 · 문장 나누기 · 주소인지 이름인지 · 주소에서 지역만 · 색인 파일 · 다른 모임의 줄과 사진(모임 인자)
+// 글을 다루는 순수 함수와 스크립트 문법 테스트 (에뮬레이터 없이 돎): 뒤돌아보기 정규식 금지 · 문장 나누기 · 주소인지 이름인지 · 주소에서 지역만 · 색인 파일 · 다른 모임의 줄과 사진(모임 인자) · 모아 보기(하루의 덩어리, 아는 날짜 줄, 다시 읽을 때, 글의 안전선과 이어 붙이기)
 // 실행: node --test tests/text.test.mjs  (규칙 테스트와 같이: npm --prefix tests test)
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,8 +37,22 @@ describe('색인 파일 (firestore.indexes.json)', () => {
     // 새 정렬을 더하면 여기서 멈춤: 그 질의에 합성 색인이 필요한지 보고(다른 칸의 where 와 같이 쓰면 필요) 파일과 이 목록에 같이 적음
     const sorts = src => [...src.matchAll(/orderBy\(([^()]*)\)/g)].map(m => m[1].trim());
     assert.equal((html + ai).split('orderBy').length - 1, sorts(html).length + sorts(ai).length, '모양이 다른 orderBy');
-    assert.deepEqual(sorts(html).sort(), ["'at'"]); // 'at' = 그룹의 넣기 신청 목록(loadCirclePuts): 칸 하나라 자동 색인
+    assert.deepEqual(sorts(html).sort(), ["'at'", "'날짜'", "'작성시각', 'desc'"]); // 'at' = 그룹의 넣기 신청 목록(loadCirclePuts) · '날짜' = 모아 보기 [일정](mixPlanQuery): 칸 하나라 자동 색인 · '작성시각' = 모아 보기 [피드](mixFeedQuery): 합성 색인 tab · 작성시각
     assert.deepEqual(sorts(ai), []);
+  });
+  test('모아 보기 [일정]의 질의는 날짜 하나로만 찾고 정렬함: 합성 색인이 필요 없음', () => {
+    const q = cut(html, 'function mixPlanQuery(', '\n}\n');
+    assert.deepEqual([...q.matchAll(/F\.(where|orderBy)\('([^']*)'/g)].map(m => [m[1], m[2]]), [['where', '날짜'], ['orderBy', '날짜']]);
+    assert.equal(q.split('where').length + q.split('orderBy').length, 4); // 모양이 다른 것이 섞여 있지 않음
+    assert.ok(!q.includes('collectionGroup') && q.includes('F.limit('));
+  });
+  test('모아 보기 [피드]의 질의는 색인 파일의 하나와 칸 · 방향 · 범위가 같음', () => {
+    const q = cut(html, 'function mixFeedQuery(', '\n}\n'), ix = JSON.parse(readFileSync(new URL('../firestore.indexes.json', import.meta.url), 'utf8')).indexes.filter(x => x.collectionGroup === 'rows');
+    const where = [...q.matchAll(/F\.where\('([^']*)', '([^']*)', '([^']*)'\)/g)].map(m => m.slice(1)), sort = [...q.matchAll(/F\.orderBy\('([^']*)', '([^']*)'\)/g)].map(m => m.slice(1));
+    assert.deepEqual(where, [['tab', '==', '피드']]); assert.deepEqual(sort, [['작성시각', 'desc']]);
+    assert.equal(q.split('where').length + q.split('orderBy').length, 4);
+    assert.deepEqual(ix.map(x => [x.queryScope, ...x.fields.map(f => [f.fieldPath.replace(/`/g, ''), f.order])]), [['COLLECTION', ['tab', 'ASCENDING'], ['작성시각', 'DESCENDING']]]);
+    assert.ok(!q.includes('collectionGroup') && q.includes('F.limit('));
   });
 });
 
@@ -96,6 +110,115 @@ describe('일정 줄 · 예약 줄 · 사진의 모임 인자', () => {
     near([{ isConnected: true, getBoundingClientRect: () => ({ top: 0, bottom: 100 }), imgs: [{ dataset: { pid: 'pb', g: 'B' } }, { dataset: { pid: 'pa' } }] }]);
     checkCars(); await new Promise(r => setTimeout(r, 0));
     assert.deepEqual(seen.sort(), ['A/pa', 'B/pb']); assert.deepEqual([...GONE], ['none']);
+  });
+});
+
+describe('모아 보기의 순수 함수', () => {
+  const fn = name => `${cut(html, `function ${name}(`, '\n}\n')}\n}\n`, one = name => `${cut(html, `const ${name} = `, '\n')}\n`;
+  const TODAY = '2027-01-14', LS = {}, META = { trips: { fromCache: false } }, LIST = [];
+  const lib = new Function('TODAY', 'LS', 'META', 'LIST', `
+    const loadLS = (k, d) => (k in LS ? JSON.parse(LS[k]) : d), saveLS = (k, v) => { LS[k] = JSON.stringify(v); }, myUid = () => 'me', FB = { meta: META }, groupById = id => LIST.find(g => g.id === id) || null;
+    const num = v => Number(v) || 0, hasMod = (g, k) => (g.mods || ['plan', 'book']).includes(k), kindOf = g => g.kind || 'trip', isMeet = g => kindOf(g) !== 'trip', nextFor = g => (g.next && g.next.date >= TODAY ? g.next : null), curTrip = () => null, rowsOf = () => { throw new Error('지금 연 모임의 행을 보면 안 됨'); };
+    ${cut(html, 'const WD = ', '\n')}\n${cut(html, 'function pd(', '\n')}\n${cut(html, 'function ymd(', '\n')}\n${cut(html, 'function diffDays(', '\n')}\n${cut(html, 'function md(', '\n')}\n${fn('rangeText')}
+    ${one('isHeld')}${fn('planSort')}${one('groupEnd')}${one('staysShown')}${one('BK_LINE_TABS')}${one('arrDay')}${one('bkLineTime')}${fn('bookLines')}${fn('dayMix')}
+    ${one('mixAct')}${one('listSure')}${one('mixKeep')}${fn('mixMark')}${fn('mixNote')}${fn('mixRec')}${fn('mixStale')}${fn('mixKnown')}${fn('mixDay')}${one('mixSeat')}${one('timeOf')}${one('postKey')}${fn('mixLine')}${fn('mixTail')}
+    const MIX_PAGE = 20; return { mixAct, mixKeep, mixMark, mixNote, mixRec, mixStale, mixKnown, mixDay, mixLine, mixTail };`)(TODAY, LS, META, LIST);
+  const { mixAct, mixKeep, mixMark, mixNote, mixRec, mixStale, mixKnown, mixDay, mixLine, mixTail } = lib;
+  const plan = (id, 날짜, 시간 = '', more = {}) => ({ tab: '일정', r: { id, 날짜, 시간, 제목: id, 순서: 0, ...more } });
+  const ids = list => list.map(x => `${x.g.id}:${x.items.map(i => (i.bk ? `${i.r.id}${i.arr ? '*' : ''}` : i.id || i.제목)).join(',')}`);
+  const D = '2027-01-14', E = '2027-01-15', G = (id, o = {}) => ({ id, ...o });
+  test('mixDay: 모임마다 한 덩어리, 이른 시간 → 시간 없는 덩어리 → 같으면 모임의 차례. 덩어리 안은 그 모임의 차례', () => {
+    const list = [
+      { g: G('late'), rows: [plan('l2', D, '15:00'), plan('l1', D, '11:00'), plan('l9', E, '08:00')] },
+      { g: G('none1'), rows: [plan('n1', D)] },
+      { g: G('early'), rows: [plan('e-free', D, '', { 순서: 1 }), plan('e1', D, '09:00', { 순서: 2 })] },
+      { g: G('none2'), rows: [plan('n2', D)] },
+      { g: G('same'), rows: [plan('s1', D, '11:00')] },
+      { g: G('else'), rows: [plan('x', E, '07:00')] },
+    ];
+    assert.deepEqual(ids(mixDay(D, list)), ['early:e-free,e1', 'late:l1,l2', 'same:s1', 'none1:n1', 'none2:n2']);
+    assert.deepEqual(ids(mixDay(E, list)), ['else:x', 'late:l9']);
+    assert.deepEqual(mixDay('2027-01-16', list), []);
+  });
+  test('mixDay: 교통과 투어가 시간 자리에, 도착 줄은 도착한 날에, 아는 날짜 줄은 그 시간으로', () => {
+    const bus = { tab: '항공', r: { id: 'bus', 날짜: D, 출발시각: '23:30', 도착날짜: E, 도착시각: '06:00' } }, tour = { tab: '투어', r: { id: 'tour', 날짜: E, 시간: '10:00' } };
+    const list = [{ g: G('t'), rows: [bus, tour, plan('a', E, '09:00'), plan('b', E, '12:00')] }, { g: G('m', { kind: 'meetup' }), rows: [], known: { date: E, 시간: '05:00', 제목: '모임' } }];
+    assert.deepEqual(ids(mixDay(D, list)), ['t:bus']);
+    assert.deepEqual(ids(mixDay(E, list)), ['m:모임', 't:bus*,a,tour,b']);
+    assert.deepEqual(ids(mixDay(E, [{ ...list[0], g: G('t', { mods: ['plan'] }) }])), ['t:a,b']); // 예약 기능이 꺼지면 교통 · 투어 줄이 없음
+  });
+  test('mixKeep: 오늘부터의 일정 · 교통 · 투어만. 보류, 지난 날, 날짜가 글자인 행, 꺼진 기능은 뺌', () => {
+    const g = G('t'), keep = (x, o) => mixKeep(o || g, x);
+    assert.deepEqual([plan('a', D), plan('b', '2027-01-13'), plan('c', '미정'), plan('d', ''), plan('e', D, '', { 보류: '예' }), { tab: '투어', r: { 날짜: D } }].map(x => keep(x)), [true, false, false, false, false, true]);
+    assert.deepEqual([plan('a', D), { tab: '투어', r: { 날짜: D } }].map(x => keep(x, G('t', { mods: ['book'] }))), [false, false]);
+    assert.equal(keep({ tab: '항공', r: { 날짜: D } }, G('m', { kind: 'meetup' })), false);
+  });
+  test('mixKnown: 모임 문서만으로 아는 한 줄', () => {
+    const k = (o, rows, done) => { const x = mixKnown(G('g', o), rows, done); return x && [x.date, x.시간, x.제목, x.메모]; };
+    assert.deepEqual(k({ 시작일: '2027-01-20', 종료일: '2027-01-22' }), ['2027-01-20', '', '여행 시작', '1월 20일~22일']);
+    assert.deepEqual(k({ 시작일: '2027-01-13', 종료일: '2027-01-17' }), [D, '', '여행 중', '1월 13일~17일']);
+    assert.deepEqual(k({ 시작일: '2027-01-20', 종료일: '2027-01-20' }), ['2027-01-20', '', '여행 시작', '']);
+    assert.equal(k({ 시작일: '2027-01-20' }, [plan('a', '2027-01-21')], true), null); // 줄이 있는 여행
+    assert.deepEqual(k({ 시작일: '2027-01-20' }, [], true), ['2027-01-20', '', '여행 시작', '']); // 다 읽었는데 없음
+    assert.equal(k({}), null); assert.equal(k({ 시작일: '2027-01-02', 종료일: '2027-01-05' }), null);
+    const next = { date: '2027-01-16', time: '19:00', title: '저녁' };
+    assert.deepEqual(k({ kind: 'meetup', next }), ['2027-01-16', '19:00', '저녁', '']);
+    assert.equal(k({ kind: 'meetup', next }, [], true), null); // 다 읽었는데 그 일정이 없음: 지워진 것
+    assert.equal(k({ kind: 'meetup', next: { ...next, date: '2027-01-02' } }), null);
+    assert.deepEqual(k({ kind: 'event', 시작일: '2027-03-06', 종료일: '2027-03-08' }, [plan('a', D)], true), ['2027-03-06', '', '행사 날', '3월 6일~8일']);
+    assert.equal(k({ kind: 'meetup', 시작일: E }, [plan('a', E)], true), null);
+    assert.deepEqual(k({ kind: 'meetup', 시작일: E, next, mods: ['feed'] }), [E, '', '모임 날', '']); // 일정 기능이 꺼지면 다음 일정은 안 봄
+  });
+  test('mixStale: 표시가 없거나, 누가 고쳤거나, 날이 바뀌었거나, 보관본이 모자라거나, 오래되면 다시 읽음', () => {
+    const now = Date.now(), H = 3600000, g = G('g', { activity: { plan: 5, book: 3, feed: 9 }, memberUids: ['me', 'you'] }), ok = { a: '5.3', at: now - H, n: 4, day: TODAY };
+    const st = (o, got = 4, gg = g) => mixStale(gg, { ...ok, ...o }, got);
+    assert.equal(st({}), false); assert.equal(mixStale(g, null, 9), true);
+    assert.deepEqual([st({ a: '4.3' }), st({ a: '5.0' }), st({ day: '2027-01-13' }), st({}, 3), st({ at: now - 13 * H }), st({ at: now + H })], [true, true, true, true, true, true]);
+    assert.equal(st({}, 4, { ...g, activity: { ...g.activity, feed: 99 } }), false); // 글은 일정과 상관없음
+    assert.equal(st({ at: now - 2 * 60000 }, 4, { ...g, memberUids: ['me'] }), false); assert.equal(st({}, 4, { ...g, memberUids: ['me'] }), true); // 혼자인 모임은 5분
+    assert.equal(st({ soft: 1, at: now - 2 * 60000 }), false); assert.equal(st({ soft: 1 }), true);
+  });
+  test('mixNote: 언제 읽었는지만 적음. 막 고친 것은 한 번 더 볼 표시(두 번은 아님), 없어진 모임은 목록이 확인된 때에만 걷음, 다른 계정의 것은 버림', () => {
+    const now = Date.now(), g = G('g', { activity: { plan: now - 1000 } }); LIST.push(g, G('h'));
+    LS.cmix = JSON.stringify({ uid: 'you', p: { g: { a: 'x' } } });
+    assert.equal(mixMark('g'), null);
+    mixNote('g', mixRec(g, `${now - 1000}.0`, now, 7, true));
+    assert.deepEqual(JSON.parse(LS.cmix), { uid: 'me', p: { g: { a: `${now - 1000}.0`, at: now, n: 7, day: TODAY, m: 1, soft: 1 } } });
+    assert.equal(mixRec(g, `${now - 1000}.0`, now, 7, false).soft, 1); // 모임에 들렀다 나와 곧 다시 적음: 아직 한 번 더 보기 전이라 표시가 남음
+    LS.cmix = JSON.stringify({ uid: 'me', p: { g: { a: `${now - 1000}.0`, at: now - 4 * 60000, n: 7, day: TODAY, soft: 1 } } }); assert.equal(mixRec(g, `${now - 1000}.0`, now, 7, false).soft, 1);
+    LS.cmix = JSON.stringify({ uid: 'me', p: { g: { a: `${now - 1000}.0`, at: now - 6 * 60000, n: 7, day: TODAY, soft: 1 } } }); assert.equal(mixRec(g, `${now - 1000}.0`, now, 7, false).soft, undefined); // 5분 뒤에 이미 한 번 더 본 것
+    mixNote('h', { a: '0.0' }); LIST.splice(1, 1);
+    META.trips = { fromCache: true }; mixNote('g', { a: '1' }); assert.deepEqual(Object.keys(JSON.parse(LS.cmix).p).sort(), ['g', 'h']);
+    META.trips = { fromCache: false }; mixNote('g', { a: '1' }); assert.deepEqual(Object.keys(JSON.parse(LS.cmix).p), ['g']);
+  });
+  test('[피드]의 표시: 글의 activity 만 보고 자리가 따로임. 날은 상관없고 1시간이 지나면 다시', () => {
+    const now = Date.now(), M = 60000, g = G('g', { activity: { plan: 5, feed: 9 }, memberUids: ['me', 'you'] }), ok = { a: '9', at: now - 30 * M, n: 4 };
+    const st = (o, got = 4, gg = g) => mixStale(gg, { ...ok, ...o }, got, 'feed');
+    assert.equal(mixAct(g, 'feed'), '9'); assert.equal(st({}), false); assert.equal(st({}, 4, { ...g, activity: { plan: 6, feed: 9 } }), false);
+    assert.deepEqual([st({ a: '8' }), st({}, 3), st({ at: now - 61 * M }), st({}, 4, { ...g, memberUids: ['me'] }), mixStale(g, null, 9, 'feed')], [true, true, true, true, true]);
+    LS.cmix = JSON.stringify({ uid: 'me', p: { g: { a: '5.0' } } }); META.trips = { fromCache: false };
+    mixNote('g', mixRec(G('g', { activity: { plan: now, feed: 9 } }), '9', now, 5, true, 'feed'), 'feed');
+    assert.deepEqual(JSON.parse(LS.cmix), { uid: 'me', p: { g: { a: '5.0' } }, f: { g: { a: '9', at: now, n: 5, m: 1 } } }); // 일정을 막 고친 것은 글과 상관없음
+    assert.deepEqual([mixMark('g').a, mixMark('g', 'feed').a, mixMark('h', 'feed')], ['5.0', '9', null]);
+  });
+  const post = (id, h, more = {}) => ({ id, 작성시각: h === null ? '' : `2027-01-14T${String(h).padStart(2, '0')}:00:00+09:00`, ...more }), line = (list, shown) => { const x = mixLine(list, shown); return [x.posts.map(p => `${p.g.id}:${p.r.id}`).join(), x.by, x.line ? new Date(x.line).toISOString().slice(11, 13) : '']; };
+  test('mixLine: 최신순으로 섞고, 더 있는 모임의 마지막 글 가운데 가장 늦은 것보다 오래된 글은 뺌', () => {
+    const a = { g: G('a'), rows: [post('a1', 20), post('a2', 18), post('a3', 10)], more: false }, b = { g: G('b'), rows: [post('b1', 19), post('b2', 15)], more: true }, c = { g: G('c'), rows: [post('c1', 17), post('c2', 12)], more: true };
+    assert.deepEqual(line([a, b, c]), ['a:a1,b:b1,a:a2,c:c1,b:b2', 'b', '06']); // 선 = b 의 15시(UTC 6시): c2 와 a3 앞에 b 의 글이 더 있을 수 있음
+    assert.deepEqual(line([a, { ...b, more: false }, c]), ['a:a1,b:b1,a:a2,c:c1,b:b2,c:c2', 'c', '03']);
+    assert.deepEqual(line([a, { ...b, more: false }, { ...c, more: false }]), ['a:a1,b:b1,a:a2,c:c1,b:b2,c:c2,a:a3', '', '']);
+    assert.deepEqual(line([]), ['', '', '']);
+    assert.deepEqual(line([a, b, c], new Set(['a-a3'])), ['a:a1,b:b1,a:a2,c:c1,b:b2,a:a3', 'b', '06']); // 모임을 더 읽기 전에 보이던 글은 그대로
+  });
+  test('mixLine: 시간대가 다른 글도 진짜 때로, 같은 때는 id 로, 때가 없는 글은 다 받은 다음 맨 뒤에', () => {
+    const u = post('u', 0); u.작성시각 = '2027-01-14T08:30:00+00:00'; // 한국 17시 반
+    const x = { g: G('x'), rows: [post('p', 18), post('q', 17), post('z', null)], more: false }, y = { g: G('y'), rows: [u, post('r', 17)], more: false };
+    assert.equal(line([x, y])[0], 'x:p,y:u,y:r,x:q,x:z');
+    assert.deepEqual(line([{ ...x, more: true }, y]), ['x:p,y:u,y:r,x:q', 'x', '08']); assert.deepEqual(line([{ g: G('w'), rows: [post('z', null)], more: true }]), ['w:z', 'w', '']); // 때를 하나도 모르면 가리지 않고, 이어 읽을 모임으로는 남음
+  });
+  test('mixTail: 새 글이 끼어 밀려난 옛 글을 이어 붙임. 겹치는 글이 없으면 사이가 비어 있을 수 있어 안 붙임', () => {
+    const r = ids => ids.split('').map(id => ({ r: { id } })), t = (a, b) => mixTail(r(a), r(b)).map(x => x.r.id).join('');
+    assert.deepEqual([t('abcde', 'xyabc'), t('abcde', 'abcde'), t('abcde', 'xabde'), t('abcde', 'vwxyz'), t('', 'ab'), t('abcdefg', 'xabce')], ['de', '', '', '', '', 'fg']); // 셋째: 그사이 지워진 c 는 안 살아남
   });
 });
 

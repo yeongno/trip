@@ -929,6 +929,7 @@ a.btn{text-decoration:none}
 .post-text.big{font-size:var(--fs-17);padding-top:0;padding-bottom:var(--s1)}
 .post-text.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .post-more{display:block;min-height:44px;padding:0 var(--s4);font-size:var(--fs-14);font-weight:600;color:var(--muted);border-radius:var(--r-ctl)}
+.post-more:focus-visible{outline-offset:-2px}
 .post-cms{display:block;width:100%;text-align:left;padding:6px var(--s4) 2px;font-size:var(--fs-14);line-height:1.5;min-height:44px}
 .post-cms .all{display:block;color:var(--muted);font-weight:500;margin-bottom:2px}
 .post-cms .c{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1358,6 +1359,12 @@ body[data-ro~="info"] [data-action="edit-trip"],body[data-ro~="dues"] [data-acti
 .gc-n{display:flex;align-items:center;gap:var(--s1);min-width:0;font-size:var(--fs-13);color:var(--muted);font-weight:500}
 .gc-n .i{width:14px;height:14px;flex:none}
 .gc-n span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc-n > :is(b,time){flex:none;margin-left:var(--s1);font-weight:500} /* 이름 뒤의 ‘3일차’: 이름만 줄어들고 이건 안 잘림 */
+h3.gc-n{margin:0;padding-top:var(--s3)} /* 모아 보기: 날짜 띠 안의 모임 머리 */
+.mix-g + .mix-g{border-top:1.5px solid var(--line)} /* 같은 날 다른 모임 */
+h3.gc-n + .day-add{border-top:0} /* 이름 바로 아래면 선 없이 (날짜 미정) */
+.post[data-action]{cursor:pointer} /* 모아 보기의 글: 카드 아무 데나 누르면 그 글로 */
+.car + .post-likes{padding-top:var(--s3)} /* 사진 바로 아래 (하트 줄이 없는 카드) */
 .mod-note,.form-note{display:flex;gap:var(--s2);align-items:flex-start;margin:var(--s4) 2px 0;color:var(--muted);font-size:var(--fs-13);line-height:1.5}
 .mod-note .i,.form-note .i{width:16px;height:16px;margin-top:2px;flex:none}
 .form-note{margin:2px 0 var(--s1)}
@@ -2721,7 +2728,7 @@ function ensureTrip() {
   const ts = trips();
   if (!ts.length && MODE === 'live' && !FB.tripsLoaded) return;
   if (!ts.find(t => t.여행 === S.trip)) {
-    if (circleById(S.circle) && FB.quiet.has(S.trip)) { S.hub = true; groupPushed = false; setSessOpen(`c:${S.circle}`); keepCircleTab(S.circle, 'meets'); backToCircle(S.circle); return; } // 그룹에서 연 모임을 내가 지우거나 나감: 그 그룹으로
+    if (circleById(S.circle) && FB.quiet.has(S.trip)) { S.hub = true; groupPushed = false; setSessOpen(`c:${S.circle}`); keepCircleTab(S.circle, 'meets'); CR.mix.back = null; backToCircle(S.circle); return; } // 그룹에서 연 모임을 내가 지우거나 나감: 그 그룹으로
     S.circle = ''; circlePushed = false;
     if (ts.length === 1) { S.trip = ts[0].여행; setSessOpen(S.trip); }
     else { S.hub = true; groupPushed = false; setSessOpen(''); offCircle(); }
@@ -2771,11 +2778,12 @@ function ensureCircle() {
   if (!CR.quiet.has(cid) && !CR.err) toast(`${cCall(CR.names.get(cid))}이 지워졌거나 멤버에서 빠졌어요.`, { ms: 5000 });
 }
 /** 그룹 화면 열기. push: ‘뒤로’로 ‘내 모임’에 돌아오게 history 항목을 쌓음 (모임 안에서 왔으면 그 모임의 자리를 그룹 자리로 바꿈).
- *  tab: 여는 칸. 없으면 [모임], 기다리는 참가 신청이 있으면 [멤버]. 모임에서 돌아온 것(push 가 거짓)이면 보던 칸 그대로 */
+ *  tab: 여는 칸. 없으면 [모임], 기다리는 참가 신청이 있으면 [멤버]. 모임에서 돌아온 것(push 가 거짓)이면 보던 칸 그대로, 모아 보기의 줄에서 떠났으면 그 줄이 있던 자리로 */
 function showCircle(cid, { push = true, tab = '' } = {}) {
   if (MODE !== 'live' || !circleById(cid)) return;
   keepCircleTab(cid, tab || (!push && S.circle === cid ? S.circleTab : firstCircleTab(circleById(cid))));
-  const had = groupPushed || circlePushed;
+  const had = groupPushed || circlePushed, b = CR.mix.back;
+  CR.mix.back = null;
   S.hub = true; S.landed = true; S.circle = cid; groupPushed = false;
   setSessOpen(`c:${cid}`);
   if (push && histOK) {
@@ -2787,7 +2795,8 @@ function showCircle(cid, { push = true, tab = '' } = {}) {
     if (backDone) backDone.then(go); else go();
   }
   NEW_COUNT = 0; showNewPill();
-  render(); window.scrollTo({ top: 0 });
+  render();
+  if (!push && b && b.cid === cid && b.tab === S.circleTab) circleBackTo(b); else window.scrollTo({ top: 0 });
 }
 /** 그룹을 잊고 모임으로: 쌓아 둔 그룹 자리를 그 모임의 자리로 바꿔서 ‘뒤로’가 바로 ‘내 모임’으로 (S.hub 를 거짓으로 한 다음에 부름).
  *  그룹에서 연 모임 안이었으면 그 모임의 자리를 걷고 밑의 그룹 자리를 바꿈: 안 걷으면 그룹 자리가 남아 내 모임에서 ‘뒤로’ 한 번이 헛돎 */
@@ -2985,7 +2994,8 @@ const FB = {
   rowsOff: null, rowsTrip: '', rowsTimer: 0, rowsRetry: 0, settleTimer: 0,
   tripDocs: [], tripsLoaded: false,         // 마지막으로 받은 내 여행 문서들
   rowDocs: new Map(),                       // 여행id → 마지막으로 받은 rows 문서들
-  loaded: new Set(),                        // rows 를 한 번이라도 받은 여행
+  loaded: new Set(),                        // rows 를 서버와 맞춰진 채로 한 번이라도 다 받은 여행 (방금 만든 여행도)
+  part: new Set(),                          // 아직 다 받은 적 없는데 보관본만으로 보여 주는 여행 (오프라인이거나 6초가 지남. 모아 보기가 일부 행만 넣어 두기도 함). 기기에 남기지 않음
   fresh: new Set(),                         // 방금 만들어서 아직 서버에 닿지 않은 여행
   deleting: new Set(),                      // 지우는 중이라 목록에서 숨긴 여행
   making: new Set(),                        // 그룹 안에 만드는 중이라 서버의 답이 올 때까지 목록에서 숨긴 모임 (createInCircle)
@@ -3362,7 +3372,7 @@ function fbWipe() {
   delLS('cache'); delLS('nick'); delLS('pic'); delLS('joined');
   S.data = normalizeAll({}); S.lastSync = 0; S.error = ''; S.pending = 0;
   FB.tripDocs = []; FB.tripsLoaded = false;
-  FB.rowDocs.clear(); FB.loaded.clear(); FB.fresh.clear(); FB.deleting.clear(); FB.making.clear(); FB.quiet.clear(); FB.fixed.clear();
+  FB.rowDocs.clear(); FB.loaded.clear(); FB.part.clear(); FB.fresh.clear(); FB.deleting.clear(); FB.making.clear(); FB.quiet.clear(); FB.fixed.clear();
   FB.meta = { trips: null, rows: null };
   FB.nick = ''; FB.pic = ''; FB.joinTo = ''; FB.joinWait = false; FB.archived = []; FB.fav = []; FB.favAt = 0; FB.wiping = false; FB.seen = {}; FB.seenLoaded = false;
   SELF_ACT.clear(); ACT_LAST.clear(); ACT_TIMER.forEach(t => clearTimeout(t)); ACT_TIMER.clear(); TPL.list = null; TPL.at = 0; seenPruned = false;
@@ -3382,7 +3392,7 @@ function onUser(user) {
   if (!user) {
     fbStop();
     FB.user = null; FB.loginBusy = ''; FB.checking = false; FB.welcome = null;
-    if (prev) fbWipe(); else { for (const k of ['cache', 'ppl', 'cinv', 'ginv', 'crhide', 'crputs']) delLS(k); wipeAiChats(); } // 켰을 때 이미 풀려 있던 로그인: 앞 계정의 것이 다음 사람에게 보이지 않게
+    if (prev) fbWipe(); else { for (const k of ['cache', 'ppl', 'cinv', 'ginv', 'crhide', 'crputs', 'cmix']) delLS(k); wipeAiChats(); } // 켰을 때 이미 풀려 있던 로그인: 앞 계정의 것이 다음 사람에게 보이지 않게
     renderGate();
     return;
   }
@@ -3532,6 +3542,7 @@ function applyTrips(force) {
   }
   for (const id of [...FB.rowDocs.keys()]) if (!mine.has(id)) FB.rowDocs.delete(id);
   for (const id of [...FB.loaded]) if (!mine.has(id)) FB.loaded.delete(id);
+  for (const id of [...FB.part]) if (!mine.has(id)) FB.part.delete(id);
   for (const id of [...DRAFTS.keys()]) if (!mine.has(id) && !FB.deleting.has(id)) DRAFTS.delete(id); // 지우는 중인 모임은 실패하면 남아야 함
   if (before && !mine.has(before.id) && !FB.quiet.has(before.id)) toast(`${gCall(before)}이 지워졌거나 멤버에서 빠졌어요.`, { ms: 5000 });
   if (FB.joinTo && mine.has(FB.joinTo)) {
@@ -3549,6 +3560,7 @@ function applyTrips(force) {
   renderSync();
   fixMe();
   tidyMeet();
+  mixVisit(curCircle()); // 바뀐 것 없이 서버와 맞춰지기만 하면 paint 가 안 불림: 기다리던 모아 보기의 읽기를 여기서
   maybeJoin();
   frAfterTrips(next);
   if (FB.welcome) renderGate(); // 이름 정하기 화면의 ‘함께하게 될 여행’ 이름을 실제 이름으로
@@ -3561,14 +3573,17 @@ function watchRows() {
   if (fresh) FB.loaded.add(id); // 방금 만든 모임: 서버에 닿은 뒤에 듣기 시작 (그 전엔 내가 넣은 내용이 전부)
   const want = id && FB.user && !fresh && FB.tripDocs.some(d => d.id === id) ? id : '';
   if (FB.rowsTrip === want && (FB.rowsOff || !want)) return;
-  if (FB.rowsOff) { FB.rowsOff(); FB.rowsOff = null; }
+  if (FB.rowsOff) { mixStamp(FB.rowsTrip); FB.rowsOff(); FB.rowsOff = null; }
   clearTimeout(FB.rowsTimer); clearTimeout(FB.settleTimer);
   FB.rowsTrip = want; FB.meta.rows = null;
+  for (const x of [...FB.part]) if (x !== want) FB.part.delete(x);
   if (!want) { renderSync(); return; } // 받다 만 모임에서 나오면 ‘연결 중’이 남지 않게
   const { F, db } = FB;
-  const settle = first => {
-    const changed = applyRows(id);
-    if (first) FB.loaded.add(id);
+  let held = false;
+  const settle = () => {
+    const first = !FB.loaded.has(id), changed = applyRows(id);
+    if (!FB.meta.rows.fromCache) { FB.loaded.add(id); FB.part.delete(id); } else if (first) FB.part.add(id); // 보관본에는 일부만 있을 수 있음: 보여 주되 다 받은 것으로 치지 않음
+    if (first && S.tab === 'feed') FEED_SEEN = new Set(rowsOf('피드').map(r => r.id)); // 다 받을 때까지 오는 것은 ‘새 글’이 아니라 있던 글
     S.lastSync = Date.now(); S.error = '';
     if (changed || first) { persist(); paint(); }
     renderSync();
@@ -3577,17 +3592,20 @@ function watchRows() {
   const snapPending = () => !!(FB.meta.rows && (FB.meta.rows.hasPendingWrites || FB.meta.rows.fromCache));
   FB.rowsOff = F.onSnapshot(F.collection(db, GROUPS, id, 'rows'), { includeMetadataChanges: true }, snap => {
     if (FB.rowsTrip !== id) return;
+    if (!FB.meta.rows && snap.metadata.fromCache && FB.loaded.has(id)) { // 듣기 시작한 첫 스냅샷: 다 받았던 모임이라도 보관본이 정리됐으면(40MB 를 넘으면 오래 안 본 것부터) 이 기기의 사본에 있는 행이 빠져 있음 → 다 받은 적 없는 모임처럼
+      const ids = new Set(snap.docs.map(d => d.id));
+      if (TABS.some(t => t !== '여행' && S.data[t].some(r => r.여행 === id && !ids.has(r.id)))) FB.loaded.delete(id);
+    }
     FB.meta.rows = snap.metadata; FB.rowsRetry = 0;
     FB.rowDocs.set(id, snap.docs.map(d => ({ id: d.id, data: d.data({ serverTimestamps: 'estimate' }) }))); // 공지 읽음(서버 시각)이 올라가는 동안에도 값이 있게
-    if (snap.metadata.fromCache && snap.empty && navigator.onLine) {
-      // 캐시가 비어 있으면 서버 응답을 기다림. 6초가 지나면 그대로 보여 줌
-      clearTimeout(FB.settleTimer);
-      FB.settleTimer = setTimeout(() => { if (FB.rowsTrip === id) settle(!FB.loaded.has(id)); }, 6000);
+    if (snap.metadata.fromCache && navigator.onLine && (snap.empty || !(FB.loaded.has(id) || FB.part.has(id)))) {
+      // 보관본이 비어 있거나 다 받은 적 없는 모임이면 서버 응답을 기다림. 6초가 지나면 그대로 보여 줌
+      if (!held) { held = true; FB.settleTimer = setTimeout(() => { held = false; if (FB.rowsTrip === id) settle(); }, 6000); }
       renderSync();
       return;
     }
-    clearTimeout(FB.settleTimer);
-    settle(!FB.loaded.has(id));
+    clearTimeout(FB.settleTimer); held = false;
+    settle();
   }, e => {
     if (FB.rowsTrip !== id) return;
     FB.rowsOff = null;
@@ -5166,7 +5184,7 @@ function render() { uiVer++; paint(); }
 /** 로그인 모드에서 아직 한 번도 받지 못한 화면인지 (받기 전에는 ‘비어 있어요’ 대신 불러오는 중을 보여 줌) */
 function notLoaded(trip) {
   if (MODE !== 'live') return false;
-  return trip ? !FB.loaded.has(trip.id) : !FB.tripsLoaded && !S.data.여행.length; // 내 모임: 사본이 있으면 먼저 보여 줌
+  return trip ? !FB.loaded.has(trip.id) && !FB.part.has(trip.id) : !FB.tripsLoaded && !S.data.여행.length; // 내 모임: 사본이 있으면 먼저 보여 줌
 }
 /** 보기 전용 멤버의 맨 위 상태 줄 */
 const roBarHTML = () => `<p class="ro-bar" data-key="ro-bar" role="status">${icon('eye')}<span>보기만 할 수 있어요</span></p>`;
@@ -5186,7 +5204,7 @@ function paint() {
   const wait = cid ? !circle : !S.landed || notLoaded(trip);
   const sect = trip ? S.tab : cid ? 'circle' : 'hub';
   const key = `${trip ? S.trip : cid ? `c:${cid}` : '-'}/${sect}${wait ? '/wait' : ''}`;
-  const deps = sectionDeps(cid ? 'hub' : sect, trip).map(t => S.data[t]).concat(trip ? (sect === 'home' ? [CR.list, CR.reqs, CR.inv, CR.loaded, CR.reqsLoaded, CR.over.size, uiVer] : [uiVer]) : [CR.list, CR.inv, PPL.ver, uiVer]); // 홈에는 모임이 든 그룹의 이름과 넣는 중인 그룹의 참가 신청 줄(putTurn)이 있음
+  const deps = sectionDeps(cid ? 'hub' : sect, trip).map(t => S.data[t]).concat(trip ? (sect === 'home' ? [CR.list, CR.reqs, CR.inv, CR.loaded, CR.reqsLoaded, CR.over.size, uiVer] : [uiVer]) : [CR.list, CR.inv, PPL.ver, uiVer, CR.mix.ver]); // 홈에는 모임이 든 그룹의 이름과 넣는 중인 그룹의 참가 신청 줄(putTurn)이 있음
   if (DND.on && key !== lastView.key) dndAbort(); // 끄는 중에 다른 화면으로 가면 그만둠
   // 일정을 끄는 중에 온 바뀜(다른 사람의 쓰기 등)은 놓은 뒤에 그림 (끄는 줄을 화면에서 떼어 내지 않게)
   if (DND.on && key === lastView.key) DND.stale = true;
@@ -5229,6 +5247,7 @@ function paint() {
     const q = READ_QUEUE; READ_QUEUE = [];
     if (sect === 'notice') setTimeout(() => { if (S.tab === 'notice' && !S.hub && !document.hidden) markRead(q); }, 700);
   }
+  goArrive();
 }
 
 /* ── 바뀐 부분만 고치기 (작은 DOM morph) ──
@@ -6231,7 +6250,7 @@ function tlItem(r, mock = false, noLinks = false, act = null) { // noLinks: 메�
   const memo = noLinks ? textNoLinks(r.메모) : r.메모;
   const place = r.장소 || geoOf(r) ? r.장소 || geoOf(r).이름 || '지도에서 고른 곳' : '';
   const title = r.제목 || '(제목 없음)', at = place && !sameName(r.제목, place) ? place : ''; // 장소가 제목과 같으면 한 번만
-  const go = mock ? '' : act ? ` ${act.attr} data-key="${esc(act.key)}" aria-label="${esc(`${act.label}, ${r.시간 ? `${r.시간} ` : ''}${title}${at ? `, ${at}` : ''}`)}"` : ` data-action="edit" data-sheet="일정" data-id="${esc(r.id)}"`;
+  const go = mock ? '' : act ? ` ${act.attr} data-key="${esc(act.key)}" aria-label="${esc(`${act.label}, ${r.시간 ? `${r.시간} ` : ''}${title}${at ? `, ${at}` : ''}${memo ? `, ${memo}` : ''}`)}"` : ` data-action="edit" data-sheet="일정" data-id="${esc(r.id)}"`;
   return `<${tag} class="tl"${go}>
       <span class="time${r.시간 ? '' : ' none'}">${r.시간 ? esc(r.시간) : '<span class="sr">시간 미정</span>'}</span>
       <span class="ct"><span class="t">${cat ? `<span class="bub c-${cat}" aria-hidden="true">${icon(cat === '이동' && MODES[r.수단] ? MODES[r.수단].icon : CAT_ICON[cat], 'sm')}</span>` : ''}<span>${esc(title)}</span>${seriesOf(r) ? `<span class="rp-i" role="img" aria-label="반복">${icon('repeat', 'sm')}</span>` : ''}${act ? '' : attBadge(r)}</span>${at ? `<span class="d">${icon('pin', 'sm')}${esc(at)}</span>` : ''}${memo ? `<span class="d">${esc(memo)}</span>` : ''}</span>
@@ -6240,8 +6259,8 @@ function tlItem(r, mock = false, noLinks = false, act = null) { // noLinks: 메�
 function viewPlan(trip) {
   const plans = planRows().sort(planSort), held = heldRows();
   const range = tripDays(trip);
-  const days = Array.from(new Set(range.concat(plans.map(p => p.날짜).filter(Boolean), stayDays(trip), bookDays(trip)))).sort();
-  const undated = plans.filter(p => !p.날짜);
+  const days = Array.from(new Set(range.concat(plans.map(p => p.날짜).filter(d => pd(d)), stayDays(trip), bookDays(trip)))).sort();
+  const undated = plans.filter(p => !pd(p.날짜)); // 날짜 칸에 ‘미정’ 같은 글자가 든 예전 행도
   const aiBtn = !isMeet(trip) && canEdit(trip, 'plan') ? `<button class="btn text" data-action="ai-places">${icon('compass', 'sm')}장소 추천받기</button>` : ''; // AI (ai.js 의 suggestPlaces)
   if (!days.length && !undated.length && !held.length) return `<div class="card">${emptyBox('일정이 없어요', !canEdit(trip, 'plan') ? '' : isMeet(trip) ? '언제 어디서 만날지 아래 버튼으로 추가해 보세요.' : '여행 날짜를 정하고 일정을 추가해 보세요.', '', 'plan')}</div>${aiBtn ? `<div class="plan-foot" data-key="pl-ai">${aiBtn}</div>` : ''}`;
   const manyMonths = new Set(days.map(d => d.slice(0, 7))).size > 1; // 두 달 이상에 걸치면 첫 칸과 달이 바뀌는 칸에 월도
@@ -9262,11 +9281,10 @@ function showNewPill() {
   el.setAttribute('aria-hidden', String(!on));
 }
 window.addEventListener('scroll', () => { if (NEW_COUNT && window.scrollY < 120) { NEW_COUNT = 0; showNewPill(); } }, { passive: true });
+const carRatio = f => Math.min(1.91, Math.max(0.8, f.w / f.h || 1)).toFixed(4);
 function carHTML(r, ph) {
-  const f = ph[0];
-  const ratio = Math.min(1.91, Math.max(0.8, f.w / f.h || 1));
   const cur = Math.min(CAR_POS.get(r.id) || 0, ph.length - 1);
-  return `<div class="car" data-post="${esc(r.id)}" style="aspect-ratio:${ratio.toFixed(4)}">
+  return `<div class="car" data-post="${esc(r.id)}" style="aspect-ratio:${carRatio(ph[0])}">
     <div class="car-track">${ph.map((p, i) => {
       const u = PHOTO_URL.get(p.id); const src = u || p.t; const gone = !u && PHOTO_GONE.has(p.id);
       return `<button class="slide${gone ? ' gone' : ''}" data-action="lightbox" data-id="${esc(r.id)}" data-i="${i}" aria-label="사진 ${i + 1}/${ph.length} ${gone ? '불러올 수 없음' : '크게 보기'}"><img data-pid="${esc(p.id)}" class="${u ? 'ok' : ''}" ${src ? `src="${esc(src)}"` : ''} alt="" decoding="async">${gone ? goneHTML() : ''}</button>`;
@@ -9281,17 +9299,21 @@ function likeLine(names) {
   const shown = names.slice(-3).reverse().map(n => esc(n)).join(', ');
   return `<div class="post-likes"><b>좋아요 ${names.length}</b><span>${shown}${names.length > 3 ? ` 외 ${names.length - 3}명` : ''}</span></div>`;
 }
+/** 글: 길면 네 줄까지만 보이고 ‘더 보기’. ph: 사진 (없으면 글이 큼) */
+function postText(r, ph) {
+  const text = String(r.본문 || '');
+  const long = text.length > 160 || (text.match(/\n/g) || []).length > 3;
+  const clamp = long && !EXPANDED.has(r.id);
+  return text ? `<p class="post-text${ph.length ? '' : ' big'}${clamp ? ' clamp' : ''}">${clamp ? linkify(text).replace(/<a /g, '<a tabindex="-1" ') : linkify(text)}</p>${clamp ? `<button class="post-more" data-action="more-text" data-id="${esc(r.id)}">더 보기</button>` : ''}` : '';
+}
 function postHTML(r) {
   const ph = photosOf(r);
   const likes = likeNames(r);
   const liked = likedByMe(r);
   const cms = commentsOf(r.id);
   const own = isMine(r) || canModerate();
-  const text = String(r.본문 || '');
-  const long = text.length > 160 || (text.match(/\n/g) || []).length > 3;
-  const clamp = long && !EXPANDED.has(r.id);
   const cur = Math.min(CAR_POS.get(r.id) || 0, Math.max(ph.length - 1, 0));
-  const textHTML = text ? `<p class="post-text${ph.length ? '' : ' big'}${clamp ? ' clamp' : ''}">${clamp ? linkify(text).replace(/<a /g, '<a tabindex="-1" ') : linkify(text)}</p>${clamp ? `<button class="post-more" data-action="more-text" data-id="${esc(r.id)}">더 보기</button>` : ''}` : '';
+  const textHTML = postText(r, ph);
   const act = `<div class="post-act">
       <button class="ab like" data-action="like" data-id="${esc(r.id)}" aria-pressed="${liked}" aria-label="좋아요${likes.length ? ` ${likes.length}개` : ''}">${icon('heart')}</button>
       <button class="ab" data-action="comments" data-id="${esc(r.id)}" aria-label="댓글 ${cms.length}개">${icon('comment')}</button>${cms.length ? `<span class="cm-n">${cms.length}</span>` : ''}
@@ -11993,7 +12015,7 @@ function privacyHTML() {
       `신청하는 동안 받은 초대 코드나 바꿔 적은 비밀번호는 그 모임에 두고, 나와 그 모임의 주인, 관리자만 읽어요. 신청이 끝나면 지워요. 비밀번호는 적은 지 30초가 지나야 지울 수 있어서, 그 전에 앱을 닫거나 탈퇴하면 남을 수 있어요.`,
       `<b>친구</b>내 친구 목록(이름과 사진), 받은 친구 요청과 초대, 공개 프로필(닉네임과 사진 주소), 친구에게 보이게 한 모임의 카드.`,
       `<b>그룹</b>그룹 이름과 메모, 멤버와 역할, 다시 못 들어오게 한 사람, 멤버가 빠진 시각을 저장해요. 보낸 초대에는 그룹 이름과 내 이름이 적혀요. 참가 신청에는 내 이름과 사진, 신청한 시각, 링크를 보낸 사람이 적히고, 수락이나 거절, 취소를 하면 지워요. 바로 들어오는 링크로 들어오면 그 링크의 코드와 들어온 시각도 남아요. 모임을 그룹에 넣겠다고 신청하면 모임의 이름과 종류, 날짜, 인원, 신청한 사람의 이름과 계정 id, 시각을 그 그룹에 저장해요. 수락하거나 거절하거나 그만두면 지워요.`,
-      `<b>이 기기</b>빨리 열기 위한 사본, 본 사진의 캐시, 화면 설정을 브라우저 저장소에 둬요. 인터넷 없이도 열리도록 앱 파일(화면, 프로그램, 글꼴, 아이콘)을 서비스 워커 캐시에 둬요. 모임 내용은 여기에 넣지 않아요. AI 도우미와 나눈 대화도 이 기기에만 저장해요. 로그아웃하면 사본과 사진 캐시, AI 대화를 지워요.`])}
+      `<b>이 기기</b>빨리 열기 위한 사본, 본 사진의 캐시, 화면 설정을 브라우저 저장소에 둬요. 그룹 화면에서 모임의 일정과 글을 마지막으로 받은 시각도 적어 둬요. 인터넷 없이도 열리도록 앱 파일(화면, 프로그램, 글꼴, 아이콘)을 서비스 워커 캐시에 둬요. 모임 내용은 여기에 넣지 않아요. AI 도우미와 나눈 대화도 이 기기에만 저장해요. 로그아웃하면 사본과 사진 캐시, 받은 시각, AI 대화를 지워요.`])}
     ${sec('pv-1', 'users', '누가 볼 수 있나요', '모임 내용은 그 모임의 멤버만 읽고 쓸 수 있어요.', [
       `모임 내용은 그 모임의 멤버만 읽고 쓸 수 있어요. 서버의 보안 규칙이 막아요. 항목마다 마지막으로 고친 사람과 시각이 남아서 멤버가 최근 변경에서 볼 수 있어요.`,
       `공유함에 적은 계좌번호 같은 정보도 그 모임 멤버 모두가 볼 수 있어요. 익명 투표는 화면에서 이름을 숨길 뿐, 기록에는 누가 골랐는지 계정이 남아요.`,
@@ -12300,7 +12322,7 @@ async function runWipe(opts, { onStep = () => { } } = {}) {
   await nativeSignOut();
   // 4. 이 기기 정리 → 로그인 화면
   onStep(3);
-  for (const k of ['cache', 'nick', 'pic', 'frp', 'joined', 'wipe', 'prof', 'cards', 'ppl', 'cinv', 'ginv', 'crhide', 'crputs', `ai:${me}`, `ai-models:${me}`]) delLS(k);
+  for (const k of ['cache', 'nick', 'pic', 'frp', 'joined', 'wipe', 'prof', 'cards', 'ppl', 'cinv', 'ginv', 'crhide', 'crputs', 'cmix', `ai:${me}`, `ai-models:${me}`]) delLS(k);
   const last = loadLS('last', null);
   if (last && last.email === email) delLS('last');
   try { sessionStorage.removeItem(OPEN_KEY); sessionStorage.removeItem(CTAB_KEY); sessionStorage.setItem(BYE_KEY, '1'); } catch (e) { /* 안내만 못 보여 줌 */ }
@@ -12397,6 +12419,7 @@ const CR = {
   doing: new Set(),                  // 수락 · 거절하는 중인 사람 · cm:<uid> · out:<모임> 빼는 중 · put:<모임> 준비 · 넣기 신청 · 넣기 · 그만두기 · 넣기 신청의 수락과 거절
   onHub: false, told: false, linkWarned: false, askVisit: '', // told: 켠 뒤 기다리는 신청을 알렸는지 (한 번)
   off: null, timer: 0, wait: 0, retry: 0, err: '', // err: 목록 듣기가 오류로 끊긴 동안의 까닭 (S.error 는 모임 쪽 스냅샷이 지워서 따로)
+  mix: newMix(),                     // 모아 보기(그룹 화면의 [일정] · [피드])에 모은 것
   visit: '', order: null,            // 지금 화면에서 사람을 읽은 그룹 · 멤버 줄의 차례
 };
 const circleById = id => (id ? CR.list.find(c => c.id === id) || null : null);
@@ -12483,10 +12506,11 @@ function crStop() {
 function crReset() {
   crStop(); clearTimeout(CR.invWait);
   Object.assign(CR, { list: [], loaded: false, fresh: false, inv: [], invReady: false, invWait: 0, goTo: '', goAt: 0, link: { cid: '', st: 'wait', v: null, at: 0, busy: false }, blocks: null, blocksAt: 0, reqs: {}, reqsLoaded: false, reqsAt: 0, reqsJob: null, counts: {}, countsAt: 0, countsJob: null, asks: { cid: '', list: null, err: false, busy: false, at: 0 }, puts: { cid: '', list: null, err: false, busy: false, again: false, at: 0 }, putCounts: {}, onHub: false, told: false, linkWarned: false, askVisit: '', retry: 0, visit: '', order: null, docs: null, meetOut: [], meetAfter: 0 });
+  clearTimeout(CR.mix.timer); clearTimeout(CR.mix.late); clearTimeout(CR.mix.long); CR.mix = newMix();
   clearTimeout(CR.meetTimer); CR.meeting.clear(); CR.meetFix.clear(); CR.meetTold.clear();
   CR.names.clear(); CR.quiet.clear(); CR.leaving.clear(); CR.doing.clear(); CR.entering.clear(); CR.dead.clear(); CR.ends.clear(); CR.over.clear(); CR.looked.clear(); CR.naming.clear(); CR.putTried.clear(); CR.putSt.clear(); CR.putWin = ''; CR.putLook = 0;
   PPL.map.clear(); PPL.gone.clear(); PPL.err.clear(); PPL.busy.clear();
-  for (const k of ['ppl', 'cinv', 'ginv', 'crhide', 'crputs']) delLS(k);
+  for (const k of ['ppl', 'cinv', 'ginv', 'crhide', 'crputs', 'cmix']) delLS(k);
 }
 /** 그룹 쪽 데이터가 바뀜: 배지 · 지금 화면(바뀐 것이 있을 때만 고침) · 열린 창 */
 function crChanged() {
@@ -12506,7 +12530,7 @@ function crSettle() {
 function crOnline() {
   if (!navigator.onLine) return;
   CR.meetAfter = 0;
-  crSettle(); loadInviters(); CR.visit = CR.askVisit = ''; circleVisit(curCircle());
+  crSettle(); loadInviters(); CR.visit = CR.askVisit = CR.mix.key = ''; CR.mix.sure = false; circleVisit(curCircle()); // sure: 읽을 모임이 없어도 한 번 다시 그림
 }
 /** 다른 앱을 보다 돌아옴 */
 function crBack() {
@@ -12514,6 +12538,7 @@ function crBack() {
   crSettle(); refreshCircleCounts();
   if ((S.hub && !S.circle) || askedTurn()) checkCircleReqs();
   if (isCircleRun(curCircle())) { loadCircleAsks(curCircle()); loadCirclePuts(curCircle()); }
+  CR.mix.key = ''; mixVisit(curCircle());
 }
 /** 내 모임에 들어올 때 한 번 (30초 안에는 다시 읽지 않음) */
 function crHubVisit(on) {
@@ -12637,17 +12662,20 @@ async function createCircle(name) {
 /* ── 그룹 화면 ── */
 const CIRCLE_TABS = { // 고른 칸은 S.circleTab · 처음 칸은 showCircle
   meets: { label: '모임', view: circleMeets, fab: ['circle-meet', '새 모임'] },
+  plan: { label: '일정', view: circlePlan, fab: null },
+  feed: { label: '피드', view: circleFeed, fab: null },
   members: { label: '멤버', view: circleMembers, fab: ['circle-invite', '초대하기'] },
 };
 function viewCircle(c) {
   const now = S.circleTab, wait = { meets: [putCount(c), '넣기 신청'], members: [askCount(c), '참가 신청'] }; // 기다리는 신청. 보고 있는 칸에는 바로 아래 띠에 같은 수가 있음
   return `${circleTakeHTML(c)}<div class="seg" role="tablist" aria-label="그룹 화면" data-key="ci-tabs">${Object.entries(CIRCLE_TABS).map(([k, t]) => {
-    const n = k === now ? 0 : wait[k][0];
+    const n = k === now || !wait[k] ? 0 : wait[k][0];
     return `<button role="tab" aria-selected="${k === now}" data-action="circle-tab" data-ct="${k}"${n ? ` aria-label="${t.label}, ${wait[k][1]} ${n}개"` : ''}>${t.label}${n ? `<span class="count-dot">${n > 9 ? '9+' : n}</span>` : ''}</button>`;
   }).join('')}</div>${CIRCLE_TABS[now].view(c)}`;
 }
 function setCircleTab(t) {
   if (!Object.hasOwn(CIRCLE_TABS, t || '') || S.circleTab === t) return;
+  CR.mix.back = null;
   keepCircleTab(S.circle, t); render();
 }
 /** 모임이 든 그룹의 이름 (그룹에 안 들었으면 ''): 내가 그 그룹에 있으면 지금 이름, 아니면 모임에 적힌 이름 */
@@ -12671,8 +12699,457 @@ function circleMeets(c) {
     ['users', '이 그룹에 든 모임에는 그룹 멤버만 들어올 수 있어요. 그룹에서 나가도 이미 든 모임은 그대로예요.'],
     ['x', '모임의 주인과 관리자, 그룹장과 부그룹장은 모임을 그룹에서 뺄 수 있어요. 카드의 점 세 개 버튼을 눌러요.']]);
 }
+/* ── 모아 보기: 내가 든 이 그룹의 모임들을 한 화면에 ──
+ * 읽기만 함(본 시각도 모임 문서도 안 바꿈). 듣지 않고, 칸을 열 때 이 기기의 보관본으로 먼저 그린 다음 바뀐 모임만 서버에서 한 번 읽음.
+ * 바뀌었는지는 이미 듣고 있는 모임 문서의 activity 가 읽을 때 본 값과 다른지로 앎(mixStale). 모은 것은 메모리(CR.mix)에만, 기기에는 언제 읽었는지만(cmix).
+ * 내가 들지 않은 모임은 묻지도 않음(규칙도 막음). 서버로 가는 곳은 mixRead 하나. */
+const MIX_TABS = ['일정', '항공', '투어'];
+const MIX_PAGE = 20, MIX_MAX = 60;   // 한 번에 받는 행 · 다시 읽을 때 한꺼번에 받는 가장 많은 수
+const MIX_POSTS = 5, MIX_NEAR = 10;  // [피드]: 모임마다 한 번에 받는 글 · 한 번에 읽는 모임
+function newMix() {
+  return {
+    ver: 0, cid: '', key: '',        // 바뀔 때마다 +1 (paint 의 deps) · 펼친 것과 돌아올 자리가 어느 그룹의 것인지 · 마지막에 연 그룹과 칸 (비면 다음이 ‘새로 엶’)
+    plan: new Map(),                 // 모임 → { rows [{ tab, r }], cur 마지막 문서, more 더 있음, st, n 받은 행 수, act 읽을 때 본 activity, at }. st: wait 서버를 기다림 · ok · old 있던 것만(새로 못 읽음) · err · gone 거절됨
+    open: new Set(), near: new Set(), busy: new Map(), // 눌러서 펼친 모임 · 이 그룹에서 저절로 읽은 모임([일정]) · 읽는 중 `칸|모임` → { user 눌러서 읽는지, job, kept 보관본까지 봤는지([피드]) }
+    feed: new Map(), next: new Map(), // [피드]: 모임 → plan 과 같은 모양 + want 물어볼 글 수 · 받았지만 아직 안 그린 것 (feedShow 가 한꺼번에 옮김)
+    fed: new Set(), shown: new Set(), // 이 그룹에서 읽기로 한 모임 · 모임을 더 읽기 전에 보이던 글 (선이 올라가도 도로 숨지 않게)
+    kept: false, long: 0, over: false, // 보관본은 그렸는지 · 다 올 때까지 기다리는 한도(8초) · 넘겼는지 (넘기면 오는 대로)
+    nexting: false, nextBad: false,  // ‘더 보기’로 읽는 중 · 못 읽음
+    back: null,                      // 줄을 눌러 떠난 자리 { cid, tab, key, top, y } (keepCircleBack)
+    gap: 60000, timer: 0, late: 0, slow: false, sure: false, // 켜 둔 채 같은 모임을 다시 읽는 간격과 미룬 한 번 · 모임 목록이 서버와 맞춰지기를 기다리는 한도(8초) · 넘겼는지 · 맞춰졌는지
+  };
+}
+/** 앞으로의 행. 표를 안 가려서 비용 · 회비도 오고 받은 다음에 거름 (날짜 하나로만 찾고 정렬해서 합성 색인이 필요 없음) */
+function mixPlanQuery(gid, day, cur, size = MIX_PAGE) {
+  const { F, db } = FB;
+  return F.query(F.collection(db, GROUPS, gid, 'rows'), F.where('날짜', '>=', day), F.orderBy('날짜'), ...(cur ? [F.startAfter(cur)] : []), F.limit(size));
+}
+/** 최신 글부터. 표와 때를 같이 봐서 합성 색인이 필요함 (firestore.indexes.json) */
+function mixFeedQuery(gid, cur, size = MIX_POSTS) {
+  const { F, db } = FB;
+  return F.query(F.collection(db, GROUPS, gid, 'rows'), F.where('tab', '==', '피드'), F.orderBy('작성시각', 'desc'), ...(cur ? [F.startAfter(cur)] : []), F.limit(size));
+}
+const mixAct = (g, kind = 'plan') => { const a = g.activity || {}; return kind === 'feed' ? `${a.feed || 0}` : `${a.plan || 0}.${a.book || 0}`; };
+const listSure = () => !!FB.meta.trips && !FB.meta.trips.fromCache; // 모임 목록이 서버와 맞춰졌는지 (그 전의 activity 는 옛것일 수 있음)
+/** 보일 줄만. 그릴 때마다 거름: 기능을 끄거나 보류한 것이 바로 빠짐. 날짜 칸에 ‘미정’ 같은 글자가 든 행도 질의에 걸려 옴 */
+const mixKeep = (g, x) => !!pd(x.r.날짜) && x.r.날짜 >= TODAY && (x.tab === '일정' ? !isHeld(x.r) && hasMod(g, 'plan') : staysShown(g));
+function mixPairs(gid, docs, tabs = MIX_TABS) {
+  const people = (groupById(gid) || {}).people || {};
+  return docs.map(d => ({ id: d.id, data: d.data({ serverTimestamps: 'estimate' }) })).filter(d => tabs.includes(d.data.tab)).map(d => ({ tab: d.data.tab, r: normRow(d.data.tab, adaptRow(d.data.tab, d, gid, people)) }));
+}
+
+/* 이 기기의 표시 cmix { uid, p [일정] · f [피드]: { 모임: { a 읽을 때 본 activity, at 읽은 때, n 보관본에 있는 행 수, p 그중 보인 수(적을 때만), m 서버에 더 있음, day 그날([일정]만), soft } } }: 글 내용은 넣지 않음 */
+const mixSeat = kind => (kind === 'feed' ? 'f' : 'p');
+function mixMark(gid, kind = 'plan') { const v = loadLS('cmix', null), p = v && v.uid === myUid() && v[mixSeat(kind)]; return (p && p[gid]) || null; }
+function mixNote(gid, rec, kind = 'plan') {
+  const v = loadLS('cmix', null), all = v && v.uid === myUid() ? v : { uid: myUid() }, k = mixSeat(kind), p = { ...all[k], [gid]: rec };
+  if (listSure()) for (const id of Object.keys(p)) if (!groupById(id)) delete p[id];
+  saveLS('cmix', { ...all, [k]: p });
+}
+/** soft: 읽기 바로 앞(2분)에 누가 고침. 이어서 쓴 것의 activity 는 1분 뒤에 따라오고 그 사람이 앱을 닫으면 안 와서, 5분 뒤에 한 번만 더 봄 */
+function mixRec(g, act, at, n, more, kind = 'plan') {
+  const a = g.activity || {}, was = mixMark(g.id, kind), soft = Math.max(...(kind === 'feed' ? [a.feed || 0] : [a.plan || 0, a.book || 0])) > at - 120000 && !(was && was.soft && was.a === act && at - was.at > 5 * 60000); // 5분이 안 됐으면 아직 더 보기 전 (모임에 들렀다 나와 다시 적을 때)
+  return { a: act, at, n, ...(kind === 'feed' ? {} : { day: TODAY }), ...(more ? { m: 1 } : {}), ...(soft ? { soft: 1 } : {}) };
+}
+/** 서버에서 다시 읽어야 하는지. got: 보관본에 있는 행 수. 좋아요와 지운 글은 activity 에 안 적히기도 해서 [피드]는 1시간마다 */
+function mixStale(g, mark, got, kind = 'plan') {
+  if (!mark || mark.a !== mixAct(g, kind) || (kind !== 'feed' && mark.day !== TODAY) || got < mark.n) return true;
+  const age = Date.now() - mark.at, old = 5 * 60000;
+  return !(age >= 0 && age < (kind === 'feed' ? 1 : 12) * 3600000) || (age > old && (!!mark.soft || (g.memberUids || []).length < 2)); // 혼자인 모임은 activity 를 안 적음
+}
+/** 모임을 보다 나올 때 (watchRows 가 듣기를 닫기 바로 앞): 방금까지 서버와 맞춰져 있었으니 바로 뒤의 모아 보기는 다시 묻지 않음 */
+function mixStamp(gid) {
+  const g = groupById(gid), docs = FB.rowDocs.get(gid);
+  if (FB.wiping || !FB.user || !g || !docs || !circleById(g.circle) || !FB.meta.rows || FB.meta.rows.fromCache) return;
+  const n = docs.filter(d => typeof d.data.날짜 === 'string' && d.data.날짜 >= TODAY).length;
+  mixNote(gid, { ...mixRec(g, mixAct(g), Date.now(), n), ...(n > MIX_PAGE ? { p: MIX_PAGE } : {}) }); // 보관본에 다 있으니 m 은 없음
+  if (!hasMod(g, 'feed')) return;
+  const k = Math.min(MIX_MAX, docs.filter(d => d.data.tab === '피드' && typeof d.data.작성시각 === 'string').length);
+  mixNote(gid, { ...mixRec(g, mixAct(g, 'feed'), Date.now(), k, false, 'feed'), ...(k > MIX_POSTS ? { p: MIX_POSTS } : {}) }, 'feed');
+}
+
+/** 읽을 수 있는 모임. [일정]은 내 모임의 차례(보관함은 빠짐), [피드]는 최근에 글이 움직인 차례(지난 모임도, 내가 보관함에 넣은 것만 빠짐). 서버가 아직 안 받은 가입은 빼고, 이미 읽은 모임은 내 쓰기가 올라가는 동안에도 둠 */
+function mixTargets(c, kind = 'plan') {
+  const h = hubModel(), m = CR.mix, feed = kind === 'feed', had = id => (feed ? m.feed.has(id) || m.next.has(id) : m.plan.has(id));
+  const all = (feed ? h.list.concat(h.archive).filter(g => !isArchived(g)) : h.list).filter(g => g.circle === c.id && hasMod(g, kind) && (isJoined(g.id) || had(g.id)) && ![FB.fresh, FB.making, FB.deleting, FB.quiet].some(s => s.has(g.id)));
+  const at = g => (g.activity || {}).feed || 0;
+  return feed ? all.sort((a, b) => at(b) - at(a)) : all;
+}
+/** 지금 읽을 모임. [일정]: 날짜를 아는 가까운 셋과 이미 저절로 읽은 것, 나머지는 펼친 것만 · [피드]: 앞의 열과 이미 읽기로 한 것 */
+function mixWant(c, kind = 'plan') {
+  if (kind === 'feed') return new Set(mixTargets(c, 'feed').filter((g, i) => i < MIX_NEAR || CR.mix.fed.has(g.id)).map(g => g.id));
+  const all = mixTargets(c), near = all.filter(g => mixKnown(g)).slice(0, 3);
+  return new Set(all.filter(g => near.includes(g) || CR.mix.near.has(g.id) || CR.mix.open.has(g.id)).map(g => g.id));
+}
+const mixCan = gid => isJoined(gid) && listSure() && !document.hidden && navigator.onLine;
+const mixBad = e => !!e && (e.st === 'err' || e.st === 'old');
+function mixShow() { CR.mix.ver++; crChanged(); }
+/** 그릴 때마다 불림(그룹 화면이 아니면 c 없음). 할 일이 없으면 바로 끝남. 못 읽은 모임을 저절로 다시 묻는 때는 셋: 칸을 새로 엶(앱으로 돌아옴) · 다시 연결됨 · 그 모임이 또 바뀜 */
+function mixVisit(c) {
+  const m = CR.mix;
+  if (m.cid !== S.circle) { m.cid = S.circle; m.open.clear(); m.near.clear(); m.back = null; m.fed.clear(); m.shown.clear(); m.nextBad = false; } // 내 모임이나 다른 그룹으로 감. 그룹에서 모임을 열어 보는 동안에는 그대로
+  const kind = S.circleTab, feed = kind === 'feed', now = id => (feed ? m.next.get(id) || m.feed.get(id) : m.plan.get(id));
+  if (!c || (kind !== 'plan' && !feed)) { m.key = ''; clearTimeout(m.timer); clearTimeout(m.late); m.timer = m.late = 0; return; }
+  if (MODE !== 'live' || !FB.user || FB.wiping || !FB.tripsLoaded) return;
+  const key = `${c.id}|${kind}`, fresh = m.key !== key;
+  if (fresh) { m.key = key; m.nextBad = m.slow = false; clearTimeout(m.timer); m.timer = 0; } // 미룬 한 번은 다른 칸의 것일 수 있음 (필요하면 아래에서 다시)
+  for (const map of [m.plan, m.feed, m.next]) for (const [id, e] of [...map]) if (!(groupById(id) || {}).circle || (fresh && e.st === 'gone')) map.delete(id);
+  if (listSure()) {
+    clearTimeout(m.late); m.late = 0; m.slow = false;
+    if (!m.sure) { m.sure = true; Promise.resolve().then(mixShow); } // 목록이 그대로면 paint 가 안 불려서 ‘모임이 없어요’가 안 나옴
+  } else if (!m.late && !m.slow && navigator.onLine) m.late = setTimeout(() => { // 못 읽은 것으로 봄. 맞춰지면 act 가 달라 다시 읽음
+    m.late = 0; m.slow = true;
+    for (const e of [...m.plan.values(), ...m.feed.values(), ...m.next.values()]) if (e.st === 'wait') Object.assign(e, { st: e.rows.length ? 'old' : 'err', act: '', at: 0 });
+    mixShow();
+  }, 8000);
+  if (feed && listSure() && navigator.onLine && !feedBusy().length && !m.next.size && !m.nexting) { // 읽은 모임에 글이 하나도 없으면 ‘더 보기’를 누르게 두지 않고 다음 열을 이어서
+    const x = feedModel(c); if (x.quiet) x.next.forEach(id => m.fed.add(id));
+  }
+  let due = 0;
+  for (const id of mixWant(c, kind)) {
+    const e = now(id), act = mixAct(groupById(id), kind);
+    if (m.busy.has(`${kind}|${id}`)) continue;
+    if (listSure()) { if (feed) m.fed.add(id); else if (!m.open.has(id)) m.near.add(id); } // 다른 모임이 앞으로 와도 보던 글과 줄이 사라지지 않게
+    if (!fresh && e) {
+      if (e.st === 'wait' ? !mixCan(id) : e.act === act || !mixCan(id)) continue;
+      const left = e.st === 'wait' ? 0 : e.at + m.gap - Date.now();
+      if (left > 0) { due = due ? Math.min(due, left) : left; continue; } // 1분 안에 또 바뀜: 넘기면 아무도 다시 안 불러 줌
+    }
+    mixLoad(id, { kind });
+  }
+  if (due && !m.timer) m.timer = setTimeout(() => { m.timer = 0; mixVisit(curCircle()); }, due);
+}
+/** 한 모임을 읽음. user: 눌러서(자리에 ‘불러오는 중’) · more: 받은 것 다음부터 이어서 (못 읽었으면 false 를 돌려줌, [피드]만) */
+function mixLoad(gid, { kind = 'plan', user = false, more = false } = {}) {
+  const m = CR.mix, k = `${kind}|${gid}`, on = m.busy.get(k); if (on) return on.job;
+  const b = { user, job: null, kept: more }; m.busy.set(k, b);
+  b.job = (kind === 'feed' ? feedRead(m, gid, { user, more, b }) : mixRead(m, gid, { user, more })).catch(e => { console.error('모아 보기', e); return false; })
+    .then(ok => { m.busy.delete(k); if (CR.mix === m) { if (kind === 'feed') feedShow(); else mixShow(); } return ok; });
+  return b.job;
+}
+async function mixRead(m, gid, { user, more }) {
+  const { F } = FB, cid = groupById(gid).circle;
+  const live = () => CR.mix === m && !!FB.user && !FB.wiping && (groupById(gid) || {}).circle === cid; // 읽는 사이에 화면을 떠난 것만으로는 버리지 않음
+  const kept = docs => mixPairs(gid, docs).filter(x => mixKeep(groupById(gid), x)).length;
+  let e = m.plan.get(gid);
+  if (!more) { // 보관본 (읽기 0): 그사이 내가 그 모임에서 고친 것도 들어 있음
+    const mark = mixMark(gid); let show = Math.max(MIX_PAGE, (mark && (mark.p || mark.n)) || 0, (e && e.n) || 0);
+    const all = await F.getDocsFromCache(mixPlanQuery(gid, TODAY, null, Math.max(show, (mark && mark.n) || 0) + 1)).then(s => s.docs, () => []); // 하나 더 물어서 더 있는지 앎
+    if (!live()) return;
+    while (show < all.length && kept(all.slice(0, show)) < 5) show += MIX_PAGE; // 비용만 한 쪽인 모임
+    const docs = all.slice(0, show), stale = mixStale(groupById(gid), mark, all.length), st = !stale ? 'ok' : user && mixBad(e) ? e.st : 'wait';
+    if (e && stale && docs.length < e.n) e.st = st; // 보관본이 정리됨: 답이 올 때까지 보던 것 그대로
+    else e = { rows: mixPairs(gid, docs), cur: docs[docs.length - 1] || null, more: all.length > show || !!(mark && mark.m), st, n: docs.length, act: mark ? mark.a : '', at: e ? e.at : 0 };
+    m.plan.set(gid, e);
+    if (!stale || !mixCan(gid)) return; // 아직 못 물으면 wait 로 두고 mixVisit 이 이어서
+    if (e.rows.length) mixShow();
+  }
+  const act = mixAct(groupById(gid)), at = Date.now(), docs = [];
+  let cur = more ? e.cur : null, left = true;
+  try {
+    for (let i = 0; i < 3 && left; i++) { // 비용만 한 쪽일 수 있어서 보일 것이 나올 때까지, 3쪽까지
+      const lim = more || i ? MIX_PAGE : Math.min(MIX_MAX, Math.max(MIX_PAGE, e.n)); // 다시 읽을 때는 받아 둔 만큼 한 번에: 펼친 줄이 줄지 않게
+      const s = await F.getDocsFromServer(mixPlanQuery(gid, TODAY, cur, lim));
+      if (!live()) return;
+      docs.push(...s.docs); cur = s.docs[s.docs.length - 1] || cur; left = s.docs.length === lim;
+      if (kept(docs) >= (more ? 1 : 5) || docs.length >= MIX_MAX) break;
+    }
+  } catch (x) {
+    if (!live()) return;
+    if (!x || x.code !== 'permission-denied') console.warn('모아 보기', x && x.code, x && x.message);
+    Object.assign(e, { st: x && x.code === 'permission-denied' ? 'gone' : e.rows.length ? 'old' : 'err', act, at }); // 거절: 방금 그 모임에서 빠짐 (알림은 목록 쪽이 함)
+    return;
+  }
+  const g = groupById(gid);
+  if (more) {
+    Object.assign(e, { rows: e.rows.concat(mixPairs(gid, docs)), cur, more: left, n: e.n + docs.length });
+    const mark = mixMark(gid); if (mark) mixNote(gid, { ...mark, n: e.n, p: 0, m: left ? 1 : 0 });
+    return;
+  }
+  m.plan.set(gid, { rows: mixPairs(gid, docs), cur, more: left, st: 'ok', n: docs.length, act, at }); // 서버의 답으로 통째로: 남이 지운 줄이 빠짐
+  mixNote(gid, mixRec(g, act, at, docs.length, left));
+}
+/** ‘일정 더 보기’: 접힌 모임은 펼치고, 펼친 모임은 이어서 */
+async function mixMore(gid) {
+  const c = curCircle(), m = CR.mix; if (!c || !groupById(gid)) return;
+  const lines = () => $$('#view [data-action="mix-plan"]').filter(b => b.dataset.trip === gid && b.dataset.id), sig = b => `${b.dataset.id}|${b.dataset.date}`;
+  const was = new Set(lines().map(sig)), shut = !mixWant(c).has(gid), off = () => toast('인터넷에 연결된 뒤에 할 수 있어요.', { type: 'error' });
+  if (!shut && !navigator.onLine) { off(); return; }
+  const on = m.busy.get(`plan|${gid}`);
+  m.open.add(gid);
+  if (on) { on.user = true; mixShow(); await on.job; }
+  if (CR.mix !== m) return;
+  const e0 = m.plan.get(gid), job = shut || !e0 || !e0.more ? mixLoad(gid, { user: true }) : mixLoad(gid, { user: true, more: true });
+  mixShow();
+  await job;
+  const e = m.plan.get(gid); if (CR.mix !== m || !e || !curCircle()) return;
+  if (!navigator.onLine && !lines().length && e.st !== 'ok') { m.open.delete(gid); mixShow(); off(); return; } // 받아 둔 것이 없음
+  const add = lines().find(b => !was.has(sig(b))), at = document.activeElement;
+  if (add) { if (!overlays.length && (!at || at === document.body || at.closest('.mix-g'))) add.focus({ preventScroll: true }); }
+  else if (e.st === 'ok' && !e.more && !$(`#view [data-key="${CSS.escape(`mxg-${gid}-none`)}"]`)) toast('더 있는 일정이 없어요.');
+}
+/** ‘다시 시도’: 못 읽은 모임만 */
+function mixRetry() {
+  const c = curCircle(), kind = S.circleTab === 'feed' ? 'feed' : 'plan'; if (!c) return;
+  if (!navigator.onLine) { toast('인터넷에 연결된 뒤에 할 수 있어요.', { type: 'error' }); return; }
+  for (const id of mixWant(c, kind)) if (mixBad(CR.mix[kind].get(id))) mixLoad(id, { kind, user: true });
+  mixShow();
+}
+
+/* [피드]: 모임마다 최신 글 다섯씩. 모임마다 오는 대로 그리면 보던 글 사이로 다른 모임의 글이 끼어들어서, 받은 것을 next 에 모았다가 한꺼번에 그림 */
+const feedBusy = () => [...CR.mix.busy].filter(([k]) => k.startsWith('feed|')).map(([, b]) => b);
+/** 모은 것을 그림: 보관본이 다 모였을 때 한 번, 서버의 답이 다 왔을 때 한 번. 8초가 넘으면 오는 대로 · all: 기다리지 않고 (‘더 보기’) */
+function feedShow(all) {
+  const m = CR.mix, on = feedBusy();
+  if (!all && (m.nexting || (on.length && !m.over && (m.kept || on.some(b => !b.kept))))) return;
+  m.kept = on.length > 0;
+  if (!on.length) { clearTimeout(m.long); m.long = 0; m.over = false; }
+  for (const [id, e] of m.next) m.feed.set(id, e);
+  m.next.clear(); mixShow();
+}
+/** 새로 받은 got 이 앞의 글 old 를 밀어냈을 때(새 글이 끼어 다섯이 넘음) 뒤에 이어 붙일 옛 글: 겹치는 글이 있어야 사이가 비지 않음 */
+function mixTail(old, got) {
+  const ids = new Set(got.map(x => x.r.id)), i = old.reduce((n, x, k) => (ids.has(x.r.id) ? k : n), -1);
+  return i < 0 ? [] : old.slice(i + 1);
+}
+async function feedRead(m, gid, { user, more, b }) {
+  const { F } = FB, cid = groupById(gid).circle, had = m.next.get(gid) || m.feed.get(gid);
+  const live = () => CR.mix === m && !!FB.user && !FB.wiping && (groupById(gid) || {}).circle === cid;
+  const pairs = docs => mixPairs(gid, docs, ['피드']), last = docs => docs[docs.length - 1] || null;
+  if (!m.long) m.long = setTimeout(() => { m.over = true; if (CR.mix === m) feedShow(); }, 8000);
+  let e = had;
+  if (!more) { // 보관본 (읽기 0)
+    const mark = mixMark(gid, 'feed'), size = Math.max(MIX_POSTS, (mark && (mark.p || mark.n)) || 0), show = Math.max(size, (e && e.n) || 0);
+    const all = await F.getDocsFromCache(mixFeedQuery(gid, null, Math.max(show, (mark && mark.n) || 0) + 1)).then(s => s.docs, () => []);
+    if (!live()) return false;
+    const docs = all.slice(0, show), stale = mixStale(groupById(gid), mark, all.length, 'feed'), st = !stale ? 'ok' : user && mixBad(e) ? e.st : 'wait';
+    e = e && stale && docs.length < e.n ? { ...e, st } : { rows: pairs(docs), cur: last(docs), more: all.length > show || !!(mark && mark.m), st, n: docs.length, want: Math.max(size, (e && e.want) || 0), act: mark ? mark.a : '', at: e ? e.at : 0 };
+    m.next.set(gid, e); b.kept = true;
+    if (!stale || !mixCan(gid)) return true; // 아직 못 물으면 wait 로 두고 mixVisit 이 이어서
+    feedShow();
+  }
+  const act = mixAct(groupById(gid), 'feed'), at = Date.now(), lim = more ? MIX_POSTS : Math.min(MIX_MAX, e.want); // 다시 읽을 때는 ‘더 보기’로 늘린 만큼 한 번에
+  let docs;
+  try { docs = (await F.getDocsFromServer(mixFeedQuery(gid, more ? e.cur : null, lim))).docs; } catch (x) {
+    if (!live()) return false;
+    const no = !!x && x.code === 'permission-denied';
+    if (!no) console.warn('모아 보기', x && x.code, x && x.message);
+    if (no || !more) m.next.set(gid, { ...e, st: no ? 'gone' : e.rows.length ? 'old' : 'err', act, at }); // 이어 읽기를 못 한 것은 ‘더 보기’ 자리에만
+    return false;
+  }
+  if (!live()) return false;
+  const rows = pairs(docs), left = docs.length === lim;
+  if (more) {
+    m.next.set(gid, { ...e, rows: e.rows.concat(rows), cur: last(docs) || e.cur, more: left, n: e.n + docs.length, want: e.want + MIX_POSTS });
+    const mark = mixMark(gid, 'feed'); if (mark) mixNote(gid, { ...mark, n: e.n + docs.length, p: 0, m: left ? 1 : 0 }, 'feed');
+    return true;
+  }
+  const tail = left ? mixTail(e.rows, rows) : [];
+  m.next.set(gid, { rows: rows.concat(tail), cur: tail.length ? e.cur : last(docs), more: tail.length ? e.more : left, st: 'ok', n: docs.length + tail.length, want: e.want, act, at });
+  mixNote(gid, mixRec(groupById(gid), act, at, docs.length, left, 'feed'), 'feed');
+  return true;
+}
+const postKey = (g, r) => `${g.id}-${r.id}`;
+/** 모은 글을 최신순으로 { posts [{ g, r }], line, by }. line: 더 받을 것이 있는 모임마다 받은 마지막 글의 때를 보고, 그중 가장 늦은 것(by 의 것). 그보다 오래된 글은 사이에 빠진 글이 있을 수 있어서 뺌.
+ *  shown: 선보다 오래돼도 그대로 둘 글 (postKey) */
+function mixLine(list, shown = new Set()) {
+  let line = 0, by = '';
+  for (const x of list) {
+    if (!x.more) continue;
+    const ts = x.rows.map(r => timeOf(r.작성시각)).filter(Boolean), t = ts.length ? Math.min(...ts) : 0;
+    if (!by || t > line) { line = t; by = x.g.id; }
+  }
+  const posts = list.flatMap(x => x.rows.map(r => ({ g: x.g, r, t: timeOf(r.작성시각) }))).filter(p => p.t >= line || shown.has(postKey(p.g, p.r))).sort((a, b) => b.t - a.t || String(b.r.id).localeCompare(String(a.r.id)));
+  return { posts, line, by };
+}
+/** 지금 그릴 것 + next ‘더 보기’가 읽을 모임(add: 처음 읽는 모임들, 아니면 선을 만든 모임 하나) · quiet: 다 읽었는데 글이 없고 안 읽은 모임만 남음 */
+function feedModel(c) {
+  const m = CR.mix, all = mixTargets(c, 'feed'), want = mixWant(c, 'feed'), at = g => (g.activity || {}).feed || 0;
+  const x = mixLine(all.filter(g => want.has(g.id) && m.feed.has(g.id)).map(g => ({ g, rows: m.feed.get(g.id).st === 'gone' ? [] : m.feed.get(g.id).rows.map(y => y.r), more: m.feed.get(g.id).more && m.feed.get(g.id).st !== 'gone' })), m.shown);
+  const rest = all.filter(g => !want.has(g.id) && (!x.by || at(g) > x.line)).slice(0, MIX_NEAR).map(g => g.id), add = rest.length > 0;
+  const quiet = add && !x.posts.length && [...want].every(id => ['ok', 'gone'].includes((m.feed.get(id) || {}).st));
+  return { ...x, want, add, next: add ? rest : x.by ? [x.by] : [], quiet };
+}
+/** 맨 아래 ‘더 보기’: 그 사이에 글이 있을 수 있는 안 읽은 모임 열까지, 없으면 선을 만든 모임의 다음 다섯. 새로 보인 글이 없으면 한 번 더 */
+async function feedNext() {
+  const c = curCircle(), m = CR.mix; if (!c || m.nexting) return;
+  if (!navigator.onLine) { toast('인터넷에 연결된 뒤에 할 수 있어요.', { type: 'error' }); return; }
+  const id = p => postKey(p.g, p.r), was = new Set(feedModel(c).posts.map(id)), here = () => CR.mix === m && m.cid === c.id;
+  let news = null, bad = false;
+  m.nexting = true; m.nextBad = false; mixShow();
+  for (let i = 0; i < 2 && !news && !bad && here(); i++) {
+    const x = feedModel(c); if (!x.next.length) break;
+    if (x.add) { x.posts.forEach(p => m.shown.add(id(p))); x.next.forEach(g => m.fed.add(g)); }
+    const ok = await Promise.all(x.next.map(g => mixLoad(g, { kind: 'feed', more: !x.add })));
+    if (CR.mix !== m) return;
+    x.next.forEach((g, n) => { // 처음 읽는 모임을 못 읽었으면 안 읽은 것으로 되돌림: 까닭은 ‘더 보기’ 자리에
+      if (ok[n] !== false || (m.next.get(g) || {}).st === 'gone' || (groupById(g) || {}).circle !== c.id) return; // 읽는 사이에 빠진 모임은 실패가 아님
+      bad = true; if (x.add) { m.fed.delete(g); m.next.delete(g); m.feed.delete(g); }
+    });
+    feedShow(true);
+    news = feedModel(c).posts.find(p => !was.has(id(p))) || null;
+  }
+  m.nexting = false; m.nextBad = bad && here(); feedShow(true);
+  if (!here() || !curCircle() || S.circleTab !== 'feed') return;
+  const at = document.activeElement, el = news && $(`#view [data-key="${CSS.escape(`mxp-${id(news)}`)}"] .post-more[data-action="mix-post"]`);
+  if (el) { if (!overlays.length && (!at || at === document.body || at.closest('[data-key="mx-next"]'))) el.focus({ preventScroll: true }); }
+  else if (!bad && !feedModel(c).next.length) toast('더 있는 글이 없어요.');
+}
+
+/** 행을 읽지 않고 모임 문서로 아는 한 줄 { date, 시간, 제목, 메모 } (없으면 null). rows: 받은 줄 · done: 끝까지 다 읽었는지 */
+function mixKnown(g, rows = [], done = false) {
+  const s = pd(g.시작일) ? g.시작일 : '', e = s ? groupEnd(g) : '', meet = isMeet(g), day = e >= TODAY && e >= s ? (s >= TODAY ? s : TODAY) : '';
+  const range = day && e > s ? rangeText(s, e) : '';
+  if (meet) {
+    const n = !rows.length && !done && hasMod(g, 'plan') ? nextFor(g) : null;
+    if (n && pd(n.date)) return { date: n.date, 시간: n.time || '', 제목: n.title || '일정', 메모: '' };
+    return day && !rows.some(x => x.r.날짜 === day) ? { date: day, 시간: '', 제목: kindOf(g) === 'event' ? '행사 날' : '모임 날', 메모: range } : null;
+  }
+  return day && !rows.length ? { date: day, 시간: '', 제목: s >= TODAY ? '여행 시작' : '여행 중', 메모: range } : null;
+}
+/** 그날의 덩어리: 모임마다 하나. 이른 시간이 있는 덩어리 먼저, 시간이 없는 덩어리는 뒤, 같으면 list 의 차례. 덩어리 안은 그 모임의 일정 화면과 같은 차례 */
+function mixDay(date, list) {
+  return list.map((x, no) => {
+    const of = tab => x.rows.filter(y => y.tab === tab).map(y => y.r);
+    const items = dayMix(of('일정').filter(r => r.날짜 === date).sort(planSort), bookLines(date, x.g, of));
+    if (x.known && x.known.date === date) items.push(x.known);
+    return { ...x, no, items, first: items.map(i => (i.bk ? i.time : i.시간) || '').filter(Boolean).sort()[0] || '' };
+  }).filter(x => x.items.length).sort((a, b) => (a.first ? 0 : 1) - (b.first ? 0 : 1) || a.first.localeCompare(b.first) || a.no - b.no);
+}
+const mixName = g => g.이름 || gWord(g);
+/** 덩어리의 마지막 자리: 더 보기 · 읽는 중 · 못 읽음 (없으면 빈 글자). e: 읽을 모임의 것(접힌 모임은 없음) · sole: 못 읽은 모임이 하나뿐인지 */
+function mixSlot(g, e, want, sole) {
+  const b = CR.mix.busy.get(`plan|${g.id}`), off = !navigator.onLine, at = `data-trip="${esc(g.id)}"`;
+  const more = `<button class="day-add" data-action="mix-more" ${at} aria-label="${esc(mixName(g))}의 일정 더 보기">일정 더 보기${icon('chev', 'sm')}</button>`;
+  if (!want) return more;
+  if (mixBad(e) && !off && !sole && !CR.mix.open.has(g.id)) return ''; // 저절로 읽은 것은 맨 위 한 줄로, 눌러서 펼친 것은 누른 자리에
+  if (!off && ((b && b.user) || !e || (e.st === 'wait' && !e.rows.length))) return `<button class="day-add" data-action="mix-more" ${at} disabled aria-busy="true"><span class="spin"></span>불러오는 중…</button>`;
+  if (mixBad(e) && !off) return `<p class="cm-empty sm" role="alert">${esc(mixName(g))}의 일정을 불러오지 못했어요.</p><button class="day-add" data-action="mix-retry">다시 시도</button>`;
+  return !e || e.more || (e.st !== 'ok' && !e.rows.length) ? more : '';
+}
+/** [일정] 칸: 오늘부터 날짜순. 날짜 띠 하나에 모임마다 한 덩어리 */
+function circlePlan(c) {
+  if (!FB.tripsLoaded && !S.data.여행.length) return viewWait();
+  const m = CR.mix, off = !navigator.onLine, can = new Set(mixTargets(c).map(g => g.id)), want = mixWant(c), bad = [...want].filter(id => mixBad(m.plan.get(id)));
+  const list = hubModel().list.filter(g => g.circle === c.id && (m.plan.get(g.id) || {}).st !== 'gone').map(g => {
+    const on = want.has(g.id), e = (on && m.plan.get(g.id)) || null, rows = e ? e.rows.filter(x => mixKeep(g, x)) : [];
+    const known = mixKnown(g, rows, !!e && e.st === 'ok' && !e.more), last = rows.reduce((d, x) => (x.r.날짜 > d ? x.r.날짜 : d), '') || (known ? known.date : '');
+    return { g, rows, known, last, days: tripDays(isMeet(g) ? null : g), slot: can.has(g.id) ? mixSlot(g, e, on, bad.length < 2) : '', read: !!e && e.st === 'ok' };
+  });
+  const head = (x, d) => `<h3 class="gc-n">${icon(KINDS[kindOf(x.g)].icon, 'sm')}<span>${esc(mixName(x.g))}</span>${x.days.includes(d) ? `<b>${x.days.indexOf(d) + 1}일차</b>` : ''}</h3>`;
+  const line = (x, i, d) => {
+    const id = i === x.known ? '' : (i.bk ? i.r : i).id, act = { attr: `data-action="mix-plan" data-trip="${esc(x.g.id)}" data-date="${d}" data-id="${esc(id)}"`, key: `mx-${x.g.id}-${id || 'known'}`, label: `${mixName(x.g)}, ${rangeText(d)}` };
+    return i.bk ? bookItem(i, act) : tlItem(i === x.known ? { ...i, id } : { ...i, 메모: '' }, false, false, act);
+  };
+  const days = [...new Set(list.flatMap(x => x.rows.flatMap(y => [y.r.날짜, y.tab === '항공' ? arrDay(y.r) : '']).concat(x.known ? x.known.date : [])).filter(Boolean))].sort();
+  const body = days.map(d => {
+    const dt = pd(d), far = d.slice(0, 4) !== TODAY.slice(0, 4) && diffDays(TODAY, d) > 180, now = d === TODAY; // 해를 적는 조건은 rangeText 와 같음
+    return `<section class="day${now ? ' today' : ''}" data-key="mxd-${d}"><h2 class="sr">${esc(rangeText(d))}${now ? ', 오늘' : ''}</h2>
+      <div class="day-h" aria-hidden="true">${far ? `<span class="dm">${dt.getFullYear()}년</span>` : ''}<span class="dm">${dt.getMonth() + 1}월</span><b class="dd num">${dt.getDate()}</b><span class="dw ${wdClass(d)}">${WD[dt.getDay()]}</span>${now ? '<span class="dt-now">오늘</span>' : ''}</div>
+      <div class="daycard">${mixDay(d, list).map(x => `<div class="mix-g" data-key="mxg-${esc(x.g.id)}-${d}">${head(x, d)}<div class="tl-list${x.first ? '' : ' untimed'}">${x.items.map(i => line(x, i, d)).join('')}</div>${x.last === d ? x.slot : ''}</div>`).join('')}</div></section>`;
+  }).join('');
+  // 날짜를 모르는 여행, 다음 일정이 지난 날짜로 남은 모임(그 모임을 열어야 새로 적힘): 저절로 읽지 않고 맨 아래에
+  const none = list.filter(x => !x.last && can.has(x.g.id) && (!isMeet(x.g) || (x.g.next && x.g.next.date < TODAY)));
+  const undated = none.length ? `<section class="day" data-key="mxd-none"><h2 class="sr">날짜 미정</h2><div class="day-h" aria-hidden="true"><span class="dm">날짜</span><b class="dd">미정</b></div>
+      <div class="daycard">${none.map(x => `<div class="mix-g" data-key="mxg-${esc(x.g.id)}-none">${head(x, '')}${x.slot || (x.read ? '<p class="day-empty">다가오는 일정이 없어요</p>' : '')}</div>`).join('')}</div></section>` : '';
+  const busy = bad.some(id => (m.busy.get(`plan|${id}`) || {}).user);
+  const top = off ? (list.some(x => x.rows.length) ? `<p class="start-hint" data-key="mx-off">${icon('cloud')}오프라인이라 이 기기에 받아 둔 일정만 보여요.</p>` : '')
+    : bad.length > 1 ? `<div class="tbar-line" data-key="mx-err" role="alert">${icon('alert')}<span class="body"><span class="t">모임 ${bad.length}개의 일정을 불러오지 못했어요.</span></span><button class="btn text" data-action="mix-retry"${busy ? ' disabled aria-busy="true"' : ''}>${busy ? '<span class="spin"></span>불러오는 중…' : '다시 시도'}</button></div>` : '';
+  const empty = body || undated ? '' : !listSure() && !off && !m.slow ? viewWait()
+    : `<div class="card">${S.data.여행.some(g => g.circle === c.id) ? emptyBox('다가오는 일정이 없어요', '모임에 날짜나 일정을 더하면 여기에 모여요.', '<button class="btn empty-go" data-action="circle-tab" data-ct="meets">모임 보기</button>', 'plan')
+      : emptyBox('이 그룹에서 함께하는 모임이 아직 없어요', '', `<button class="btn primary empty-go" data-action="circle-meet">${icon('plus')}새 모임</button>`, 'plan')}</div>`;
+  return top + body + undated + empty + tabHelp('circle-plan', '일정', [
+    ['eye', '내가 든 모임의 일정만 보여요. 그룹장도 자기가 들지 않은 모임의 일정은 볼 수 없어요.'],
+    ['calendar', '오늘부터의 일정을 날짜순으로 보여요. 일정을 누르면 그 모임의 그날로 가요.'],
+    ['bed', '숙소와 보류한 일정은 여기에 나오지 않아요. 그 모임의 일정에서 봐요.']]);
+}
+
+/** 모아 보기의 글: 읽기만. 좋아요는 수만, 사진은 첫 장만, 어디를 눌러도 그 모임의 그 글로. 이름과 얼굴은 그 모임의 것 */
+function meetPost(r, g) {
+  const ph = photosOf(r), p = ph[0], name = ((g.people || {})[r.uid] || {}).name || r.작성자 || '알 수 없음', at = `data-action="mix-post" data-trip="${esc(g.id)}" data-id="${esc(r.id)}"`;
+  const u = p && PHOTO_URL.get(p.id), src = p && (u || p.t), gone = p && !u && PHOTO_GONE.has(p.id);
+  const pic = p ? `<div class="car" style="aspect-ratio:${carRatio(p)}"><div class="car-track"><button class="slide${gone ? ' gone' : ''}" ${at} tabindex="-1" aria-label="${ph.length > 1 ? `사진 ${ph.length}장` : '사진'}, 글 보기"><img data-pid="${esc(p.id)}" data-g="${esc(g.id)}" class="${u ? 'ok' : ''}" ${src ? `src="${esc(src)}"` : ''} alt="" decoding="async">${gone ? goneHTML() : ''}</button></div>${ph.length > 1 ? `<span class="car-count">${ph.length}장</span>` : ''}</div>` : '';
+  const likes = likeLine(likeNames(r)), text = postText(r, ph);
+  return `<article class="post" data-key="mxp-${esc(postKey(g, r))}" aria-label="${esc(name)}, ${esc(mixName(g))}, ${esc(postAgo(r.작성시각))}" ${at}>
+    <header class="post-h">${rowFace(r, name, '', r.uid, g)}<div class="who"><b>${esc(name)}</b><span class="gc-n">${icon(KINDS[kindOf(g)].icon, 'sm')}<span>${esc(mixName(g))}</span><time>${esc(postAgo(r.작성시각))}</time></span></div></header>
+    ${p ? pic + likes + text : text + likes}
+    <button class="post-more" ${at} aria-label="${esc(name)}의 글, ${esc(gCall(g))}에서 보기">${gWord(g)}에서 보기</button><div class="post-pad"></div>
+  </article>`;
+}
+/** [피드] 칸: 모은 글을 최신순으로, 맨 아래 ‘더 보기’ 하나 */
+function circleFeed(c) {
+  if (!FB.tripsLoaded && !S.data.여행.length) return viewWait();
+  const m = CR.mix, off = !navigator.onLine, x = feedModel(c), bad = [...x.want].filter(id => mixBad(m.feed.get(id)));
+  const busy = bad.some(id => (m.busy.get(`feed|${id}`) || {}).user), spin = '<span class="spin"></span>불러오는 중…';
+  const again = cls => `<button class="btn ${cls}" data-action="mix-retry"${busy ? ' disabled aria-busy="true"' : ''}>${busy ? spin : '다시 시도'}</button>`;
+  const wait = [...x.want].some(id => !m.feed.has(id)) || (!off && ((!listSure() && !m.slow) || x.quiet || [...x.want].some(id => m.feed.get(id).st === 'wait'))); // 오프라인에도 보관본을 다 볼 때까지는
+  const none = (...a) => `<div class="card">${emptyBox(...a)}</div>`;
+  let body;
+  if (x.posts.length) {
+    const name = bad.length === 1 ? `${esc(mixName(groupById(bad[0])))}의` : `모임 ${bad.length}개의`;
+    const top = off ? `<p class="start-hint" data-key="mx-off">${icon('cloud')}오프라인이라 이 기기에 받아 둔 글만 보여요.</p>`
+      : bad.length ? `<div class="tbar-line" data-key="mx-err" role="alert">${icon('alert')}<span class="body"><span class="t">${name} 글을 불러오지 못했어요.</span></span>${again('text')}</div>` : '';
+    const next = m.nexting ? `<button class="btn text" data-action="mix-next" aria-label="글 더 보기" disabled aria-busy="true">${spin}</button>`
+      : m.nextBad ? '<p class="cm-empty sm" role="alert">글을 더 불러오지 못했어요.</p><button class="btn text" data-action="mix-next">다시 시도</button>'
+        : x.next.length ? '<button class="btn text" data-action="mix-next" aria-label="글 더 보기">더 보기</button>' : '';
+    body = top + x.posts.map(p => meetPost(p.r, p.g)).join('') + (next ? `<div class="plan-foot" data-key="mx-next">${next}</div>` : '');
+  } else if (wait) body = viewWait();
+  else if (!S.data.여행.some(g => g.circle === c.id)) body = none('이 그룹에서 함께하는 모임이 아직 없어요', '', `<button class="btn primary empty-go" data-action="circle-meet">${icon('plus')}새 모임</button>`, 'feed');
+  else if (off) body = none('받아 둔 글이 없어요', '인터넷에 연결되면 불러와요.');
+  else if (bad.length) body = `<div class="card" role="alert">${emptyBox('글을 불러오지 못했어요', '', again('empty-go'))}</div>`;
+  else body = none('아직 올라온 글이 없어요', '모임에 올린 글이 여기에 모여요.', '<button class="btn empty-go" data-action="circle-tab" data-ct="meets">모임 보기</button>', 'feed');
+  return body + tabHelp('circle-feed', '피드', [
+    ['eye', '내가 든 모임의 글만 보여요. 그룹장도 자기가 들지 않은 모임의 글은 볼 수 없어요.'],
+    ['heart', '좋아요와 댓글은 글을 눌러 그 모임에서 남겨요.'],
+    ['clock', '여기서 봐도 모임의 새 소식 표시는 그대로 남아요.']]);
+}
+
+/* ── 모아 보기에서 그 모임의 그 자리로, 그리고 돌아오기 ── */
+let GO = null; // 가는 중 { gid, tab, id, date, at }. 다 가거나 사람이 먼저 움직이면 비움
+/** 누른 줄의 모임을 그 날(글이면 그 글)이 보이는 자리로 엶. id 가 비면(아는 날짜 줄) 그 날로만 · key: 누른 줄의 data-key */
+function goRow(gid, tab, id, date, key) {
+  const g = groupById(gid); if (!g) return;
+  keepCircleBack(key);
+  if (!hasMod(g, tab)) { openGroup(gid, { circle: S.circle }); return; } // 일정 기능이 꺼진 모임, 그사이 꺼짐
+  if (tab === 'feed') FEED_MODE = 'posts'; // 앨범 보기에는 글 카드가 없음
+  GO = { gid, tab, id, date, at: Date.now() };
+  openGroup(gid, { tab, circle: S.circle });
+}
+/** 그 모임을 그릴 때마다: 줄이 나타나면 그리로. 행은 연 뒤에 오니 서버와 맞춰질 때까지(8초) 기다리고, 그래도 없으면(지웠거나 옮김) 그 날이나 오늘 뒤의 첫 날로 */
+function goArrive() {
+  const go = GO; if (!go) return;
+  clearTimeout(go.t);
+  if (S.hub || S.trip !== go.gid || S.tab !== go.tab) { GO = null; return; }
+  const late = Date.now() - go.at > 8000, wait = notLoaded(curTrip());
+  if (wait && late) { GO = null; return; }
+  const feed = go.tab === 'feed', post = () => document.getElementById(`post-${go.id}`), day = () => document.getElementById(`day-${go.date}`), row = () => { const d = day(); return d && go.id ? [...d.querySelectorAll('[data-pid],[data-bk]')].find(e => (e.dataset.pid || e.dataset.bk) === go.id) : null; };
+  if (feed && !wait && !go.all && !post() && rowsOf('피드').some(r => r.id === go.id)) { go.all = true; setFeedFilter([]); return; } // 고른 토픽에 가려진 글: ‘전체’로 (다시 그리면서 여기로 또 옴)
+  if (wait || (!(feed ? post() : go.id ? row() : day()) && !late && !(FB.meta.rows && !FB.meta.rows.fromCache))) { go.t = setTimeout(goArrive, 200); return; }
+  requestAnimationFrame(() => { // openGroup 이 그린 다음에 맨 위로 올려서 한 박자 뒤에
+    if (GO !== go) return;
+    GO = null;
+    if (feed) { const el = post(); if (el) el.scrollIntoView({ block: 'start' }); return; } // 그사이 지워졌으면 그 피드의 맨 위
+    const d = day(), r = row(); if (!d) { planStart(); return; }
+    d.scrollIntoView({ block: 'start' });
+    midScroll($('#view .days'), $(`#view .daybtn[data-date="${go.date}"]`));
+    if (r && r.getBoundingClientRect().bottom > $('#tabbar').getBoundingClientRect().top) r.scrollIntoView({ block: 'center' });
+  });
+}
+for (const ev of ['touchstart', 'wheel', 'keydown']) window.addEventListener(ev, () => { GO = null; }, { passive: true });
+/** 떠나는 자리를 기억 (메모리에만, 한 번 쓰면 잊음) */
+function keepCircleBack(key) {
+  const el = $(`#view [data-key="${CSS.escape(key)}"]`);
+  CR.mix.back = { cid: S.circle, tab: S.circleTab, key, top: el ? el.getBoundingClientRect().top : 0, y: window.scrollY };
+}
+/** 돌아온 그룹 화면을 떠난 자리로: 누른 줄이 같은 높이에 오게, 없어졌으면 그때의 스크롤로 */
+function circleBackTo(b) {
+  const el = $(`#view [data-key="${CSS.escape(b.key)}"]`);
+  window.scrollTo({ top: el ? window.scrollY + el.getBoundingClientRect().top - b.top : b.y });
+  const t = el && (el.matches('button') ? el : el.querySelector('.post-more[data-action="mix-post"]') || el.querySelector('button')); if (t) t.focus({ preventScroll: true });
+}
 /** [멤버] 칸을 열었거나 그동안 멤버가 바뀌었으면 사람을 읽음 ([모임] 칸만 보는 동안에는 읽지 않음). 못 읽은 사람은 다음에 들어올 때 · 다시 연결될 때 */
 function circleVisit(c) {
+  mixVisit(c); // 아래는 일찍 끝나는 길이 있어 맨 앞에
   const on = !!c && S.circleTab === 'members', k = on ? `${c.id}|${c.memberUids.join()}` : '', run = isCircleRun(c) ? c.id : '';
   if (run !== CR.askVisit) { CR.askVisit = run; if (run) { loadCircleAsks(c); loadCirclePuts(c); } } // 들어올 때 · 부그룹장이 됐을 때
   if (k === CR.visit) return;
@@ -17251,6 +17728,11 @@ document.addEventListener('click', e => {
     case 'tab': setTab(d.tab); break;
     case 'goto': if (d.seg) S.seg = d.seg; setTab(d.tab); break;
     case 'open-group': openGroup(d.trip, { circle: S.hub ? S.circle : '' }); break;
+    case 'mix-plan': goRow(d.trip, 'plan', d.id, d.date, a.closest('[data-key]').dataset.key); break;
+    case 'mix-more': mixMore(d.trip); break;
+    case 'mix-retry': mixRetry(); break;
+    case 'mix-next': feedNext(); break;
+    case 'mix-post': if (!a.matches('article') || (!e.target.closest('a') && !String(getSelection()))) goRow(d.trip, 'feed', d.id, '', a.closest('[data-key]').dataset.key); break; // 글 안의 링크를 눌렀거나 글자를 고르는 중이면 그대로
     case 'group-menu': openGroupCardMenu(d.trip); break;
     case 'hub': goHub(); break;
     case 'arch-toggle': S.archOpen = !S.archOpen; savePrefs(); render(); break;
@@ -17424,7 +17906,7 @@ window.addEventListener('resize', measureTop);
 // Google 로그인 화면에서 ‘뒤로’로 돌아온 경우(페이지 캐시): 버튼을 다시 누를 수 있게
 window.addEventListener('pageshow', e => { if (e.persisted && MODE === 'live' && FB.loginBusy && !FB.user) { FB.loginBusy = ''; FB.viaGate = false; renderGate(); } });
 window.addEventListener('online', () => { renderSync(); if (MODE === 'live') { maybeJoin(); maybeFriend(); setTimeout(crOnline, 800); } });
-window.addEventListener('offline', renderSync);
+window.addEventListener('offline', () => { renderSync(); if (curCircle()) mixShow(); });
 // 새 소식: 다른 앱을 보다 돌아오면 지금 연 기능은 본 것으로 · 나갈 때 모아 둔 ‘본 시각’을 보냄
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (MODE === 'live') flushSeen(); return; }

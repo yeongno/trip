@@ -1,10 +1,10 @@
-// 스모크 테스트: 그룹(circles) 1단계 ① 바탕과 화면(basics) · ② 참가 신청(asks) · ③ 초대와 바로 들어오는 링크(invites) · ④ 멤버 관리와 마무리(manages) (tests/smoke.mjs 가 부름 · 같은 브라우저 · 같은 도우미). 개발 중: SMOKE_ONLY=circles
+// 스모크 테스트: 그룹(circles) 1단계 ① 바탕과 화면(basics) · ② 참가 신청(asks) · ③ 초대와 바로 들어오는 링크(invites) · ④ 멤버 관리와 마무리(manages), 4단계 모아 보기 [일정](gathers) · [피드](feeds) · 드문 때(firsts) (tests/smoke.mjs 가 부름 · 같은 브라우저 · 같은 도우미). 개발 중: SMOKE_ONLY=circles
 // 그룹 줄 · 새 모임 창의 입구 · 만들기 · 그룹 화면(멤버) · 새로고침과 ‘뒤로’ · 실시간 · 없어진 그룹 · 사람 읽기(loadPeople)
 // 두 계정: 두리(Duri, 그룹장) · 나비(Nabi, 나중에 들어온 사람). 멤버는 관리자 REST 로 넣고 뺌(들어오는 화면은 ② · ③ 에서)
 // 개발 중에는 몇 묶음만: SMOKE_ONLY=circles CIRCLES_ONLY=puts,accepts
 export async function circlesFlow(h) {
   const only = (process.env.CIRCLES_ONLY || '').split(',').filter(Boolean);
-  for (const part of [basics, asks, invites, manages, meets, mingles, outsiders, tidies, puts, accepts, turns, runs, closes]) if (!only.length || only.includes(part.name)) await part(h);
+  for (const part of [basics, asks, invites, manages, meets, mingles, outsiders, tidies, puts, accepts, turns, runs, closes, gathers, feeds, firsts]) if (!only.length || only.includes(part.name)) await part(h);
 }
 /** 묶음들이 같이 쓰는 도우미 */
 function kit({ restGet, fields, sleep }) {
@@ -19,11 +19,11 @@ function kit({ restGet, fields, sleep }) {
   };
   const doc = async path => { const r = await restGet(path); return r.status === 200 ? fields(r.doc) : null; };
   const until = async (fn, what, ms = 20000) => { const t0 = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t0 > ms) throw new Error(`시간 초과: ${what}`); await sleep(250); } };
-  /** 그 그룹의 화면이 열리기를 기다림. members: [멤버] 칸이 아니면 눌러서 엶 · meets: [모임] 칸이 저절로 열려 있어야 함 */
+  /** 그 그룹의 화면이 열리기를 기다림. members: [멤버] 칸이 아니면 눌러서 엶 · meets · plan: 그 칸이 이미 열려 있어야 함 */
   const inCircle = async (p, id, tab = 'members') => {
     await p.waitForFunction(c => S.hub && S.circle === c && document.querySelector('#brand-t').textContent === curCircle().name && !!document.querySelector('#view [data-key="ci-tabs"]'), {}, id);
     if (tab === 'members') await p.evaluate(() => { if (!document.querySelector('#view [data-key="ci-mem"]')) document.querySelector('#view [data-action="circle-tab"][data-ct="members"]').click(); });
-    await p.waitForFunction(t => !!document.querySelector(`#view [data-ct="${t}"][aria-selected="true"]`) && !!document.querySelector(t === 'members' ? '#view [data-key="ci-mem"]' : '#view [data-help="circle-meets"]'), {}, tab);
+    await p.waitForFunction(t => !!document.querySelector(`#view [data-ct="${t}"][aria-selected="true"]`) && !!document.querySelector(t === 'members' ? '#view [data-key="ci-mem"]' : `#view [data-help="circle-${t}"]`), {}, tab);
   };
   return { patch, doc, until, inCircle };
 }
@@ -1563,23 +1563,23 @@ async function meets(h) {
   /* ══════════ 처음 칸 · 배지 · 새로고침 ══════════ */
   const cid = await M.evaluate(() => createCircle('등산 모임')), cid2 = await M.evaluate(() => createCircle('회사 점심')), base = `circles/${cid}`;
   await tap(M, chip(cid)); await inCircle(M, cid, 'meets');
-  check((await tabs(M)) === '모임*,멤버' && (await text(M, '#fab')) === '새 모임' && (await cards(M)).none === '이 그룹에서 함께하는 모임이 아직 없어요' && (await text(M, '#view .hub-empty .btn')) === '새 모임' && !(await M.$('#view [data-key="ci-mem"]')), '내 모임에서 들어오면 [모임] 칸: 빈 칸 · 추가 버튼은 ‘새 모임’', [await tabs(M), await cards(M)]);
+  check((await tabs(M)) === '모임*,일정,피드,멤버' && (await text(M, '#fab')) === '새 모임' && (await cards(M)).none === '이 그룹에서 함께하는 모임이 아직 없어요' && (await text(M, '#view .hub-empty .btn')) === '새 모임' && !(await M.$('#view [data-key="ci-mem"]')), '내 모임에서 들어오면 [모임] 칸: 빈 칸 · 추가 버튼은 ‘새 모임’', [await tabs(M), await cards(M)]);
   const mh = await helpText(M, '#view [data-help="circle-meets"]');
   check(['내가 든 모임만 보여요', '그룹 멤버만 들어올 수 있어요', '그룹에서 뺄 수 있어요'].every(x => mh.includes(x)) && !/[·•—–!]/.test(mh), '모임 도움말 세 줄', mh);
   await noSideScroll(M, '그룹 [모임] 칸(빔)'); await shots(M, 'circle-meets-empty'); await shotsAt(M, 'circle-meets-empty', 360, 640);
   await tap(M, '#view [data-ct="members"]'); await M.waitForSelector('#view [data-key="ci-mem"]');
-  check((await tabs(M)) === '모임,멤버*' && (await text(M, '#fab')) === '초대하기' && await M.evaluate(() => history.state.c === S.circle && loadLS('prefs', {}).circleTab === undefined), '[멤버] 칸: 추가 버튼은 ‘초대하기’ · 칸을 바꿔도 history 와 기기 설정에는 그대로');
+  check((await tabs(M)) === '모임,일정,피드,멤버*' && (await text(M, '#fab')) === '초대하기' && await M.evaluate(() => history.state.c === S.circle && loadLS('prefs', {}).circleTab === undefined), '[멤버] 칸: 추가 버튼은 ‘초대하기’ · 칸을 바꿔도 history 와 기기 설정에는 그대로');
   await M.reload({ waitUntil: 'domcontentloaded' }); await signedIn(M);
   await M.waitForFunction(c => S.circle === c && !!document.querySelector('#view [data-key="ci-mem"]'), {}, cid);
-  check((await tabs(M)) === '모임,멤버*', '새로고침하면 보던 칸 그대로');
+  check((await tabs(M)) === '모임,일정,피드,멤버*', '새로고침하면 보던 칸 그대로');
   await tap(M, '#back'); await onHub(M); await tap(M, chip(cid)); await inCircle(M, cid, 'meets');
-  check((await tabs(M)) === '모임*,멤버', '나갔다가 다시 들어오면 다시 [모임]');
+  check((await tabs(M)) === '모임*,일정,피드,멤버', '나갔다가 다시 들어오면 다시 [모임]');
   await patch(`${base}/requests/${taeo}`, { name: 'Taeo', photo: '', at: new Date() });
   await toHub(M); await M.reload({ waitUntil: 'domcontentloaded' }); await signedIn(M); await onHub(M); await M.waitForSelector(`${chip(cid)} .count-dot`);
   await tap(M, chip(cid)); await M.waitForFunction(() => !!document.querySelector('#view [data-key="ci-asks"] .mem-row'));
-  check((await tabs(M)) === '모임,멤버*', '기다리는 참가 신청이 있는 그룹은 [멤버] 칸부터 (배지는 아래 띠에 있어서 안 그림)', await tabs(M));
+  check((await tabs(M)) === '모임,일정,피드,멤버*', '기다리는 참가 신청이 있는 그룹은 [멤버] 칸부터 (배지는 아래 띠에 있어서 안 그림)', await tabs(M));
   await tap(M, '#view [data-ct="meets"]'); await M.waitForSelector('#view [data-key="cm-none"]');
-  check((await tabs(M)) === '모임*,멤버1' && await M.$eval('#view [data-ct="members"]', b => b.getAttribute('aria-label')) === '멤버, 참가 신청 1개', '[모임]을 볼 때는 [멤버] 탭에 신청 수', await tabs(M));
+  check((await tabs(M)) === '모임*,일정,피드,멤버1' && await M.$eval('#view [data-ct="members"]', b => b.getAttribute('aria-label')) === '멤버, 참가 신청 1개', '[모임]을 볼 때는 [멤버] 탭에 신청 수', await tabs(M));
   await noSideScroll(M, '그룹 칸 고르기(배지)'); await shots(M, 'circle-tabs-badge'); await shotsAt(M, 'circle-tabs-badge', 360, 640);
   await drop(`${base}/requests/${taeo}`); await M.evaluate(() => loadCircleAsks(curCircle(), { force: true })); await M.waitForFunction(() => !document.querySelector('#view [data-ct="members"] .count-dot'));
 
@@ -1607,10 +1607,10 @@ async function meets(h) {
   /* ── 뒤로 세 단계 · 새로고침 뒤에도 ── */
   check((await M.$eval('#back', b => b.getAttribute('aria-label'))) === '그룹으로', '그룹에서 만든 모임의 ‘‹’는 그룹으로');
   await tap(M, '#back'); await inCircle(M, cid, 'meets');
-  check((await tabs(M)) === '모임*,멤버' && (await cards(M)).list === '3월 산행' && !!(await M.$('#view .gcard .k-meetup')), '모임 → 그룹의 [모임] 칸: 카드에 종류 태그', await cards(M));
+  check((await tabs(M)) === '모임*,일정,피드,멤버' && (await cards(M)).list === '3월 산행' && !!(await M.$('#view .gcard .k-meetup')), '모임 → 그룹의 [모임] 칸: 카드에 종류 태그', await cards(M));
   await tap(M, '#view .gcard [data-action="open-group"]'); await opened(M, '3월 산행');
   await M.reload({ waitUntil: 'domcontentloaded' }); await signedIn(M); await opened(M, '3월 산행');
-  await M.goBack(); await inCircle(M, cid, 'meets'); check((await tabs(M)) === '모임*,멤버', '새로고침한 뒤의 ‘뒤로’도 그룹의 [모임] 칸');
+  await M.goBack(); await inCircle(M, cid, 'meets'); check((await tabs(M)) === '모임*,일정,피드,멤버', '새로고침한 뒤의 ‘뒤로’도 그룹의 [모임] 칸');
   await M.goBack(); await onHub(M); await M.waitForFunction(() => !S.circle);
   await tap(M, chip(cid)); await inCircle(M, cid, 'meets'); await tap(M, '#view .gcard [data-action="group-menu"]'); await sheetReady(M, '.ov.open [data-g="open"]'); await tap(M, '.ov.open [data-g="open"]'); await opened(M, '3월 산행');
   await tap(M, '#back'); await inCircle(M, cid, 'meets'); check(true, '카드 메뉴의 ‘열기’로 연 모임도 ‘‹’가 그룹으로');
@@ -1738,7 +1738,7 @@ async function meets(h) {
   await tap(M, chip(cid)); await inCircle(M, cid, 'meets'); await clearT(M); await tap(M, `#view .gcard[data-key="g-${off}"] [data-action="open-group"]`); await opened(M, '비행기 안에서');
   await M.evaluate(() => openForm('여행', curTrip().id)); await sheetReady(M, '.ov.open [data-del]'); await tap(M, '.ov.open [data-del]'); await sheetReady(M, '.ov.open .confirm-msg'); await tap(M, '.ov.open .btn.danger.solid');
   await inCircle(M, cid, 'meets'); await until(async () => !(await raw(`groups/${off}`)), '모임 지움'); await M.waitForFunction(() => !overlays.length && !backDone);
-  check((await tabs(M)) === '모임*,멤버' && !(await cards(M)).list.includes('비행기 안에서'), '그룹에서 연 모임을 지우면 그 그룹의 [모임] 칸으로', await cards(M));
+  check((await tabs(M)) === '모임*,일정,피드,멤버' && !(await cards(M)).list.includes('비행기 안에서'), '그룹에서 연 모임을 지우면 그 그룹의 [모임] 칸으로', await cards(M));
   await M.goBack(); await onHub(M); await M.waitForFunction(() => !S.circle); check(true, '그 뒤의 ‘뒤로’ 한 번에 내 모임');
   for (const c of [ctxM, ctxT]) await c.close();
 }
@@ -2846,7 +2846,7 @@ async function runs(h) {
   const noRow = (p, g) => p.waitForFunction(g => !document.querySelector(`#view [data-key="cp-put-${g}"]`), {}, g);
 
   /* ══════════ 신청이 없을 때: 띠도 배지도 없음 ══════════ */
-  await see(B); check(!(await B.$('#view [data-key="ci-puts"]')) && (await tabs(B)) === '모임*,멤버', '넣기 신청이 없으면 띠도 배지도 없음', await tabs(B)); await toHub(B);
+  await see(B); check(!(await B.$('#view [data-key="ci-puts"]')) && (await tabs(B)) === '모임*,일정,피드,멤버', '넣기 신청이 없으면 띠도 배지도 없음', await tabs(B)); await toHub(B);
 
   /* ══════════ 수와 배지 ══════════ */
   const g1 = await asked('3월 산행', [junseo, seona, 'ru-a', 'ru-b', 'ru-c']); await B.evaluate(() => refreshCircleCounts({ age: 0 })); await B.waitForFunction(c => CR.putCounts[c] === 1, {}, cid);
@@ -2857,7 +2857,7 @@ async function runs(h) {
   await tap(B, `.ov.open [data-ci-open="${cid}"]`); await inCircle(B, cid, 'meets'); check((await tabs(B)).startsWith('모임*'), '넣기 신청뿐이면 [모임] 칸부터 (친구 창에서)', await tabs(B));
   await patch(`${base}/requests/${danbi}`, { name: 'Danbi', photo: '', by: '', at: new Date() });
   await toHub(B); await B.evaluate(() => refreshCircleCounts({ age: 0 })); await B.waitForFunction(c => CR.counts[c] === 1 && CR.putCounts[c] === 1, {}, cid); const c2 = await B.$eval(chip(cid), b => `${b.getAttribute('aria-label')}|${b.querySelector('.count-dot').textContent}`); check(c2 === '등산 모임 그룹 열기, 참가 신청 1개, 넣기 신청 1개|2', '두 가지가 함께 기다리면 더한 수와 둘의 이름', c2);
-  await tap(B, chip(cid)); await inCircle(B, cid); const tb = await B.$eval('#view [data-ct="meets"]', b => b.getAttribute('aria-label')); check((await tabs(B)) === '모임1,멤버*' && tb === '모임, 넣기 신청 1개', '참가 신청이 함께면 [멤버]부터, [모임]에 넣기 신청의 수', [await tabs(B), tb]); await shots(B, 'circle-tabs-put'); await drop(`${base}/requests/${danbi}`);
+  await tap(B, chip(cid)); await inCircle(B, cid); const tb = await B.$eval('#view [data-ct="meets"]', b => b.getAttribute('aria-label')); check((await tabs(B)) === '모임1,일정,피드,멤버*' && tb === '모임, 넣기 신청 1개', '참가 신청이 함께면 [멤버]부터, [모임]에 넣기 신청의 수', [await tabs(B), tb]); await shots(B, 'circle-tabs-put'); await drop(`${base}/requests/${danbi}`);
 
   /* ══════════ 띠 ══════════ */
   await see(B, g1); await B.waitForFunction(() => document.querySelector('#view [data-key="ci-puts"]').textContent.includes('Junseo님이')); const r1 = await row(B, g1); check(/^3월 산행\|간단 모임, 5명\|Junseo님이 신청, (방금|\d+분 전)\|거절\/수락$/.test(r1) && (await putN(B)) === '1' && clean(r1.replace(/\|/g, '')), '띠의 줄: 모임 이름, 종류와 인원, 누가 언제', r1);
@@ -3088,4 +3088,503 @@ async function closes(h) {
   check((await cir(gQ)) === at('일요 등산'), '열지 않은 모임은 아직 그대로', await cir(gQ)); await clearT(Q); await toHub(Q); await Q.evaluate(g => openGroup(g), gQ); await hasToast(Q, '일요 등산 그룹이 지워져서 별의 산행 모임을 넣지 못했어요.'); check(['-|-||', '-|-|-|-'].includes(await cir(gQ)), '그 모임을 열면 비우고 한 번 알림', await cir(gQ));
   await clearT(Q); await toHub(Q); await Q.evaluate(g => openGroup(g), gQ); await opened(Q, '별의 산행'); await sleep(700); check(!(await toasts(Q)).length, '다시 열어도 알림은 한 번뿐', await toasts(Q));
   for (const c of [ctxR, ctxQ, ctxP, ctxW]) await c.close();
+}
+
+/* ══════════════════ 모아 보기 [일정](4단계): 칸 넷 · 읽는 때와 수 · 하루의 덩어리 · 펼치기 · 그 날로 가기와 돌아오기 · 기억 · 못 읽음 · 오프라인 · 빈 칸 · 지우는 곳 ══════════════════
+ * 하온(그룹장) · 지호(그룹 멤버이고 모임들에 같이 든 사람, 하온이 들지 않은 모임도 하나) · 설(그룹이 없는 사람). 오늘은 2027-01-14 (목) */
+/** 앱이 켜지자마자 모아 보기의 서버 읽기를 셈 (새로고침해도 다시 붙음). __rd 모임마다 한 줄([피드]는 앞에 ‘feed:’) · __bad 이 모임은 그 오류로 실패한 척 · __hold 답을 붙듦 · __slow 이 모임의 답만 붙듦 · __got 서버에서 받은 행 수. 참가 신청 · 넣기 신청의 읽기는 안 셈 */
+const meter = p => p.evaluateOnNewDocument(() => {
+  window.__rd = []; window.__bad = new Map(); window.__hold = null; window.__slow = new Map(); window.__got = 0; const tag = new WeakMap();
+  const t = setInterval(() => {
+    try { if (typeof mixPlanQuery !== 'function' || !FB.F || !FB.F.getDocsFromServer) return; } catch (e) { return; }
+    clearInterval(t); const q0 = mixPlanQuery, q1 = mixFeedQuery, F = FB.F;
+    mixPlanQuery = (g, ...a) => { const q = q0(g, ...a); tag.set(q, g); return q; };
+    mixFeedQuery = (g, ...a) => { const q = q1(g, ...a); tag.set(q, `feed:${g}`); return q; };
+    FB.F = { ...F, getDocsFromServer: async q => { const g = tag.get(q); if (!g) return F.getDocsFromServer(q); window.__rd.push(g); if (window.__hold) await window.__hold; if (window.__slow.has(g)) await window.__slow.get(g); if (window.__bad.has(g)) throw Object.assign(new Error('일부러'), { code: window.__bad.get(g) }); const s = await F.getDocsFromServer(q); window.__got += s.docs.length; return s; } };
+  }, 2);
+});
+async function gathers(h) {
+  const { browser, BASE, open, check, tap, onHub, toHub, signedIn, hasToast, helpText, text, sheetReady, shots, shotsAt, noSideScroll, restGet, sleep, quietDenied, mkGroup } = h;
+  const { patch, doc, until, inCircle } = kit(h);
+  const { drop, clearT, toasts, tabs, chip } = formKit(h);
+  const DAY = '2027-01-14', D = n => `2027-01-${n}`;
+  const enter = async (as, day = DAY) => {
+    const ctx = await browser.createBrowserContext(), p = await open(ctx, 'about:blank', as[0].toUpperCase()); await meter(p);
+    await p.goto(`${BASE}?emu&as=${as}&today=${day}`, { waitUntil: 'domcontentloaded' }); await signedIn(p); await onHub(p); await p.waitForFunction(() => CR.loaded && CR.reqsLoaded && FB.nick);
+    return [p, await p.evaluate(() => myUid()), ctx];
+  };
+  const [[H, haon, ctxH], [J, jiho, ctxJ]] = [await enter('haon'), await enter('jiho')];
+  const people = { [haon]: { name: 'Haon', photo: '' }, [jiho]: { name: 'Jiho', photo: '' } };
+  const mk = async (p, kind, 이름, more = {}, x = {}, c = null) => {
+    const id = await mkGroup(p, { kind, 이름, 시작일: '', ...more }); await p.waitForFunction(id => !FB.fresh.has(id) && S.pending === 0 && !!groupById(id), {}, id);
+    await patch(`groups/${id}`, { memberUids: [haon, jiho], people, circle: c || cid, circleNo: 1, circleName: '등산 모임', ...x }); return id;
+  };
+  const row = (g, id, tab, o) => patch(`groups/${g}/rows/${id}`, { tab, uid: haon, ...o }), plan = (g, id, 날짜, 시간, 제목, o = {}) => row(g, id, '일정', { 날짜, 시간, 제목, ...o });
+  const reads = p => p.evaluate(() => window.__rd.splice(0)), nil = async p => { await sleep(700); return (await reads(p)).length === 0; };
+  /** 모아 보기가 더 읽을 것이 없을 때까지 */
+  const calm = p => p.waitForFunction(() => S.circleTab === 'plan' && !!document.querySelector('#view [data-help="circle-plan"]') && !CR.mix.busy.size && ![...mixWant(curCircle())].some(id => !CR.mix.plan.has(id) || CR.mix.plan.get(id).st === 'wait'));
+  const toPlan = async (p, c) => { if (!(await p.evaluate(c => S.hub && S.circle === c, c))) { await p.evaluate(c => showCircle(c, { tab: 'meets' }), c); await inCircle(p, c, 'meets'); } await tap(p, '#view [data-ct="plan"]'); await inCircle(p, c, 'plan'); await calm(p); };
+  /** 화면: 날짜마다 [읽어 주는 제목, ...덩어리 '이름(n일차): 줄 / 줄 [마지막 자리]'] */
+  const seen = p => p.evaluate(() => [...document.querySelectorAll('#view section.day')].map(s => [s.querySelector('h2').textContent, ...[...s.querySelectorAll('.mix-g')].map(g => {
+    const b = g.querySelector('h3 b'), line = e => [e.querySelector('.time.none') ? '' : e.querySelector('.time').textContent, e.querySelector('.stay-k') ? e.querySelector('.stay-k').textContent : '', (e.querySelector('.stay-n') || e.querySelector('.t > span:not(.bub)')).textContent, ...[...e.querySelectorAll('.d')].map(d => `(${d.textContent})`)].filter(Boolean).join(' ');
+    const last = [...g.querySelectorAll(':scope > .day-add, :scope > .cm-empty, :scope > .day-empty')].map(e => e.textContent).join(' ');
+    return `${g.querySelector('h3 span').textContent}${b ? `(${b.textContent})` : ''}: ${[...g.querySelectorAll('.tl')].map(line).join(' / ')}${last ? ` [${last}]` : ''}`;
+  })]));
+  const more = (p, g) => tap(p, `#view [data-action="mix-more"][data-trip="${g}"]`), line = (g, id) => `#view [data-action="mix-plan"][data-trip="${g}"][data-id="${id}"]`;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  /* ══════════ 준비 ══════════ */
+  const cid = await H.evaluate(() => createCircle('등산 모임')), base = `circles/${cid}`; await patch(base, { memberUids: [haon, jiho] }); await J.waitForFunction(c => !!circleById(c), {}, cid);
+  const jeju = await mk(H, 'trip', '제주 여행', { 시작일: D(12), 종료일: D(17) }), hike = await mk(H, 'meetup', '주말 산행', {}, { next: { date: DAY, time: '07:00', title: '집결' } }), game = await mk(H, 'meetup', '보드게임', { 시작일: DAY });
+  const fair = await mk(H, 'event', '신년 행사', { 시작일: D(20), 종료일: D(22) }), tong = await mk(H, 'trip', '통영 여행', { 시작일: '2027-02-01', 종료일: '2027-02-03' }), some = await mk(H, 'trip', '언젠가 여행'), read = await mk(H, 'meetup', '독서 모임', {}, { next: { date: D('02'), time: '', title: '지난 모임' } });
+  const quiet = await mk(H, 'meetup', '조용한 모임'), pics = await mk(H, 'trip', '사진 여행', { 시작일: D(25), 종료일: D(26), modules: ['feed'] }), other = await mk(J, 'meetup', '비밀 산행', { 시작일: D(15) }, { memberUids: [jiho] }), lone = await mk(H, 'meetup', '그룹 밖 모임', { 시작일: D(15) }, { circle: '', circleName: '' });
+  await Promise.all([
+    plan(jeju, 'j-past', D(13), '10:00', '어제 일정'), plan(jeju, 'j-1', DAY, '09:00', '성산일출봉', { 장소: '주차장', 메모: '우비 챙기기', 분류: '관광' }), plan(jeju, 'j-2', DAY, '', '흑돼지 골목'), plan(jeju, 'j-hold', DAY, '', '보류한 곳', { 보류: '예' }), plan(jeju, 'j-end', D(17), '16:00', '동문시장'),
+    row(jeju, 'a-1', '항공', { 날짜: DAY, 출발시각: '08:00', 도착시각: '09:10', 구간: '가는 편', 편명: 'KE 777', 출발지: '김포', 도착지: '제주' }), row(jeju, 'a-2', '항공', { 날짜: D(15), 출발시각: '23:30', 도착날짜: D(16), 도착시각: '06:00', 수단: '버스', 출발지: '제주', 도착지: '서귀포' }), row(jeju, 't-1', '투어', { 날짜: D(15), 시간: '10:00', 투어명: '호핑' }),
+    row(jeju, 's-1', '숙소', { 체크인: DAY, 체크아웃: D(16), 숙소명: '바다 숙소' }), ...Array.from({ length: 22 }, (_, i) => row(jeju, `c-${String(i).padStart(2, '0')}`, '비용', { 날짜: DAY, 항목: `숨은 비용 ${i}`, 금액: 1000 })),
+    plan(hike, 'h-1', DAY, '07:00', '집결'), plan(hike, 'h-2', D(21), '07:00', '다음 산행', { 시리즈: 'h-2' }), plan(game, 'g-1', DAY, '', '간식 사기'), plan(tong, 'n-odd', '미정', '', '날짜가 글자'), plan(fair, 'f-1', D(21), '10:00', '개막'), plan(some, 'u-1', '2031-02-06', '', '먼 약속'), plan(other, 'o-1', D(15), '09:00', '남의 일정'), plan(lone, 'l-1', D(15), '09:00', '그룹 밖 일정'),
+  ]);
+  await H.waitForFunction((a, n) => a.every(id => (groupById(id) || {}).circle) && !FB.tripDocs.some(d => d.pending) && S.data.여행.length === n, {}, [jeju, hike, game, fair, tong, some, read, quiet, pics], 10); await reads(H);
+  const stamp = async () => { const u = await restGet(`users/${haon}`), gs = await Promise.all([jeju, hike, game, fair, tong, some, read].map(g => restGet(`groups/${g}`))); return [JSON.stringify(((u.doc || {}).fields || {}).seen || null), ...gs.map(g => g.doc.updateTime)]; }, was = await stamp();
+
+  /* ══════════ 칸 넷 · 다른 칸만 보는 동안에는 읽지 않음 ══════════ */
+  await tap(H, chip(cid)); await inCircle(H, cid, 'meets');
+  check((await tabs(H)) === '모임*,일정,피드,멤버', '칸 넷: 모임 · 일정 · 피드 · 멤버, 처음은 [모임]', await tabs(H));
+  await tap(H, '#view [data-ct="members"]'); await H.waitForSelector('#view [data-key="ci-mem"]'); await tap(H, '#view [data-ct="meets"]'); await inCircle(H, cid, 'meets');
+  check(await nil(H) && await H.evaluate(() => loadLS('cmix', null) === null), '[모임]과 [멤버]만 보는 동안: 모아 보기 읽기 0, 이 기기에 남는 것도 없음');
+
+  /* ══════════ 처음 여는 동안: 아는 것부터 · 빈 글이 잠깐도 안 보임 ══════════ */
+  await H.evaluate(() => { window.__hold = new Promise(r => { window.__free = r; }); window.__says = []; const look = () => { const t = document.querySelector('#view').textContent; for (const w of ['없어요', '못했어요']) if (t.includes(w) && !window.__says.includes(w)) window.__says.push(w); }; window.__obs = new MutationObserver(look); window.__obs.observe(document.querySelector('#view'), { childList: true, subtree: true, characterData: true }); });
+  await tap(H, '#view [data-ct="plan"]'); await inCircle(H, cid, 'plan'); await H.waitForFunction(() => window.__rd.length === 3); await sleep(200);
+  let v = await seen(H);
+  check(v[0][0] === '1월 14일 (목), 오늘' && same(v[0].slice(1), ['주말 산행: 07:00 집결 [불러오는 중…]', '제주 여행(3일차): 여행 중 (1월 12일~17일) [불러오는 중…]', '보드게임: 모임 날 [불러오는 중…]']), '읽는 동안: 모임 문서로 아는 줄을 바로 보이고 마지막 자리에 ‘불러오는 중’', v);
+  check(await H.evaluate(() => [...document.querySelectorAll('#view .day-add[aria-busy="true"]')].every(b => b.disabled)) && await H.evaluate(() => document.querySelector('#fab').hidden), '읽는 중 버튼은 눌리지 않고, [일정]에는 추가 버튼이 없음');
+  await shots(H, 'mix-plan-wait'); await shotsAt(H, 'mix-plan-wait', 360, 640);
+  await H.evaluate(() => { window.__hold = null; window.__free(); }); await calm(H);
+  const said = await H.evaluate(() => { window.__obs.disconnect(); return window.__says; }); check(!said.length, '처음 여는 동안 ‘없어요’ · ‘못했어요’가 잠깐도 안 보임', said);
+
+  /* ══════════ 하루의 덩어리 · 보이는 것과 안 보이는 것 ══════════ */
+  const r1 = await reads(H), cnt = g => r1.filter(x => x === g).length;
+  check(new Set(r1).size === 3 && cnt(hike) === 1 && cnt(game) === 1 && cnt(jeju) === 2, '가까운 모임 셋만 읽음. 비용 22개가 앞에 있는 여행은 이어서 한 쪽 더', r1.length);
+  v = await seen(H);
+  check(same(v[0], ['1월 14일 (목), 오늘', '주말 산행: 07:00 집결', '제주 여행(3일차): 08:00 가는 편 KE 777 (김포제주09:10 도착) / 09:00 성산일출봉 (주차장) / 흑돼지 골목', '보드게임: 간식 사기']), '같은 날: 모임마다 한 덩어리, 이른 시간 순, 시간 없는 덩어리는 뒤. 여행의 이름표에 ‘3일차’', v[0]);
+  check(same(v.slice(1, 4).map(d => d[0]), ['1월 15일 (금)', '1월 16일 (토)', '1월 17일 (일)']) && v[1][1].startsWith('제주 여행(4일차): 10:00 투어 호핑 / 23:30') && v[2].length === 2 && /^제주 여행\(5일차\): 06:00 도착/.test(v[2][1]) && v[3][1] === '제주 여행(6일차): 16:00 동문시장', '여행의 여러 날이 날마다 한 칸, 교통의 출발과 도착 날이 다르면 도착 줄 하나 더', v.slice(1, 4));
+  const wide = await H.evaluate(g => document.querySelector(`#view [data-action="mix-plan"][data-trip="${g}"][data-id=""]`).getAttribute('aria-label'), fair); check(wide === '신년 행사, 1월 20일 (수), 행사 날, 1월 20일~22일', '아는 날짜 줄을 읽어 주는 이름에 화면의 기간도', wide);
+  const day = d => v.find(x => x[0] === d) || [], und = () => { const x = v[v.length - 1]; return [x[0], ...x.slice(1).sort()]; }; // 날짜 없는 것끼리의 차례는 내 모임과 같음(만든 때)
+  check(same(day('1월 20일 (수)').slice(1), ['신년 행사: 행사 날 (1월 20일~22일) [일정 더 보기]']) && same(day('1월 21일 (목)').slice(1), ['주말 산행: 07:00 다음 산행']) && same(day('2월 1일 (월)').slice(1), ['통영 여행(1일차): 여행 시작 (2월 1일~3일) [일정 더 보기]']) && same(day('1월 25일 (월)').slice(1), ['사진 여행(1일차): 여행 시작 (1월 25일~26일)']), '먼 모임은 자기 날짜 자리에 접힌 줄, 일정 기능이 꺼진 모임은 날짜만', v);
+  check(same(und(), ['날짜 미정', '독서 모임:  [일정 더 보기]', '언젠가 여행:  [일정 더 보기]']), '맨 아래 ‘날짜 미정’: 날짜 없는 여행과 다음 일정이 지난 날짜로 남은 모임만', v[v.length - 1]);
+  const all = await text(H, '#view');
+  check(!/어제 일정|보류한 곳|바다 숙소|숨은 비용|우비|조용한 모임|그룹 밖/.test(all), '지난 날 · 보류 · 숙소 · 비용 · 메모 · 날짜 없는 간단 모임 · 그룹 밖 모임은 안 보임');
+  check(await H.evaluate(() => !document.querySelector('#view [data-action="edit"], #view [id^="day-"], #view [data-day], #view .tl-grip, #view .days') && [...document.querySelectorAll('#view .day, #view .mix-g, #view [data-action="mix-plan"]')].every(e => !!e.closest('[data-key]')) && new Set([...document.querySelectorAll('#view [data-key]')].map(e => e.dataset.key)).size === document.querySelectorAll('#view [data-key]').length), '모임의 일정 화면이 찾는 이름(고치기 · day- · 손잡이)이 없고 data-key 가 겹치지 않음');
+  check(same(await H.evaluate((a, b) => [document.querySelector(a).getAttribute('aria-label'), document.querySelector(b).getAttribute('aria-label')], line(jeju, 'j-1'), line(jeju, 'a-1')), ['제주 여행, 1월 14일 (목), 09:00 성산일출봉, 주차장', '제주 여행, 1월 14일 (목), 08:00 가는 편 KE 777']), '줄을 읽어 주는 이름에 모임과 날짜');
+  // 남의 모임
+  check(!all.includes('비밀 산행') && !all.includes('남의 일정') && !r1.includes(other), '그룹장이어도 내가 들지 않은 모임은 화면에도 읽기에도 없음');
+  await quietDenied(async () => { check(await H.evaluate(g => FB.F.getDocsFromServer(mixPlanQuery(g, TODAY)).then(() => '읽힘', e => e.code), other) === 'permission-denied', '화면을 속여 남의 모임으로 물어도 규칙이 거절'); }); await reads(H);
+  await noSideScroll(H, '그룹 [일정] 칸'); await shots(H, 'mix-plan'); await shotsAt(H, 'mix-plan', 360, 640); await shotsAt(H, 'mix-plan', 430, 932);
+  await H.evaluate(() => document.querySelector('[data-key="mxd-2027-01-15"]').scrollIntoView({ block: 'center' })); await shots(H, 'mix-plan-book'); await H.evaluate(() => document.querySelector('[data-key="mxd-2027-01-20"]').scrollIntoView({ block: 'center' })); await shots(H, 'mix-plan-known'); await shotsAt(H, 'mix-plan-known', 360, 640); await H.evaluate(() => window.scrollTo(0, 0));
+  const hp = await helpText(H, '#view [data-help="circle-plan"]'); check(['내가 든 모임의 일정만 보여요', '오늘부터의 일정을 날짜순으로', '숙소와 보류한 일정은'].every(x => hp.includes(x)) && !/[·•—–!]/.test(hp), '일정 도움말 세 줄', hp);
+
+  /* ══════════ 접힌 모임 펼치기 · 날짜 미정 ══════════ */
+  await more(H, fair); await H.waitForSelector(line(fair, 'f-1')); await calm(H); v = await seen(H);
+  check(same(await reads(H), [fair]) && same(day('1월 20일 (수)').slice(1), ['신년 행사: 행사 날 (1월 20일~22일)']) && same(day('1월 21일 (목)').slice(1), ['주말 산행: 07:00 다음 산행', '신년 행사: 10:00 개막']), '펼치면 그 모임만 한 번 읽고 제 날짜로 섞임', v);
+  await H.waitForFunction(s => document.activeElement === document.querySelector(s), {}, line(fair, 'f-1')); check(true, '펼친 뒤 초점은 새로 나온 첫 줄'); await shots(H, 'mix-plan-open'); await clearT(H);
+  await more(H, tong); await hasToast(H, '더 있는 일정이 없어요.'); await calm(H); v = await seen(H); check(same(day('2월 1일 (월)').slice(1), ['통영 여행(1일차): 여행 시작 (2월 1일~3일)']) && same(await reads(H), [tong]) && !(await text(H, '#view')).includes('날짜가 글자'), '더 나올 것이 없으면(날짜 칸이 글자인 행뿐이어도) 버튼이 사라지고 알림 한 줄', day('2월 1일 (월)')); await clearT(H);
+  await H.evaluate(() => document.querySelector('[data-key="mxd-none"]').scrollIntoView({ block: 'center' })); await shots(H, 'mix-plan-undated');
+  await more(H, read); await H.waitForFunction(() => document.querySelector('#view .day-empty')); await calm(H); v = await seen(H); check(same(und(), ['날짜 미정', '독서 모임:  [다가오는 일정이 없어요]', '언젠가 여행:  [일정 더 보기]']) && !(await toasts(H)).length, '날짜 미정의 모임에 앞으로의 일정이 없으면 그 자리에 그렇게 적음', v[v.length - 1]);
+  await more(H, some); await H.waitForSelector(line(some, 'u-1')); await calm(H); v = await seen(H); await reads(H); check(same(v[v.length - 2], ['2031년 2월 6일 (목)', '언젠가 여행: 먼 약속']) && v[v.length - 1].length === 2 && await H.evaluate(() => [...document.querySelectorAll('[data-key="mxd-2031-02-06"] .day-h .dm')].map(e => e.textContent).join()) === '2031년,2월', '날짜가 있는 일정이 나오면 제 날짜로 옮겨 가고, 먼 해는 연도를 적음', v.slice(-2)); await shots(H, 'mix-plan-year');
+  check(same(await stamp(), was), '모아 보기는 읽기만: 내 본 시각도 모임 문서도 그대로');
+
+  /* ══════════ 그 날로 가기 · 돌아오기 ══════════ */
+  const at = p => p.evaluate(() => ({ hub: S.hub, c: S.circle, t: S.circleTab, n: history.length, y: Math.round(scrollY), st: history.state, back: !!CR.mix.back })), top = (p, s) => p.evaluate(s => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }, s);
+  /** 줄을 눌러 그 모임의 그 날이 보일 때까지 */
+  const go = async (p, g, id, d) => { await p.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), line(g, id)); await sleep(150); const a = { ...(await at(p)), top: await top(p, line(g, id)) }; await tap(p, line(g, id)); await p.waitForFunction((g, d) => !S.hub && S.trip === g && S.tab === 'plan' && !GO && !!document.getElementById(`day-${d}`), {}, g, d); await sleep(250); return a; };
+  /** 그 날의 띠가 머리 아래에 보이고 누른 줄이 탭바 위에 있음 */
+  const there = (p, d, id) => p.evaluate((d, id) => { const r = document.getElementById(`day-${d}`).getBoundingClientRect(), e = [...document.querySelectorAll('#view [data-pid], #view [data-bk]')].find(x => (x.dataset.pid || x.dataset.bk) === id && x.closest(`#day-${CSS.escape(d)}`)), b = e && e.getBoundingClientRect(), end = document.querySelector('#tabbar').getBoundingClientRect().top; return [!!b && b.bottom <= end + 1 && b.top >= document.querySelector('#top').offsetHeight - 1, r.top < innerHeight && r.bottom > 0, Math.round(r.top)]; }, d, id);
+  const a1 = await go(H, jeju, 'j-end', D(17)), w1 = await there(H, D(17), 'j-end');
+  check(w1[0] && w1[1] && (await at(H)).st.g === 1, '줄을 누르면 그 모임의 일정 탭, 그 날이 보이는 자리', w1); await shots(H, 'mix-arrive');
+  await H.goBack(); await inCircle(H, cid, 'plan'); await sleep(300); const b1 = await at(H), t1 = await top(H, line(jeju, 'j-end'));
+  check(Math.abs(t1 - a1.top) <= 40 && b1.t === 'plan' && !b1.back && await H.evaluate(s => document.activeElement === document.querySelector(s), line(jeju, 'j-end')), '뒤로: 그 그룹의 같은 칸, 누른 줄이 같은 높이에 있고 초점도 그 줄', [a1, b1, t1]); await shots(H, 'mix-back');
+  check(!!(await H.$(line(fair, 'f-1'))) && !!(await H.$(line(some, 'u-1'))), '모임에 들렀다 와도 펼친 것이 그대로'); check(await nil(H), '열어 보고 온 모임은 서버에 다시 묻지 않음'); check(!(await H.$(`#view [data-action="mix-more"][data-trip="${jeju}"]`)), '행이 스무 개가 넘어도 다 받은 모임에는 ‘일정 더 보기’가 없음');
+  const a2 = await go(H, jeju, 'a-2', D(15)); const w2 = await there(H, D(15), 'a-2'); await tap(H, '#back'); await inCircle(H, cid, 'plan'); await sleep(300); const t2 = await top(H, line(jeju, 'a-2'));
+  check(w2[0] && Math.abs(t2 - a2.top) <= 40, '교통 줄도 일정 화면의 그 날로, ‘‹’로 돌아와도 같은 자리', [w2, a2.top, t2]);
+  const len = (await at(H)).n; for (let i = 0; i < 3; i++) { await go(H, hike, 'h-2', D(21)); await H.goBack(); await inCircle(H, cid, 'plan'); } await sleep(200); check((await at(H)).n === len && (await H.evaluate(() => history.state.c === S.circle && !history.state.g)), '몇 번을 오가도 history 항목이 늘지 않음', [len, (await at(H)).n]);
+  await tap(H, `#view [data-action="mix-plan"][data-trip="${pics}"]`); await H.waitForFunction(g => !S.hub && S.trip === g, {}, pics); check(await H.evaluate(() => S.tab === 'home' && !GO), '일정 기능이 꺼진 모임은 그 모임의 홈으로'); await H.goBack(); await inCircle(H, cid, 'plan');
+  // 그사이 지워진 줄: 알림 없이 그 날로. 사람이 먼저 움직이면 끌려가지 않음
+  await drop(`groups/${hike}/rows/h-1`); await clearT(H); await H.evaluate(s => document.querySelector(s).click(), line(hike, 'h-1')); await H.waitForFunction(g => !S.hub && S.trip === g && S.tab === 'plan' && !GO, {}, hike); await sleep(400); check(!(await toasts(H)).length && await H.evaluate(() => !!document.querySelector('#view section.day')), '그사이 지워진 줄을 누르면 알림 없이 그 모임의 일정', await toasts(H)); await H.goBack(); await inCircle(H, cid, 'plan'); await H.waitForFunction(s => !document.querySelector(s), {}, line(hike, 'h-1')); check(true, '돌아오면 그 줄이 없음');
+  await H.evaluate(s => { document.querySelector(s).click(); window.dispatchEvent(new Event('touchstart')); }, line(jeju, 'j-end')); await H.waitForFunction(g => !S.hub && S.trip === g, {}, jeju); await sleep(500); check(await H.evaluate(() => !GO && scrollY < 5), '사람이 먼저 움직이면 끌려가지 않음'); await H.goBack(); await inCircle(H, cid, 'plan');
+  // 칸을 바꾸면 자리를 잊음 · 한 번 더 뒤로는 내 모임
+  await go(H, jeju, 'j-end', D(17)); await H.goBack(); await inCircle(H, cid, 'plan'); await tap(H, '#view [data-ct="meets"]'); await inCircle(H, cid, 'meets'); await H.evaluate(() => window.scrollTo(0, 0)); await tap(H, '#view .gcard [data-action="open-group"]'); await H.waitForFunction(() => !S.hub); await H.goBack(); await inCircle(H, cid, 'meets'); check((await at(H)).y < 5, '[모임]에서 연 모임은 예전처럼 맨 위로 돌아옴');
+  await H.goBack(); await onHub(H); await H.waitForFunction(() => !S.circle && !CR.mix.open.size && !CR.mix.key); check(true, '한 번 더 뒤로 가면 내 모임, 펼친 것은 잊음'); await reads(H);
+  // 이 기기에서 모임을 연 적이 없는 사람 (모아 보기가 넣어 둔 일부 행은 있음. 서버의 답이 늦는 때와 자리는 firsts 에서)
+  await toPlan(J, cid); const rj = await reads(J); check(!rj.includes(lone), '그룹 밖 모임은 읽지 않음', rj); await more(J, other); await J.waitForSelector(line(other, 'o-1')); check(true, '그 모임에 든 사람에게는 보임'); await go(J, jeju, 'j-end', D(17)); const w3 = await there(J, D(17), 'j-end'); check(w3[0], '연 적 없는 모임도 다 받은 다음 그 날로', w3); await J.goBack(); await inCircle(J, cid, 'plan');
+
+  /* ══════════ 기억: 다시 열기 · 남의 고침 · 내 고침 · 새로고침 · 다음 날 ══════════ */
+  await toPlan(H, cid); check(await nil(H), '두 번째로 열면 서버에 묻지 않음'); await tap(H, '#view [data-ct="meets"]'); await tap(H, '#view [data-ct="plan"]'); await calm(H); check(await nil(H), '칸을 오가도');
+  const act = (g, o) => patch(`groups/${g}`, { activity: o }), now = () => new Date();
+  await H.evaluate(() => { CR.mix.gap = 0; }); await plan(hike, 'h-3', D(16), '12:00', '지호가 더한 점심'); await act(hike, { plan: now() }); await H.waitForSelector(line(hike, 'h-3')); await sleep(500); check(same(await reads(H), [hike]), '다른 사람이 고치면 그 모임만 한 번 다시 읽음');
+  await act(hike, { plan: now(), feed: now() }); await sleep(900); const rf = await reads(H); await act(hike, { plan: new Date(Date.now() - 5000), feed: now() }); await H.waitForFunction(() => window.__rd.length > 0); await sleep(300); await reads(H); const last = (await doc(`groups/${hike}`)).activity.plan; await patch(`groups/${hike}`, { activity: { plan: new Date(last), feed: new Date(Date.now() + 1000) } }); check(await nil(H) && rf.length === 1, '글만 올라온 것으로는 일정을 다시 읽지 않음', rf);
+  // 1분에 한 번: 넘긴 것은 미뤘다가 한 번
+  await H.evaluate(() => { CR.mix.gap = 4000; for (const e of CR.mix.plan.values()) e.at = Date.now(); }); await plan(hike, 'h-4', D(16), '13:00', '잇달아 하나'); await act(hike, { plan: now() }); await sleep(600); await plan(hike, 'h-5', D(16), '14:00', '잇달아 둘'); await act(hike, { plan: now() }); await sleep(900); const early = (await reads(H)).length; await H.waitForSelector(line(hike, 'h-5')); await sleep(500); check(early === 0 && same(await reads(H), [hike]), '잇달아 고치면 간격 뒤에 한 번만, 마지막 것까지 보임', early); await H.evaluate(() => { CR.mix.gap = 60000; });
+  // 내가 그 모임에서 고치고 돌아옴
+  await go(H, game, 'g-1', DAY); await H.evaluate(g => createRow('일정', { id: uid('일정'), 여행: g, 날짜: TODAY, 시간: '20:00', 제목: '내가 더한 게임', 분류: '', 장소: '', 메모: '', 순서: 9 }), game); await H.waitForFunction(() => S.pending === 0 && !FB.tripDocs.some(d => d.pending) && FB.meta.rows && !FB.meta.rows.fromCache && !FB.meta.rows.hasPendingWrites); await sleep(400); await reads(H);
+  await H.goBack(); await inCircle(H, cid, 'plan'); await H.waitForFunction(() => document.querySelector('#view').textContent.includes('내가 더한 게임')); check(await nil(H), '내가 그 모임에서 고친 것은 돌아오자마자 보이고 읽기 0'); check(await H.evaluate(() => JSON.stringify(S.data).includes('내가 더한 게임') && !JSON.stringify(S.data).includes('지호가 더한 점심')), '모은 줄은 S.data 에 섞이지 않음');
+  // 남이 지운 것
+  await drop(`groups/${hike}/rows/h-4`); await H.evaluate(() => { CR.mix.gap = 0; }); await act(hike, { plan: now() }); await H.waitForFunction(s => !document.querySelector(s), {}, line(hike, 'h-4')); check(true, '남이 지운 줄은 다시 읽으면 사라짐'); await reads(H);
+  const mark = await H.evaluate(() => localStorage.getItem(`${STORE}:cmix`)), mo = JSON.parse(mark); check(mo.uid === haon && Object.keys(mo).sort().join() === 'f,p,uid' && [mo.p, mo.f].every(o => Object.values(o).length && Object.values(o).every(x => Object.keys(x).every(k => ['a', 'at', 'n', 'p', 'm', 'day', 'soft'].includes(k)))) && !/[가-힣]/.test(mark), '이 기기에 남는 것은 언제 읽었는지뿐 (글자 내용 없음)', mark);
+  const reload = async (p, day = DAY) => { await p.goto(`${BASE}?emu&as=${p === H ? 'haon' : 'jiho'}&today=${day}`, { waitUntil: 'domcontentloaded' }); await signedIn(p); };
+  await reload(H); await inCircle(H, cid, 'plan'); await calm(H); check((await tabs(H)) === '모임,일정*,피드,멤버' && await nil(H) && !(await H.$(`#view [data-action="mix-more"][data-trip="${jeju}"]`)) && !!(await H.$(line(hike, 'h-5'))) && !(await H.$(line(hike, 'h-4'))), '새로고침: 보던 칸 그대로, 바뀐 것이 없으면 읽기 0, 지워진 줄이 되살아나지 않음', await seen(H));
+  await H.goto('about:blank'); await plan(game, 'g-9', DAY, '21:00', '없는 사이에'); await act(game, { plan: now() }); await reload(H); await inCircle(H, cid, 'plan'); await H.waitForSelector(line(game, 'g-9')); await calm(H); await sleep(500); check(same(await reads(H), [game]), '없는 사이에 바뀐 모임만 한 번');
+  await H.evaluate(() => delLS('cmix')); await reload(H); await inCircle(H, cid, 'plan'); await H.waitForFunction(() => new Set(window.__rd).size === 3); await calm(H); await sleep(400); const r3 = await reads(H); check(new Set(r3).size === 3 && [hike, game].every(g => r3.filter(x => x === g).length === 1), '목록에 바뀐 것이 없어도 표시가 없는 모임은 읽기가 시작되고, 모임마다 한 번만', r3.length);
+  await reload(H, D(15)); await inCircle(H, cid, 'plan'); await H.waitForFunction(() => window.__rd.length >= 3); await calm(H); v = await seen(H); check(v[0][0] === '1월 15일 (금), 오늘' && !(await H.$('[data-key="mxd-2027-01-14"]')) && v[0][1].startsWith('제주 여행(4일차)'), '다음 날 열면 새로 읽고 어제 줄이 없음', v[0]); await reload(H); await inCircle(H, cid, 'plan'); await calm(H);
+
+  /* ══════════ 못 읽음: 하나 · 둘 · 거절 ══════════ */
+  await H.evaluate(() => { CR.mix.gap = 0; }); await clearT(H); await reads(H);
+  await H.evaluate(g => { window.__bad.set(g, 'unavailable'); }, hike); await act(hike, { plan: now() }); await H.waitForSelector('#view [data-action="mix-retry"]'); await sleep(300); for (let i = 0; i < 4; i++) { await H.evaluate(() => render()); await sleep(150); }
+  const slot = () => H.evaluate(() => { const p = document.querySelector('#view .mix-g .cm-empty'); return p && [p.textContent, p.getAttribute('role'), p.closest('.mix-g').querySelector('h3 span').textContent, p.nextElementSibling.textContent, p.closest('.mix-g').querySelectorAll('.tl').length, document.querySelectorAll('#view .cm-empty').length].join('|'); });
+  check((await slot()) === '주말 산행의 일정을 불러오지 못했어요.|alert|주말 산행|다시 시도|1|1' && !!(await H.$(line(game, 'g-9'))) && same(await reads(H), [hike]), '한 모임만 못 읽으면 그 덩어리 안에 한 줄과 ‘다시 시도’. 있던 줄과 다른 모임은 그대로, 저절로 되풀이해 묻지 않음', await slot());
+  await H.evaluate(() => document.querySelector('#view .cm-empty').scrollIntoView({ block: 'center' })); await shots(H, 'mix-plan-err'); await noSideScroll(H, '그룹 [일정] 칸(하나 못 읽음)');
+  await act(hike, { plan: now() }); await H.waitForFunction(() => window.__rd.length > 0); await sleep(400); check(same(await reads(H), [hike]), '그 모임이 또 바뀌면 한 번 더 물어봄');
+  await H.evaluate(g => window.__bad.set(g, 'unavailable'), game); await act(game, { plan: now() }); await H.waitForSelector('#view [data-key="mx-err"]'); check((await text(H, '#view [data-key="mx-err"]')) === '모임 2개의 일정을 불러오지 못했어요.다시 시도' && !(await H.$('#view .cm-empty')) && await H.$eval('#view [data-key="mx-err"]', e => e.getAttribute('role')) === 'alert', '둘이 넘으면 칸 고르기 아래 한 줄로', await text(H, '#view [data-key="mx-err"]'));
+  await H.evaluate(() => window.scrollTo(0, 0)); await shots(H, 'mix-plan-errs'); await shotsAt(H, 'mix-plan-errs', 360, 640); await noSideScroll(H, '그룹 [일정] 칸(둘 못 읽음)'); await reads(H);
+  await H.evaluate(() => { window.__hold = new Promise(r => { window.__free = r; }); }); await tap(H, '#view [data-key="mx-err"] [data-action="mix-retry"]'); await H.waitForFunction(() => window.__rd.length === 2); check((await text(H, '#view [data-key="mx-err"]')) === '모임 2개의 일정을 불러오지 못했어요.불러오는 중…' && await H.$eval('#view [data-key="mx-err"] button', b => b.disabled), '다시 시도하는 동안');
+  await H.evaluate(() => { window.__bad.clear(); window.__hold = null; window.__free(); }); await H.waitForFunction(() => !document.querySelector('#view [data-key="mx-err"], #view .cm-empty') && !CR.mix.busy.size); check(same((await reads(H)).sort(), [hike, game].sort()), '‘다시 시도’는 못 읽은 모임만, 다 읽으면 줄이 사라짐');
+  await H.evaluate(g => window.__bad.set(g, 'permission-denied'), game); await act(game, { plan: now() }); await H.waitForFunction(g => !document.querySelector(`#view [data-trip="${g}"]`), {}, game); check(!(await H.$('#view .cm-empty, #view [data-key="mx-err"]')) && !(await toasts(H)).length, '거절되면(방금 빠진 모임) 오류로 보이지 않고 그 모임만 빠짐', await toasts(H)); await H.evaluate(() => window.__bad.clear()); await toPlan(H, cid); await tap(H, '#view [data-ct="meets"]'); await toPlan(H, cid); await H.waitForSelector(line(game, 'g-9'));
+  // 받아 둔 것이 하나도 없는 기기에서 모두 실패
+  const [K, , ctxK] = await enter('jiho'); await K.evaluate(gs => gs.forEach(g => window.__bad.set(g, 'unavailable')), [jeju, hike, game, other]); await K.evaluate(c => showCircle(c, { tab: 'meets' }), cid); await inCircle(K, cid, 'meets'); await tap(K, '#view [data-ct="plan"]'); await K.waitForSelector('#view [data-key="mx-err"]'); await K.waitForFunction(() => !CR.mix.busy.size); const vk = await seen(K);
+  check((await text(K, '#view [data-key="mx-err"]')).startsWith('모임 3개의') && vk[0].length === 4 && !(await text(K, '#view')).includes('없어요'), '받아 둔 것 없이 모두 못 읽어도 모임 문서로 아는 줄이 있고 ‘없어요’라고 하지 않음', vk[0]); await ctxK.close();
+
+  /* ══════════ 오프라인 ══════════ */
+  await tap(H, '#view [data-ct="meets"]'); await clearT(H); await reads(H); H.offline = true; await H.setOfflineMode(true); await H.waitForFunction(() => !navigator.onLine); await tap(H, '#view [data-ct="plan"]'); await inCircle(H, cid, 'plan'); await H.waitForFunction(s => !!document.querySelector(s) && !CR.mix.busy.size, {}, line(jeju, 'j-1'));
+  check((await text(H, '#view [data-key="mx-off"]')) === '오프라인이라 이 기기에 받아 둔 일정만 보여요.' && !(await H.$('#view .cm-empty, #view [data-key="mx-err"], #view .day-add[aria-busy]')) && !(await reads(H)).length, '오프라인: 받아 둔 것이 보이고 까닭 한 줄, 실패나 읽는 중으로 보이지 않음'); await shots(H, 'mix-plan-off'); await shotsAt(H, 'mix-plan-off', 360, 640);
+  await more(H, read); await hasToast(H, '인터넷에 연결된 뒤에 할 수 있어요.'); check(!!(await H.$(`#view [data-action="mix-more"][data-trip="${read}"]:not([disabled])`)), '받아 둔 것이 없는 모임을 펼치면 알림, 버튼은 그대로'); await clearT(H); await more(H, fair); await H.waitForSelector(line(fair, 'f-1')); check(!(await toasts(H)).length, '받아 둔 모임은 오프라인에도 펼쳐짐');
+  await plan(hike, 'h-6', D(16), '18:00', '끊긴 사이에'); await act(hike, { plan: now() }); await H.setOfflineMode(false); await H.waitForFunction(() => navigator.onLine); await H.waitForSelector(line(hike, 'h-6')); await H.waitForFunction(() => !document.querySelector('#view [data-key="mx-off"]')); await sleep(500); H.offline = false; check(!(await H.$('#view .cm-empty, #view [data-key="mx-err"]')), '이어지면 저절로 새것이 붙고 까닭 줄이 사라짐'); await calm(H);
+
+  /* ══════════ 20개가 넘는 여행 · 긴 이름 · 배지 ══════════ */
+  const big = await H.evaluate(() => createCircle('긴 그룹')), many = await mk(H, 'trip', '아주 길고 긴 이름을 가진 겨울 남해안 일주 자동차 여행 모임 이천이십칠', { 시작일: DAY, 종료일: '2027-02-20' }, {}, big), n2 = i => String(i).padStart(2, '0');
+  await Promise.all(Array.from({ length: 45 }, (_, i) => plan(many, `b-${n2(i)}`, i < 18 ? D(14 + i) : `2027-02-${n2(i - 17)}`, i % 3 ? '10:00' : '', i ? `일정 ${i}` : '끝까지 다 적으면 두 줄이 넘어가는 아주 긴 제목의 일정도 잘리지 않고 그대로 보여야 해요', { 장소: i ? '' : '경상남도 통영시 어딘가에 있는 이름이 아주 긴 식당' }))); await H.waitForFunction(g => groupById(g).circle, {}, many);
+  await toPlan(H, big); await reads(H); const nb = () => H.$$eval('#view [data-action="mix-plan"]', e => e.length), btn = () => H.evaluate(() => { const b = document.querySelector('#view [data-action="mix-more"]'), g = b && b.closest('section'); return b && [document.querySelectorAll('#view [data-action="mix-more"]').length, g === [...document.querySelectorAll('#view section.day')].pop(), b.getAttribute('aria-label')].join(); });
+  check((await nb()) === 20 && (await btn()) === '1,true,아주 길고 긴 이름을 가진 겨울 남해안 일주 자동차 여행 모임 이천이십칠의 일정 더 보기', '스무 개를 받고 더 있으면 마지막으로 받은 날의 끝에 ‘일정 더 보기’', [await nb(), await btn()]);
+  await noSideScroll(H, '그룹 [일정] 칸(긴 이름)'); await H.evaluate(() => window.scrollTo(0, 0)); await shots(H, 'mix-plan-long'); await shotsAt(H, 'mix-plan-long', 360, 640); await H.evaluate(() => document.querySelector('#view [data-action="mix-more"]').scrollIntoView({ block: 'center' })); await shots(H, 'mix-plan-more');
+  await more(H, many); await H.waitForFunction(() => document.querySelectorAll('#view [data-action="mix-plan"]').length === 40); check(same(await reads(H), [many]) && (await btn()).startsWith('1,true') && await H.evaluate(() => document.activeElement.dataset.id === 'b-20'), '누르면 이어서 스무 개, 초점은 새 첫 줄');
+  await go(H, many, 'b-30', '2027-02-13'); await H.goBack(); await inCircle(H, big, 'plan'); await calm(H); await sleep(300); check((await nb()) === 40 && await nil(H), '모임에 들렀다 와도 늘린 만큼 그대로', await nb());
+  await H.evaluate(() => { CR.mix.gap = 0; }); await act(many, { plan: now() }); await H.waitForFunction(() => window.__rd.length > 0); await calm(H); await sleep(300); check((await nb()) === 40 && same(await reads(H), [many]), '누가 고쳐 다시 읽어도 받아 둔 만큼 한 번에', await nb());
+  await more(H, many); await H.waitForFunction(() => document.querySelectorAll('#view [data-action="mix-plan"]').length === 45); check((await btn()) === null, '다 받으면 버튼이 없음');
+  await H.evaluate(() => window.scrollTo(0, 0)); await Promise.all(Array.from({ length: 11 }, (_, i) => patch(`circles/${big}/requests/ga-${i}`, { name: `신청 ${i}`, photo: '', at: new Date() }))); await H.evaluate(() => loadCircleAsks(curCircle(), { force: true })); await H.waitForFunction(() => (document.querySelector('#view [data-ct="members"] .count-dot') || {}).textContent === '9+');
+  check((await tabs(H)) === '모임,일정*,피드,멤버9+', '[일정]을 보는 동안에도 [멤버]에 신청 수', await tabs(H)); await noSideScroll(H, '그룹 칸 넷(배지 9+)'); await shots(H, 'mix-tabs'); await shotsAt(H, 'mix-tabs', 360, 640);
+
+  /* ══════════ 빠진 모임은 그 자리에서 사라짐 ══════════ */
+  await toPlan(H, cid); await clearT(H); await patch(`groups/${hike}`, { circle: '', circleName: '' }); await H.waitForFunction(g => !document.querySelector(`#view [data-trip="${g}"]`), {}, hike); check(!!(await H.$(line(jeju, 'j-1'))), '그룹에서 빼면 바로 사라지고 다른 모임은 그대로');
+  await patch(`groups/${game}`, { memberUids: [jiho], owner: jiho }); await H.waitForFunction(g => !groupById(g) && !document.querySelector(`#view [data-trip="${g}"]`), {}, game); await drop(`groups/${jeju}`); await H.waitForFunction(g => !groupById(g) && !document.querySelector(`#view [data-trip="${g}"]`), {}, jeju); await sleep(500); check(!(await H.$('#view .cm-empty, #view [data-key="mx-err"]')) && await H.evaluate(() => S.circleTab === 'plan'), '모임에서 내보내지거나 다른 사람이 모임을 지워도 그 줄만 사라지고 오류가 없음');
+  await toPlan(J, cid); await go(J, other, 'o-1', D(15)); await J.evaluate(g => { const real = confirmDialog; confirmDialog = async () => true; return Promise.resolve(deleteTrip(g)).finally(() => { confirmDialog = real; }); }, other); await inCircle(J, cid, 'meets'); check(await J.evaluate(() => !CR.mix.back && !GO), '연 모임을 지우면 그 그룹의 [모임] 칸으로, 돌아올 자리는 잊음'); await clearT(J);
+
+  /* ══════════ 빈 칸 ══════════ */
+  const c2 = await H.evaluate(() => createCircle('빈 그룹')), c3 = await H.evaluate(() => createCircle('잠잠한 그룹')); await toPlan(H, c2);
+  check((await text(H, '#view .empty b')) === '이 그룹에서 함께하는 모임이 아직 없어요' && (await text(H, '#view .empty-go')) === '새 모임' && !!(await H.$('#view .empty-go.primary')) && !!(await H.$('#view [data-help="circle-plan"]')), '든 모임이 없는 그룹: 빈 칸과 ‘새 모임’'); await shots(H, 'mix-empty-plan-none'); await tap(H, '#view .empty-go'); await sheetReady(H, '.ov.open .tpl'); await h.closeSheets(H);
+  await patch(`groups/${quiet}`, { circle: c3, circleName: '잠잠한 그룹' }); await H.waitForFunction((g, c) => groupById(g).circle === c, {}, quiet, c3); await toPlan(H, c3); check((await text(H, '#view .empty')) === '다가오는 일정이 없어요모임에 날짜나 일정을 더하면 여기에 모여요.모임 보기', '모임은 있는데 보일 것이 없음', await text(H, '#view .empty')); await shots(H, 'mix-empty-plan'); await shotsAt(H, 'mix-empty-plan', 360, 640); await noSideScroll(H, '그룹 [일정] 칸(빔)');
+  const ph = await helpText(H, '#view [data-help="circle-plan"]'); check(ph.includes('내가 든 모임의 일정만 보여요. 그룹장도 자기가 들지 않은 모임의 일정은 볼 수 없어요.') && ph.includes('일정을 누르면 그 모임의 그날로 가요.') && ph.includes('숙소와 보류한 일정은 여기에 나오지 않아요.') && !/[·•—–!]/.test(ph), '[일정]의 도움말', ph);
+  await tap(H, '#view [data-help="circle-plan"]'); await H.waitForFunction(() => overlays.length === 1); await sleep(400); await shots(H, 'mix-help-plan'); await H.goBack(); await H.waitForFunction(() => !overlays.length); await sleep(400);
+  await tap(H, '#view .empty-go'); await inCircle(H, c3, 'meets'); check(true, '‘모임 보기’는 [모임] 칸으로');
+
+  /* ══════════ 이 기기에 남은 표시를 지우는 곳 · 그룹이 없는 사람과 데모 ══════════ */
+  const left = p => p.evaluate(() => Object.keys(localStorage).filter(k => /cmix$/.test(k)).length); check((await left(H)) === 1 && (await left(J)) === 1, '모아 보기를 연 사람에게는 표시가 하나');
+  await H.evaluate(() => { history.replaceState(history.state, '', location.pathname + '?emu'); logout(); }); await sheetReady(H, '.ov.open .btn.danger, .ov.open .sheet-f .btn, .ov.open .btn.primary'); await H.evaluate(() => { const b = [...[...document.querySelectorAll('.ov.open')].pop().querySelectorAll('button')].find(b => b.textContent.trim() === '로그아웃'); b.click(); }); await H.waitForFunction(() => document.querySelector('#app').hidden && !FB.user); await sleep(300);
+  check((await left(H)) === 0, '로그아웃하면 표시가 없어짐');
+  await H.evaluate(() => localStorage.setItem(`${STORE}:cmix`, JSON.stringify({ uid: 'someone', p: { g: { a: '1' } } }))); await H.goto(`${BASE}?emu`, { waitUntil: 'domcontentloaded' }); await H.waitForFunction(() => FB.known && !FB.user); await sleep(200); check((await left(H)) === 0, '켰을 때 이미 풀려 있던 로그인에서도');
+  await H.evaluate(() => localStorage.setItem(`${STORE}:cmix`, JSON.stringify({ uid: 'someone', p: { g: { a: '1' } } }))); await H.goto(`${BASE}?emu&as=seol&today=${DAY}`, { waitUntil: 'domcontentloaded' }); await signedIn(H); await onHub(H); await H.waitForFunction(() => CR.loaded); check(await H.evaluate(() => !CR.mix.plan.size && mixMark('g') === null), '다른 계정의 표시는 쓰지 않음'); await ctxH.close();
+  const [N, seol, ctxN] = await enter('seol'); const solo = await mkGroup(N, { kind: 'trip', 이름: '설의 여행', 시작일: D(14), 종료일: D(16) }); await N.waitForFunction(id => !FB.fresh.has(id) && S.pending === 0, {}, solo); await N.evaluate(g => openGroup(g, { tab: 'plan' }), solo); await sleep(600); await toHub(N); check(!!seol && (await left(N)) === 0 && await nil(N) && !(await N.$('.cir-row')), '그룹이 없는 사람: 모임을 열고 나와도 표시가 생기지 않고 모아 보기 읽기 0'); await ctxN.close();
+  const ctxX = await browser.createBrowserContext(), X = await open(ctxX, `${BASE}?demo`, 'X'); await X.waitForFunction(() => MODE === 'demo' && S.landed); check(await X.evaluate(() => { showCircle('x'); mixVisit(curCircle()); return !S.circle && !CR.mix.key && !Object.keys(localStorage).some(k => /cmix$/.test(k)); }), '데모에는 아무것도 생기지 않음'); await ctxX.close();
+  // 탈퇴: 지우는 동안 모임을 읽거나 표시를 다시 남기지 않음
+  await toHub(J); await patch(`groups/${game}`, { memberUids: [jiho] }); for (const g of await J.evaluate(me => S.data.여행.filter(t => t.owner === me).map(t => t.id), jiho)) await patch(`groups/${g}`, { memberUids: [jiho] }); await sleep(500); await J.evaluate(() => { window.beforeWipe = true; });
+  await quietDenied(async () => { await tap(J, '[data-action="settings"]'); await sheetReady(J, '.ov.open [data-act="delete-account"]'); await tap(J, '.ov.open [data-act="delete-account"]'); await sheetReady(J, '.ov.open [data-next]'); await tap(J, '.ov.open [data-next]'); await sheetReady(J, '.ov.open input[name="v"]'); await J.type('.ov.open input[name="v"]', '탈퇴'); await tap(J, '.ov.open [data-go]'); await J.waitForFunction(() => !window.beforeWipe && !!document.querySelector('#gate:not([hidden])'), { timeout: 60000 }); });
+  await sleep(500); check((await left(J)) === 0, '탈퇴 뒤에도 표시가 없음'); await ctxJ.close();
+}
+
+/* ══════════════════ 모아 보기 [피드](4단계): 최신순과 안전선 · 더 보기 · 사진 · 그 글로 가기와 돌아오기 · 새 글과 지운 글 · 기억 · 못 읽음 · 오프라인 · 모임이 열이 넘을 때 · 빈 칸 ══════════════════
+ * 아름(Areum, 그룹장) · 나루(Naru, 같은 그룹. 아름이 들지 않은 모임이 하나 있음) */
+async function feeds(h) {
+  const { browser, BASE, open, check, tap, onHub, signedIn, hasToast, helpText, text, shots, shotsAt, noSideScroll, restGet, sleep, quietDenied, mkGroup } = h;
+  const { patch, doc, inCircle } = kit(h);
+  const { drop, clearT, toasts, tabs, chip } = formKit(h);
+  const DAY = '2027-01-14', T0 = Date.now(), iso = min => `${new Date(T0 - min * 60000 + 9 * 3600000).toISOString().slice(0, 19)}+09:00`;
+  const enter = async (as, name) => {
+    const ctx = await browser.createBrowserContext(), p = await open(ctx, 'about:blank', name); await meter(p);
+    await p.goto(`${BASE}?emu&as=${as}&today=${DAY}`, { waitUntil: 'domcontentloaded' }); await signedIn(p); await onHub(p); await p.waitForFunction(() => CR.loaded && CR.reqsLoaded && FB.nick);
+    return [p, await p.evaluate(() => myUid()), ctx];
+  };
+  const [[G, areum, ctxG], [N, naru, ctxN]] = [await enter('areum', 'G'), await enter('naru', 'N')];
+  const people = { [areum]: { name: 'Areum', photo: 'av:1' }, [naru]: { name: 'Naru', photo: 'av:4' } };
+  const mk = async (p, kind, 이름, more = {}, x = {}) => {
+    const id = await mkGroup(p, { kind, 이름, 시작일: '', ...more }); await p.waitForFunction(id => !FB.fresh.has(id) && S.pending === 0 && !!groupById(id), {}, id);
+    await patch(`groups/${id}`, { memberUids: [areum, naru], people, circle: cid, circleNo: 1, circleName: '등산 모임', ...x }); return id;
+  };
+  const post = (g, id, min, 본문, o = {}) => patch(`groups/${g}/rows/${id}`, { tab: '피드', uid: naru, 작성자: '옛 이름', 작성시각: iso(min), 본문, 사진정보: '', 좋아요: [], 토픽: '', ...o }), act = (g, o = { feed: new Date() }) => patch(`groups/${g}`, { activity: o });
+  const pics = await G.evaluate(() => [['#2f6f5e', 800, 600], ['#b4552d', 600, 800], ['#345', 640, 640]].map(([c, w, h], i) => { const v = document.createElement('canvas'); v.width = w; v.height = h; const x = v.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '90px sans-serif'; x.fillText(`photo ${i + 1}`, 60, h / 2); const b = v.toDataURL('image/jpeg', .8).split(',')[1]; v.width = v.height = 16; x.fillStyle = c; x.fillRect(0, 0, 16, 16); return { b, w, h, t: v.toDataURL('image/jpeg', .5) }; }));
+  const photo = async (g, id, k) => { const r = await fetch(`http://127.0.0.1:8080/v1/projects/demo-uritrip/databases/(default)/documents/groups/${g}/photos/${id}`, { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'content-type': 'application/json' }, body: JSON.stringify({ fields: { data: { bytesValue: pics[k].b }, mime: { stringValue: 'image/jpeg' }, w: { integerValue: `${pics[k].w}` }, h: { integerValue: `${pics[k].h}` }, uid: { stringValue: naru } } }) }); if (!r.ok) throw new Error(await r.text()); };
+  const info = list => JSON.stringify(list.map(([id, k]) => ({ id, w: pics[k].w, h: pics[k].h, t: pics[k].t })));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), F = g => `feed:${g}`;
+  const reads = p => p.evaluate(() => window.__rd.splice(0)), nil = async p => { await sleep(700); return !(await reads(p)).length; };
+  /** 보이는 글의 id (위에서부터) */
+  const posts = p => p.$$eval('#view article.post', e => e.map(x => x.dataset.id)), card = id => `#view article.post[data-id="${id}"]`;
+  const next = p => p.evaluate(() => { const f = document.querySelector('#view [data-key="mx-next"]'); return f && [...f.children].map(e => `${e.textContent}${e.disabled ? '(꺼짐)' : ''}`).join('|'); });
+  const calm = p => p.waitForFunction(() => S.circleTab === 'feed' && !!document.querySelector('#view [data-help="circle-feed"]') && ![...CR.mix.busy.keys()].some(k => k.startsWith('feed|')) && !CR.mix.next.size && !CR.mix.nexting && ![...mixWant(curCircle(), 'feed')].some(id => !CR.mix.feed.has(id) || CR.mix.feed.get(id).st === 'wait'));
+  const toFeed = async (p, c) => { if (!(await p.evaluate(c => S.hub && S.circle === c, c))) { await p.evaluate(c => showCircle(c, { tab: 'meets' }), c); await inCircle(p, c, 'meets'); } await tap(p, '#view [data-ct="feed"]'); await inCircle(p, c, 'feed'); await calm(p); };
+  /** 가로 스크롤과 누르는 곳. 글 안의 링크는 문장 속의 글자라 빼고 잼 (그 모임의 피드와 같은 모양) */
+  const wide = async (p, where) => { await noSideScroll(p, where, false); const small = await p.$$eval('#view button', e => e.map(b => [b, b.getBoundingClientRect()]).filter(([, r]) => r.width && Math.min(r.width, r.height) < 43.5).map(([b, r]) => `${b.className} ${Math.round(r.width)}×${Math.round(r.height)}`)); check(!small.length, `${where}: 버튼은 44px 이상`, small); };
+  const top = (p, s) => p.evaluate(s => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }, s);
+  /** 처음부터 끝까지 화면에 그 글이 잠깐이라도 나왔는지 */
+  const watch = (p, words) => p.evaluate(words => { window.__says = []; const look = () => { const t = document.querySelector('#view').textContent; for (const w of words) if (t.includes(w) && !window.__says.includes(w)) window.__says.push(w); }; window.__obs = new MutationObserver(look); window.__obs.observe(document.querySelector('#view'), { childList: true, subtree: true, characterData: true }); }, words), saw = p => p.evaluate(() => { window.__obs.disconnect(); return window.__says; });
+
+  /* ══════════ 준비 ══════════ */
+  const cid = await G.evaluate(() => createCircle('등산 모임')); await patch(`circles/${cid}`, { memberUids: [areum, naru] }); await N.waitForFunction(c => !!circleById(c), {}, cid);
+  const jeju = await mk(G, 'trip', '제주 여행', { 시작일: '2026-11-01', 종료일: '2026-11-03', 토픽: '맛집, 풍경' }), hike = await mk(G, 'meetup', '주말 산행'), game = await mk(G, 'meetup', '보드게임', {}, { viewers: [areum], owner: naru });
+  const kept = await mk(G, 'meetup', '보관한 모임'), shut = await mk(G, 'meetup', '피드 끈 모임', { modules: ['plan'] }), other = await mk(N, 'meetup', '비밀 산행', {}, { memberUids: [naru] }), lone = await mk(G, 'meetup', '그룹 밖 모임', {}, { circle: '', circleName: '' });
+  const LONG = `바다가 보이는 길 https://example.com/walk 에서 시작해요.\n${'천천히 걸으면서 사진도 찍고 쉬었어요. '.repeat(12)}`;
+  await Promise.all([
+    ...[10, 20, 30, 40, 50, 60, 70].map((m, i) => post(hike, `h${i + 1}`, m, `산행 글 ${i + 1}`, i ? {} : { uid: areum, 좋아요: [naru, areum] })),
+    post(jeju, 'j1', 15, '성산에서', { 사진정보: info([['mx-p1', 0], ['mx-p2', 1], ['mx-p3', 2]]), 토픽: '풍경', 수정됨: '예' }), post(jeju, 'j2', 45, LONG), post(jeju, 'j3', 9000, '지난 여행의 마지막 글'), patch(`groups/${jeju}/rows/c1`, { tab: '댓글', uid: naru, 글id: 'j1', 내용: '댓글 내용', 작성시각: iso(1) }),
+    post(game, 'g1', 25, '사진이 없어진 글', { 사진정보: info([['mx-none', 0]]) }), post(game, 'g2', 55, '보드게임 글', { 사진정보: info([['mx-g2', 1]]) }),
+    photo(jeju, 'mx-p1', 0), photo(jeju, 'mx-p2', 1), photo(jeju, 'mx-p3', 2), photo(game, 'mx-g2', 1),
+    post(kept, 'k1', 5, '보관함에 든 글'), post(shut, 's1', 6, '피드를 끈 모임의 글'), post(other, 'o1', 7, '남의 모임의 글'), post(lone, 'l1', 8, '그룹 밖의 글'), photo(other, 'mx-o', 0),
+  ]);
+  await G.waitForFunction(ids => ids.every(id => (groupById(id) || {}).circle) && !FB.tripDocs.some(d => d.pending), {}, [jeju, hike, game, kept, shut]); await G.evaluate(g => setArchived(groupById(g), true), kept); await G.waitForFunction(() => S.pending === 0);
+  await G.evaluate(g => openGroup(g, { tab: 'home' }), lone); await G.waitForFunction(() => FB.meta.rows && !FB.meta.rows.fromCache); await G.goBack(); await onHub(G); await G.waitForFunction(g => S.trip === g, {}, lone); await reads(G); // 마지막에 연 모임은 그룹 밖의 모임
+  const stamp = async () => { const u = await restGet(`users/${areum}`), gs = await Promise.all([jeju, hike, game].map(g => restGet(`groups/${g}`))); return [JSON.stringify(((u.doc || {}).fields || {}).seen || null), ...gs.map(g => g.doc.updateTime)]; }, was = await stamp();
+
+  /* ══════════ 누르기 전에는 읽지 않음 · 처음 여는 동안 ══════════ */
+  await tap(G, chip(cid)); await inCircle(G, cid, 'meets'); await tap(G, '#view [data-ct="plan"]'); await inCircle(G, cid, 'plan'); await sleep(700); await tap(G, '#view [data-ct="members"]'); await sleep(300);
+  check(!(await reads(G)).some(x => x.startsWith('feed:')) && await G.evaluate(() => !(loadLS('cmix', {}) || {}).f), '다른 세 칸을 보는 동안: 글을 읽지 않고 글의 표시도 없음');
+  await watch(G, ['없어요', '못했어요', '산행 글', '성산에서']); await G.evaluate(() => { window.__hold = new Promise(r => { window.__free = r; }); });
+  await tap(G, '#view [data-ct="feed"]'); await inCircle(G, cid, 'feed'); await G.waitForFunction(() => window.__rd.length === 3); await sleep(200);
+  check((await tabs(G)) === '모임,일정,피드*,멤버' && !!(await G.$('#view .wait-box')) && await G.evaluate(() => document.querySelector('#fab').hidden) && !(await saw(G)).length, '처음 여는 동안 ‘불러오는 중’ 하나뿐, ‘없어요’는 잠깐도 안 보이고 추가 버튼이 없음', await tabs(G)); await shots(G, 'mix-feed-wait');
+  await watch(G, ['없어요', '못했어요']); await G.evaluate(() => { window.__hold = null; window.__free(); }); await calm(G); await G.waitForSelector('#view article.post');
+  const r1 = await reads(G); check(same(r1.slice().sort(), [F(game), F(hike), F(jeju)].sort()), '내가 든 이 그룹의 모임만 한 번씩 읽음(지난 여행도, 보기만 하는 모임도). 보관함에 넣은 모임, 피드를 끈 모임, 그룹 밖 모임, 남의 모임은 안 읽음', r1);
+
+  /* ══════════ 최신순 · 안전선 · 카드 ══════════ */
+  let v = await posts(G); check(same(v, ['h1', 'j1', 'h2', 'g1', 'h3', 'h4', 'j2', 'h5']) && (await next(G)) === '더 보기', '세 모임의 글이 최신순으로 섞이고, 다섯에서 끊긴 모임의 마지막 글보다 오래된 글(보드게임 하나, 여행 하나)은 아직 안 보임. 맨 아래 ‘더 보기’ 하나', [v, await next(G)]);
+  const c = await G.evaluate(() => [...document.querySelectorAll('#view article.post')].slice(0, 2).map(a => ({ aria: a.getAttribute('aria-label'), who: a.querySelector('.who b').textContent, meet: a.querySelector('.gc-n span').textContent, time: a.querySelector('time').textContent, pav: (a.querySelector('.post-h img') || {}).src || '', btn: [a.querySelector('.post-more').textContent, a.querySelector('.post-more').getAttribute('aria-label')], like: (a.querySelector('.post-likes') || {}).textContent || '', order: [...a.children].map(e => e.className.split(' ')[0]).join(), cnt: (a.querySelector('.car-count') || {}).textContent || '', slides: a.querySelectorAll('.slide').length, pic: (a.querySelector('.slide') || { getAttribute() { return ''; } }).getAttribute('aria-label') })));
+  check(c[0].aria === `Areum, 주말 산행, ${c[0].time}` && /^1\d분 전$/.test(c[0].time) && c[0].who === 'Areum' && c[0].meet === '주말 산행' && c[0].pav.endsWith('img/avatars/a1.webp') && same(c[0].btn, ['모임에서 보기', 'Areum의 글, 주말 산행 모임에서 보기']) && c[0].like === '좋아요 2Areum, Naru' && c[0].order === 'post-h,post-text,post-likes,post-more,post-pad', '글만 있는 카드: 쓴 사람의 얼굴과 이름, 모임 이름, 때, 좋아요 수, ‘모임에서 보기’', c[0]);
+  check(c[1].who === 'Naru' && c[1].meet === '제주 여행' && same(c[1].btn, ['여행에서 보기', 'Naru의 글, 제주 여행에서 보기']) && c[1].cnt === '3장' && c[1].slides === 1 && c[1].pic === '사진 3장, 글 보기' && c[1].order === 'post-h,car,post-text,post-more,post-pad', '사진 글: 첫 장만 크게, 장수는 ‘3장’, 이름은 지금 모임의 것', c[1]);
+  const all = await text(G, '#view'); check(!/보관함에 든|피드를 끈|남의 모임|그룹 밖|댓글 내용|수정됨|풍경|옛 이름|undefined|NaN/.test(all) && await G.evaluate(() => !document.querySelector('#view [id^="post-"], #view [id^="up-"], #view .ab, #view .post-cms, #view .ptopic, #view .more, #view [data-action="edit"], #view [data-action="lightbox"], #view .composer') && new Set([...document.querySelectorAll('#view [data-key]')].map(e => e.dataset.key)).size === document.querySelectorAll('#view [data-key]').length), '하트 · 댓글 · 토픽 · 글 메뉴 · 글쓰기 칸이 없고, 그 모임의 피드가 찾는 이름과 겹치지 않음');
+  await quietDenied(async () => { check(same(await G.evaluate(g => Promise.all([FB.F.getDocsFromServer(mixFeedQuery(g)), FB.F.getDocFromServer(photoRef(g, 'mx-o'))].map(q => q.then(() => '읽힘', e => e.code))), other), ['permission-denied', 'permission-denied']), '화면을 속여 남의 모임의 글과 사진을 물어도 규칙이 거절'); }); await reads(G);
+
+  /* ══════════ 사진 ══════════ */
+  await G.waitForFunction(() => { const i = document.querySelector('#view img[data-pid="mx-p1"]'); return i && i.classList.contains('ok') && i.src.startsWith('blob:') && i.naturalWidth === 800; });
+  await G.waitForFunction(() => PHOTO_GONE.has('mx-none')); check(await G.evaluate(g => S.trip === g && !PHOTO_URL.has('mx-p2') && !PHOTO_URL.has('mx-p3') && [...PHOTO_GONE].join() === 'mx-none', lone) && (await text(G, `${card('g1')} .slide`)) === '사진을 불러올 수 없어요', '마지막에 연 모임이 다른 모임이어도 그 글의 모임에서 사진을 받음. 카드마다 첫 장만, 정말 없는 사진만 ‘불러올 수 없어요’', await G.evaluate(() => [[...PHOTO_URL.keys()], [...PHOTO_GONE]]));
+  await wide(G, '그룹 [피드] 칸'); await G.evaluate(() => window.scrollTo(0, 0)); await shots(G, 'mix-feed'); await shotsAt(G, 'mix-feed', 360, 640); await shotsAt(G, 'mix-feed', 430, 932);
+  await G.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), card('g1')); await shots(G, 'mix-feed-photo-gone');
+  await G.evaluate(s => { const i = document.querySelector(s); i.classList.remove('ok'); i.src = photosOf([...CR.mix.feed.values()].flatMap(e => e.rows).find(x => x.r.id === 'j1').r)[0].t; document.querySelector('#view article.post[data-id="j1"]').scrollIntoView({ block: 'center' }); }, '#view img[data-pid="mx-p1"]'); await G.screenshot({ path: h.join(h.SHOTS, 'mix-feed-photo-wait-light.png') }); await G.evaluate(() => render()); await G.waitForFunction(() => document.querySelector('#view img[data-pid="mx-p1"]').classList.contains('ok')); check(true, '흐린 미리보기에서 받은 사진으로');
+
+  /* ══════════ 긴 글 · 링크 · 더 보기 ══════════ */
+  check(await G.evaluate(s => { const a = document.querySelector(s); return a.querySelector('.post-text').classList.contains('clamp') && a.querySelector('[data-action="more-text"]').textContent === '더 보기'; }, card('j2')), '긴 글은 네 줄까지와 ‘더 보기’'); await G.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), card('j2')); await shots(G, 'mix-feed-long');
+  await tap(G, `${card('j2')} [data-action="more-text"]`); await G.waitForFunction(s => !document.querySelector(`${s} .clamp`), {}, card('j2')); check(await G.evaluate(() => S.hub && S.circleTab === 'feed'), '‘더 보기’는 그 자리에서 펼침');
+  await G.evaluate(s => { document.addEventListener('click', e => e.preventDefault(), { once: true }); document.querySelector(`${s} .post-text a`).click(); }, card('j2')); await sleep(200); const stay1 = await G.evaluate(() => S.hub && !GO);
+  await G.evaluate(s => { const t = document.querySelector(`${s} .post-text`); getSelection().selectAllChildren(t); t.click(); }, card('j2')); await sleep(200); check(stay1 && await G.evaluate(() => { const ok = S.hub && !GO; getSelection().removeAllRanges(); return ok; }), '글 안의 링크를 누르거나 글자를 골라 둔 때는 그 모임으로 가지 않음');
+  await G.evaluate(() => { window.__hold = new Promise(r => { window.__free = r; }); document.querySelector('#view [data-key="mx-next"]').scrollIntoView({ block: 'center' }); }); await reads(G); await tap(G, '#view [data-action="mix-next"]'); await G.waitForFunction(() => window.__rd.length === 1); check((await next(G)) === '불러오는 중…(꺼짐)' && same(await posts(G), v), '더 읽는 동안 버튼 자리에 ‘불러오는 중’, 보던 글은 그대로', await next(G)); await shots(G, 'mix-feed-more');
+  await G.evaluate(() => { window.__hold = null; window.__free(); }); await G.waitForFunction(() => document.querySelectorAll('#view article.post').length === 12); await calm(G); const v2 = await posts(G);
+  check(same(v2, [...v, 'g2', 'h6', 'h7', 'j3']) && same(await reads(G), [F(hike)]) && (await next(G)) === null, '‘더 보기’: 끊긴 모임만 한 번 더 읽고, 그 뒤의 글이 모두 아래에 붙음. 다 받으면 버튼이 없음', [v2, await next(G)]);
+  await G.waitForFunction(s => document.activeElement === document.querySelector(s), {}, `${card('g2')} .post-more[data-action="mix-post"]`); check(true, '초점은 새로 보인 첫 글의 ‘모임에서 보기’'); await G.keyboard.press('Tab'); const ring = await G.evaluate(s => { const b = document.querySelector(s); b.focus({ preventScroll: true }); return [b.matches(':focus-visible'), parseFloat(getComputedStyle(b).outlineOffset)]; }, `${card('g2')} .post-more[data-action="mix-post"]`); check(ring[0] && ring[1] < 0, '초점 테두리는 버튼 안쪽에 (카드가 밖을 자름)', ring); check(same(await stamp(), was), '보기만 하는 동안: 내 본 시각도 모임 문서도 그대로'); await G.evaluate(() => window.scrollTo(0, 0));
+
+  /* ══════════ 그 글로 가기 · 돌아오기 ══════════ */
+  const at = p => p.evaluate(() => ({ hub: S.hub, c: S.circle, t: S.circleTab, n: history.length, back: !!CR.mix.back }));
+  const arrive = (p, g, id) => p.waitForFunction((g, id) => !S.hub && S.trip === g && S.tab === 'feed' && !GO && !!document.getElementById(`post-${id}`), {}, g, id);
+  const go = async (p, g, id, s) => { await p.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), card(id)); await sleep(150); const a = { ...(await at(p)), top: await top(p, card(id)) }; await tap(p, s || `${card(id)} .post-more[data-action="mix-post"]`); await arrive(p, g, id); await sleep(250); return a; };
+  const back = async (p, c, how = 'goBack') => { if (how === 'goBack') await p.goBack(); else await tap(p, '#back'); await inCircle(p, c, 'feed'); await sleep(300); };
+  /** 그 글의 머리가 화면 머리 바로 아래에 보임 (맨 아래 글이면 화면 안) */
+  const there = (p, id) => p.evaluate(id => { const r = document.getElementById(`post-${id}`).getBoundingClientRect(), t = document.querySelector('#top').offsetHeight; return [r.top >= t - 1 && r.top < innerHeight - 80, Math.round(r.top - t)]; }, id);
+  const a1 = await go(G, hike, 'h2', `${card('h2')} .post-text`), w1 = await there(G, 'h2'); check(w1[0] && w1[1] < 40, '글을 누르면 그 모임의 피드, 그 글이 맨 위에', w1); await shots(G, 'mix-feed-arrive'); await back(G, cid); const t1 = await top(G, card('h2'));
+  check(Math.abs(t1 - a1.top) <= 2 && !(await at(G)).back && await G.evaluate(s => document.activeElement === document.querySelector(s), `${card('h2')} .post-more[data-action="mix-post"]`) && same(await posts(G), v2) && await nil(G), '뒤로: [피드]의 같은 자리, 초점은 그 글의 버튼, 늘린 글도 그대로이고 다시 묻지 않음', [a1.top, t1]); await shots(G, 'mix-back');
+  // 토픽을 골라 두었거나 앨범을 보던 모임
+  await G.evaluate(g => { saveLS('feedTopics', { [g]: ['맛집'] }); FEED_MODE = 'album'; }, jeju); await post(jeju, 'j4', 9001, '맛집 글', { 토픽: '맛집' }); await go(G, jeju, 'j1', `${card('j1')} .slide`); check((await there(G, 'j1'))[0] && await G.evaluate(g => FEED_MODE === 'posts' && !loadLS('feedTopics', {})[g].length && !document.querySelector('.lb'), jeju), '사진을 누르면 크게 보기가 아니라 그 글로. 앨범 보기나 고른 토픽에 가려진 글도 보이게 풂', await there(G, 'j1'));
+  await G.waitForFunction(() => ['mx-p1', 'mx-p2', 'mx-p3'].every(id => document.querySelector(`#view img[data-pid="${id}"]`).classList.contains('ok'))); check(await G.evaluate(() => [...PHOTO_GONE].join() === 'mx-none'), '그 모임에서도 사진 세 장이 다 나옴'); await back(G, cid, 'back'); check((await at(G)).t === 'feed', '‘‹’로도 [피드]로');
+  await G.evaluate(g => saveLS('feedTopics', { [g]: ['풍경'] }), jeju); await go(G, jeju, 'j1'); check(await G.evaluate(g => loadLS('feedTopics', {})[g].join() === '풍경', jeju), '고른 토픽에 든 글이면 토픽을 건드리지 않음'); await G.evaluate(() => delLS('feedTopics')); await back(G, cid);
+  const len = (await at(G)).n; for (let i = 0; i < 2; i++) { await go(G, hike, 'h4'); await back(G, cid); } check((await at(G)).n === len, '몇 번을 오가도 history 항목이 늘지 않음', [len, (await at(G)).n]);
+  await go(G, hike, 'h7'); check((await there(G, 'h7'))[0], '맨 아래의 글도 화면 안에'); await back(G, cid); await reads(G);
+
+  /* ══════════ 새 글 · 보던 자리 · 지운 글 ══════════ */
+  await G.evaluate(() => { CR.mix.gap = 0; }); await calm(G); v = await posts(G);
+  await G.evaluate(s => { const a = document.querySelector(s); a.scrollIntoView({ block: 'start' }); window.__img = a.querySelector('.slide img'); }, card('j1')); await sleep(200); const y0 = await top(G, card('j1'));
+  await post(hike, 'h8', 1, '방금 올린 글'); await act(hike); await G.waitForSelector(card('h8')); await calm(G); const y1 = await top(G, card('j1'));
+  check(same(await reads(G), [F(hike)]) && same(await posts(G), ['h8', ...v]) && Math.abs(y1 - y0) <= 1 && await G.evaluate(() => window.__img.isConnected && window.__img === document.querySelector('#view img[data-pid="mx-p1"]')) && !(await toasts(G)).length && !(await G.$('#newpill.show')), '새 글이 오면 그 모임만 한 번 읽음. 보던 글은 같은 높이, 사진도 그대로, 알림 없음', [y0, y1, await posts(G)]);
+  await act(hike, { plan: new Date(), feed: new Date((await doc(`groups/${hike}`)).activity.feed) }); check(await nil(G), '일정만 바뀐 것으로는 글을 다시 읽지 않음');
+  await drop(`groups/${hike}/rows/h3`); await act(hike); await G.waitForFunction(s => !document.querySelector(s), {}, card('h3')); await calm(G); check(same(await posts(G), ['h8', ...v.filter(x => x !== 'h3')]), '남이 지운 글은 다시 읽으면 사라지고 나머지는 그대로', await posts(G));
+  await drop(`groups/${hike}/rows/h2`); await clearT(G); await G.evaluate(s => document.querySelector(s).click(), `${card('h2')} .post-more`); await G.waitForFunction(g => !S.hub && S.trip === g && S.tab === 'feed' && !GO, {}, hike); await sleep(300); check(!(await toasts(G)).length && !!(await G.$('#post-h8')), '그사이 지워진 글을 누르면 알림 없이 그 모임의 피드'); await back(G, cid); await G.waitForFunction(s => !document.querySelector(s), {}, card('h2')); check(true, '돌아오면 그 글이 없음'); await reads(G);
+  // 다섯이 넘게 밀려도 이어지고, 하나만 묻고 이어 붙임
+  await G.evaluate(() => { const e = [...CR.mix.feed.values()].find(x => x.rows.some(y => y.r.id === 'h8')); e.want = 5; }); v = await posts(G); await post(hike, 'h9', .8, '또 새 글'); await act(hike); await G.waitForSelector(card('h9')); await calm(G); check(same(await posts(G), ['h9', ...v]) && same(await reads(G), [F(hike)]), '새 글이 옛 글을 밀어내도 보던 글이 줄지 않음', await posts(G));
+
+  /* ══════════ 기억 · 새로고침 ══════════ */
+  await tap(G, '#view [data-ct="meets"]'); await tap(G, '#view [data-ct="feed"]'); await calm(G); check(await nil(G), '칸을 오가도 다시 묻지 않음');
+  const mark = await G.evaluate(() => localStorage.getItem(`${STORE}:cmix`)), mo = JSON.parse(mark); check(Object.values(mo.f).length === 3 && Object.values(mo.f).every(x => Object.keys(x).every(k => ['a', 'at', 'n', 'p', 'm', 'soft'].includes(k))) && !/[가-힣]|mx-p|data:/.test(mark), '이 기기에 남는 것은 언제 읽었는지뿐 (글과 사진 없음)', mark);
+  check(await G.evaluate(() => !JSON.stringify(S.data).includes('보드게임 글')), '모은 글은 S.data 에 섞이지 않음');
+  const reload = async () => { await G.goto(`${BASE}?emu&as=areum&today=${DAY}`, { waitUntil: 'domcontentloaded' }); await signedIn(G); await inCircle(G, cid, 'feed'); await calm(G); };
+  await reload(); v = await posts(G); check((await tabs(G)) === '모임,일정,피드*,멤버' && await nil(G) && v[0] === 'h9' && v.includes('j1') && !v.includes('h3') && !v.includes('h2'), '새로고침: 보던 칸 그대로, 바뀐 것이 없으면 읽기 0', v);
+  await G.goto('about:blank'); await post(game, 'g3', .5, '없는 사이에'); await act(game); await reload(); await G.waitForSelector(card('g3')); await sleep(500); check(same(await reads(G), [F(game)]), '없는 사이에 바뀐 모임만 한 번');
+  await G.evaluate(() => { const v = loadLS('cmix', {}); for (const x of Object.values(v.f)) x.at -= 61 * 60000; saveLS('cmix', v); }); await reload(); await sleep(300); check((await reads(G)).length === 3, '한 시간이 지나면 다시 읽음(좋아요와 지운 글)');
+
+  /* ══════════ 못 읽음: 하나 · 둘 · ‘더 보기’ · 거절 · 모두 ══════════ */
+  await G.evaluate(() => { CR.mix.gap = 0; }); await clearT(G); await reads(G); v = await posts(G);
+  await G.evaluate(k => window.__bad.set(k, 'unavailable'), F(game)); await act(game); await G.waitForSelector('#view [data-key="mx-err"]'); await sleep(300); for (let i = 0; i < 4; i++) { await G.evaluate(() => render()); await sleep(150); }
+  const err = () => G.evaluate(() => { const e = document.querySelector('#view [data-key="mx-err"]'); return e && `${e.textContent}|${e.getAttribute('role')}|${document.querySelectorAll('#view [role="alert"]').length}`; });
+  check((await err()) === '보드게임의 글을 불러오지 못했어요.다시 시도|alert|1' && same(await posts(G), v) && same(await reads(G), [F(game)]), '한 모임만 못 읽으면 칸 고르기 아래 한 줄. 있던 글은 그대로, 저절로 되풀이해 묻지 않음', await err()); await G.evaluate(() => window.scrollTo(0, 0)); await shots(G, 'mix-feed-err'); await shotsAt(G, 'mix-feed-err', 360, 640); await wide(G, '그룹 [피드] 칸(하나 못 읽음)');
+  await G.evaluate(k => window.__bad.set(k, 'unavailable'), F(jeju)); await act(jeju); await G.waitForFunction(() => document.querySelector('#view [data-key="mx-err"]').textContent.startsWith('모임 2개의 글을')); check((await err()) === '모임 2개의 글을 불러오지 못했어요.다시 시도|alert|1', '둘이면 수로', await err()); await reads(G);
+  await G.evaluate(() => { window.__hold = new Promise(r => { window.__free = r; }); }); await tap(G, '#view [data-key="mx-err"] [data-action="mix-retry"]'); await G.waitForFunction(() => window.__rd.length === 2); check((await err()).startsWith('모임 2개의 글을 불러오지 못했어요.불러오는 중…') && await G.$eval('#view [data-key="mx-err"] button', b => b.disabled), '다시 시도하는 동안'); await G.evaluate(() => { window.__bad.clear(); window.__hold = null; window.__free(); });
+  await G.waitForFunction(() => !document.querySelector('#view [data-key="mx-err"]')); await calm(G); check(same((await reads(G)).sort(), [F(game), F(jeju)].sort()) && same(await posts(G), v), '‘다시 시도’는 못 읽은 모임만, 다 읽으면 줄이 사라짐');
+  // 더 보기가 실패
+  await Promise.all([80, 81, 82, 83, 84, 85, 86].map((m, i) => post(game, `e${i}`, m, `보드게임의 옛 글 ${i}`))); await G.evaluate(() => delLS('cmix')); await reload(); await G.waitForSelector('#view [data-action="mix-next"]'); await reads(G); v = await posts(G);
+  await G.evaluate(() => { for (const g of CR.mix.feed.keys()) window.__bad.set(`feed:${g}`, 'unavailable'); }); await tap(G, '#view [data-action="mix-next"]'); await G.waitForSelector('#view [data-key="mx-next"] [role="alert"]'); await sleep(300);
+  check((await next(G)) === '글을 더 불러오지 못했어요.|다시 시도' && !(await G.$('#view [data-key="mx-err"]')) && same(await posts(G), v) && (await reads(G)).length === 1, '‘더 보기’를 못 읽으면 그 자리에만 알리고 있던 글은 그대로, 되풀이해 묻지 않음', await next(G)); await G.evaluate(() => document.querySelector('#view [data-key="mx-next"]').scrollIntoView({ block: 'center' })); await shots(G, 'mix-feed-more-err'); await wide(G, '그룹 [피드] 칸(더 보기 실패)');
+  await G.evaluate(() => window.__bad.clear()); await tap(G, '#view [data-key="mx-next"] [data-action="mix-next"]'); await G.waitForFunction(n => document.querySelectorAll('#view article.post').length > n, {}, v.length); await calm(G); check(!(await G.$('#view [role="alert"]')) && same((await posts(G)).slice(0, v.length), v), '다시 누르면 아래에 이어 붙음');
+  for (let i = 0; i < 6 && await G.$('#view [data-action="mix-next"]'); i++) { const n = (await posts(G)).length; await tap(G, '#view [data-action="mix-next"]'); await calm(G); if ((await posts(G)).length <= n) break; } v = await posts(G); check(!(await G.$('#view [data-action="mix-next"]')) && new Set(v).size === v.length && ['h7', 'e6', 'j3', 'j4'].every(x => v.includes(x)), '끝까지 누르면 빠진 글도 두 번 나온 글도 없음', v);
+  await G.evaluate(k => window.__bad.set(k, 'permission-denied'), F(game)); await G.evaluate(() => { CR.mix.gap = 0; }); await act(game); await G.waitForFunction(g => !document.querySelector(`#view [data-trip="${g}"]`), {}, game); check(!(await G.$('#view [role="alert"]')) && !(await toasts(G)).length, '거절되면(방금 빠진 모임) 오류로 보이지 않고 그 모임의 글만 빠짐'); await G.evaluate(() => window.__bad.clear()); await tap(G, '#view [data-ct="meets"]'); await toFeed(G, cid); await G.waitForSelector(card('g3'));
+  // 한 모임의 답이 늦음: 8초 뒤에는 온 것부터
+  await G.evaluate(() => delLS('cmix')); await G.goto(`${BASE}?emu&as=areum&today=${DAY}`, { waitUntil: 'domcontentloaded' }); await signedIn(G); await tap(G, '#view [data-ct="meets"]'); await inCircle(G, cid, 'meets'); await G.waitForFunction(() => !CR.mix.busy.size); await G.evaluate(k => { CR.mix.feed.clear(); CR.mix.next.clear(); delLS('cmix'); window.__slow.set(k, new Promise(r => { window.__go = r; })); }, F(jeju)); await reads(G); await post(hike, 'h10', .2, '늦지 않은 글'); await act(hike); await sleep(400);
+  await tap(G, '#view [data-ct="feed"]'); await G.waitForFunction(() => window.__rd.length === 3); await sleep(1500); const soon = !!(await G.$(card('h10'))); await G.waitForSelector(card('h10'), { timeout: 12000 }); check(!soon && await G.evaluate(() => CR.mix.busy.size === 1), '모임 하나가 늦으면 조금 기다렸다가 온 것부터 보임'); await G.evaluate(() => { window.__slow.clear(); window.__go(); }); await calm(G); await G.waitForSelector(card('j1'));
+  // 받아 둔 것이 없는 기기에서 모두 실패
+  const [K, , ctxK] = await enter('areum', 'K'); await K.evaluate(ks => ks.forEach(k => window.__bad.set(k, 'unavailable')), [jeju, hike, game].map(F)); await K.evaluate(c => showCircle(c, { tab: 'meets' }), cid); await inCircle(K, cid, 'meets'); await tap(K, '#view [data-ct="feed"]'); await K.waitForSelector('#view .empty'); await K.waitForFunction(() => !CR.mix.busy.size);
+  check((await K.$$eval('#view .card', e => e.map(x => x.getAttribute('role')).join())) === 'alert', '모두 못 읽은 까닭은 바로 읽어 줌(role=alert)');
+  check((await text(K, '#view .empty')) === '글을 불러오지 못했어요다시 시도' && !(await K.$('#view .e-art, #view [data-key="mx-err"], #view [data-key="mx-next"]')), '받아 둔 것 없이 모두 못 읽으면 가운데에 까닭과 ‘다시 시도’, 비었다고 하지 않음', await text(K, '#view .empty')); await shots(K, 'mix-feed-err-all'); await shotsAt(K, 'mix-feed-err-all', 360, 640);
+  await tap(K, '#view [data-ct="plan"]'); await inCircle(K, cid, 'plan'); await K.waitForFunction(() => !CR.mix.busy.size); check(!(await text(K, '#view')).includes('못했어요'), '피드만 못 읽어도 다른 칸은 그대로'); await K.evaluate(() => window.__bad.clear()); await tap(K, '#view [data-ct="feed"]'); await K.waitForSelector(card('h10')); check(true, '칸을 다시 열면 다시 물어봄'); await ctxK.close();
+
+  /* ══════════ 오프라인 ══════════ */
+  await tap(G, '#view [data-ct="meets"]'); await clearT(G); await reads(G); await G.evaluate(() => CR.mix.feed.clear()); await watch(G, ['글이 없어요', '못했어요']); G.offline = true; await G.setOfflineMode(true); await G.waitForFunction(() => !navigator.onLine); await tap(G, '#view [data-ct="feed"]'); await inCircle(G, cid, 'feed'); await G.waitForSelector(card('h10')); await G.waitForFunction(() => !CR.mix.busy.size);
+  check((await text(G, '#view [data-key="mx-off"]')) === '오프라인이라 이 기기에 받아 둔 글만 보여요.' && !(await G.$('#view [role="alert"], #view .wait-box')) && !(await reads(G)).length && !(await saw(G)).length, '오프라인: 받아 둔 글과 까닭 한 줄, 실패로 보이지 않고 여는 동안 ‘글이 없어요’가 잠깐도 안 보임'); await shots(G, 'mix-feed-off'); await shotsAt(G, 'mix-feed-off', 360, 640);
+  if (await G.$('#view [data-action="mix-next"]')) { await tap(G, '#view [data-action="mix-next"]'); await hasToast(G, '인터넷에 연결된 뒤에 할 수 있어요.'); check((await next(G)) === '더 보기', '오프라인에서 ‘더 보기’: 알림, 버튼은 그대로'); await clearT(G); } else check(false, '오프라인에서 ‘더 보기’가 있어야 함', await posts(G));
+  await post(hike, 'h11', .1, '끊긴 사이에'); await act(hike); await G.setOfflineMode(false); await G.waitForFunction(() => navigator.onLine); await G.waitForSelector(card('h11')); await G.waitForFunction(() => !document.querySelector('#view [data-key="mx-off"]')); await sleep(500); G.offline = false; check(!(await G.$('#view [role="alert"]')), '이어지면 저절로 새 글이 붙음'); await calm(G);
+  // 받아 둔 글이 하나도 없음 (글을 연 적 없는 나루)
+  await N.evaluate(c => showCircle(c, { tab: 'meets' }), cid); await inCircle(N, cid, 'meets'); N.offline = true; await N.setOfflineMode(true); await N.waitForFunction(() => !navigator.onLine); await tap(N, '#view [data-ct="feed"]'); const first = await N.evaluate(() => !!document.querySelector('#view .empty')); await N.waitForSelector('#view .empty'); check((await text(N, '#view .empty')) === '받아 둔 글이 없어요인터넷에 연결되면 불러와요.' && !first && !(await N.$('#view .e-art, #view [data-key="mx-off"]')), '오프라인이고 받아 둔 글이 없음', await text(N, '#view .empty')); await shots(N, 'mix-feed-off-none');
+  await N.setOfflineMode(false); await N.waitForFunction(() => navigator.onLine); await N.waitForSelector(card('o1')); await sleep(500); N.offline = false; check((await posts(N)).includes('k1') && !(await posts(N)).includes('l1'), '그 모임에 든 사람에게는 그 글이 보이고, 보관함은 사람마다', await posts(N));
+
+  /* ══════════ 빠진 모임 · 끈 기능 ══════════ */
+  await toFeed(G, cid); await patch(`groups/${game}`, { modules: ['plan'] }); await G.waitForFunction(g => !document.querySelector(`#view article[data-trip="${g}"]`), {}, game); check(true, '그 모임에서 피드를 끄면 글이 바로 빠짐');
+  await patch(`groups/${jeju}`, { memberUids: [naru], owner: naru }); await G.waitForFunction(g => !groupById(g) && !document.querySelector(`#view [data-trip="${g}"]`), {}, jeju); await sleep(400); check(!(await G.$('#view [role="alert"]')) && (await posts(G)).length > 0, '모임에서 내보내지면 그 모임의 글만 사라지고 오류가 없음');
+
+  /* ══════════ 모임이 열이 넘을 때 ══════════ */
+  const c2 = await G.evaluate(() => createCircle('모임이 많은 그룹')), c3 = await G.evaluate(() => createCircle('조용한 그룹')), n2 = i => String(i).padStart(2, '0'), base = (i, c, 이름, feed) => ({ 이름, kind: 'meetup', modules: ['plan', 'feed'], owner: areum, admins: [], memberUids: [areum, naru], people, inviteCode: `mixfeed${c.slice(0, 6)}${n2(i)}`, 시작일: '', 종료일: '', circle: c, circleNo: 1, circleName: '많은 그룹', ...(feed ? { activity: { feed } } : {}) });
+  const at2 = m => new Date(T0 - m * 60000);
+  for (let i = 0; i < 13; i++) { await patch(`groups/mixmany${n2(i)}`, base(i, c2, `모임 ${n2(i)}`, at2(100 + i * 10))); await post(`mixmany${n2(i)}`, `m${n2(i)}`, 100 + i * 10, `모임 ${n2(i)}의 글`); if (i === 2) for (let k = 0; k < 6; k++) await post(`mixmany${n2(i)}`, `x${k}`, 205 + k * 5, `이어지는 글 ${k}`); }
+  for (let i = 0; i < 11; i++) await patch(`groups/mixcalm${n2(i)}`, base(i, c3, `조용한 ${n2(i)}`, i < 10 ? at2(10 + i) : null)); await post('mixcalm10', 'q1', 500, '열한 번째 모임의 글');
+  await G.waitForFunction(() => S.data.여행.filter(g => /^mix(many|calm)/.test(g.id)).length === 24); await clearT(G); await reads(G); await toFeed(G, c2); let r2 = await reads(G); v = await posts(G);
+  check(r2.length === 10 && new Set(r2).size === 10 && !r2.some(x => /1[012]$/.test(x)) && same(v, Array.from({ length: 10 }, (_, i) => `m${n2(i)}`).concat('x0', 'x1', 'x2', 'x3')) && (await next(G)) === '더 보기', '최근에 움직인 열 모임만 읽음', [r2.length, v]);
+  const t2 = await G.evaluate(() => { const m = feedModel(curCircle()); return m.posts.map(p => p.t); }); check(t2.every((t, i) => !i || t <= t2[i - 1]) && t2.length === v.length, '화면의 글이 때 순서로'); await G.evaluate(() => document.querySelector('#view [data-key="mx-next"]').scrollIntoView({ block: 'center' })); await wide(G, '그룹 [피드] 칸(모임이 많음)');
+  for (let i = 0; i < 6 && await G.$('#view [data-action="mix-next"]'); i++) { const old = await posts(G); await tap(G, '#view [data-action="mix-next"]'); await sleep(100); await calm(G); const now = await posts(G); if (!old.every(x => now.includes(x))) { check(false, '‘더 보기’ 뒤에 보던 글이 사라짐', [old, now]); break; } } v = await posts(G); r2 = await reads(G);
+  check(v.length === 19 && new Set(v).size === 19 && same(v.filter(x => x[0] === 'm'), Array.from({ length: 13 }, (_, i) => `m${n2(i)}`)) && ['10', '11', '12'].every(k => r2.filter(x => x === `feed:mixmany${k}`).length === 1), '‘더 보기’로 나머지 모임도 한 번씩만 읽어 빠진 글이 없음. 그동안 보던 글이 도로 숨지 않음', [v, r2]);
+  await watch(G, ['아직 올라온 글이 없어요', '더 보기']); await toFeed(G, c3); await G.waitForSelector(card('q1')); r2 = await reads(G); check(r2.length === 11 && !(await saw(G)).length, '앞의 열 모임에 글이 하나도 없으면 나머지를 저절로 이어서 읽고, 그동안 비었다고 하지 않음', r2.length);
+
+  /* ══════════ 배지 · 빈 칸 · 도움말 · 개인정보 ══════════ */
+  await toFeed(G, c2); await G.evaluate(() => window.scrollTo(0, 0)); await patch(`circles/${c2}`, { memberUids: [areum, naru] }); await Promise.all([...Array.from({ length: 11 }, (_, i) => patch(`circles/${c2}/requests/fa-${i}`, { name: `신청 ${i}`, photo: '', at: new Date() })), ...Array.from({ length: 11 }, (_, i) => patch(`circles/${c2}/asks/fp-${i}`, { name: `넣을 모임 ${i}`, kind: 'meetup', start: '', end: '', n: 2, no: 0, by: naru, at: new Date() }))]); await G.evaluate(async () => { await loadCircleAsks(curCircle(), { force: true }); await loadCirclePuts(curCircle(), { force: true }); });
+  await G.waitForFunction(() => document.querySelectorAll('#view [data-key="ci-tabs"] .count-dot').length === 2); check((await tabs(G)) === '모임9+,일정,피드*,멤버9+', '[피드]를 보는 동안에도 두 칸의 신청 수', await tabs(G));
+  for (const [w, k] of [[360, 640], [390, 844], [430, 932]]) { await G.setViewport({ width: w, height: k, deviceScaleFactor: 1, isMobile: true, hasTouch: true }); await sleep(250); const s = await G.evaluate(() => { const b = [...document.querySelectorAll('#view [data-key="ci-tabs"] button')], r = b.map(x => x.getBoundingClientRect()); return { side: document.documentElement.scrollWidth - innerWidth, h: Math.min(...r.map(x => x.height)), one: new Set(r.map(x => Math.round(x.top))).size, cut: b.filter(x => x.scrollWidth > x.clientWidth + 1).length, lines: b.filter(x => x.getBoundingClientRect().height > 60).length }; }); check(s.side <= 0 && s.h >= 40 && s.one === 1 && !s.cut && !s.lines, `네 칸과 배지 9+ 둘이 ${w}px 한 줄에 들어감, 잘린 글자 없음`, s); }
+  await shotsAt(G, 'mix-tabs-badge', 360, 640); await shotsAt(G, 'mix-tabs-badge', 430, 932);
+  const c4 = await G.evaluate(() => createCircle('빈 그룹')); await toFeed(G, c4); check((await text(G, '#view .empty')) === '이 그룹에서 함께하는 모임이 아직 없어요새 모임' && !!(await G.$('#view .empty-go.primary[data-action="circle-meet"]')) && !!(await G.$('#view .e-art')), '든 모임이 없는 그룹', await text(G, '#view .empty')); await shots(G, 'mix-empty-feed-none');
+  await patch('groups/mixcalm00', { circle: c4 }); await G.waitForFunction(c => groupById('mixcalm00').circle === c, {}, c4); await calm(G); await G.waitForFunction(() => document.querySelector('#view .empty b').textContent.startsWith('아직')); check((await text(G, '#view .empty')) === '아직 올라온 글이 없어요모임에 올린 글이 여기에 모여요.모임 보기', '모임은 있는데 글이 없음', await text(G, '#view .empty')); await shots(G, 'mix-empty-feed'); await shotsAt(G, 'mix-empty-feed', 360, 640); await wide(G, '그룹 [피드] 칸(빔)');
+  const hp = await helpText(G, '#view [data-help="circle-feed"]'); check(['내가 든 모임의 글만 보여요. 그룹장도 자기가 들지 않은 모임의 글은 볼 수 없어요.', '좋아요와 댓글은 글을 눌러 그 모임에서 남겨요.', '여기서 봐도 모임의 새 소식 표시는 그대로 남아요.'].every(x => hp.includes(x)) && !/[·•—–!]/.test(hp), '[피드]의 도움말 세 줄', hp);
+  await tap(G, '#view [data-help="circle-feed"]'); await G.waitForFunction(() => overlays.length === 1); await sleep(400); await shots(G, 'mix-help-feed'); await G.goBack(); await G.waitForFunction(() => !overlays.length); await sleep(400);
+  await tap(G, '#view .empty-go'); await inCircle(G, c4, 'meets'); check(true, '‘모임 보기’는 [모임] 칸으로');
+  const pv = await G.evaluate(() => { const d = document.createElement('div'); d.innerHTML = privacyHTML(); d.innerHTML += HELP.get('pv-0').rows.join(' '); return d.textContent; }); check(pv.includes('그룹 화면에서 모임의 일정과 글을 마지막으로 받은 시각도 적어 둬요.') && pv.includes('로그아웃하면 사본과 사진 캐시, 받은 시각, AI 대화를 지워요.'), '개인정보 안내: 이 기기에 받은 시각을 적어 두고 로그아웃하면 지움');
+  // 날짜 칸이 글자인 예전 일정이 있는 모임의 일정 화면
+  await patch(`groups/${hike}/rows/odd`, { tab: '일정', uid: naru, 날짜: '미정', 시간: '', 제목: '날짜가 글자인 일정' }); await G.evaluate(g => openGroup(g, { tab: 'plan' }), hike); await G.waitForFunction(() => document.querySelector('#view').textContent.includes('날짜가 글자인 일정')); check(await G.evaluate(() => { const s = [...document.querySelectorAll('#view section.day')].find(x => x.textContent.includes('날짜가 글자인 일정')); return s.querySelector('h2').textContent === '날짜 미정' && !document.querySelector('#day-미정'); }), '날짜 칸에 글자가 든 일정도 일정 화면이 멈추지 않고 ‘날짜 미정’에');
+  for (const x of [ctxG, ctxN]) await x.close();
+}
+
+/* ══════════════════ 모아 보기(4단계)의 드문 때: 이 기기에서 처음 여는 모임(보관본에 일부만 있음) · 보는 동안 차례가 바뀜 · 펼친 것을 못 읽음 · 서버에 닿지 않음 · 읽을 모임이 없음 ══════════════════
+ * 솔비(Solbi, 그룹장. 글과 일정을 쓴 사람) · 태희(Taehee, 같은 그룹. 이 기기에서 모임을 연 적이 없음). 오늘은 2027-01-14 (목) */
+async function firsts(h) {
+  const { browser, BASE, open, check, tap, onHub, toHub, signedIn, text, shots, shotsAt, noSideScroll, sleep, mkGroup } = h;
+  const { patch, inCircle } = kit(h);
+  const DAY = '2027-01-14', D = n => `2027-01-${String(n).padStart(2, '0')}`, T0 = Date.now(), iso = min => `${new Date(T0 - min * 60000 + 9 * 3600000).toISOString().slice(0, 19)}+09:00`;
+  const enter = async (as, name) => {
+    const ctx = await browser.createBrowserContext(), p = await open(ctx, 'about:blank', name); await meter(p);
+    await p.goto(`${BASE}?emu&as=${as}&today=${DAY}`, { waitUntil: 'domcontentloaded' }); await signedIn(p); await onHub(p); await p.waitForFunction(() => CR.loaded && CR.reqsLoaded && FB.nick);
+    return [p, await p.evaluate(() => myUid()), ctx];
+  };
+  const [[O, solbi, ctxO], [T, taehee, ctxT]] = [await enter('solbi', 'O'), await enter('taehee', 'T')];
+  const people = { [solbi]: { name: 'Solbi', photo: '' }, [taehee]: { name: 'Taehee', photo: '' } }, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const club = async name => { const c = await O.evaluate(n => createCircle(n), name); await patch(`circles/${c}`, { memberUids: [solbi, taehee] }); await T.waitForFunction(c => !!circleById(c), {}, c); return c; };
+  const mk = async (c, kind, 이름, more = {}, x = {}) => {
+    const id = await mkGroup(O, { kind, 이름, 시작일: '', ...more }); await O.waitForFunction(id => !FB.fresh.has(id) && S.pending === 0 && !!groupById(id), {}, id);
+    await patch(`groups/${id}`, { memberUids: [solbi, taehee], people, circle: c, circleNo: 1, circleName: '모임들', ...x }); await T.waitForFunction((g, c) => (groupById(g) || {}).circle === c, {}, id, c); return id;
+  };
+  const row = (g, id, tab, o) => patch(`groups/${g}/rows/${id}`, { tab, uid: solbi, ...o }), plan = (g, id, 날짜, 시간, 제목) => row(g, id, '일정', { 날짜, 시간, 제목 });
+  const post = (g, id, min) => row(g, id, '피드', { 작성자: 'Solbi', 작성시각: iso(min), 본문: `${id} 지난 이야기\n둘째 줄\n셋째 줄`, 사진정보: '', 좋아요: [], 토픽: '' });
+  const line = (g, id) => `#view [data-action="mix-plan"][data-trip="${g}"][data-id="${id}"]`, card = id => `#view article.post[data-id="${id}"]`;
+  const calm = (p, kind) => p.waitForFunction(k => S.circleTab === k && !!document.querySelector(`#view [data-help="circle-${k}"]`) && !CR.mix.busy.size && !CR.mix.next.size && ![...mixWant(curCircle(), k)].some(id => !CR.mix[k].has(id) || CR.mix[k].get(id).st === 'wait'), {}, kind);
+  const to = async (p, c, kind) => { if (!(await p.evaluate(c => S.hub && S.circle === c, c))) { await p.evaluate(c => showCircle(c, { tab: 'meets' }), c); await inCircle(p, c, 'meets'); } await tap(p, `#view [data-ct="${kind}"]`); await inCircle(p, c, kind); await calm(p, kind); };
+  /** 모임 rows 의 서버 답(서버와 맞춰진 스냅샷)을 붙듦 · 놓음. 보관본의 스냅샷은 그대로 옴 */
+  const hold = p => p.evaluate(() => {
+    window.__sync = new Promise(r => { window.__synced = r; }); if (window.__held) return; window.__held = true; const F = FB.F;
+    FB.F = { ...F, onSnapshot: (q, o, ok, no) => (/\/rows$/.test(q.path || '') ? F.onSnapshot(q, o, async s => { if (!s.metadata.fromCache && window.__sync) await window.__sync; ok(s); }, no) : F.onSnapshot(q, o, ok, no)) };
+  }), free = p => p.evaluate(() => { const go = window.__synced; window.__sync = null; go(); });
+  const inGroup = (p, g, tab) => p.waitForFunction((g, t) => !S.hub && S.trip === g && S.tab === t && FB.rowsTrip === g && !!FB.meta.rows, {}, g, tab), synced = (p, g) => p.waitForFunction(g => FB.rowsTrip === g && !!FB.meta.rows && !FB.meta.rows.fromCache && !GO, {}, g);
+  const known = (p, g) => p.evaluate(g => ({ loaded: FB.loaded.has(g), part: !!(FB.part && FB.part.has(g)), kept: (loadLS('cache', {}).loaded || []).includes(g), wait: !!document.querySelector('#view .wait-box') }), g), WAIT = { loaded: false, part: false, kept: false, wait: true }, PART = { loaded: false, part: true, kept: false, wait: false }, DONE = { loaded: true, part: false, kept: true, wait: false };
+  /** 그 요소가 머리 아래, 탭바 위에 있음 */
+  const inView = (p, s) => p.evaluate(s => { const e = document.querySelector(s), r = e && e.getBoundingClientRect(); return !!r && r.top >= document.querySelector('#top').offsetHeight - 1 && r.top < document.querySelector('#tabbar').getBoundingClientRect().top - 40; }, s), pill = p => p.evaluate(() => (document.querySelector('#newpill.show') || {}).textContent || '');
+
+  /* ══════════ 처음 여는 모임의 글: 옛 글이 ‘새 글’로 뜨지 않음 ══════════ */
+  const c1 = await club('글 많은 그룹'), a = await mk(c1, 'meetup', '이야기 모임'), b = await mk(c1, 'meetup', '수다 모임');
+  await Promise.all(Array.from({ length: 14 }, (_, i) => [post(a, `fa-${i}`, 2 + i * 2), post(b, `fb-${i}`, 3 + i * 2)]).flat()); await patch(`groups/${a}`, { activity: { feed: new Date() } }); await patch(`groups/${b}`, { activity: { feed: new Date() } });
+  const press = async (p, id) => { await p.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), card(id)); await tap(p, `${card(id)} .post-more[data-action="mix-post"]`); };
+  await sleep(500); await to(T, c1, 'feed'); await T.waitForSelector(card('fa-2')); await hold(T); await press(T, 'fa-2'); await inGroup(T, a, 'feed'); await sleep(900);
+  let k = await known(T, a); check(same(k, WAIT) && !(await T.$('#view article.post')), '이 기기에서 연 적 없는 모임: 보관본에 글 다섯이 있어도 서버의 답이 올 때까지 ‘불러오는 중’', k);
+  await free(T); await synced(T, a); await T.waitForFunction(() => rowsOf('피드').length === 14 && !!document.getElementById('post-fa-13')); await sleep(500); k = await known(T, a);
+  const y1 = await T.evaluate(() => scrollY); check(y1 > 200 && (await pill(T)) === '' && await inView(T, '#post-fa-2') && same(k, DONE), '다 받은 다음 누른 셋째 글로 가고, 옛 글이 ‘새 글’로 뜨지 않음', [y1, await pill(T), k]);
+  await post(a, 'fa-new', 0); await T.waitForFunction(() => rowsOf('피드').length === 15); await sleep(400); check((await pill(T)) === '새 글 1개' && await inView(T, '#post-fa-2'), '정말 새로 온 글은 알약으로', await pill(T));
+  // 6초가 지나도 답이 없으면 보관본만으로 보여 주고, 늦게 온 답의 옛 글은 새 글로 세지 않음
+  await T.goBack(); await inCircle(T, c1, 'feed'); await calm(T, 'feed'); await hold(T); await press(T, 'fb-2'); await inGroup(T, b, 'feed'); await T.waitForFunction(() => !!document.getElementById('post-fb-2') && !GO, { timeout: 12000 }); await sleep(400);
+  k = await known(T, b); const n5 = await T.$$eval('#view article.post', e => e.length); check(n5 === 5 && same(k, PART) && (await T.evaluate(() => scrollY)) > 200, '6초 넘게 답이 없으면 받아 둔 글만으로 보여 주되, 다 받은 모임으로 치지 않음(기기에도 안 적음)', [n5, k]);
+  await free(T); await synced(T, b); await T.waitForFunction(() => rowsOf('피드').length === 14 && !!document.getElementById('post-fb-13')); await sleep(500); k = await known(T, b); check((await pill(T)) === '' && await inView(T, '#post-fb-2') && same(k, DONE), '늦게 온 답의 옛 글도 ‘새 글’로 뜨지 않고, 그때 다 받은 모임이 됨', [await pill(T), k]);
+  await post(b, 'fb-new', 0); await T.waitForFunction(() => rowsOf('피드').length === 15); await sleep(400); check((await pill(T)) === '새 글 1개', '그 뒤에 온 새 글은 알약으로', await pill(T));
+  // 다 받은 적 있는 모임은 기다리지 않음
+  await T.goBack(); await inCircle(T, c1, 'feed'); await hold(T); await T.evaluate(g => openGroup(g, { tab: 'feed', circle: S.circle }), a); await inGroup(T, a, 'feed'); await sleep(500); k = await T.evaluate(() => [document.querySelectorAll('#view article.post').length, FB.meta.rows.fromCache, !!document.querySelector('#view .wait-box')]); check(same(k, [15, true, false]), '다 받은 적 있는 모임은 서버의 답을 기다리지 않고 보관본으로 바로', k); await free(T); await synced(T, a);
+
+  /* ══════════ 지난 회차가 여럿인 모임: 누른 날이 밀려나지 않음 ══════════ */
+  const c2 = await club('회차 그룹'), wk = await mk(c2, 'meetup', '매주 모임', {}, { next: { date: D(16), time: '10:00', title: '다음 회차' } });
+  await Promise.all([1, 3, 5, 6, 7, 9, 11, 12].map(n => plan(wk, `past-${n}`, D(n), '10:00', `지난 회차 ${n}`)).concat(plan(wk, 'w-1', D(16), '10:00', '다음 회차'), plan(wk, 'w-2', D(23), '10:00', '그다음 회차')));
+  await to(T, c2, 'plan'); await hold(T); await tap(T, line(wk, 'w-1')); await inGroup(T, wk, 'plan'); await sleep(900); k = await known(T, wk); check(same(k, WAIT), '연 적 없는 모임의 줄을 누르면 서버의 답까지 ‘불러오는 중’', k);
+  await free(T); await synced(T, wk); await T.waitForSelector('#day-2027-01-01'); await sleep(500); check(await inView(T, '#day-2027-01-16 [data-pid="w-1"]') && await inView(T, '#day-2027-01-16') && (await T.$$eval('#view section.day', e => e.length)) === 10, '지난 회차까지 다 그린 다음 누른 날로: 그 날이 화면 안에 있음', await T.evaluate(() => [scrollY, Math.round(document.querySelector('#day-2027-01-16').getBoundingClientRect().top)])); await shots(T, 'mix-arrive-first');
+
+  /* ══════════ 오프라인에서 처음 여는 여행: 보이되 다 받은 것으로 치지 않음 ══════════ */
+  const c3 = await club('바다 그룹'), sea = await mk(c3, 'trip', '남해 여행', { 시작일: D(10), 종료일: D(20) }, { 지역: '해외', 외화: 'USD' });
+  await plan(sea, 's-1', D(16), '09:00', '바다 산책'); await row(sea, 'usd', '비용', { 날짜: D(11), 항목: '지난 외화 비용', 금액: 10, 통화: 'USD', 지불: '완료', 결제자: 'Solbi' }); await sleep(300);
+  await to(T, c3, 'plan'); await T.waitForSelector(line(sea, 's-1')); T.offline = true; await T.setOfflineMode(true); await T.waitForFunction(() => !navigator.onLine); await tap(T, line(sea, 's-1')); await inGroup(T, sea, 'plan'); await T.waitForSelector('#day-2027-01-16 [data-pid="s-1"]', { timeout: 15000 }); await sleep(400);
+  const stop = () => T.evaluate(() => regionStop(curTrip())); k = await known(T, sea); const s1 = await stop(); check(same(k, PART) && s1 === '비용을 아직 받는 중이에요. 잠시 뒤에 다시 골라 주세요.', '오프라인에서 처음 열면 받아 둔 일정이 보이고, 다 받은 모임이 아니라서 국내로 바꾸기는 기다리게 함', [k, s1]);
+  await T.setOfflineMode(false); await T.waitForFunction(() => navigator.onLine); await T.waitForFunction(g => FB.meta.rows && !FB.meta.rows.fromCache && S.data.비용.some(r => r.id === 'usd'), { timeout: 40000 }, sea); await sleep(500); T.offline = false; k = await known(T, sea); const s2 = await stop(); check(same(k, DONE) && s2.startsWith('외화로 적은 금액이 1건'), '다시 연결되면 다 받은 모임이 되고, 지난 외화 비용까지 보고 답함', [k, s2]);
+
+  /* ══════════ 다 받았던 모임의 보관본이 정리됨: 일부만 다시 담긴 것을 다 받은 것으로 보지 않음 ══════════ */
+  // 같은 계정의 새 브라우저에 T 의 기기 사본(다 받은 모임 표시와 행 · 모아 보기를 읽은 때)만 옮김 = Firestore 보관본만 비워진 기기
+  const kept = await T.evaluate(() => { persist(); return Object.fromEntries(['cache', 'cmix'].map(k => [k, loadLS(k, null)])); }), [Z, , ctxZ] = await enter('taehee', 'Z');
+  await Promise.all([Z.waitForNavigation({ waitUntil: 'domcontentloaded' }), Z.evaluate(v => { persist = () => { }; for (const k of Object.keys(v)) saveLS(k, v[k]); location.reload(); }, kept)]);
+  await signedIn(Z); await onHub(Z); await Z.waitForFunction(() => CR.loaded && CR.reqsLoaded && FB.nick);
+  const had = await Z.evaluate((a, sea) => [FB.loaded.has(a) && FB.loaded.has(sea), S.data.피드.filter(r => r.여행 === a).length, S.data.비용.filter(r => r.여행 === sea).length], a, sea);
+  await to(Z, c1, 'feed'); await Z.waitForSelector(card('fa-2')); await hold(Z); await press(Z, 'fa-2'); await inGroup(Z, a, 'feed'); await sleep(900);
+  k = await known(Z, a); const z1 = await Z.evaluate(() => [FB.meta.rows.fromCache, FB.rowDocs.get(S.trip).length, document.querySelectorAll('#view article.post').length]); check(same(had, [true, 15, 1]) && !k.loaded && !k.part && z1[0] && z1[1] === 5 && z1[2] !== 5, '다 받았던 모임도 보관본에 글 다섯만 남아 있으면 그 다섯으로 바꾸지 않고 서버의 답을 기다림', [had, k, z1]);
+  await free(Z); await synced(Z, a); await Z.waitForFunction(() => rowsOf('피드').length === 15 && !!document.getElementById('post-fa-13')); await sleep(500); k = await known(Z, a); check((await pill(Z)) === '' && await inView(Z, '#post-fa-2') && same(k, DONE), '답이 온 다음 누른 글이 화면 안에 있고, 옛 글이 ‘새 글’로 뜨지 않음', [await pill(Z), k]);
+  await to(Z, c3, 'plan'); await Z.waitForSelector(line(sea, 's-1')); Z.offline = true; await Z.setOfflineMode(true); await Z.waitForFunction(() => !navigator.onLine); await tap(Z, line(sea, 's-1')); await inGroup(Z, sea, 'plan'); await Z.waitForSelector('#day-2027-01-16 [data-pid="s-1"]', { timeout: 15000 }); await sleep(400);
+  k = await known(Z, sea); const z2 = await Z.evaluate(() => regionStop(curTrip())); check(same(k, PART) && z2 === '비용을 아직 받는 중이에요. 잠시 뒤에 다시 골라 주세요.', '오프라인이면 남은 것만 보이되 다 받은 모임으로 치지 않아서, 지난 외화 비용이 빠진 채로 국내로 바꾸게 두지 않음', [k, z2]);
+  await Z.setOfflineMode(false); await Z.waitForFunction(() => navigator.onLine); await Z.waitForFunction(() => FB.meta.rows && !FB.meta.rows.fromCache && S.data.비용.some(r => r.id === 'usd'), { timeout: 40000 }); await sleep(500); Z.offline = false; k = await known(Z, sea); check(same(k, DONE), '다시 연결되면 다시 다 받은 모임', k); await ctxZ.close();
+
+  /* ══════════ [일정]을 보는 동안 다른 모임이 앞으로 옴 ══════════ */
+  const c4 = await club('차례 그룹'), g = []; for (const [n, name] of [[15, '첫째'], [16, '둘째'], [17, '셋째'], [25, '넷째'], [27, '다섯째']]) { const id = await mk(c4, 'trip', `${name} 여행`, { 시작일: D(n), 종료일: D(n + 1) }); g.push(id); await plan(id, `p${g.length}-1`, D(n), '09:00', `${name} 하나`); await plan(id, `p${g.length}-2`, D(n + 1), '09:00', `${name} 둘`); }
+  const of = id => T.evaluate(id => [document.querySelectorAll(`#view [data-action="mix-plan"][data-trip="${id}"]`).length, !!document.querySelector(`#view [data-action="mix-more"][data-trip="${id}"]`)], id), slot = id => T.evaluate(id => { const x = [...document.querySelectorAll('#view .mix-g')].filter(e => e.dataset.key.startsWith(`mxg-${id}-`)).pop(); return [...x.querySelectorAll(':scope > .cm-empty, :scope > .day-add')].map(e => e.textContent).join('|'); }, id);
+  await to(T, c4, 'plan'); check(same([await of(g[2]), await of(g[3])], [[2, false], [1, true]]), '가까운 셋은 줄이 보이고 넷째는 접힘', [await of(g[2]), await of(g[3])]);
+  await plan(g[3], 'p4-0', DAY, '08:00', '앞당긴 일정'); await patch(`groups/${g[3]}`, { 시작일: DAY, activity: { plan: new Date() } }); await T.waitForSelector(line(g[3], 'p4-0')); await calm(T, 'plan'); await sleep(300); check(same(await of(g[2]), [2, false]) && !(await T.evaluate(id => CR.mix.open.has(id), g[2])), '넷째 모임이 맨 앞으로 와도 보던 셋째 모임의 줄이 그대로(눌러서 펼친 것으로 치지도 않음)', await of(g[2]));
+  // 저절로 읽은 하나를 못 읽은 채로, 눌러서 펼친 모임도 못 읽음
+  await T.evaluate(id => { CR.mix.gap = 0; window.__bad.set(id, 'unavailable'); }, g[0]); await patch(`groups/${g[0]}`, { activity: { plan: new Date() } }); await T.waitForSelector('#view [data-action="mix-retry"]'); await sleep(300); const e0 = [await slot(g[0]), !!(await T.$('#view [data-key="mx-err"]'))];
+  await T.evaluate(id => window.__bad.set(id, 'unavailable'), g[4]); await tap(T, `#view [data-action="mix-more"][data-trip="${g[4]}"]`); await T.waitForFunction(() => !!document.querySelector('#view [data-key="mx-err"]') && !CR.mix.busy.size); await sleep(300);
+  const e1 = [await slot(g[4]), await slot(g[0]), await text(T, '#view [data-key="mx-err"]')]; check(same(e0, ['첫째 여행의 일정을 불러오지 못했어요.|다시 시도', false]) && same(e1, ['다섯째 여행의 일정을 불러오지 못했어요.|다시 시도', '', '모임 2개의 일정을 불러오지 못했어요.다시 시도']), '‘일정 더 보기’를 못 읽으면 다른 모임을 이미 못 읽은 때에도 누른 자리에 까닭과 ‘다시 시도’가 남음. 저절로 읽은 것은 맨 위 한 줄로만', [e0, e1]);
+  await T.evaluate(id => [...document.querySelectorAll('#view .mix-g')].filter(e => e.dataset.key.startsWith(`mxg-${id}-`)).pop().scrollIntoView({ block: 'center' }), g[4]); await shots(T, 'mix-plan-open-err'); await shotsAt(T, 'mix-plan-open-err', 360, 640); await noSideScroll(T, '그룹 [일정] 칸(펼친 것을 못 읽음)');
+  await T.evaluate(() => window.__bad.clear()); if (await T.evaluate(id => { const x = [...document.querySelectorAll('#view .mix-g')].filter(e => e.dataset.key.startsWith(`mxg-${id}-`)).pop().querySelector('[data-action="mix-retry"]'); if (x) x.click(); return !!x; }, g[4])) { await T.waitForSelector(line(g[4], 'p5-2')); await calm(T, 'plan'); check(!(await T.$('#view [data-action="mix-retry"]')), '그 자리의 ‘다시 시도’로 다시 읽힘'); } else check(false, '그 자리의 ‘다시 시도’로 다시 읽힘');
+  await toHub(T); await T.waitForFunction(() => !S.circle); await to(T, c4, 'plan'); check(same([await of(g[2]), await of(g[4])], [[1, true], [1, true]]), '그룹을 떠났다 오면 다시 가까운 셋만', [await of(g[2]), await of(g[4])]);
+
+  /* ══════════ 서버에 닿지 않음: 한도가 지난 뒤 칸을 바꿔도 멈추지 않음 ══════════ */
+  const c5 = await club('느린 그룹'), far = await mk(c5, 'trip', '먼 여행', { 시작일: D(20), 종료일: D(21) }); await plan(far, 'far-1', D(20), '09:00', '출발'); await sleep(300);
+  await T.evaluate(c => showCircle(c, { tab: 'meets' }), c5); await inCircle(T, c5, 'meets'); await T.evaluate(() => { window.__trips = FB.meta.trips; Object.defineProperty(FB.meta, 'trips', { configurable: true, enumerable: true, get: () => ({ fromCache: true, hasPendingWrites: false }), set(v) { window.__trips = v; } }); }); // 모임 목록이 서버와 맞춰지지 않은 척
+  const again = () => T.waitForSelector('#view [data-action="mix-retry"]', { timeout: 12000 }).then(() => true, () => false);
+  await tap(T, '#view [data-ct="plan"]'); await inCircle(T, c5, 'plan'); const r1 = await again(); await tap(T, '#view [data-ct="feed"]'); await inCircle(T, c5, 'feed'); const w2 = !!(await T.$('#view .wait-box')), r2 = await again(); await tap(T, '#view [data-ct="plan"]'); await inCircle(T, c5, 'plan'); const r3 = await again();
+  check(r1 && w2 && r2 && r3, '8초가 한 번 지난 뒤 칸을 바꿔도 ‘불러오는 중’에서 멈추지 않고 8초 뒤 ‘다시 시도’가 나옴', [r1, w2, r2, r3]);
+  await T.evaluate(() => { Object.defineProperty(FB.meta, 'trips', { configurable: true, enumerable: true, writable: true, value: window.__trips }); mixVisit(curCircle()); }); await T.waitForSelector(line(far, 'far-1')); await calm(T, 'plan'); check(!(await T.$('#view [data-action="mix-retry"]')), '서버와 맞춰지면 저절로 읽음');
+
+  /* ══════════ 읽을 모임이 없는 그룹의 [피드]: 다시 연결되면 까닭이 바뀜 ══════════ */
+  const c6 = await club('글 없는 그룹'); await mk(c6, 'meetup', '피드 끈 모임', { modules: ['plan'] }); await to(T, c6, 'feed'); const says = () => T.evaluate(() => (document.querySelector('#view .empty b') || {}).textContent), f1 = await says();
+  T.offline = true; await T.setOfflineMode(true); await T.waitForFunction(() => !navigator.onLine && document.querySelector('#view .empty b').textContent === '받아 둔 글이 없어요'); await T.setOfflineMode(false); await T.waitForFunction(() => navigator.onLine);
+  const back = await T.waitForFunction(() => (document.querySelector('#view .empty b') || {}).textContent === '아직 올라온 글이 없어요', { timeout: 20000 }).then(() => true, () => false); await sleep(500); T.offline = false; check(f1 === '아직 올라온 글이 없어요' && back, '피드를 끈 모임만 있는 그룹: 다시 연결되면 ‘아직 올라온 글이 없어요’로 돌아옴', [f1, await says()]);
+  for (const x of [ctxO, ctxT]) await x.close();
 }

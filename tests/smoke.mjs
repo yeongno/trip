@@ -959,8 +959,8 @@ try {
   await A.waitForFunction(() => !document.querySelector('.ov.open [data-ok]').disabled);
   await A.type('.ov.open textarea[name="text"]', 'A의 사진 글');
   await tap(A, '.ov.open [data-ok]');
-  await A.waitForFunction(() => S.data.피드.some(r => r.본문 === 'A의 사진 글') && !UP.size);
-  const [photoPost, photoId] = await A.evaluate(() => { const p = S.data.피드.find(r => r.본문 === 'A의 사진 글'); return [p.id, photosOf(p)[0].id]; });
+  // 한 번에 읽음: 모임 목록의 스냅샷이 rows 보다 먼저 오면 방금 올린 글이 한 순간 목록에서 빠짐
+  const [photoPost, photoId] = await (await A.waitForFunction(() => { const p = !UP.size && S.data.피드.find(r => r.본문 === 'A의 사진 글'); return p && photosOf(p)[0] ? [p.id, photosOf(p)[0].id] : null; })).jsonValue();
   await B.waitForSelector(`#post-${photoPost} img.ok[src^="blob:"]`);
   check(await B.evaluate(id => PHOTO_URL.has(id), photoId), 'A가 올린 사진이 B에 보임 (사진 문서를 하나만 읽어 옴)');
   const store = await B.evaluate(() => { let n = 0; for (let i = 0; i < localStorage.length; i++) n += localStorage.getItem(localStorage.key(i)).length; return n; });
