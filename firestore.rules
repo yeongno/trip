@@ -3,7 +3,7 @@ rules_version = '2';
 // 우리 여행(모임) — 보안 규칙 (권한의 유일한 방어선)
 // 구조: users/{uid}(+private · requests · friends · inbox · blocks · cards · templates), profiles/{uid}, friendCodes/{code},
 //       groups/{groupId} 아래 rows · photos · joins · requests
-//       circles/{cid} 아래 requests · cuts · secret · joins — 화면의 ‘그룹’(겹치는 사람들을 모아 둔 묶음). groups 는 예전 그대로 ‘모임’
+//       circles/{cid} 아래 requests · asks · cuts · secret · joins — 화면의 ‘그룹’(겹치는 사람들을 모아 둔 묶음). groups 는 예전 그대로 ‘모임’
 // 역할: 주인(owner) · 공동 관리자(admins[]) · 멤버(memberUids[])
 //   주인        모든 것 (나가기만 못 함: 먼저 주인을 넘김)
 //   관리자      주인과 같되 모임 지우기 · 주인 넘기기 · 관리자 바꾸기는 못 함
@@ -470,20 +470,59 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/groups/$(groupId)/requests/$(x))
           && (b.get('circle', '') == '' || (circleLets(b, x) && !existsAfter(/databases/$(database)/documents/groups/$(groupId)/requests/$(x))));
       }
-      // 그룹 칸(circles/{cid} 와 잇는 칸) 일곱: circle 그 그룹의 id('' = 빠짐) · circleNo 몇 번째로 들었는지(정수) · circleName 그룹 이름의 사본 · 나머지 넷은 뒤 단계.
-      //   하나라도 바뀌는 쓰기는 역할 갈래로 가지 않고 이 함수만 봄. circle · circleName 두 칸만 바뀔 수 있고 다른 칸(새 소식 포함)을 섞으면 거부 → gatesOk 를 안 거쳐도 됨
-      //   빼기: 모임 주인 · 관리자(조회 0), 또는 그 그룹의 운영진(모임 멤버가 아니어도, 조회 1). 두 칸을 빈 글자로(칸을 지우는 것은 거부), circleNo 는 그대로 남김.
-      //     지운 그룹(껍데기)을 가리키는 모임은 모임 주인 · 관리자가 비움(껍데기에는 운영진이 없음)
-      //   이름 맞추기: 모임 주인 · 관리자이면서 지금 그 그룹의 멤버가 그룹 문서의 지금 이름으로 (조회 1)
-      //   [3단계] circleAsk 와 이미 있는 모임 넣기(뺀 모임 다시 넣기 포함) [5단계] circleOpen · circleMax · circleUntil 은 아직 아무도 못 바꿈
-      //     circleNo 의 값은 못 바꿔도 저장 형식(1 → 1.0)은 멤버 누구나 바꿀 수 있음(diff 가 못 가름) → 3단계의 번호 검사에서 앞 값은 int(b.get('circleNo', 0)) + 1 로만 보고,
+      // 그룹 칸(circles/{cid} 와 잇는 칸) 일곱: circle 그 그룹의 id('' = 빠짐) · circleNo 몇 번째로 들었는지(정수) · circleName 그룹 이름의 사본 · circleAsk 넣으려고 준비 중인 그룹의 id('' = 없음)
+      //   · 나머지 셋(circleOpen · circleMax · circleUntil)은 [5단계] 아직 아무도 못 바꿈.
+      //   하나라도 바뀌는 쓰기는 역할 갈래로 가지 않고 이 함수만 봄. 갈래마다 정한 그룹 칸만 바뀔 수 있고 다른 칸(새 소식 포함)을 섞으면 거부 → gatesOk 를 안 거쳐도 됨
+      //   그룹에 든 모임 (circle · circleName 두 칸만 → 준비 · 다른 그룹으로 바로 옮기기 · 번호 바꾸기는 없음)
+      //     빼기: 모임 주인 · 관리자(조회 0), 또는 그 그룹의 운영진(모임 멤버가 아니어도, 조회 1). 두 칸을 빈 글자로(칸을 지우는 것은 거부), circleNo 는 그대로 남김.
+      //       지운 그룹(껍데기)을 가리키는 모임은 모임 주인 · 관리자가 비움(껍데기에는 운영진이 없음)
+      //     이름 맞추기: 모임 주인 · 관리자이면서 지금 그 그룹의 멤버가 그룹 문서의 지금 이름으로 (조회 1)
+      //   그룹 없는(또는 뺀) 모임: 준비(circleReady) → 신청(circles/{cid}/asks/{이 모임}) → 넣기(circlePut), 또는 그만두기 · 거절(circleUnready)
+      //   circleNo 의 값은 못 바꿔도 저장 형식(1 → 1.0)은 멤버 누구나 바꿀 수 있음(diff 가 못 가름) → 앞 값은 int(b.get('circleNo', 0)) + 1 로만 보고,
       //     앱은 increment 가 아니라 다음 번호를 정수로 보냄(1.0 에 increment 하면 2.0 이라 is int 에서 거부)
       function circleUpdate(d, b, ch, u) {
         let mine = b.get('owner', '') == u || u in adminsOf(b);
-        return b.get('circle', '') != '' && ch.hasOnly(['circle', 'circleName']) && (
-          ch.hasAny(['circle'])
-            ? d.get('circle', 'x') == '' && d.get('circleName', 'x') == '' && (mine || runs(circleData(b.circle)))
-            : mine && nameNow(d, circleData(b.circle), u));
+        return b.get('circle', '') != ''
+          ? ch.hasOnly(['circle', 'circleName']) && (
+              ch.hasAny(['circle'])
+                ? d.get('circle', 'x') == '' && d.get('circleName', 'x') == '' && (mine || runs(circleData(b.circle)))
+                : mine && nameNow(d, circleData(b.circle), u))
+          : ch.hasOnly(['circle', 'circleNo', 'circleName', 'circleAsk']) && (
+              ch.hasAny(['circle', 'circleNo']) ? circlePut(d, b, mine)
+              : d.get('circleAsk', '') != '' ? circleReady(d, b, mine, u)
+              : circleUnready(d, b, mine));
+      }
+      // 준비: 모임 주인 · 관리자이면서 지금 그 그룹의 멤버. 모임 쪽의 동의라서 이 뒤로는 그 그룹의 운영진이 넣을 수 있음.
+      //   이미 같은 그룹에 준비 중이면 이름만 다시 맞추는 길이기도 함. 다른 그룹에 준비 중이면 거부(먼저 그만둠).
+      //   새로 준비할 때는 이 모임 id 로 남은 신청이 없어야 함(batch 전 상태): 모임만 지워지면 신청이 남는데, 같은 id 로 새로 만든 딴 모임이 그 신청에 이어 붙어 수락받지 못하게.
+      //     남은 것은 먼저 따로 지움(운영진 · 올린 본인 · 새 모임의 주인). 조회 2(그룹 · 신청)
+      function circleReady(d, b, mine, u) {
+        return mine && b.get('circleAsk', '') in ['', d.circleAsk]
+          && d.circleAsk.matches('[A-Za-z0-9_-]{20,64}')
+          && nameNow(d, circleData(d.circleAsk), u)
+          && (b.get('circleAsk', '') != '' || !exists(/databases/$(database)/documents/circles/$(d.circleAsk)/asks/$(groupId)));
+      }
+      // 준비 그만두기(모임 주인 · 관리자, 껍데기를 가리켜도) · 거절(그 그룹의 운영진, 모임 멤버가 아니어도). 두 칸을 빈 글자로.
+      //   넣기 신청이 같은 batch 뒤에 없어야 함(떠도는 신청을 남기지 않음). 조회 1~2
+      function circleUnready(d, b, mine) {
+        let ask = b.get('circleAsk', '');
+        return ask != '' && d.get('circleAsk', 'x') == '' && d.get('circleName', 'x') == ''
+          && (mine || runs(circleData(ask)))
+          && !existsAfter(/databases/$(database)/documents/circles/$(ask)/asks/$(groupId));
+      }
+      // 넣기: 그 그룹의 운영진이, 준비된 모임(모임 멤버가 아니어도) 또는 준비 없이 자기가 주인 · 관리자인 모임을. 준비 없는 남의 모임은 못 넣음.
+      //   모임의 멤버 전원이 그룹의 멤버여야 하고(이름만 적힌 사람은 규칙이 볼 수 없음), 번호는 앞 번호 + 1 인 정수, 이름은 그룹의 지금 이름.
+      //   그룹은 batch 뒤 상태(getAfter)로 봄: 그룹에서 내보내기 · 껍데기로 바꾸기와 한 batch 로 묶어 빠져나갈 수 없음. 조회 2(그룹 · 신청)
+      function circlePut(d, b, mine) {
+        let cid = d.circle;
+        let ask = b.get('circleAsk', '');
+        let c = getAfter(/databases/$(database)/documents/circles/$(cid)).data;
+        return cid.matches('[A-Za-z0-9_-]{20,64}')
+          && (ask == cid || (mine && ask == ''))
+          && d.get('circleAsk', '') == ''
+          && d.circleNo is int && d.circleNo == int(b.get('circleNo', 0)) + 1
+          && runs(c) && d.circleName == c.name && c.memberUids.hasAll(b.memberUids)
+          && !existsAfter(/databases/$(database)/documents/circles/$(cid)/asks/$(groupId));
       }
       function nameNow(d, c, u) { return u in c.memberUids && d.circleName == c.name; }
       // 종류(kind)는 만든 뒤 아무도 못 바꿈 → 그룹 칸과 한 번에 갈라 circleUpdate 의 칸 목록이 막음.
@@ -919,8 +958,10 @@ service cloud.firestore {
     // 그룹 역할은 모임(groups)의 권한이 아님: 그룹장도 자기가 들지 않은 모임은 아무것도 못 봄
     // 조회(그룹 문서 쓰기 하나에): 정보 · 막기 0 · 부그룹장 · 넘기기 0~1(링크) · 내보내기 2(cuts · 링크) · 나가기 3(cuts · 신청 · 링크) · 수락 1(신청)
     //   · 초대로 들어오기 3(알림 · cuts · 신청) · 링크로 들어오기 4(링크 · joins · cuts · 신청) · 이어받기 2(profiles · users) · 껍데기 1(링크). 아래 문서들은 그룹 문서 하나
+    //   (넣기 신청만 모임 문서까지 2). 모임을 넣는 묶음[모임 문서 2 + 신청 지우기 2]은 많아야 4
     //   한 묶음 한도 20 → 화면은 사람마다 따로 보냄
-    // [3단계] asks/{gid} 넣기 신청 · [5단계] meets/{gid} 카드 · [6단계] posts/{gid}_{글id} 표지는 아직 없음(정해지지 않은 경로라 모두 거절)
+    // 아래 문서 asks/{gid} = 이미 있는 모임의 넣기 신청 (모임 문서 circleAsk · circle 과 한 묶음, 모임 규칙의 circleUpdate).
+    // [5단계] meets/{gid} 카드 · [6단계] posts/{gid}_{글id} 표지는 아직 없음(정해지지 않은 경로라 모두 거절)
     match /circles/{cid} {
       function sub(col, id) { return /databases/$(database)/documents/circles/$(cid)/$(col)/$(id); }
       function shapeOk(d) {
@@ -1046,6 +1087,35 @@ service cloud.firestore {
         allow create: if signedIn() && me() == uid && askOk();
         allow update: if false;
         allow delete: if signedIn() && (me() == uid || runs(circleData(cid)));
+      }
+      // 넣기 신청: 이미 있는 모임을 이 그룹에 넣어 달라는 것. 문서 id = 모임 id { name, kind, date, count, no, by, byName, at } — 여덟 칸이 늘 다 있음.
+      //   준비된 모임(모임 문서의 circleAsk == 이 그룹)의 주인 · 관리자가, 모임의 멤버 전원이 그룹의 멤버일 때만 만들고 고침(조건은 같음).
+      //   운영진은 모임 문서를 못 읽고 이 문서만 봄 → 값은 모두 모임 문서에 저장된 값 그대로. no = 넣을 때 쓸 다음 번호.
+      //     count = 겹치지 않게 센 멤버 수(멤버 목록에 같은 uid 를 되풀이해 적어 둘 수 있어서)
+      //   모임 · 그룹 둘 다 batch 뒤 상태(getAfter) → 준비와 신청을 한 batch 로 보낼 수 있음. 조회 2
+      //   넣기 · 거절 · 그만두기는 이 문서를 같은 batch 에서 지워야 함(모임의 circlePut · circleUnready). 올린 본인은 관리자에서 물러난 뒤에도 지움(byName 이 남지 않게).
+      //   모임의 주인 · 관리자가 읽는 것은 이 그룹에 준비 중인 동안만 → 지워진 모임과 같은 id 로 새로 만든 사람이 남은 신청(byName 등)을 못 봄. 지우기는 늘 됨(남은 것을 치우는 일이라 해가 없음)
+      //   모임이 먼저 지워지거나 그룹이 껍데기가 되면 저절로 없어지지 않음 → 화면이 모임 지우기 · 그룹 지우기에 같이 지움
+      match /asks/{gid} {
+        function putOk() {
+          let d = request.resource.data;
+          let g = getAfter(/databases/$(database)/documents/groups/$(gid)).data;
+          let c = getAfter(/databases/$(database)/documents/circles/$(cid)).data;
+          return d.keys().hasOnly(['name', 'kind', 'date', 'count', 'no', 'by', 'byName', 'at']) && d.keys().hasAll(['name', 'kind', 'date', 'count', 'no', 'by', 'byName', 'at'])
+            && (g.owner == me() || me() in g.get('admins', []))
+            && g.get('circleAsk', '') == cid && g.get('circle', '') == ''
+            && me() in c.memberUids && c.memberUids.hasAll(g.memberUids)
+            && d.name == g.get('이름', '') && d.kind == g.get('kind', 'trip')
+            && d.date == g.get('시작일', '') && d.date is string && d.date.size() <= 40
+            && d.count is int && d.count == g.memberUids.toSet().size()
+            && d.no is int && d.no == int(g.get('circleNo', 0)) + 1
+            && d.by == me() && d.byName == g.get('people', {}).get(me(), {}).get('name', '')
+            && d.at == request.time;
+        }
+        allow get: if signedIn() && (runs(circleData(cid)) || (canManage(gid) && groupData(gid).get('circleAsk', '') == cid));
+        allow list: if signedIn() && runs(circleData(cid));
+        allow create, update: if signedIn() && putOk();
+        allow delete: if signedIn() && ((resource != null && resource.data.by == me()) || runs(circleData(cid)) || canManage(gid));
       }
       // 끊은 때 { at }: 그 사람이 이 batch 에서 멤버가 아니게 될 때만 씀 (누가 뺄 수 있는지는 그룹 문서의 규칙이 봄). 지우기는 그룹장만(그룹을 지울 때),
       //   껍데기가 된 뒤에 남은 것은 본인이 (살아 있는 그룹에서 본인이 지우면 예전 초대로 돌아올 수 있어 안 됨)

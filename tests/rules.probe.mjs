@@ -4,6 +4,7 @@
 //   FULL=1 N=30 OPS=adminFull,name node rules.probe.mjs   (CAL=1 은 burn 만의 한도 ≈ 37칸, RULES=다른 규칙 파일)
 //   들어오기 셋(joinCode · joinPass · approve)은 29명인 꽉 찬 모임에 한 명 더. 여유는 burn 칸 수와 식 개수 어림(한 칸 27개 + 나머지를 5개 단위로)
 //   그룹에 든 모임(…C · unlink… · renameC): 같은 꽉 찬 모임에 그룹 칸 셋 + 꽉 찬 그룹(50명). joinCodeGone 은 지운 그룹(껍데기)을 가리키는 모임
+//   이미 있는 모임을 그룹에 넣기: putAsk(모임 밖 운영진의 수락) · putMine · rePut(준비 없이 바로) · ready · unready… · readyAsk(준비와 신청 한 묶음), ask… 는 burn 이 신청(asks) 규칙 앞에
 //   ROW=1 FULL=1 N=30 node rules.probe.mjs : 행(rows) 쓰기의 여유 — 팀 송금 표시(가장 무거운 길) · 꽉 찬 반복 일정 · 각자 체크 (burn 은 rows 의 create/update 규칙 앞에)
 //   CIRCLE=1 node rules.probe.mjs : 그룹(circles) 쓰기의 여유 — 꽉 찬 그룹(50명 · 부그룹장 10명 · 막은 사람 49명)의 들어오기 · 내보내기 · 나가기 등과 알림함의 초대 둘
 import { readFileSync } from 'node:fs';
@@ -87,6 +88,25 @@ Object.assign(OPS, {
   unlinkRun: [ 'ad0', d => updateDoc(doc(d, 'groups', 'g'), { circle: '', circleName: '' }), () => INC, seedCircle ],
   renameC: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), { circleName: '새 이름' }), () => INC, d => seedCircle(d, { name: '새 이름' }) ],
   createC: [ 'alice', d => setDoc(doc(d, 'groups', 'g2'), { ...grp(), ...INC, admins: [], memberUids: ['alice'], people: { alice: grp().people.alice }, pn: { alice: 'ALICE' }, viewers: [], photoCount: 0, photoLast: deleteField(), activity: deleteField(), teams: {}, 정산방식: '' }, { merge: true }), null, seedCircle ],
+});
+// 이미 있는 모임을 그룹에 넣기: 한 번 뺀 꽉 찬 모임(다음 번호 2) + 그 30명과 모임 밖 부그룹장 열(ad0~ad9)까지 꽉 찬 그룹(50명). 묶음은 화면이 보내는 모양 그대로
+const S0 = () => ({ circle: '', circleNo: 1, circleName: '', circleAsk: '', 시작일: '2027-01-01' }), S1 = () => ({ ...S0(), circleName: CNAME, circleAsk: CIR }), STOP = { circleAsk: '', circleName: '' };
+const seedAll = d => { const m = [...uids, ...Array.from({ length: 50 - uids.length }, (_, i) => (i < 10 ? `ad${i}` : `c${i}`))]; return seedCircle(d, { memberUids: m, admins: m.slice(uids.length, uids.length + 10) }); };
+const askRef = d => doc(d, 'circles', CIR, 'asks', 'g'), putAsk = d => setDoc(askRef(d), { name: '세부', kind: 'trip', date: '2027-01-01', count: uids.length, no: 2, by: 'dave', byName: 'DAVE', at: serverTimestamp() });
+const withDel = x => d => { const b = writeBatch(d); b.update(doc(d, 'groups', 'g'), x); b.delete(askRef(d)); return b.commit(); };
+const readyAsk = d => { const b = writeBatch(d); b.update(doc(d, 'groups', 'g'), { circleAsk: CIR, circleName: CNAME }); b.set(askRef(d), { name: '세부', kind: 'trip', date: '2027-01-01', count: uids.length, no: 2, by: 'dave', byName: 'DAVE', at: serverTimestamp() }); return b.commit(); };
+const PUT = { circle: CIR, circleNo: 2, circleName: CNAME, circleAsk: '' };
+Object.assign(OPS, {
+  putAsk: [ 'ad0', withDel(PUT), S1, both(seedAll, putAsk) ],
+  putMine: [ 'alice', withDel(PUT), S1, both(seedAll, putAsk) ],
+  rePut: [ 'alice', withDel(PUT), S0, seedAll ],
+  ready: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), { circleAsk: CIR, circleName: CNAME }), S0, seedAll ],
+  unreadyAdmin: [ 'dave', withDel(STOP), S1, both(seedAll, putAsk) ],
+  unreadyRun: [ 'ad0', withDel(STOP), S1, both(seedAll, putAsk) ],
+  readyAsk: [ 'dave', readyAsk, S0, seedAll ],
+  // ask… = burn 을 넣기 신청(asks)의 규칙 앞에
+  askCreate: [ 'dave', putAsk, S1, seedAll ],
+  askReady: [ 'dave', readyAsk, S0, seedAll ],
 });
 const ROOM = () => ({ memberUids: uids.slice(0, Math.min(N, 29)), inviteExp: FULL ? Date.now() + 864e5 : 0 });
 const joinArgs = u => (FULL ? { memberUids: arrayUnion(u), viewers: arrayUnion(u) } : { memberUids: arrayUnion(u) });
@@ -203,9 +223,11 @@ async function tryK(opName, k, j) {
       function t5() { return t1() && t1() && t1() && t1() && t1(); }
       function t25() { return t5() && t5() && t5() && t5() && t5(); }`;
   const head = MARK.replace('CALX ', '');
-  const cut = opName.startsWith('create') ? base.indexOf('match /groups/{groupId}') : 0, mark = cut ? 'allow create: if signedIn()' : MARK;
+  const [part, mark] = opName.startsWith('create') ? ['match /groups/{groupId}', 'allow create: if signedIn()'] : opName.startsWith('ask') ? ['match /asks/{gid}', 'allow create, update: if signedIn()'] : ['', MARK];
+  const cut = base.indexOf(part);
+  if (cut < 0) return false; // 이 규칙 파일에는 없는 자리 (예전 규칙)
   const rules = base.slice(0, cut) + base.slice(cut).replace(mark, `${fn5}
-      ${cut ? `allow create: if ${burn}signedIn()` : head.replace('if signedIn() && ', 'if ' + burn + 'signedIn() && ').replace(/if $/, 'if ' + burn)}`);
+      ${cut ? mark.replace('signedIn()', `${burn}signedIn()`) : head.replace('if signedIn() && ', 'if ' + burn + 'signedIn() && ').replace(/if $/, 'if ' + burn)}`);
   if (env) await env.cleanup();
   env = await initializeTestEnvironment({ projectId: 'demo-uritrip', firestore: { rules, host: '127.0.0.1', port: 8080 } });
   await env.clearFirestore();
