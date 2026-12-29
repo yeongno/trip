@@ -308,9 +308,9 @@ export async function friendsFlow(h) {
     await L.waitForSelector('.ov.open .pj-err');
   });
   const e1 = await text(L, '.ov.open .pj-err');
-  check(e1.includes('비밀번호가 맞지 않아요') && /\d+초 뒤에 다시 할 수 있어요/.test(e1) && await L.$eval('.ov.open [data-pj-go]', b => b.disabled && /초 뒤에 다시/.test(b.textContent))
+  check(e1.includes('비밀번호가 맞지 않거나 지금 들어갈 수 없는 모임이에요.') && /\d+초 뒤에 다시 할 수 있어요/.test(e1) && await L.$eval('.ov.open [data-pj-go]', b => b.disabled && /초 뒤에 다시/.test(b.textContent))
     && await L.$eval('.ov.open input[name="pw"]', i => i.value === ''),
-    '틀린 비밀번호: ‘비밀번호가 맞지 않아요’ + 30초 카운트다운 · 버튼 잠김 · 칸은 비움', e1);
+    '틀린 비밀번호: ‘비밀번호가 맞지 않거나 지금 들어갈 수 없는 모임이에요’ + 30초 카운트다운 · 버튼 잠김 · 칸은 비움', e1);
   const j1 = await doc(`groups/${g2}/joins/${lUid}`);
   check(j1 && j1.pass === pbk(g2, 'wrong-pass') && !j1.pass1 && !!j1.passAt && !(await doc(`groups/${g2}`)).memberUids.includes(lUid), 'Firestore: 시도 기록(joins/{리아}.pass · passAt)은 남고 멤버는 아님');
   const left1 = await L.evaluate(g => passWait(g), g2);
