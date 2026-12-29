@@ -1,5 +1,14 @@
 {
-  "indexes": [],
+  "indexes": [
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "tab", "order": "ASCENDING" },
+        { "fieldPath": "`작성시각`", "order": "DESCENDING" }
+      ]
+    }
+  ],
   "fieldOverrides": [
     { "collectionGroup": "aiUsage", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "aiGroups", "fieldPath": "expireAt", "ttl": true, "indexes": [] },

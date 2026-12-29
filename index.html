@@ -6175,11 +6175,12 @@ const BK_LINE_TABS = ['항공', '투어'];
 /** 출발한 날과 다른 도착 날 (없으면 '') */
 const arrDay = r => (pd(r.도착날짜) && (!pd(r.날짜) || r.도착날짜 > r.날짜) ? r.도착날짜 : '');
 const bkLineTime = (tab, r, arr = false) => { const t = (tab === '항공' ? (arr ? r.도착시각 : r.출발시각) : r.시간) || ''; return /^\d{2}:\d{2}$/.test(t) ? t : ''; };
-/** 그날의 항공 · 투어 줄 [{ tab, r, time, arr }]: 시간 있는 것 시간순 → 시간 미정 (같으면 항공 먼저 · id) */
-function bookLines(date, g = curTrip()) {
+/** 그날의 항공 · 투어 줄 [{ tab, r, time, arr }]: 시간 있는 것 시간순 → 시간 미정 (같으면 항공 먼저 · id).
+ *  g 는 기능이 켜졌는지만 봄. 행은 of(표 이름) 에서: 그냥 두면 지금 연 모임의 것이라, 다른 모임이면 of 도 같이 넘김 */
+function bookLines(date, g = curTrip(), of = rowsOf) {
   if (!staysShown(g) || !pd(date)) return [];
-  return BK_LINE_TABS.flatMap(tab => rowsOf(tab).filter(r => r.날짜 === date).map(r => ({ tab, r, time: bkLineTime(tab, r) }))
-    .concat(tab === '항공' ? rowsOf(tab).filter(r => arrDay(r) === date).map(r => ({ tab, r, time: bkLineTime(tab, r, true), arr: true })) : []))
+  return BK_LINE_TABS.flatMap(tab => of(tab).filter(r => r.날짜 === date).map(r => ({ tab, r, time: bkLineTime(tab, r) }))
+    .concat(tab === '항공' ? of(tab).filter(r => arrDay(r) === date).map(r => ({ tab, r, time: bkLineTime(tab, r, true), arr: true })) : []))
     .sort((a, b) => (a.time ? 0 : 1) - (b.time ? 0 : 1) || a.time.localeCompare(b.time) || BK_LINE_TABS.indexOf(a.tab) - BK_LINE_TABS.indexOf(b.tab) || String(a.r.id).localeCompare(String(b.r.id)));
 }
 /** 항공 · 투어 줄이 있는 날들 */
@@ -6194,8 +6195,12 @@ function dayMix(plans, lines) {
   }
   return out.concat(timed.slice(j).map(x => ({ bk: true, ...x })), lines.filter(x => !x.time).map(x => ({ bk: true, ...x })));
 }
+/* 줄을 다른 곳(그 줄이 든 모임)으로 보내는 act: 없으면 그 행의 폼을 엶. 있으면 첨부 수는 안 보임(폼에서 여는 것이라)
+ *   attr   누르면 할 일. 버튼에 그대로 붙는 속성 글자라 값은 부르는 쪽에서 esc
+ *   key    줄의 data-key (행 id 는 모임이 다르면 겹칠 수 있음). 도착 줄에는 bookItem 이 끝에 -arr 을 붙임
+ *   label  읽어 줄 이름의 앞부분(모임 이름과 날짜). 뒤에 시간과 제목을 이어 붙임 */
 /** 항공 · 투어 줄 하나 (숙소 줄과 같은 조용한 모양 + 시간 칸, 손잡이 없음). 누르면 그 예약 폼 */
-function bookItem(x) {
+function bookItem(x, act = null) {
   const { tab, r } = x;
   let k, name, sub = '';
   if (tab === '항공') {
@@ -6211,22 +6216,25 @@ function bookItem(x) {
     const g = geoOf(r);
     if (g && !sameName(name, g.이름)) sub = `<span class="d">${icon('pin', 'sm')}${esc(g.이름 || geoNote(g) || '지도에서 고른 곳')}</span>`;
   }
-  return `<div class="tl-s bkl" data-key="tb-${esc(r.id)}${x.arr ? '-arr' : ''}" data-bk="${esc(r.id)}" data-bk-tab="${tab}"${x.arr ? ' data-bk-arr' : ''}><button class="tl stay${x.time ? '' : ' notime'}" data-action="edit" data-sheet="${tab}" data-id="${esc(r.id)}" aria-label="${esc(`${x.time ? `${x.time} ` : ''}${k} ${name}, ${LABEL[tab]} 예약 열기`)}">
+  const say = `${x.time ? `${x.time} ` : ''}${k} ${name}`;
+  return `<div class="tl-s bkl" data-key="${act ? esc(act.key) : `tb-${esc(r.id)}`}${x.arr ? '-arr' : ''}" data-bk="${esc(r.id)}" data-bk-tab="${tab}"${x.arr ? ' data-bk-arr' : ''}><button class="tl stay${x.time ? '' : ' notime'}" ${act ? act.attr : `data-action="edit" data-sheet="${tab}" data-id="${esc(r.id)}"`} aria-label="${esc(act ? `${act.label}, ${say}` : `${say}, ${LABEL[tab]} 예약 열기`)}">
       <span class="time${x.time ? '' : ' none'}">${x.time ? esc(x.time) : ''}</span>
-      <span class="ct"><span class="t"><span class="bub" aria-hidden="true">${icon(bkIcon(tab, r), 'sm')}</span><span class="stay-k">${esc(k)}</span><span class="stay-n">${esc(name)}</span>${attBadge(r)}</span>${sub}</span>
+      <span class="ct"><span class="t"><span class="bub" aria-hidden="true">${icon(bkIcon(tab, r), 'sm')}</span><span class="stay-k">${esc(k)}</span><span class="stay-n">${esc(name)}</span>${act ? '' : attBadge(r)}</span>${sub}</span>
     </button></div>`;
 }
 
 /* ── 일정 ── */
-/** 일정 한 줄: 시간 칸, 제목(분류 아이콘), 장소, 메모. mock: 로그인 화면 미리보기용(누를 수 없는 div) */
-function tlItem(r, mock = false, noLinks = false) { // noLinks: 메모의 주소는 줄 아래 링크로 따로 (planItem)
+/** 일정 한 줄: 시간 칸, 제목(분류 아이콘), 장소, 메모. mock: 로그인 화면 미리보기용(누를 수 없는 div) · act: bookItem 위의 설명 */
+function tlItem(r, mock = false, noLinks = false, act = null) { // noLinks: 메모의 주소는 줄 아래 링크로 따로 (planItem)
   const cat = PLAN_CATS.includes(r.분류) ? r.분류 : '';
   const tag = mock ? 'div' : 'button';
   const memo = noLinks ? textNoLinks(r.메모) : r.메모;
   const place = r.장소 || geoOf(r) ? r.장소 || geoOf(r).이름 || '지도에서 고른 곳' : '';
-  return `<${tag} class="tl"${mock ? '' : ` data-action="edit" data-sheet="일정" data-id="${esc(r.id)}"`}>
+  const title = r.제목 || '(제목 없음)', at = place && !sameName(r.제목, place) ? place : ''; // 장소가 제목과 같으면 한 번만
+  const go = mock ? '' : act ? ` ${act.attr} data-key="${esc(act.key)}" aria-label="${esc(`${act.label}, ${r.시간 ? `${r.시간} ` : ''}${title}${at ? `, ${at}` : ''}`)}"` : ` data-action="edit" data-sheet="일정" data-id="${esc(r.id)}"`;
+  return `<${tag} class="tl"${go}>
       <span class="time${r.시간 ? '' : ' none'}">${r.시간 ? esc(r.시간) : '<span class="sr">시간 미정</span>'}</span>
-      <span class="ct"><span class="t">${cat ? `<span class="bub c-${cat}" aria-hidden="true">${icon(cat === '이동' && MODES[r.수단] ? MODES[r.수단].icon : CAT_ICON[cat], 'sm')}</span>` : ''}<span>${esc(r.제목 || '(제목 없음)')}</span>${seriesOf(r) ? `<span class="rp-i" role="img" aria-label="반복">${icon('repeat', 'sm')}</span>` : ''}${attBadge(r)}</span>${place && !sameName(r.제목, place) ? `<span class="d">${icon('pin', 'sm')}${esc(place)}</span>` : ''}${memo ? `<span class="d">${esc(memo)}</span>` : ''}</span>
+      <span class="ct"><span class="t">${cat ? `<span class="bub c-${cat}" aria-hidden="true">${icon(cat === '이동' && MODES[r.수단] ? MODES[r.수단].icon : CAT_ICON[cat], 'sm')}</span>` : ''}<span>${esc(title)}</span>${seriesOf(r) ? `<span class="rp-i" role="img" aria-label="반복">${icon('repeat', 'sm')}</span>` : ''}${act ? '' : attBadge(r)}</span>${at ? `<span class="d">${icon('pin', 'sm')}${esc(at)}</span>` : ''}${memo ? `<span class="d">${esc(memo)}</span>` : ''}</span>
     </${tag}>`;
 }
 function viewPlan(trip) {
@@ -8986,17 +8994,17 @@ function forgetPhotos(ids) {
   PhotoDB.del(ids);
 }
 
-/** 사진 1장: 메모리 → 기기 캐시 → 서버(사진 문서 하나) 순으로 찾음 */
-function ensurePhoto(id) {
+/** 사진 1장: 메모리 → 기기 캐시 → 서버(사진 문서 하나) 순으로 찾음.
+ *  gid: 그 사진이 든 모임(없으면 지금 연 모임). 다른 모임에서 찾으면 문서가 없어서 멀쩡한 사진이 PHOTO_GONE 에 남으므로, 지금 연 모임의 것이 아니면 꼭 넘김 */
+function ensurePhoto(id, gid = S.trip) {
   if (PHOTO_URL.has(id)) return Promise.resolve(PHOTO_URL.get(id));
   if (PHOTO_GONE.has(id)) return Promise.resolve(null);
   if (PHOTO_WAIT.has(id)) return PHOTO_WAIT.get(id);
-  const trip = S.trip;
   const p = (async () => {
     const hit = await PhotoDB.get(id);
     if (hit && hit.blob) return setPhotoURL(id, hit.blob);
     if (MODE === 'demo' || !FB.user || !navigator.onLine) return null;
-    const snap = await photoSlot(() => FB.F.getDoc(photoRef(trip, id)));
+    const snap = await photoSlot(() => FB.F.getDoc(photoRef(gid, id)));
     if (!snap.exists()) { if (!snap.metadata.fromCache) photoGone(id); return null; }
     const d = snap.data();
     const blob = new Blob([d.data.toUint8Array()], { type: d.mime || 'image/jpeg' });
@@ -9031,7 +9039,7 @@ function checkCars() {
     if (!car.isConnected) return false;
     const r = car.getBoundingClientRect();
     if (r.bottom < -M || r.top > H + M) return true; // 아직 멀리 있음
-    $$('img[data-pid]:not(.ok)', car).forEach(img => ensurePhoto(img.dataset.pid));
+    $$('img[data-pid]:not(.ok)', car).forEach(img => ensurePhoto(img.dataset.pid, img.dataset.g || S.trip)); // data-g: 지금 연 모임의 것이 아닌 사진
     return false;
   });
 }
@@ -10191,8 +10199,8 @@ function faceHTML(name, photo, size = '') {
   const extra = p.startsWith('https:') ? ' referrerpolicy="no-referrer"' : '';
   return avatar(name, `${size} ph`).replace(/<\/span>$/, () => `<img src="${esc(photoSrc(p))}" alt="" width="${px}" height="${px}"${extra} loading="lazy" decoding="async"></span>`);
 }
-/** 행을 쓴 사람의 얼굴: 로그인 모드는 행의 uid(글 · 댓글) → 그 사람의 지금 사진 (모임 문서 people) */
-const rowFace = (r, name, size = '', uid = r && r.uid) => faceHTML(name, uid ? keyPhoto(curTrip(), uid) : '', size);
+/** 행을 쓴 사람의 얼굴: 로그인 모드는 행의 uid(글 · 댓글) → 그 사람의 지금 사진 (모임 문서 people). g: 그 행이 든 모임 */
+const rowFace = (r, name, size = '', uid = r && r.uid, g = curTrip()) => faceHTML(name, uid ? keyPhoto(g, uid) : '', size);
 /** 내 얼굴 (로그인 모드만 사진) */
 const myFace = (size = '') => faceHTML(getMe(), MODE === 'live' ? myPhoto() : '', size);
 const peopleNames = trip => (trip.memberUids || []).map(u => ((trip.people || {})[u] || {}).name).filter(Boolean);

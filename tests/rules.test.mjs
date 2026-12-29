@@ -6,7 +6,8 @@ import { createHash, pbkdf2Sync } from 'node:crypto';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where, writeBatch,
-  arrayUnion, arrayRemove, deleteField, serverTimestamp, Bytes, FieldPath, Timestamp, getCountFromServer, setLogLevel, increment, collectionGroup
+  arrayUnion, arrayRemove, deleteField, serverTimestamp, Bytes, FieldPath, Timestamp, getCountFromServer, setLogLevel, increment, collectionGroup,
+  orderBy, limit, startAfter
 } from 'firebase/firestore';
 
 setLogLevel('silent'); // 거부 테스트마다 찍히는 SDK 경고를 끈다
@@ -3651,6 +3652,71 @@ describe('그룹 (circles)', () => {
         await full(); const d = db('dave'); await assertSucceeds(batch(d, b => { b.update(group(d), R); b.set(putRef(d), A('dave')); })); await assertSucceeds(withDel('dave', STOP)); await full(R); await seedPut(); await assertSucceeds(withDel('erin', STOP));
         await full({ ...R, memberUids: [...uids.slice(0, 29), 'zoe'], viewers: [] }); for (const who of ['erin', 'alice']) await assertFails(withDel(who, P)); await assertFails(setDoc(putRef(db('dave')), A('dave')));
       });
+    });
+  });
+
+  /* 4단계 ‘모아 보기’: 그룹 화면이 내가 든 모임마다 한 번씩 묻는 두 질의(index.html 의 mixPlanQuery · mixFeedQuery 와 같은 모양). 규칙은 그대로이고 rows 의 읽기(isMember)가 통째로 받거나 거절함.
+   * alice = 그룹장 · 모임 주인, dave · bob = 둘 다 멤버, erin = 그룹 멤버지만 모임 밖, carol = 둘 다 밖 */
+  describe('모아 보기의 질의', () => {
+    const DAY = '2027-01-14', at = n => `2027-01-0${n}T09:00:00+09:00`;
+    const rowsIn = d => collection(d, 'groups', G, 'rows');
+    const planQ = (d, cur, n = 20) => query(rowsIn(d), where('날짜', '>=', DAY), orderBy('날짜'), ...(cur ? [startAfter(cur)] : []), limit(n));
+    const feedQ = (d, cur) => query(rowsIn(d), where('tab', '==', '피드'), orderBy('작성시각', 'desc'), ...(cur ? [startAfter(cur)] : []), limit(5));
+    const ids = s => s.docs.map(x => x.id).join(',');
+    const eq = (a, b, what) => { if (a !== b) throw new Error(`${what}: ${a}`); };
+    const both = async (who, okay) => { for (const q of [planQ, feedQ]) await (okay ? assertSucceeds : assertFails)(getDocs(q(db(who)))); };
+    beforeEach(() => seed(async d => {
+      await updateDoc(group(d), { circle: C, circleNo: 1, circleName: '등산 모임' });
+      const b = writeBatch(d);
+      b.set(row(d, 'q-old'), { tab: '일정', 제목: '어제', 날짜: '2027-01-13' });
+      b.set(row(d, 'q-cost'), { tab: '비용', 항목: '점심', 날짜: DAY });
+      b.set(row(d, 'q-plan'), { tab: '일정', 제목: '산행', 날짜: '2027-01-15', 시간: '09:00' });
+      b.set(row(d, 'q-tour'), { tab: '투어', 투어명: '호핑', 날짜: '2027-01-16' });
+      b.set(row(d, 'q-none'), { tab: '일정', 제목: '날짜 미정', 날짜: '' });
+      for (let i = 1; i <= 6; i++) b.set(row(d, `q-post${i}`), { tab: '피드', uid: 'bob', 작성자: 'Bob', 본문: `${i}`, 토픽: '', 좋아요: [], 작성시각: at(i) });
+      b.set(row(d, 'q-cmt'), { tab: '댓글', uid: 'bob', 글id: 'q-post6', 내용: '1', 작성시각: at(7) });
+      await b.commit();
+    }));
+
+    test('그 모임의 멤버는 두 질의를 읽음: 일정은 오늘부터 날짜순, 글은 새것부터 다섯이고 댓글이 안 섞임', async () => {
+      for (const who of ['alice', 'dave', 'bob']) {
+        eq(ids(await assertSucceeds(getDocs(planQ(db(who))))), 'q-cost,q-plan,q-tour', `${who} 일정`);
+        eq(ids(await assertSucceeds(getDocs(feedQ(db(who))))), 'q-post6,q-post5,q-post4,q-post3,q-post2', `${who} 글`);
+      }
+    });
+    test('이어 읽기: 앞쪽과 겹치지 않고 같은 날짜가 쪽 사이에 걸려도 빠지지 않음', async () => {
+      await seed(d => setDoc(row(d, 'q-cost2'), { tab: '비용', 항목: '저녁', 날짜: DAY })); // q-cost 와 같은 날
+      const d = db('bob'), f1 = await assertSucceeds(getDocs(feedQ(d)));
+      eq(ids(await assertSucceeds(getDocs(feedQ(d, f1.docs[4])))), 'q-post1', '글 둘째 쪽');
+      let cur = null; const got = [];
+      for (let i = 0; i < 4; i++) { const s = await assertSucceeds(getDocs(planQ(d, cur, 1))); got.push(ids(s)); cur = s.docs[0]; }
+      eq(got.join('|'), 'q-cost|q-cost2|q-plan|q-tour', '일정 한 줄씩'); eq((await assertSucceeds(getDocs(planQ(d, cur, 1)))).size, 0, '끝');
+    });
+    test('그룹만 같은 사람 · 둘 다 밖 · 로그인 안 함은 거절', async () => { for (const who of ['erin', 'carol', null]) await both(who, false); });
+    test('그룹장 · 부그룹장이어도 그 모임 밖이면 거절', async () => {
+      await put({ owner: 'erin', admins: ['alice'] }); await both('erin', false);
+      await put({ admins: ['dave', 'erin'] }); await both('erin', false);
+    });
+    test('보기 전용 멤버는 읽음', async () => { await seed(d => updateDoc(group(d), { viewers: ['bob'] })); await both('bob', true); });
+    test('모임에서 나간 사람은 그때부터 거절 (그룹에는 남아 있음)', async () => {
+      await both('bob', true);
+      const d = db('bob'); await assertSucceeds(updateDoc(group(d), { memberUids: arrayRemove('bob') }));
+      await both('bob', false); await both('dave', true);
+    });
+    test('규칙은 그룹을 보지 않음: 그룹에서 뺀 모임의 멤버도, 그룹만 나간 모임의 멤버도 읽음 (화면이 거름)', async () => {
+      await seed(d => updateDoc(group(d), { circle: '', circleName: '' })); await both('bob', true);
+      await seed(d => updateDoc(group(d), { circle: C, circleNo: 2, circleName: '등산 모임' })); await put({ memberUids: ['alice', 'dave', 'erin'] }); await both('bob', true);
+    });
+    test('모임을 가로질러 한 번에 묻는 질의는 멤버에게도 거절 (rows · photos)', async () => {
+      for (const who of ['bob', 'alice']) {
+        await assertFails(getDocs(query(collectionGroup(db(who), 'rows'), where('tab', '==', '피드'))));
+        await assertFails(getDocs(query(collectionGroup(db(who), 'rows'), where('tab', '==', '피드'), orderBy('작성시각', 'desc'), limit(5))));
+        await assertFails(getDocs(collectionGroup(db(who), 'photos')));
+      }
+    });
+    test('글의 사진도 그 모임의 멤버만', async () => {
+      for (const who of ['bob', 'dave']) await assertSucceeds(getDoc(photo(db(who), 'phB')));
+      for (const who of ['erin', 'carol', null]) await assertFails(getDoc(photo(db(who), 'phB')));
     });
   });
 });

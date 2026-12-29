@@ -1,4 +1,4 @@
-// 글을 다루는 순수 함수와 스크립트 문법 테스트 (에뮬레이터 없이 돎): 뒤돌아보기 정규식 금지 · 문장 나누기 · 주소인지 이름인지 · 주소에서 지역만
+// 글을 다루는 순수 함수와 스크립트 문법 테스트 (에뮬레이터 없이 돎): 뒤돌아보기 정규식 금지 · 문장 나누기 · 주소인지 이름인지 · 주소에서 지역만 · 색인 파일 · 다른 모임의 줄과 사진(모임 인자)
 // 실행: node --test tests/text.test.mjs  (규칙 테스트와 같이: npm --prefix tests test)
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,6 +18,85 @@ describe('스크립트 문법', () => {
     assert.deepEqual(bad, []);
   });
   test('지도 사이트의 스크립트도 봄', () => assert.ok(files.includes('mapsite/kakao.js')));
+});
+
+/* 에뮬레이터는 색인이 없어도 질의를 받아 줘서(https://firebase.google.com/docs/emulator-suite/connect_firestore) 색인이 빠진 것은 운영에서만 드러남 → 파일을 여기서 봄 */
+describe('색인 파일 (firestore.indexes.json)', () => {
+  const file = JSON.parse(read('firestore.indexes.json')), bare = s => String(s).replace(/`/g, '');
+  test('모아 보기 [피드]의 색인이 정확히 하나: rows · COLLECTION · tab 오름 · 작성시각 내림', () => {
+    const fields = JSON.stringify([['tab', 'ASCENDING'], ['작성시각', 'DESCENDING']]);
+    const hit = file.indexes.filter(x => x.collectionGroup === 'rows' && x.queryScope === 'COLLECTION' && JSON.stringify(x.fields.map(f => [bare(f.fieldPath), f.order])) === fields);
+    assert.equal(hit.length, 1);
+    assert.deepEqual(file.indexes.filter(x => x.queryScope !== 'COLLECTION'), []); // 모임을 가로지르는 색인은 두지 않음
+  });
+  test('AI 서버 기록을 지우는 TTL 다섯이 그대로', () => {
+    // 이 줄이 빠진 채 배포하면 운영의 TTL 설정을 지울지 묻고, 지우면 기록이 6개월 뒤에도 남음
+    assert.deepEqual(file.fieldOverrides.filter(x => x.ttl === true && x.fieldPath === 'expireAt').map(x => x.collectionGroup).sort(), ['aiGroups', 'aiLedger', 'aiTurns', 'aiUsage', 'aiUsers']);
+  });
+  test('정렬하는 질의는 여기 적은 것뿐', () => {
+    // 새 정렬을 더하면 여기서 멈춤: 그 질의에 합성 색인이 필요한지 보고(다른 칸의 where 와 같이 쓰면 필요) 파일과 이 목록에 같이 적음
+    const sorts = src => [...src.matchAll(/orderBy\(([^()]*)\)/g)].map(m => m[1].trim());
+    assert.equal((html + ai).split('orderBy').length - 1, sorts(html).length + sorts(ai).length, '모양이 다른 orderBy');
+    assert.deepEqual(sorts(html).sort(), ["'at'"]); // 'at' = 그룹의 넣기 신청 목록(loadCirclePuts): 칸 하나라 자동 색인
+    assert.deepEqual(sorts(ai), []);
+  });
+});
+
+/* 모임 안의 일정 화면과 그룹의 모아 보기가 같은 줄 함수를 씀: act 를 안 넘기면 지금 화면 그대로, 넘기면 누르는 곳 · 이름 · 첨부 수만 다름 */
+describe('일정 줄 · 예약 줄 · 사진의 모임 인자', () => {
+  const line = name => cut(html, `const ${name} = `, '\n') + '\n', fn = name => `${cut(html, `function ${name}(`, '\n}\n')}\n}\n`;
+  const { tlItem, bookItem, bookLines } = new Function('rowsOf', 'staysShown', 'curTrip', 'geoOf', 'geoNote', 'attBadge', 'textNoLinks', `${['LABEL', 'PLAN_CATS', 'CAT_ICON', 'WD', 'BK_ICON', 'esc', 'icon', 'modeName', 'modeOf', 'bkIcon', 'sameName', 'seriesOf'].map(line).join('')}${cut(html, 'const MODE_FREE = ', 'const MODE_KR = ')}${cut(html, 'function pd(', '\n')}\n${cut(html, 'function mdShort(', '\n')}\n${cut(html, 'const BK_LINE_TABS = ', 'function viewPlan(')}\nreturn { tlItem, bookItem, bookLines };`)(
+    tab => HERE[tab], g => g.on, () => ({ on: true }), r => r.위치 || null, () => '', r => (r.첨부 ? '<i class="att-n">1</i>' : ''), s => String(s || '').replace(/https?:\S+/g, ''));
+  const HERE = { 항공: [{ id: 'here-air', 날짜: '2027-01-14', 출발시각: '08:00' }], 투어: [] };
+  const ACT = { attr: 'data-action="mix-plan" data-trip="G2" data-date="2027-01-14" data-id="x"', key: 'mx-G2-x"', label: '제주 <여행>, 1월 14일 (목)' };
+  const aria = h => (/aria-label="([^"]*)"/.exec(h) || [])[1]; // 줄 버튼의 것 (맨 앞)
+  test('act 가 없으면 그 행의 폼을 여는 줄', () => {
+    const h = tlItem({ id: 'p"1', 제목: '성산일출봉', 장소: '주차장', 시간: '09:00', 첨부: 1 });
+    assert.ok(h.startsWith('<button class="tl" data-action="edit" data-sheet="일정" data-id="p&quot;1">'), h);
+    assert.ok(h.includes('att-n') && !h.includes('data-key'));
+    const b = bookItem({ tab: '투어', r: { id: 't1', 투어명: '호핑', 첨부: 1 }, time: '' });
+    assert.ok(b.includes('data-key="tb-t1"') && b.includes(' data-action="edit" data-sheet="투어" data-id="t1" aria-label="투어 호핑, 투어 예약 열기">') && b.includes('att-n'), b);
+  });
+  test('act 가 있으면 그 줄이 든 모임으로: 폼을 열지 않고, 이름에 모임과 날짜가 들어가고, 첨부 수가 없음', () => {
+    const r = { id: 'x', 제목: '성산일출봉', 장소: '주차장', 시간: '09:00', 첨부: 1 };
+    const h = tlItem(r, false, false, ACT);
+    assert.ok(h.startsWith(`<button class="tl" ${ACT.attr} data-key="mx-G2-x&quot;" aria-label="`), h);
+    assert.equal(aria(h), '제주 &lt;여행&gt;, 1월 14일 (목), 09:00 성산일출봉, 주차장');
+    assert.ok(!h.includes('data-action="edit"') && !h.includes('att-n'));
+    assert.equal(aria(tlItem({ id: 'x', 제목: '공항', 장소: '공 항' }, false, false, ACT)), '제주 &lt;여행&gt;, 1월 14일 (목), 공항'); // 시간 없음 · 제목과 같은 장소
+    // 누르는 곳과 이름을 빼면 겉모습은 같음
+    const body = s => s.replace(/^<button[^>]*>/, '').replace(/<i class="att-n">1<\/i>/, '');
+    assert.equal(body(h), body(tlItem(r)));
+    const x = { tab: '항공', r: { id: 'x', 수단: '비행기', 구간: '가는 편', 편명: 'KE 777', 날짜: '2027-01-14', 출발지: '김포', 도착지: '제주', 첨부: 1 }, time: '08:00' };
+    const b = bookItem(x, ACT), inner = s => s.slice(s.indexOf('<span class="time')).replace(/<i class="att-n">1<\/i>/, '');
+    assert.equal(aria(b), '제주 &lt;여행&gt;, 1월 14일 (목), 08:00 가는 편 KE 777');
+    assert.ok(b.includes(` ${ACT.attr} aria-label=`) && b.includes('data-key="mx-G2-x&quot;"') && !b.includes('data-action="edit"') && !b.includes('att-n'), b);
+    assert.equal(inner(b), inner(bookItem(x)));
+    assert.ok(bookItem({ ...x, r: { ...x.r, 도착날짜: '2027-01-15' }, arr: true }, ACT).includes('data-key="mx-G2-x&quot;-arr"')); // 도착 줄
+  });
+  test('bookLines: of 를 넘기면 그 모임의 행, 안 넘기면 지금 연 모임의 행', () => {
+    const there = { 항공: [{ id: 'far', 날짜: '2027-01-13', 도착날짜: '2027-01-14', 도착시각: '06:00' }], 투어: [{ id: 'tour', 날짜: '2027-01-14' }] };
+    assert.deepEqual(bookLines('2027-01-14').map(x => x.r.id), ['here-air']);
+    assert.deepEqual(bookLines('2027-01-14', { on: true }, t => there[t]).map(x => [x.r.id, x.time, !!x.arr]), [['far', '06:00', true], ['tour', '', false]]);
+    assert.deepEqual(bookLines('2027-01-14', { on: false }, t => there[t]), []);
+  });
+  test('ensurePhoto: 넘긴 모임에서 찾고, 안 넘기면 지금 연 모임에서', async () => {
+    const seen = [], has = { 'B/pb': 1, 'A/pa': 1 }, GONE = new Set(), URLS = new Map();
+    const { ensurePhoto, checkCars, near } = new Function('S', 'seen', 'has', 'PHOTO_GONE', 'PHOTO_URL', '$$', `
+      let pendingCars = []; const PHOTO_WAIT = new Map(), MODE = 'live', navigator = { onLine: true }, window = { innerHeight: 800 }, photoSlot = f => f(), photoRef = (g, id) => g + '/' + id;
+      const PhotoDB = { get: async () => null, put() {} }, photoGone = id => PHOTO_GONE.add(id), setPhotoURL = (id, b) => { PHOTO_URL.set(id, 'blob:' + id); return 'blob:' + id; };
+      const FB = { user: {}, F: { getDoc: async k => { seen.push(k); return { exists: () => !!has[k], metadata: { fromCache: false }, data: () => ({ data: { toUint8Array: () => new Uint8Array(1) } }) }; } } };
+      ${fn('ensurePhoto')}${fn('checkCars')}
+      return { ensurePhoto, checkCars, near: cars => { pendingCars = cars; } };`)({ trip: 'A' }, seen, has, GONE, URLS, (q, car) => car.imgs);
+    assert.equal(await ensurePhoto('pb', 'B'), 'blob:pb'); assert.equal(await ensurePhoto('pa'), 'blob:pa');
+    assert.deepEqual(seen, ['B/pb', 'A/pa']); assert.equal(GONE.size, 0);
+    assert.equal(await ensurePhoto('none', 'B'), null); assert.deepEqual([...GONE], ['none']);
+    // 피드 카드: img 의 data-g 가 그 모임, 없으면 지금 연 모임
+    seen.length = 0; URLS.clear();
+    near([{ isConnected: true, getBoundingClientRect: () => ({ top: 0, bottom: 100 }), imgs: [{ dataset: { pid: 'pb', g: 'B' } }, { dataset: { pid: 'pa' } }] }]);
+    checkCars(); await new Promise(r => setTimeout(r, 0));
+    assert.deepEqual(seen.sort(), ['A/pa', 'B/pb']); assert.deepEqual([...GONE], ['none']);
+  });
 });
 
 /* 고치기 전 식(뒤돌아보기)과 결과가 똑같은지: 정해 둔 글 + 조각을 마구 이은 글 */
