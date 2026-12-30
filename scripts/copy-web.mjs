@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'www');
-const WEB = ['index.html', 'ai.js', 'manifest.webmanifest', 'icons', 'img', 'fonts', 'vendor'];
+const WEB = ['index.html', 'ai.js', 'manifest.webmanifest', 'icons', 'img',
+  'fonts/PretendardVariable-1.3.9.woff2', 'fonts/Pretendard-LICENSE.txt', 'vendor'];
 
 const missing = WEB.filter(f => !existsSync(join(root, f)));
 if (missing.length) { console.error(`없는 파일: ${missing.join(', ')}`); process.exit(1); }

@@ -469,7 +469,10 @@ export async function polishFlow(h) {
     out.align = getComputedStyle(box.firstChild).alignItems; out.h = [...box.firstChild.children].map(x => Math.round(x.getBoundingClientRect().height));
     box.remove(); return out;
   }).catch(e => ({ err: e.message }));
-  check(tk.a && tk.a.t === '2031년 1월 13일~17일, 4박 5일' && tk.b.t === '2031년 12월 28일~2032년 1월 3일, 6박 7일' && tk.a.lines.join('/') === '2031년 1월 13일~17일,/4박 5일' && tk.b.lines.join('/') === '2031년 12월 28일/~2032년 1월 3일, 6박 7일' && [tk.a, tk.b].every(x => x.over <= 0) && !/\u00a0/.test(tk.a.t + tk.b.t), '홈 티켓 날짜: 보통 빈칸이고, 360px 에서 날짜와 ‘4박 5일’ 사이에서만 줄이 바뀜 (해를 넘는 긴 날짜는 ‘~’ 앞에서 한 번 바뀜, 꼬리를 넘지 않음)', tk);
+  check(tk.a && tk.a.t === '2031년 1월 13일~17일, 4박 5일' && tk.b.t === '2031년 12월 28일~2032년 1월 3일, 6박 7일'
+    && tk.a.lines.join('/') === tk.a.t && tk.b.lines.join('/') === '2031년 12월 28일~2032년 1월 3일,/6박 7일'
+    && [tk.a, tk.b].every(x => x.over <= 0) && !/\u00a0/.test(tk.a.t + tk.b.t),
+    '360px 홈 커버 아래 날짜는 한 줄, 해를 넘는 긴 날짜는 숙박 일수 앞에서 줄바꿈', tk);
   check(tk.align === 'stretch' && tk.h[0] === tk.h[1], '교통 탑승권: 꼬리가 카드 높이만큼', tk);
 
   for (const p of [P, Q, R]) await p.close();

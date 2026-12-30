@@ -190,6 +190,16 @@ export async function hubFlow(h) {
   await onHub(D);
   tabs = await tabsOf(D);
   check(tabs.find(t => t.sel).k === 'trip' && names(await cardsOf(D)) === '세부', '데모: 처음 탭은 맨 앞 모임(세부)의 종류 여행', tabs);
+  const jump = await D.evaluate(() => {
+    const target = S.data.여행.find(g => g.kind === 'meetup');
+    const buttons = [...document.querySelectorAll('.feed-jumps .jump')];
+    return { n: buttons.length, key: target.여행, index: buttons.findIndex(b => b.dataset.trip === target.여행) };
+  });
+  check(jump.n === 2 && jump.index >= 0, '데모: 여행 탭에서도 간단 모임 피드에 접근 가능', jump);
+  await tap(D, `.feed-jumps .jump:nth-child(${jump.index + 1})`);
+  await D.waitForFunction(k => !S.hub && S.trip === k && S.tab === 'feed' && document.querySelector('.post'), {}, jump.key);
+  await toHub(D);
+  check((await tabsOf(D)).find(t => t.sel).k === 'trip', '피드 바로가기에서 돌아오면 내 모임의 종류 탭 유지');
   await pickTab(D, 'event');
   const evEmpty = await text(D, '#view');
   check(evEmpty.includes('아직 행사가 없어요') && (await text(D, '#view .hub-empty [data-action="new-kind"]')) === '새 행사' && !(await D.$('#view .hub-empty .btn.primary')),
