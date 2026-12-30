@@ -28,7 +28,7 @@
 // 경로:  /anthropic/v1/models · /anthropic/v1/messages
 //        /openai/v1/models    · /openai/v1/responses
 //        /app/chat · /app/status (앱이 주는 AI: functions/README.md 의 약속. 무료 질문을 세고, 요청 모양이 틀리면 400 + 기록에 shapeError)
-//          app.next('429:daily_cap', '503:'(코드 없음), 'cut'(글 도중 event: error) …) 다음 요청부터 하나씩 · app.quota(모임, left, limit) · app.paused · app.reject401 = 거절할 횟수
+//          app.next('429:daily_cap', '503:'(코드 없음), 'cut'(글 도중 event: error) …) 다음 요청부터 하나씩 · app.quota(모임, left, limit) · app.paused · app.reject401 = 거절할 횟수 · app.statusFail = /status 가 실패할 횟수
 //        /gemini/v1beta/models · /gemini/v1beta/models/{model}:streamGenerateContent?alt=sse
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
@@ -132,7 +132,18 @@ function resolveRefs(v, sys) {
 /** 가짜 서버를 띄운다. { port, url, requests, mode, setMode(), script(), reset(), close() } */
 export async function startMock({ port = 0, quiet = true } = {}) {
   const state = { mode: 'ok', requests: [], preflights: [], aborted: 0, script: [], n: 0, issued: { sig: new Set(), tool: new Set(), enc: new Map(), gsig: new Set(), paused: new Set() } };
-  const app = { quotas: new Map(), turns: new Map(), nexts: [], paused: false, reject401: 0, lag: 0,
+  const app = { quotas: new Map(), turns: new Map(), nexts: [], paused: false, reject401: 0, lag: 0, statusFail: 0,
+    // 지갑: 계정마다 하나. cost = 요청 하나의 원가, freeOff = 무료 수가 남았어도 잔액으로 (하루 수 · 예산), codes = 코드 → 넣어 줄 양
+    purses: new Map(), cost: { basic: 2200, smart: 44000 }, freeOff: false, codes: new Map(), used: new Set(), locked: false, redeemLag: 0, dropRedeem: false, closeFail: 0, closed: [],
+    purse(uid, left, top = left) { this.purses.set(uid, { left, top }); },
+    wallet(uid) { const w = this.purses.get(uid) || { left: 0, top: 0 }; return { ...w, about: { basic: Math.floor(w.left / 2200), smart: Math.floor(w.left / 44000) } }; },
+    // 모임 지갑: 모임마다 하나. old = 모임 지갑을 모르는 예전 서버. busy = 진행 중인 질문이 잡은 양(give.max 에서 빠짐), gives = 된 보태기와 선물(열쇠 → 갈 곳 양). 횟수 · 최소량 · 오류는 둘이 함께
+    pots: new Map(), old: false, busy: 0, gives: new Map(), giveLeft: 5, giveLag: 0, dropGive: 0, giveFail: [],
+    pot(g, left, top = left) { this.pots.set(g, { left, top }); },
+    groupWallet(g) { const w = this.pots.get(g) || { left: 0, top: 0 }; return { ...w, about: { basic: Math.floor(w.left / 2200), smart: Math.floor(w.left / 44000) } }; },
+    give(uid) { return { min: 20000, max: Math.max(0, this.wallet(uid).left - this.busy), left: this.giveLeft }; },
+    money(uid, g, give) { return { wallet: this.wallet(uid), ...(this.old || g === '_hub' ? {} : { groupWallet: this.groupWallet(g) }), ...(give && !this.old ? { give: this.give(uid) } : {}) }; },
+    friends: new Set(), // 서로 친구 (선물할 수 있는 사람의 uid)
     of(g) { if (!this.quotas.has(g)) this.quotas.set(g, { left: 3, limit: 3 }); return this.quotas.get(g); },
     quota(g, left, limit = 3) { this.quotas.set(g, { left, limit }); }, next(...a) { this.nexts.push(...a); } };
   const log = (...a) => { if (!quiet) console.log('[ai-mock]', ...a); };
@@ -281,10 +292,53 @@ export async function startMock({ port = 0, quiet = true } = {}) {
     const fail = (status, code) => { rec.status = status; return json(req, res, status, code ? { error: { code, message: `MOCK-ENGLISH ${code} claude` } } : { oops: 'MOCK-ENGLISH' }); };
     if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]*$/.test(String(req.headers.authorization || ''))) return fail(401, 'unauthenticated');
     if (app.reject401 > 0) { app.reject401--; return fail(401, 'unauthenticated'); }
-    if (req.method === 'GET' && path === '/status') { if (app.lag) await sleep(app.lag); return json(req, res, 200, { ...app.of(u.searchParams.get('group')), tier: 'basic', paused: app.paused }); }
+    const me = JSON.parse(Buffer.from(req.headers.authorization.split('.')[1], 'base64url')).user_id;
+    rec.uid = me;
+    if (path === '/status' && app.statusFail > 0) { app.statusFail--; return fail(500, 'internal'); }
+    if (req.method === 'GET' && path === '/status') { const g = u.searchParams.get('group'), out = { ...app.of(g), tier: 'basic', paused: app.paused, ...app.money(me, g, true) }; if (app.lag) await sleep(app.lag); return json(req, res, 200, out); }
+    if (req.method === 'POST' && path === '/redeem') {
+      if (Object.keys(body || {}).join() !== 'code') { rec.shapeError = 'redeem body'; return fail(400, 'invalid_request'); }
+      if (app.redeemLag) await sleep(app.redeemLag);
+      const id = String(body.code).toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+      if (app.locked) return fail(429, 'code_locked');
+      if (app.used.has(`${me} ${id}`)) return fail(409, 'code_used');
+      if (!app.codes.has(id)) return fail(404, 'code_invalid');
+      const left = app.wallet(me).left + app.codes.get(id);
+      app.used.add(`${me} ${id}`); app.purse(me, left);
+      if (app.dropRedeem) { app.dropRedeem = false; res.writeHead(200, cors(req, { 'content-type': 'application/json' })); res.write('{"wal'); await sleep(50); res.destroy(); return; } // 들어갔는데 답이 오지 못함
+      return json(req, res, 200, { wallet: app.wallet(me) });
+    }
+    if (req.method === 'POST' && (path === '/group/give' || path === '/gift')) {
+      const gift = path === '/gift', { micro: n, key: k } = body || {}, g = (body || {})[gift ? 'to' : 'group'];
+      if (Object.keys(body || {}).sort().join() !== (gift ? 'key,micro,to' : 'group,key,micro') || !g || g === '_hub' || !Number.isInteger(n) || n < 1 || !/^[A-Za-z0-9_-]{8,40}$/.test(k)) { rec.shapeError = 'give body'; return fail(400, 'invalid_request'); }
+      if (app.giveLag) await sleep(app.giveLag);
+      const [status, code] = String(app.giveFail.shift() || '').split(':');
+      if (status) return fail(Number(status), code);
+      const id = `${me} ${k}`, was = app.gives.get(id), give = app.give(me);
+      if (was && was !== `${g} ${n}`) return fail(409, 'give_conflict');
+      if (!was) {
+        if (gift && !app.friends.has(g)) return fail(403, 'not_friend');
+        if (n < give.min) return fail(400, 'give_too_small');
+        if (give.left < 1) return fail(429, 'give_daily_cap');
+        if (n > app.wallet(me).left) return fail(402, 'give_short');
+        if (n > give.max) return fail(429, 'wallet_busy');
+        const w = app.wallet(me), p = app.groupWallet(g);
+        app.gives.set(id, `${g} ${n}`); app.giveLeft--;
+        app.purse(me, w.left - n, w.top); if (gift) app.purse(g, app.wallet(g).left + n); else app.pot(g, p.left + n);
+      }
+      if (app.dropGive > 0) { app.dropGive--; res.writeHead(200, cors(req, { 'content-type': 'application/json' })); res.write('{"wal'); await sleep(50); res.destroy(); return; } // 옮겼는데 답이 오지 못함
+      return json(req, res, 200, app.money(me, gift || app.left ? '_hub' : g, true)); // left: 그사이 모임에서 나감 (groupWallet 칸이 없음)
+    }
+    if (req.method === 'POST' && path === '/wallet/close') {
+      if (raw) rec.shapeError = 'close body';
+      if (app.closeFail > 0) { app.closeFail--; return fail(500, 'internal'); }
+      app.purses.delete(me); app.closed.push(me);
+      return json(req, res, 200, { wallet: app.wallet(me) });
+    }
     if (req.method !== 'POST' || path !== '/chat') return fail(404, 'not_found');
     const r = body.request || {}, ms = Array.isArray(r.messages) ? r.messages : [];
-    const wrong = Object.keys(body).sort().join() !== 'group,kind,request,turn' ? 'body keys'
+    const wrong = Object.keys(body).sort().join() !== 'group,kind,request,tier,turn' || !['basic', 'smart'].includes(body.tier) ? 'body keys'
+      : body.tier === 'smart' && r.tool_choice && !['auto', 'none'].includes(r.tool_choice.type) ? 'smart tool_choice'
       : !/^[A-Za-z0-9_-]{8,40}$/.test(body.turn) ? 'turn' : !['chat', 'draft', 'receipt', 'places', 'trip'].includes(body.kind) || (body.group === '_hub') !== (body.kind === 'trip') ? 'kind'
       : Object.keys(r).some(k => !['system', 'messages', 'tools', 'tool_choice', 'max_tokens'].includes(k)) ? 'request keys'
       : !ms.length || ms.length > 60 || ms[0].role !== 'user' || ms[ms.length - 1].role !== 'user' ? 'messages'
@@ -294,19 +348,27 @@ export async function startMock({ port = 0, quiet = true } = {}) {
     if (wrong || ic.err) { rec.shapeError = wrong || ic.err; return fail(400, 'invalid_request'); }
     const q = app.of(body.group), was = app.turns.get(body.turn), next = app.nexts.shift() || '';
     if (was && (was.group !== body.group || was.n >= 8)) return fail(409, 'turn_conflict');
-    if (!was && next !== '402:free_exhausted' && app.paused) return fail(503, 'budget_paused');
-    if (!was && q.left < 1) return fail(402, 'free_exhausted');
+    const pot = app.old || body.group === '_hub' ? 0 : app.groupWallet(body.group).left, w = { left: app.wallet(me).left + pot }, free = q.left > 0 && !app.paused && !app.freeOff;
+    if (!was && body.tier === 'smart' && !w.left) return fail(402, 'wallet_empty');
+    if (!was && body.tier === 'basic' && !free && !w.left && next !== '402:free_exhausted' && app.paused) return fail(503, 'budget_paused');
+    if (!was && body.tier === 'basic' && !free && !w.left) return fail(402, 'free_exhausted');
     const [status, code] = next.split(':');
     if (/^\d+$/.test(status)) return fail(Number(status), code); // 502 · 504 는 뺀 것을 돌려주므로 세지 않은 것과 같음
-    if (!was) { q.left--; app.turns.set(body.turn, { group: body.group, n: 1 }); } else was.n++;
-    rec.charged = !was;
-    const quota = `event: quota\ndata: ${J({ ...q, tier: 'basic' })}\n\nevent: something_new\ndata: {"x":1}\n\n`;
+    const t = was || { group: body.group, n: 0, tier: body.tier, pay: body.tier === 'basic' && free ? 'free' : pot ? 'group' : 'wallet' };
+    t.n++; app.turns.set(body.turn, t);
+    if (!was && t.pay === 'free') q.left--;
+    rec.charged = !was; rec.pay = t.pay;
+    const quota = last => `event: quota\ndata: ${J({ ...q, tier: t.tier, pay: t.pay, ...app.money(me, body.group, last) })}\n\nevent: something_new\ndata: {"x":1}\n\n`;
     const step0 = next === 'cut' ? null : state.script.shift();
     const step = step0 && { ...step0, calls: (step0.calls || []).map(c => ({ ...c, args: resolveRefs(c.args || {}, String(r.system || '')) })) };
     // 가짜 제공사의 스트림 앞뒤에 quota 를 붙임
     const head = res.writeHead.bind(res), end = res.end.bind(res);
-    res.writeHead = (...a) => { head(...a); res.write(quota); };
-    res.end = () => (next === 'cut' ? end() : end(quota));
+    res.writeHead = (...a) => { head(...a); res.write(quota()); };
+    res.end = () => {
+      if (t.pay === 'group') app.pot(body.group, Math.max(0, app.groupWallet(body.group).left - app.cost[t.tier]), app.groupWallet(body.group).top);
+      if (t.pay === 'wallet') app.purse(me, Math.max(0, app.wallet(me).left - app.cost[t.tier]), app.wallet(me).top);
+      return next === 'cut' ? end() : end(quota(true));
+    };
     await stream(req, res, 'anthropic', 'claude-mock-hidden', next === 'cut' ? 'midstream' : state.mode, step);
   }
 
@@ -479,6 +541,7 @@ export async function startMock({ port = 0, quiet = true } = {}) {
   }
 
   const server = http.createServer(async (req, res) => {
+    req.setEncoding('utf8'); // 본문을 조각마다 글자로 바꾸면 조각 경계에 걸린 한글이 깨짐 (system 글이 요청마다 달라 보이던 간헐 실패)
     const u = new URL(req.url, 'http://127.0.0.1');
     try {
       if (req.method === 'OPTIONS') {

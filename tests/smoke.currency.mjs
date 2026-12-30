@@ -194,6 +194,20 @@ export async function currencyFlow(h) {
   await F.waitForSelector('#view .fx-card');
   const t3 = await viewText(F);
   check(t3.includes('페소는 원으로 바꿔서 계산했어요') && t3.includes('1페소 24.5원') && t3.includes('1,000페소') && t3.includes('12,250'), '예전 여행: 페소 그대로(1,000페소 × 24.5 = 24,500원, 12,250원씩)', t3.slice(0, 500));
+  check(t3.includes('2명이 똑같이 나눴어요') && !t3.includes('1명 비율로') && t3.includes('원으로 바꾸면') && !t3.includes('낼 예정 0'), '팀이 없으면 ‘2명이 똑같이’, 외화 묶음은 빈 ‘낼 예정 0페소’ 없이 원으로 바꾼 값만', t3.slice(0, 700));
+  // 아직 내지 않은 외화는 ‘낸 돈’ 합계에 넣지 않음 (이 화면에서만)
+  const fxl = await F.evaluate(() => { const keep = S.data, d = document.createElement('div'); S.data = { ...keep, 비용: keep.비용.map(r => (r.id === 'cost-old-peso' ? { ...r, 지불: '예정' } : r)) }; d.innerHTML = viewMoney(curTrip()); S.data = keep; const c = d.querySelector('[data-key="fx-list-PHP"]'); return [c.querySelector('.card-h').textContent, c.querySelector('.group-total').textContent.replace(/\s+/g, ' ').trim()]; });
+  check(fxl[0] === '페소로 낼 돈1,000페소' && fxl[1] === '원으로 바꾸면약 24,500원', '낼 예정뿐이면 제목이 ‘페소로 낼 돈’과 그 합계, 아래에는 원으로 바꾼 값만', fxl);
+  // 환율이 없으면 아래 줄도 없음 · 낸 돈이 섞이면 예전 그대로 · 예전 정산 단위에 묶음 이름이 적힌 여행은 ‘N명이 똑같이’가 아님 (모두 이 화면에서만)
+  const alt = await F.evaluate(() => { const keep = S.data, k = S.trip, run = (trip, costs) => { const d = document.createElement('div'); S.data = { ...keep, 여행: keep.여행.map(t => (t.여행 === k ? { ...t, ...trip } : t)), 비용: costs }; try { d.innerHTML = viewMoney(curTrip()); } finally { S.data = keep; } return d; };
+    const peso = keep.비용.find(r => r.id === 'cost-old-peso'), due = { ...peso, 지불: '예정' }, t = e => (e ? e.textContent.replace(/\s+/g, ' ').trim() : ''), fx = d => [t(d.querySelector('[data-key="fx-list-PHP"] .card-h')), t(d.querySelector('[data-key="fx-list-PHP"] .group-total'))];
+    const wl = d => [t(d.querySelector('[data-key="won-list"] .card-h')), t(d.querySelector('[data-key="won-list"] .group-total'))];
+    const won = { ...peso, id: 'q-won', 통화: '원', 금액: 40000 }, sub = (단위, 냄) => t(run({ 멤버: '민아, 세윤, 지호, 영노, 호균', 정산단위: 단위 }, [{ ...won, 결제자: 냄 }]).querySelector('.xf-sum'));
+    return { none: fx(run({ 환율: '', 환율자동: false }, [due])), mix: fx(run({}, [peso, { ...due, id: 'q-due', 금액: 500 }])), unit: sub('민아네, 세윤네', '민아네'), person: sub('', '민아'),
+      wonDue: wl(run({}, [{ ...won, 지불: '예정' }])), wonMix: wl(run({}, [won, { ...won, id: 'q-won2', 지불: '예정', 금액: 5000 }])), wonFx: wl(run({}, [peso, { ...won, 지불: '예정' }])) }; });
+  check(alt.none.join('|') === '페소로 낼 돈1,000페소|' && alt.mix.join('|') === '페소로 낸 돈1,000페소|낼 예정 500페소, 낸 돈 1,000페소약 36,750원', '외화 묶음: 환율이 없으면 원으로 바꾼 줄이 없고, 낸 돈이 있으면 제목과 아래 줄이 그대로', alt);
+  check(alt.unit.includes('민아네 1명, 세윤네 1명 비율로 나눴어요') && !alt.unit.includes('똑같이') && alt.person.includes('5명이 똑같이 나눴어요'), '예전 정산 단위에 묶음 이름이 적혀 있으면 ‘2명이 똑같이’라고 하지 않고, 사람마다 한 몫이면 ‘5명이 똑같이’', alt);
+  check(alt.wonDue.join('|') === '원으로 낼 돈40,000원|' && alt.wonMix.join('|') === '원으로 낸 돈40,000원|낼 예정5,000원' && alt.wonFx.join('|') === '원으로 낼 돈40,000원|', '원 묶음도 낼 예정뿐이면 제목이 ‘낼 돈’과 그 합계(아래에 되풀이하지 않음), 낸 돈이 있으면 그대로', alt);
   await sleep(800);
   const old = fields((await restGet(`groups/${oid}`)).doc), oldCost = fields((await restGet(`groups/${oid}/rows/cost-old-peso`)).doc);
   check(mode.log.length === nOld && !('외화' in old) && !('환율자동' in old) && oldCost.통화 === '페소', '예전 여행: 직접 넣은 환율이라 받지 않음, 외화 · 자동 칸과 비용의 ‘페소’ 값을 몰래 바꾸지 않음', { old, oldCost });

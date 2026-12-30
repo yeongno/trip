@@ -245,6 +245,21 @@ export async function modules2Flow(h) {
   await sleep(3500);
   check((await ser()).length === 2, '끝난 반복은 다시 채우지 않음');
   await K3.close();
+  // 지난 회차가 쌓여도 일정 탭은 다음 모임부터 (지난 행은 이 화면에만 잠깐 넣음)
+  const past = Array.from({ length: 12 }, (_, i) => plus(d1, -28 * (12 - i)));
+  const seat = await K.evaluate(async (past, d1) => {
+    const was = S.data.일정, tab0 = S.tab, r0 = rowsOf('일정')[0];
+    S.data.일정 = was.concat(past.map((x, i) => ({ ...r0, id: 'old-' + i, 날짜: x, 시리즈: '', 반복: '' })));
+    setTab('home'); setTab('plan'); await new Promise(r => setTimeout(r, 400));
+    const bar = document.querySelector('#view .days'), b = bar.querySelector(`[data-date="${d1}"]`).getBoundingClientRect(), r = bar.getBoundingClientRect(), s = document.getElementById('day-' + d1).getBoundingClientRect();
+    const out = { y: scrollY, seen: s.top >= r.bottom - 1 && s.top < innerHeight, chip: b.left >= 0 && b.right <= innerWidth, n: [...bar.querySelectorAll('.n')].map(x => x.textContent) };
+    S.data.일정 = was; setTab('home'); setTab('plan'); await new Promise(r => setTimeout(r, 400));
+    out.first = scrollY; if (tab0 !== 'plan') setTab(tab0);
+    return out;
+  }, past, d1);
+  check(seat.y > 0 && seat.seen && seat.chip && seat.first === 0, '일정 탭: 지난 회차가 쌓여도 다음 모임과 그 날짜 칸이 보임, 다음 모임이 첫 칸이면 맨 위 그대로', seat);
+  const chips = past.concat(d1, d2).map((x, i, a) => { const [, m, d] = x.split('-').map(Number); return i && a[i - 1].slice(0, 7) === x.slice(0, 7) ? `${d}` : `${m}/${d}`; });
+  check(seat.n.join() === chips.join(), '여러 달에 걸친 날짜 줄: 첫 칸과 달이 바뀌는 칸에 월', seat.n);
 
   /* ══════════ 4. 내 차례 (간단 모임): 참석 응답 · 내 담당 할 일 · 보낼 돈 / 담당은 멤버 키 ══════════ */
   await K.evaluate(() => openForm('준비', null));

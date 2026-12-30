@@ -49,6 +49,7 @@ export async function heicFlow(h) {
     await tap(H, (await H.$('#view .composer')) ? '#view .composer' : '#fab');
     await sheetReady(H, fileInput);
   };
+  const cancel = () => tap(H, '.ov.open .sheet-f [data-close]'); // 취소: 뒤로 · Esc 와 달리 고른 사진을 남기지 않음
   const pick = async (...paths) => (await H.$(fileInput)).uploadFile(...paths);
   const ready = n => H.waitForFunction(k => document.querySelectorAll('.ov.open .cmp-ph img').length === k && !document.querySelector('.ov.open .cmp-ph .spin') && !document.querySelector('.ov.open [data-ok]').disabled, {}, n);
   /** 글을 올리고, 저장된 사진 문서(진짜 저장된 바이트)를 순서대로 */
@@ -111,7 +112,7 @@ export async function heicFlow(h) {
   await pick(fixture('plain.heic'));
   await ready(4);
   ok('그다음에는 새 워커로 다시 됨');
-  await closeSheets(H);
+  await cancel();
 
   /* ══════════ 3. 피드: HEIC → JPEG, 색과 방향 · 여러 장은 순서대로 워커 하나로 ══════════ */
   await compose();
@@ -172,7 +173,7 @@ export async function heicFlow(h) {
   await H.evaluate(() => HEIF.tail);
   await sleep(300);
   check(await H.evaluate(() => document.querySelectorAll('.ov.open .cmp-ph img').length === 1 && !document.querySelector('#toasts').textContent.trim()), '바꾸는 동안 뺀 사진이 깨졌어도 다른 사진은 그대로 · 안내 없음');
-  await closeSheets(H);
+  await cancel();
 
   // 고른 파일이 도중에 없어짐 (안드로이드의 사진 고르기는 임시 파일을 주고, 시스템이 치우면 다시 못 읽음)
   const dead = i => H.evaluate(async i => { try { await picked[i].slice(0, 16).arrayBuffer(); return ''; } catch (e) { return e.name; } }, i);
@@ -201,7 +202,7 @@ export async function heicFlow(h) {
     await hasToast(H, '고른 파일을 읽지 못했어요. 다시 골라 주세요.');
     check(await H.evaluate(() => document.querySelectorAll('.ov.open .cmp-ph').length === 3 && !document.querySelector('#toasts').textContent.includes('손상')), `못 읽는 ${what} 파일: 다시 골라 달라는 안내(손상됐다고 하지 않음), 앞서 고른 사진은 그대로`);
   }
-  await closeSheets(H);
+  await cancel();
 
   /* ══════════ 5. 첨부 (형식이 빈 .jpg 도) ══════════ */
   await goTab(H, 'plan');
@@ -248,9 +249,13 @@ export async function heicFlow(h) {
   await again('.ov.open .prof-up input[type=file]', 1);
   await H.waitForFunction(() => document.querySelector('.ov.open').textContent.includes('고른 파일을 읽지 못했어요. 다시 골라 주세요.'));
   check(await H.$eval('.ov.open .av-o[data-pick="up"]', b => b.getAttribute('aria-checked') === 'true'), '프로필: 못 읽는 파일도 같은 안내, 고른 사진은 그대로');
+  await H.setViewport({ width: 360, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); // 낮은 화면: 오류 글이 창의 맨 아래에 생김
   await (await H.$('.ov.open .prof-up input[type=file]')).uploadFile(cutPath);
   await H.waitForSelector('.ov.open .prof-err:not([hidden])');
   check((await text(H, '.ov.open .prof-err')).includes('HEIC(고효율) 사진을 열 수 없어요') && await H.$eval('.ov.open .av-o[data-pick="up"]', x => x.getAttribute('aria-checked') === 'true'), '프로필: 깨진 HEIC 는 안내만, 고른 사진은 그대로');
+  const seen = await H.evaluate(() => { const e = document.querySelector('.ov.open .prof-err').getBoundingClientRect(), b = document.querySelector('.ov.open .sheet-b').getBoundingClientRect(); return [e.top - b.top, b.bottom - e.bottom].map(Math.round); });
+  check(seen.every(n => n >= 0), '프로필: 오류 글이 아래 버튼 줄에 가리지 않고 보임', seen);
+  await H.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await closeSheets(H);
 
   /* ══════════ 7. 안 쓰면 워커를 끝내 메모리를 돌려줌 · 다시 쓰면 새로 · 라이선스 안내 ══════════ */

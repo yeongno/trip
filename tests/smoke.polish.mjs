@@ -206,6 +206,12 @@ export async function polishFlow(h) {
   await P.waitForSelector(`#view .settle.done[data-key="st-${xid}"]`);
   await tap(P, `#view [data-key="st-${xid}"] .xf-b[data-st="받음"]`);
   await until(async () => (await doc(`groups/${gid}/rows/${xid}`)).표시 === '받음', '받음 표시');
+  // 퀸의 알림에 남은 ‘되돌리기’: 그사이 피아가 ‘받았어요’를 눌렀으면 피아의 표시를 지우지 않음
+  await Q.waitForFunction(id => (rowsOf('송금').find(r => r.id === id) || {}).표시 === '받음', {}, xid);
+  await Q.evaluate(() => { [...document.querySelectorAll('#toasts .toast')].find(t => t.textContent.includes('Pia에게 보냈다고 표시했어요')).querySelector('button').click(); });
+  await hasToast(Q, '그사이 다른 사람이 고쳐서 되돌리지 않았어요.'); await sleep(600);
+  const kept = await doc(`groups/${gid}/rows/${xid}`);
+  check(kept && kept.표시 === '받음' && await Q.evaluate(id => rowsOf('송금').some(r => r.id === id && r.표시 === '받음'), xid), '송금 첫 표시의 되돌리기: 그사이 상대가 받았다고 표시했으면 지우지 않고 알림', kept);
   // 래는 당사자가 아님: 화면에 버튼 없음 · 직접 써도 규칙이 거절
   await goTab(R, 'money');
   await R.waitForSelector('#view .settle .xf');
@@ -354,7 +360,7 @@ export async function polishFlow(h) {
   await tap(Q, '#view [data-action="feed-mode"][data-m="album"]');
   await Q.waitForSelector(`#view .alb-c img.ok[data-pid="${phId}"]`);
   const use = await text(Q, '#view .alb-use');
-  check(use.includes('사진 1장') && /약 \d+(\.\d)?(KB|MB)/.test(use) && use.includes('프로젝트 전체 1GiB') && !/1인당|한 사람당|사람마다/.test(use), '앨범: 사진 격자(필요할 때 받아 옴) · 사용량(장수 · 약 MB) · ‘무료 저장 공간은 프로젝트 전체 1GiB’(사람마다 한도라고 하지 않음)', use);
+  check(use.includes('사진 1장') && /약 \d+(\.\d)?(KB|MB)/.test(use) && !/GiB|저장 공간|어림|1인당|한 사람당|사람마다/.test(use), '앨범: 사진 격자(필요할 때 받아 옴) · 사용량은 장수와 약 MB 한 줄만 (저장 공간 설명 없음)', use);
   await noSideScroll(Q, '앨범');
   await shots(Q, 'album');
   await tap(Q, `#view .alb-c[data-id="${postId}"]`);

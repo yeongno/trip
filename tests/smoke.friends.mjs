@@ -142,11 +142,20 @@ export async function friendsFlow(h) {
     await L.type('.ov.open form[data-fr-find] input[name="code"]', code);
     await tap(L, '.ov.open form[data-fr-find] [type="submit"]');
   };
+  const codeErr = part => L.waitForFunction(p => { const e = document.querySelector('.ov.open form[data-fr-find] .field.invalid .f-err'); return e && e.textContent.includes(p); }, {}, part);
   await findByCode('abc');
-  await hasToast(L, '친구 코드는 12자리예요');
+  await codeErr('친구 코드는 12자리예요');
   await findByCode('nope nope nope');
-  await hasToast(L, '이 친구 코드를 찾지 못했어요');
-  ok('짧은 코드 · 없는 코드: ‘12자리예요’ · ‘이 친구 코드를 찾지 못했어요’');
+  await codeErr('이 친구 코드를 찾지 못했어요');
+  await sleep(400);
+  await L.evaluate(() => liveViews.forEach(fn => fn())); // 목록이 다시 그려져도 남음
+  check(await L.evaluate(() => { const f = document.querySelector('.ov.open form[data-fr-find]'), a = f.code.getBoundingClientRect(), b = f.querySelector('button').getBoundingClientRect(); return f.querySelectorAll('.f-err').length === 1 && Math.abs(a.top - b.top) <= 1 && !/12자리|찾지 못했어요/.test(document.querySelector('#toasts').textContent); }),
+    '짧은 코드 · 없는 코드: ‘12자리예요’ · ‘이 친구 코드를 찾지 못했어요’가 알림이 아니라 입력칸 아래에 남고, ‘찾기’는 칸 옆 그대로');
+  // 찾는 동안 창을 닫으면 적을 칸이 없으니 알림으로
+  await L.evaluate(() => { const real = FB.F; window.__F = real; FB.F = { ...real, getDoc: async r => { await new Promise(d => setTimeout(d, 1200)); return real.getDoc(r); } }; });
+  await findByCode('gone gone gone'); await closeSheets(L); await hasToast(L, '이 친구 코드를 찾지 못했어요');
+  check(await L.evaluate(() => { FB.F = window.__F; const t = [...document.querySelectorAll('#toasts .toast')].pop(); return !overlays.length && t.getAttribute('role') === 'alert'; }), '찾는 동안 친구 창을 닫으면 코드 오류를 알림으로');
+  await L.evaluate(() => document.querySelectorAll('#toasts > *').forEach(t => t.remove())); await tap(L, '#fr-btn'); await L.waitForSelector('.ov.open form[data-fr-find] input[name="code"]'); await sleep(300);
   await findByCode(`${kCode.slice(0, 4).toLowerCase()} ${kCode.slice(4, 8)}-${kCode.slice(8)}`); // 소문자 · 띄어쓰기 · 붙임표도 됨
   await L.waitForSelector('.ov.open [data-a="send"]');
   await tap(L, '.ov.open [data-a="send"]');
@@ -299,9 +308,9 @@ export async function friendsFlow(h) {
     await L.waitForSelector('.ov.open .pj-err');
   });
   const e1 = await text(L, '.ov.open .pj-err');
-  check(e1.includes('비밀번호가 맞지 않아요') && /\d+초 뒤에 다시 할 수 있어요/.test(e1) && await L.$eval('.ov.open [data-pj-go]', b => b.disabled && /초 뒤에 다시/.test(b.textContent))
+  check(e1.includes('비밀번호가 맞지 않거나 지금 들어갈 수 없는 모임이에요.') && /\d+초 뒤에 다시 할 수 있어요/.test(e1) && await L.$eval('.ov.open [data-pj-go]', b => b.disabled && /초 뒤에 다시/.test(b.textContent))
     && await L.$eval('.ov.open input[name="pw"]', i => i.value === ''),
-    '틀린 비밀번호: ‘비밀번호가 맞지 않아요’ + 30초 카운트다운 · 버튼 잠김 · 칸은 비움', e1);
+    '틀린 비밀번호: ‘비밀번호가 맞지 않거나 지금 들어갈 수 없는 모임이에요’ + 30초 카운트다운 · 버튼 잠김 · 칸은 비움', e1);
   const j1 = await doc(`groups/${g2}/joins/${lUid}`);
   check(j1 && j1.pass === pbk(g2, 'wrong-pass') && !j1.pass1 && !!j1.passAt && !(await doc(`groups/${g2}`)).memberUids.includes(lUid), 'Firestore: 시도 기록(joins/{리아}.pass · passAt)은 남고 멤버는 아님');
   const left1 = await L.evaluate(g => passWait(g), g2);

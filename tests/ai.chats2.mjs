@@ -373,6 +373,47 @@ export async function aiChats2(X) {
     const d = await chatDump(p);
     check('대화 창을 연 채 모임에서 빠지면 창이 닫히고 쓰던 글도 다시 저장되지 않음', d.chats === 0 && !d.text.includes('KICKDRAFT') && !d.meta.some(m => Array.isArray(m.k)), d.meta);
   }
+
+  section('짧은 화면의 첫 화면 · 키보드 · 다시 그린 뒤의 초점');
+  {
+    const { p, u } = await fresh({ ...VIEW, width: 360, height: 460 });
+    const at = () => p.evaluate(() => { const o = document.querySelector('.ov.ai-chat'), l = o.querySelector('[data-ai-list]'), t = o.querySelector('textarea'); return { top: Math.round(l.scrollTop), room: l.scrollHeight - l.clientHeight, end: Math.round(l.scrollHeight - l.scrollTop - l.clientHeight), jump: !o.querySelector('[data-ai="jump"]').hidden, ta: t.offsetHeight, cut: t.scrollHeight - t.clientHeight, ph: t.placeholder }; });
+    const roll = async y => { await p.$eval(`${CHAT} [data-ai-list]`, (l, y) => { l.scrollTop = y; }, y); await sleep(120); };
+    const vv = h => p.evaluate(h => { const v = window.visualViewport; if (h) Object.defineProperty(v, 'height', { configurable: true, get: () => h }); else delete v.height; v.dispatchEvent(new Event('resize')); }, h);
+    let a = await at();
+    check('말이 없는 대화는 화면이 짧아도 제목부터 보임', a.room > 40 && a.top === 0 && !a.jump, a);
+    await vv(330); await sleep(150); a = await at();
+    check('키보드가 올라와도 제목부터', a.room > 120 && a.top === 0 && !a.jump, a);
+    await roll(9999); await vv(300); await sleep(150); a = await at();
+    check('손으로 넘긴 첫 화면은 그 자리에 두고 ‘맨 아래로’는 없음', a.top > 100 && !a.jump, a);
+    await vv(0); await closeAll(p);
+    // 초안: 자리글은 한 줄, 보낸 뒤 입력칸은 원래 높이
+    await p.evaluate(() => AI.draft()); await p.waitForSelector(`${CHAT} .ai-draft`, { timeout: T }); await sleep(420); a = await at();
+    check('초안 자리글이 한 줄이라 잘리지 않음', a.ph === '예: 3박4일 다낭 가족여행' && a.ta < 52 && a.cut <= 0, a);
+    mock.script([{ calls: [{ name: 'propose_changes', args: { summary: '초점 확인', changes: ['가', '나', '다', '라'].map(x => ({ op: 'create', tab: '준비', fields: { 할일: `FOCUS ${x}` } })) } }] }, { text: '카드를 봐 주세요.' }]);
+    await u.ask('두 줄이 되도록 길게 적는 가족여행 설명이에요. 아이 둘과 같이 가요'); a = await at();
+    check('보낸 뒤 빈 입력칸은 한 줄 높이', a.ta < 52 && a.end < 4, a);
+    // 동작 줄이기: 높이가 바로 바뀌어 끝에 붙어 있음
+    await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]); await sleep(150); await vv(330); await sleep(300); a = await at();
+    check('동작 줄이기에서도 키보드가 올라오면 답의 끝이 그대로', a.end < 4 && !a.jump, a);
+    await vv(0); await sleep(200);
+    // 단추를 누르면 대화를 다시 그림: 초점은 누른 줄에 남고, 다음 단추로 옮겨 가지 않음
+    const names = await p.$$eval(`${CHAT} .cp-acts button`, b => b.map(x => x.getAttribute('aria-label')));
+    check('제안 단추마다 항목 이름이 붙음', names.length === 8 && names[0] === 'FOCUS 가 적용' && names[3] === 'FOCUS 나 취소', names);
+    const press = async (sel, k = 0) => { await p.evaluate((s, k) => { document.querySelectorAll(s)[k].focus({ preventScroll: true }); }, `${CHAT} ${sel}`, k); const y = (await at()).top; await p.keyboard.press('Enter'); await sleep(700); return { ...await p.evaluate(() => { const e = document.activeElement; return { tag: e.tagName, id: e.id, t: e.innerText, on: e.isConnected && !!e.closest('.ov.ai-chat') }; }), move: Math.abs((await at()).top - y) }; };
+    let f = await press('[data-ai="card-cancel"][data-i="1"]');
+    check('취소를 누르면 초점이 그 줄에 남음', f.tag === 'LI' && f.t.includes('FOCUS 나') && f.t.includes('취소함') && f.move < 3, f);
+    f = await press('[data-ai="card-apply"][data-i="0"]');
+    check('적용은 저장이 끝난 뒤에도 그 줄에', f.tag === 'LI' && f.t.includes('FOCUS 가') && f.t.includes('적용됨') && f.move < 3 && (await rowsNamed(p, 'FOCUS 다')) === 0, f);
+    await p.keyboard.press('Tab');
+    check('거기서 Tab 은 다음 항목의 단추', (await p.evaluate(() => document.activeElement.getAttribute('aria-label'))) === 'FOCUS 다 적용');
+    f = await press('[data-ai="card-apply"][data-i="all"]');
+    check('모두 적용은 그 카드에', f.tag === 'SECTION' && f.t.includes('일부만 적용됨'), f);
+    await btn(p, 'new'); await sleep(300); mock.script([{ text: '빠른 답' }]); f = await press('[data-ai="quick"]'); await u.idle();
+    check('빠른 질문을 누르면 대화 내용에', f.id === 'ai-log' && f.on, f);
+    await p.focus(`${CHAT} textarea`); mock.script([{ text: '초점은 입력칸에' }]); await put(p, '초점을 빼앗지 않나'); await p.focus(`${CHAT} textarea`); await has(p, '초점은 입력칸에'); await u.idle();
+    check('답을 받아 다시 그려도 입력칸의 초점을 빼앗지 않음', await p.evaluate(() => document.activeElement.tagName) === 'TEXTAREA');
+  }
   mock.clearScript(); mock.setMode('ok');
   for (const c of ctxs) await c.close();
 }

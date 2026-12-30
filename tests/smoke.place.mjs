@@ -374,6 +374,13 @@ export async function placeFlow(h) {
   check(a3.date === d2 && !a3.held && r3.날짜 === d2 && r3.메모 === '바로 옆' && r3.위치.kakaoId === '3002' && Object.keys(r3.위치).length === 3, '폼에서 저장하면 onAdd 로 결과', { a3, r3 });
   const nul = await N.evaluate(async () => { const p = addPlace({ 이름: '그냥 닫기' }); await new Promise(r => setTimeout(r, 500)); closeOverlay(); return p; });
   check(nul === null && !(await N.evaluate(() => S.data.일정.some(r => r.제목 === '그냥 닫기'))), '폼을 그냥 닫으면 null, 아무것도 안 만듦');
+  // 적던 폼을 실수로 닫음: ‘다시 열기’로 들고 있는 동안은 결과를 미룸 → 다시 열어 저장하면 그 행, 버리면 null
+  const slipped = async name => { await N.evaluate(n => { window.__r = 'wait'; addPlace({ 이름: n }).then(r => { window.__r = r; }); }, name); await sheetReady(N, '.ov.open form input[name="제목"]'); await N.type('.ov.open textarea[name="메모"]', '적던 메모'); await N.evaluate(() => closeOverlay(true)); await sleep(500); return N.evaluate(() => window.__r); };
+  const h1 = await slipped('다시 열 곳'); await tap(N, '#toasts .toast:last-child button'); await sheetReady(N, '.ov.open form'); await tap(N, '.ov.open [data-save]'); await N.waitForFunction(() => window.__r !== 'wait');
+  const h2 = await N.evaluate(() => { const rs = S.data.일정.filter(r => r.제목 === '다시 열 곳'); return [rs.length, !!window.__r && rs[0].id === window.__r.id, rs[0].메모]; });
+  check(h1 === 'wait' && h2.join() === '1,true,적던 메모', '실수로 닫은 폼을 다시 열어 저장하면 addPlace 가 그 행을 돌려줌', [h1, h2]);
+  const h3 = await slipped('버릴 곳'); await N.evaluate(() => { openForm('일정'); }); await N.waitForFunction(() => window.__r === null); await N.evaluate(() => { while (overlays.length) closeOverlay(); }); await sleep(400);
+  check(h3 === 'wait' && !(await N.evaluate(() => S.data.일정.some(r => r.제목 === '버릴 곳'))), '다른 창이 열려 들고 있던 폼을 버리면 addPlace 는 null', h3);
   await N.waitForFunction(() => !overlays.length && !document.querySelector('.ov'));
 
   /* ══════════ 8. ‘후기 요약’ 칸 (D 의 AI.mountReview 자리, 가짜) ══════════ */

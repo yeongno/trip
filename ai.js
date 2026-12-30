@@ -1,17 +1,23 @@
 /* 우리 모임 — AI 도우미 (ai.js)
  *
  * 길이 둘(useApp). 앱이 주는 AI: 로그인하면 키 없이, 서버가 쥔 키로 부른다(약속은 functions/README.md, 무료 질문 수는 서버가 알려 줌).
+ *   등급은 기본과 SMART(이 기기의 설정). 기본은 무료 질문 → 모임 잔액 → 내 잔액, SMART 는 모임 잔액 → 내 잔액(여행지 추천에는 모임 잔액이 없음).
+ *   내 잔액은 코드나 친구의 선물로, 모임 잔액은 멤버가 내 잔액에서 보태서 채우고(보태기와 선물은 같은 창 openMove), 화면에는 게이지와 ‘보통 N번쯤’만.
  *   이 기기 · 이 계정에서 처음 부르기 전에 한 번, 어디로 무엇이 가는지 안내를 보고 동의한다(beforeSend → askNotice, 모든 입구가 같은 문).
  *   내 키(BYOK): 각자 자기 API 키로 브라우저에서 제공사 API를 직접 부른다. 데모 모드는 이 길뿐. SDK·제3자 스크립트 없음.
  * index.html 의 인라인 스크립트 뒤에 <script src="ai.js"></script> 로 불러온다(일반 스크립트, 빌드 없음).
  *
  * 밖으로 내놓는 것: window.AI = { open(), openSettings(), settingsRowHTML(), isReady(), draft(), receipt({ before }), proposeTabs(),
- *   suggestPlaces(), suggestTrip(), canReview(), mountReview(el, { name, area }), signedIn(), wipeChats(), dropGroup(key), keepGroups(ids) }
+ *   suggestPlaces(), suggestTrip(), canReview(), mountReview(el, { name, area }), signedIn(), wipeChats(), dropGroup(key), keepGroups(ids), closeWallet(), hasPot(key),
+ *   canGift(), gift(friend), gotGift() }
  *   draft(): 대화를 열고 ‘AI로 초안 채우기’(한 줄 설명 → 켜진 기능의 첫 행들을 제안) · receipt(): 영수증 사진을 골라 비용 1건 제안
  *   suggestPlaces(): 이 여행의 장소 추천으로 대화를 엶 · suggestTrip(): 내 모임에서 어디로 갈지 추천(모임 내용은 보내지 않는 따로 된 대화 _hub)
  *   canReview() → 'ok' | 'nokey' | 'provider' | 'app'(앱이 주는 AI 에는 없음: 칸을 보이지 않음) · mountReview(): 장소 창의 ‘후기 요약’ 칸(웹 검색 한 번, 되돌려 준 함수로 정리)
  *   저장된 대화 정리(페이지가 부름): signedIn() 로그인한 계정이 아닌 대화를 지움 · wipeChats() 로그아웃 · 계정 바뀜 · 탈퇴 (끝나면 풀리는 Promise)
  *   · dropGroup(key) 나갔거나 지운 모임 · keepGroups(ids) 서버에서 받은 전체 목록에 없는 모임
+ *   closeWallet(): 회원 탈퇴 직전에 앱이 주는 AI 의 내 잔액을 서버에서 지움 (끝나면 풀리고, 못 하면 거절되는 Promise)
+ *   hasPot(key): 그 모임에 모임 잔액이 남은 것을 알고 있는지 (모르면 false)
+ *   canGift(): 친구에게 잔액을 선물할 수 있는 길인지 (로그인 + 앱이 주는 AI) · gift({ uid, name, photo }): 그 친구에게 선물하는 창 · gotGift(): 선물을 받았으니 내 잔액을 다시 읽음
  * 페이지에서 빌려 쓰는 전역: openOverlay · closeOverlay · sheetShell · confirmDialog · askText · toast · icon · agoMs · openGroup ·
  *   loadLS/saveLS · S · MODE · FIELDS · STATUS · TITLE_KEY · curTrip · trips · rowsOf · members · tripUnits · parseUnits ·
  *   tripDays · settlement · planned · planSort · orderFor · normRow · uid · commitBatch · TODAY · Account ·
@@ -58,17 +64,17 @@ if (window.AI) return;
 const PROV = {
   anthropic: {
     label: 'Claude', company: 'Anthropic', to: 'Anthropic(Claude)로', base: 'https://api.anthropic.com',
-    keyUrl: 'https://platform.claude.com/keys/api-keys', keySite: 'Claude Console', keyPh: 'sk-ant-… 로 시작하는 키',
+    keyUrl: 'https://platform.claude.com/keys/api-keys', keySite: 'Claude Console', keyPh: 'sk-ant-…로 시작하는 키',
     prefer: ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-opus-5-5', 'claude-fable-5-2', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
   },
   openai: {
     label: 'OpenAI', company: 'OpenAI', to: 'OpenAI로', base: 'https://api.openai.com',
-    keyUrl: 'https://platform.openai.com/settings/organization/api-keys', keySite: 'OpenAI Platform', keyPh: 'sk-… 로 시작하는 키',
+    keyUrl: 'https://platform.openai.com/settings/organization/api-keys', keySite: 'OpenAI Platform', keyPh: 'sk-…로 시작하는 키',
     prefer: ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'],
   },
   gemini: {
     label: 'Gemini', company: 'Google', to: 'Google(Gemini)로', base: 'https://generativelanguage.googleapis.com',
-    keyUrl: 'https://aistudio.google.com/apikey', keySite: 'Google AI Studio', keyPh: 'AI Studio 에서 만든 키',
+    keyUrl: 'https://aistudio.google.com/apikey', keySite: 'Google AI Studio', keyPh: 'AI Studio에서 만든 키',
     prefer: ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-neon', 'gemini-4-carbon'],
   },
 };
@@ -129,12 +135,13 @@ const I = {
 };
 
 /* ═══════════════════════════ 설정 · 키 ═══════════════════════════ */
-// localStorage('ai' 또는 로그인 모드 'ai:<uid>') = { mode, provider, model:{…}, key:{…}, sync, at, syncUid, notice }
+// localStorage('ai' 또는 로그인 모드 'ai:<uid>') = { mode, provider, model:{…}, key:{…}, sync, at, syncUid, notice, tier }
 //  mode: 'app'(앱이 주는 AI) | 'key'(내 키). 이 기기의 설정이라 계정 저장에는 넣지 않는다. 키가 하나도 없으면 값과 상관없이 앱이 주는 AI (useApp)
 //  notice: 앱이 주는 AI 의 안내를 보고 동의한 판(NOTICE). 이것도 이 기기에만
+//  tier: 앱이 주는 AI 의 등급 'basic'(기본) | 'smart'(SMART). 이것도 이 기기에만
 const blank3 = () => ({ anthropic: '', openai: '', gemini: '' });
 function normCfg(o) {
-  const c = { mode: 'key', provider: 'anthropic', model: blank3(), key: blank3(), sync: false, at: 0, syncUid: '', notice: 0 };
+  const c = { mode: 'key', provider: 'anthropic', model: blank3(), key: blank3(), sync: false, at: 0, syncUid: '', notice: 0, tier: 'basic' };
   if (!o || typeof o !== 'object') return c;
   if (o.mode === 'app') c.mode = 'app';
   if (PIDS.includes(o.provider)) c.provider = o.provider;
@@ -146,6 +153,7 @@ function normCfg(o) {
   c.at = Number(o.at) || 0;
   c.syncUid = typeof o.syncUid === 'string' ? o.syncUid : '';
   c.notice = Number(o.notice) || 0;
+  if (o.tier === 'smart') c.tier = 'smart';
   return c;
 }
 // 헤더에 실을 수 있는 글자(ASCII)만. 붙여넣을 때 섞인 공백·줄바꿈은 지운다.
@@ -177,7 +185,11 @@ function loadModels(name) { // 기기에 캐시한 모델 목록 { pid: { at, cu
 }
 let cfgFor = null, cfg = normCfg(null), models = loadModels('');
 const reviewMem = new Map(); // 장소 이름 · 지역 → 후기 요약 (메모리에만)
-const quotas = new Map();    // 앱이 주는 AI: 모임 키 → { left, limit, paused } (서버가 알려 준 것만, 메모리에만)
+const quotas = new Map();    // 앱이 주는 AI: 모임 키 → 무료 질문 { left, limit, paused } (서버가 알려 준 것만, 메모리에만)
+const pots = new Map();      // 앱이 주는 AI: 모임 키 → 모임 잔액 { left, top, about, has(서버가 모임 잔액을 아는지) }. 다른 멤버도 쓰니 늘 낡을 수 있음
+let caps = null;            // 앱이 주는 AI: 지금 내 잔액에서 옮길 수 있는 양 { min, max, left(오늘 남은 횟수) }. 보태기와 선물이 함께 씀. null = 모름(예전 서버)
+let wallet = null, walletN = 0, statN = 0, walletBy = 0; // 앱이 주는 AI 의 내 잔액 { left, top, about:{basic,smart} }: 모임과 상관없이 하나, null = 아직 모름. walletN: 새로 알게 된 횟수 · walletBy: 지금 값을 준 /status 의 번호 (답 · 코드 · 보태기 · 선물이 준 것이면 0)
+let freeOff = '';            // 무료 질문이 남았는데도 잔액에서 나간 날(서버의 하루 수 · 예산): 그날은 남은 양을 잔액으로 보임
 let pulledFor = '', pulling = null;
 // 계정이 바뀌었으면(로그인·다른 계정) 그 계정의 설정으로 바꿔 끼우고, 앞사람의 대화는 버린다(이 기기에 저장된 것도)
 function ensureCfg() {
@@ -188,7 +200,7 @@ function ensureCfg() {
   models = loadModels(name ? storeName('ai-models') : '');
   forgetChats();
   if (name && isLive()) purgeOthers(curUid());
-  reviewMem.clear(); quotas.clear();
+  reviewMem.clear(); quotas.clear(); pots.clear(); pends.clear(); moving = null; tierOwed = ''; caps = null; wallet = null; walletN++; walletBy = 0; freeOff = '';
   pulledFor = ''; pulling = null;
 }
 const saveModels = () => { const n = storeName('ai-models'); if (n && cfgFor && storeName('ai') === cfgFor) lsSet(n, models); };
@@ -228,7 +240,7 @@ function pullRemote(force) {
       const next = normCfg(mine ? r : { ...r, key: { ...cfg.key }, model: { ...cfg.model } });
       PIDS.forEach(p => { if (r.key[p]) { next.key[p] = r.key[p]; if (r.model[p]) next.model[p] = r.model[p]; } });
       if (next.key[r.provider]) next.provider = r.provider;
-      next.sync = true; next.syncUid = a.uid; next.at = Math.max(r.at, 1); next.mode = cfg.mode; next.notice = cfg.notice;
+      next.sync = true; next.syncUid = a.uid; next.at = Math.max(r.at, 1); next.mode = cfg.mode; next.notice = cfg.notice; next.tier = cfg.tier;
       const merged = PIDS.some(p => next.key[p] !== r.key[p]);
       cfg = next;
       if (merged) persist(); else lsSet(cfgFor, cfg);
@@ -259,7 +271,12 @@ const useApp = () => { ensureCfg(); return isLive() && !!cfgFor && (cfg.mode ===
 const setMode = m => { cfg.mode = m; if (cfgFor) lsSet(cfgFor, cfg); }; // cfg.at 은 그대로: 계정에 저장한 키와의 새것 비교에 쓰는 값
 /** 다른 기기에서 계정에 저장해 둔 키가 있는지 아직 못 봤으면 먼저 봄 (자기 키를 쓰는 사람의 질문이 서버로 가지 않게) */
 const settleRoute = () => (useApp() && cfg.mode !== 'app' ? Promise.race([pullRemote(), new Promise(r => setTimeout(r, 3000))]) : Promise.resolve());
-const NOTICE = 1; // 안내의 판: 어디로 무엇이 가고 무엇이 남는지(askNotice 의 글)가 바뀌면 올림 → 모두에게 다시 한 번 보임
+const TIER = { basic: '기본', smart: 'SMART' };
+/** 지금 이 자리(key: 모임)에서 물으면 쓸 등급: 고른 것. 쓸 잔액이 없다고 알려졌으면 기본 (모르면 고른 대로 보내고 서버가 정함) */
+const tierNow = (key = hereKey()) => (cfg.tier === 'smart' && cash(key) !== false ? 'smart' : 'basic');
+const setTier = t => { cfg.tier = t; if (cfgFor) lsSet(cfgFor, cfg); };
+let tierOwed = ''; // 알릴 수 없을 때 기본으로 되돌린 까닭: 다음에 물을 수 있는 대화 창에서 한 번 알림(setMoney)
+const NOTICE = 3; // 안내의 판: 어디로 무엇이 가고 무엇이 남는지(askNotice 의 글)가 바뀌면 올림 → 모두에게 다시 한 번 보임
 /** 앱이 주는 AI 의 안내에 이 기기 · 이 계정에서 동의했는지 (다른 창에서 방금 한 것도) */
 const noticed = () => { ensureCfg(); if (cfgFor && cfg.notice < NOTICE) cfg.notice = Math.max(cfg.notice, normCfg(lsGet(cfgFor, null)).notice); return cfg.notice >= NOTICE; };
 const setNoticed = () => { cfg.notice = NOTICE; if (cfgFor) lsSet(cfgFor, { ...normCfg(lsGet(cfgFor, null)), notice: NOTICE }); };
@@ -269,10 +286,15 @@ const isReady = () => useApp() || !!(cfgFor && cfg.key[cfg.provider] && cfg.mode
 // 제공사가 준 원문 메시지는 분류에만 쓰고 화면에는 내보내지 않는다(키 일부가 섞여 올 수 있음).
 const ERR_FLAG = {
   key: { set: 1 }, cors_org: { set: 1 }, perm: { set: 1 }, model: { set: 1 }, rate: { retry: 1 }, quota: { retry: 1, set: 1 },
-  billing: { retry: 1 }, too_large: {}, bad: { retry: 1, set: 1 }, bad_image: { retry: 1, set: 1 }, server: { retry: 1 }, network: { retry: 1 }, offline: { retry: 1 },
+  billing: { retry: 1 }, too_large: { fresh: 1 }, bad: { retry: 1, set: 1 }, bad_image: { retry: 1, set: 1 }, server: { retry: 1 }, network: { retry: 1 }, offline: { retry: 1 },
   cut: { retry: 1 }, stream: { retry: 1 }, internal: {},
   // 앱이 주는 AI 의 서버 (functions/README.md 의 오류 표)
-  free: { retry: 1 }, paused: { retry: 1 }, cap: {}, signin: { retry: 1 }, member: {}, turn: { retry: 1 }, refused: {}, upstream: { retry: 1 }, slow: { retry: 1 },
+  free: { retry: 1 }, paused: { retry: 1 }, cap: {}, signin: { retry: 1 }, member: {}, turn: { retry: 1 }, refused: { fresh: 1 }, upstream: { retry: 1 }, slow: { retry: 1 },
+  // 잔액 (pot…: 모임 잔액에서). fill: ‘코드 넣기’ · fresh: ‘새 대화’ 단추도
+  empty: { retry: 1, fill: 1 }, low: { fresh: 1, fill: 1 }, stopped: { retry: 1, fill: 1 }, potStopped: { retry: 1, fill: 1 }, busy: { retry: 1 }, potBusy: { retry: 1 }, rest: { set: 1 },
+  // 떠안는 돈의 달 상한이 찬 동안 잔액이 남았는데도 못 받음. 다시 시도를 권하지 않음: 채우지 않고 누르면 또 못 받거나, 앞부분만 또 받고 잔액이 줄어듦
+  lowRest: { fill: 1 }, lowRestSmart: { fill: 1 }, stopRest: { fill: 1 }, code: {}, codeUsed: {}, codeLock: {},
+  giveSmall: {}, giveShort: {}, giveClash: {}, giveCap: {}, notFriend: {},
 };
 const APP_ERR = {
   free: '답을 받지 못했어요.', paused: '답을 받지 못했어요.', // 까닭은 입력칸 자리에 (blockWhy)
@@ -285,9 +307,29 @@ const APP_ERR = {
   slow: '답이 너무 늦어서 멈췄어요. 다시 시도해 주세요.',
   server: '서버에 문제가 있어요. 조금 뒤에 다시 시도해 주세요.',
   network: '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',
+  empty: '잔액이 없어서 SMART로 받지 못했어요.',
+  low: '대화가 길어서 남은 잔액으로는 받을 수 없어요. 새 대화에서 물어봐 주세요.',
+  stopped: '잔액을 다 써서 여기서 멈췄어요.',
+  potStopped: '모임 잔액을 다 써서 여기서 멈췄어요.',
+  busy: '다른 답을 받는 중이라 잔액을 쓸 수 없어요. 그 답이 끝난 뒤에 다시 시도해 주세요.',
+  potBusy: '이 모임의 다른 질문이 모임 잔액을 쓰는 중이에요. 그 답이 끝난 뒤에 다시 시도해 주세요.',
+  rest: '서비스 전체의 이번 달 사용 한도에 닿아서 지금은 잔액으로 물을 수 없어요. 잔액은 그대로 있어요.',
+  lowRest: '서비스 전체의 이번 달 사용 한도에 닿아서 지금은 남은 잔액으로 이 질문을 받을 수 없어요. 잔액은 그대로 있어요. 잔액을 채우거나 다음 달에 다시 물어봐 주세요.',
+  lowRestSmart: '서비스 전체의 이번 달 사용 한도에 닿아서 지금은 남은 잔액으로 이 질문을 SMART로 받을 수 없어요. 잔액은 그대로 있어요. 기본으로 바꿔 물어보거나 잔액을 채워 주세요.',
+  stopRest: '서비스 전체의 이번 달 사용 한도에 닿아서 지금은 남은 잔액으로 답을 더 받을 수 없어요. 남은 잔액은 그대로 있어요. 잔액을 채우거나 다음 달에 다시 물어봐 주세요.',
+  giveSmall: '한 번에 보낼 수 있는 양보다 적어요. 더 큰 몫을 골라 주세요.',
+  giveShort: '그사이 내 잔액이 줄어서 보내지 못했어요. 다시 골라 주세요.',
+  giveClash: '보내지 못했어요. 다시 골라 주세요.',
+  giveCap: '오늘은 더 보태거나 선물할 수 없어요. 내일 다시 해 주세요.',
+  notFriend: '지금은 이 친구에게 선물할 수 없어요.',
+  code: '쓸 수 없는 코드예요. 잘못 적었거나, 이미 다 쓰였거나, 기간이 끝난 코드일 수 있어요.',
+  codeUsed: '이미 넣은 코드예요. 한 번 넣은 코드는 다시 넣을 수 없어요.',
+  codeLock: '코드를 여러 번 틀려서 잠시 막혔어요. 시간이 지난 뒤에 다시 넣어 주세요.',
 };
 // 서버의 오류 코드 → 종류. 코드가 없는 응답(함수까지 가지 못한 것)은 상태로만
-const APP_CODE = { invalid_request: 'refused', unauthenticated: 'signin', free_exhausted: 'free', not_member: 'member', turn_conflict: 'turn', too_large: 'too_large', daily_cap: 'cap', upstream_error: 'upstream', upstream_timeout: 'slow', budget_paused: 'paused' };
+const APP_CODE = { invalid_request: 'refused', unauthenticated: 'signin', free_exhausted: 'free', not_member: 'member', turn_conflict: 'turn', too_large: 'too_large', daily_cap: 'cap', upstream_error: 'upstream', upstream_timeout: 'slow', budget_paused: 'paused',
+  wallet_empty: 'empty', wallet_low: 'low', wallet_stopped: 'stopped', wallet_busy: 'busy', code_invalid: 'code', code_used: 'codeUsed', code_locked: 'codeLock',
+  give_too_small: 'giveSmall', give_short: 'giveShort', give_conflict: 'giveClash', give_daily_cap: 'giveCap', not_friend: 'notFriend' };
 function errText(kind, pid, model) {
   if (pid === APP && APP_ERR[kind]) return APP_ERR[kind];
   const p = PROV[pid] || {}, co = p.company || 'AI 회사', nm = p.label || 'AI';
@@ -393,7 +435,7 @@ async function idToken(fresh) {
   if (!u) throw mkErr('signin', APP);
   try { return await u.getIdToken(fresh); } catch (e) { throw mkErr(navigator.onLine === false ? 'offline' : /network/.test(str(e && e.code)) ? 'network' : 'signin', APP); }
 }
-async function appCall(path, { query, body, signal } = {}) {
+async function appCall(path, { query, body, post, signal } = {}) { // post: 본문 없는 POST
   if (navigator.onLine === false) throw mkErr('offline', APP);
   const url = new URL(appBase() + path);
   Object.keys(query || {}).forEach(k => url.searchParams.set(k, query[k]));
@@ -402,7 +444,7 @@ async function appCall(path, { query, body, signal } = {}) {
     const headers = { authorization: `Bearer ${await idToken(fresh)}` };
     if (body) headers['content-type'] = 'application/json';
     let res;
-    try { res = await fetch(url.href, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, signal, ...FETCH }); }
+    try { res = await fetch(url.href, { method: body || post ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, signal, ...FETCH }); }
     catch (e) { if (signal && signal.aborted) throw e; throw mkErr(navigator.onLine === false ? 'offline' : 'network', APP); }
     if (res.ok) return res;
     if (res.status === 401 && !fresh) continue; // 토큰이 지남: 새로 받아 한 번만 다시
@@ -410,33 +452,109 @@ async function appCall(path, { query, body, signal } = {}) {
     throw mkErr(APP_CODE[code] || (res.status === 401 ? 'signin' : res.status === 413 ? 'too_large' : 'server'), APP);
   }
 }
-/** 질문의 요청 하나. 첫 요청이 답을 시작하지 못하고 끝났으면(502 · 504: 서버가 뺀 것을 돌려줌) 같은 질문으로 한 번 더 */
-async function appChat({ group, turn, kind, first }, request, signal) {
+const BUSY_TRIES = 8;
+/** 질문의 요청 하나. 첫 요청이 답을 시작하지 못하고 끝났으면(502 · 504: 서버가 뺀 것을 돌려줌) 같은 질문으로 한 번 더.
+ *  질문 도중에 다른 답이 잔액을 쓰는 중이면(wallet_busy) 받던 것을 잃지 않게 조금 기다렸다가 같은 질문으로 다시 */
+async function appChat({ group, turn, kind, tier, first }, request, signal) {
   if (!noticed()) throw mkErr('internal', APP); // 안내(beforeSend)를 거치지 않은 길로는 보내지 않음
-  for (let again = false; ; again = true) {
-    try { return await appCall('/chat', { body: { group, turn, kind, request }, signal }); }
-    catch (e) { if (again || !first || !e.ai || !['upstream', 'slow'].includes(e.kind)) throw e; }
-    await new Promise(r => setTimeout(r, 800));
+  for (let n = 0; ; n++) {
+    let busy = false;
+    try { return await appCall('/chat', { body: { group, turn, kind, tier, request }, signal }); }
+    catch (e) {
+      busy = !!e.ai && e.kind === 'busy' && !first && n < BUSY_TRIES;
+      if (!busy && (n || !first || !e.ai || !['upstream', 'slow'].includes(e.kind))) throw e;
+    }
+    await new Promise(r => setTimeout(r, busy ? 2500 : 800));
   }
 }
-/** 남은 무료 질문을 서버에 물음 (대화 창을 열 때 한 번, 그 뒤로는 답과 함께 오는 quota 로). 못 받으면 그냥 보이지 않음 */
-function loadQuota(key) {
-  if (!useApp() || !key || key === '_') return;
-  const was = quotas.get(key), u = curUid();
-  appCall('/status', { query: { group: key } }).then(r => r.json()).then(j => { if (u === curUid() && quotas.get(key) === was) setQuota(key, j); }).catch(() => {}); // 그사이 답이 알려 준 수가 더 새것
+/** 남은 무료 질문과 잔액을 서버에 물음 (대화 창 · 잔액 창을 열 때, 그 뒤로는 답과 함께 오는 quota 로). 못 받으면 그냥 보이지 않음. 받았으면 그 응답, 아니면 false */
+async function loadQuota(key) {
+  if (!useApp() || !key || key === '_') return false;
+  const was = quotas.get(key), pot = pots.get(key), n = walletN, my = ++statN, had = [...pends], u = curUid();
+  try {
+    const j = await (await appCall('/status', { query: { group: key } })).json();
+    if (u !== curUid() || !isObj(j)) return false;
+    if (quotas.get(key) === was) setQuota(key, j); // 그사이 답 · 코드 · 보태기가 알려 준 것이 더 새것: 그 칸은 그대로 둠
+    const mine = walletN === n || (walletBy && walletBy < my); // 그사이 먼저 물은 /status 가 온 것뿐이면 이쪽이 새것
+    setMoney(key, { ...j, wallet: mine ? j.wallet : null }, pots.get(key) === pot);
+    if (mine) { walletBy = my; had.forEach(([id, p]) => { if (pends.get(id) === p) pends.delete(id); }); } // 보냈는지 몰랐던 것: 이제 화면의 잔액이 답
+    showPay(key);
+    return j;
+  } catch (e) { return false; }
 }
+/** 무료 질문 수 (잔액은 setMoney, 그리기는 showPay) */
 function setQuota(key, q) {
   if (!isObj(q) || !Number.isFinite(q.left)) return;
-  quotas.set(key, { left: Math.max(0, q.left), limit: Number(q.limit) || 0, paused: q.paused === true });
-  if (chatOv && shown && shown.key === key) { if (shown.busy) paintFoot(); else paint(); }
+  const was = quotas.get(key), left = Math.max(0, q.left);
+  // 답과 함께 오는 quota 에는 paused 가 없음: 무료로 냈으면 무료 길은 열려 있는 것
+  quotas.set(key, { left, limit: Number(q.limit) || 0, paused: typeof q.paused === 'boolean' ? q.paused : q.pay === 'free' ? false : !!(was && was.paused) });
+  if (q.pay === 'free') freeOff = ''; else if (q.pay && q.tier !== 'smart' && left) freeOff = today();
 }
-/** 지금 보낼 수 없는 까닭: out(다 씀) · none(처음부터 없음) · paused(전체가 쉼) · ''(보낼 수 있음) */
+const NONE = { left: 0, top: 0, about: { basic: 0, smart: 0 } }; // 잔액 없음
+/** 서버가 준 지갑. 모양이 틀리면 null */
+function purse(w) {
+  if (!isObj(w) || !Number.isFinite(w.left)) return null;
+  const n = k => Math.max(0, Math.floor(Number(isObj(w.about) && w.about[k]) || 0));
+  return { left: Math.max(0, w.left), top: Math.max(0, Number(w.top) || 0), about: { basic: n('basic'), smart: n('smart') } };
+}
+const giveCaps = g => (isObj(g) && ['min', 'max', 'left'].every(k => Number.isFinite(g[k])) ? { min: g.min, max: g.max, left: g.left } : null);
+/** 서버가 알려 준 잔액을 받아들이고, 고른 등급을 거기에 맞춤. pot: 모임 잔액까지 말해 주는 응답 (칸이 없으면 모임 잔액이 없는 것: 예전 서버) */
+function setMoney(key, j, pot) {
+  const on = chatOv && useApp(), at = on ? hereKey() : key, had = cash(at), gave = potLeft(at), w = purse(j.wallet);
+  if (pot && key !== '_hub') { const g = purse(j.groupWallet); pots.set(key, { ...(g || NONE), has: !!g }); }
+  if (w) { wallet = w; walletN++; walletBy = 0; caps = giveCaps(j.give) || caps; } // give 가 없으면(답 앞의 quota) 앞서 받은 값 그대로
+  const tell = on && !blockWhy(shown);
+  if (gave && !potLeft(at) && potOf(at).has && tell && payNow(at) === 'wallet') say('모임 잔액을 다 써서 다음 질문부터 내 잔액에서 써요.');
+  // 고른 것 자체를 기본으로 되돌리는 때(다시 채워도 말없이 SMART 로 돌아가지 않게)는 둘:
+  // 여기에 있던 잔액을 다 쓴 때(어디서 알았든), 그리고 물을 수 있는 대화 창을 연 자리에 처음부터 쓸 잔액이 없을 때.
+  // 그 밖(설정 · 잔액 창만 다녀옴, 막힌 대화 창)에서는 건드리지 않음: 그 자리에서만 기본으로 보임(tierNow).
+  // 알릴 수 없을 때 되돌린 것(뒤에서 끝난 답)은 다음에 물을 수 있는 대화 창에서 한 번 알림
+  if (cfg.tier === 'smart' && cash(at) === false && (had || tell)) {
+    setTier('basic');
+    tierOwed = had ? '잔액을 다 써서 다음 질문부터 기본으로 받아요.' : '여기에서 쓸 수 있는 잔액이 없어서 기본으로 바꿨어요.';
+  }
+  if (tell && tierOwed) { if (cfg.tier === 'basic') say(tierOwed); tierOwed = ''; }
+}
+/** 무료 수나 잔액이 바뀐 것을 열린 창에 보임 */
+function showPay(key) {
+  if (chatOv && shown) { if (shown.busy || shown.key !== key) paintFoot(); else paint(); }
+  [setOv, walOv, giveOv].forEach(o => { if (o && o.aiPaint) o.aiPaint(); });
+}
+/** 지금 보고 있는 자리: 열린 대화의 모임, 아니면 지금 연 모임. 내 모임 화면이면 '_hub' */
+const hereKey = () => { const k = chatOv && shown ? shown.key : safe(() => S.hub, false) ? '_hub' : tripKey(); return k === '_' ? '_hub' : k; };
+/** 모임 잔액. null = 아직 모름. 여행지 추천(_hub)에는 없음 */
+const potOf = key => (key === '_hub' ? NONE : pots.get(key) || null);
+const potLeft = key => (potOf(key) || NONE).left;
+/** 이 자리에서 쓸 잔액(모임 잔액이나 내 잔액)이 있는지. null = 아직 모름 */
+const cash = key => (potLeft(key) || (wallet && wallet.left) ? true : wallet && potOf(key) ? false : null);
+/** 지금 기본으로 물으면 무료 질문에서 나가는지 */
+const freeNow = key => { const q = quotas.get(key); return !!q && !q.paused && q.left > 0 && !(freeOff === today() && cash(key)); };
+/** 지금 물으면 나갈 곳: free(무료 질문) · group(모임 잔액) · wallet(내 잔액) · ''(아직 모르거나 나갈 곳이 없음). 순서는 서버와 같음 */
+function payNow(key, tier = tierNow(key)) {
+  if (!useApp()) return '';
+  if (tier !== 'smart') { if (!quotas.has(key)) return ''; if (freeNow(key)) return 'free'; }
+  return !potOf(key) ? '' : potLeft(key) ? 'group' : wallet && wallet.left ? 'wallet' : '';
+}
+/** 지금 보낼 수 없는 까닭: out(다 씀) · none(처음부터 없음) · paused(무료 길이 쉼) · ''(보낼 수 있음). 두 잔액 중 하나라도 있으면 언제나 보낼 수 있음 */
 function blockWhy(chat) {
   const q = chat && useApp() && quotas.get(chat.key);
-  return !q ? '' : q.paused ? 'paused' : q.left > 0 ? '' : q.limit > 0 ? 'out' : 'none';
+  return !q || cash(chat.key) ? '' : q.paused ? 'paused' : q.left > 0 ? '' : q.limit > 0 ? 'out' : 'none';
 }
-const blockText = chat => ({ out: chat.hub ? '이번 달 무료 질문을 다 썼어요' : '이 모임의 무료 질문을 다 썼어요', none: '이 모임에는 무료 질문이 없어요', paused: '지금은 AI가 잠시 쉬고 있어요' }[blockWhy(chat)] || '');
-const leftText = chat => { const q = chat && useApp() && quotas.get(chat.key); return q ? `${chat.hub ? '이번 달 ' : ''}무료 질문 ${q.left}번 남음` : ''; };
+/** 잔액을 써 본 사람이나 모임에는 잔액도 없다는 것까지 */
+const blockText = chat => ((wallet && wallet.top) || (potOf(chat.key) || NONE).top
+  ? { out: chat.hub ? '이번 달 무료 질문과 잔액을 다 썼어요' : '이 모임의 무료 질문과 잔액을 다 썼어요', none: '이 모임에는 무료 질문이 없고 잔액도 다 썼어요', paused: '지금은 무료 질문이 잠시 쉬고 있고 잔액도 다 썼어요' }
+  : { out: chat.hub ? '이번 달 무료 질문을 다 썼어요' : '이 모임의 무료 질문을 다 썼어요', none: '이 모임에는 무료 질문이 없어요', paused: '지금은 무료 질문이 잠시 쉬고 있어요' })[blockWhy(chat)] || '';
+/** ‘보통 N번쯤’. 원가 단위의 숫자는 화면에도 DOM 에도 두지 않음 */
+const timesText = n => (n ? `보통 ${n0(n)}번쯤` : '조금');
+const aboutText = (w, tier) => (!w || !w.left ? '' : timesText(w.about[tier]));
+const POT = { group: '모임 잔액', wallet: '내 잔액' };
+/** 입력칸 위의 글 { t, w(그 글이 말하는 잔액), pay } : 지금 물으면 실제로 나갈 곳의 남은 양 */
+function leftOf(chat) {
+  const pay = chat ? payNow(chat.key) : '', w = pay === 'group' ? potOf(chat.key) : pay === 'wallet' ? wallet : null;
+  return { pay, w, t: w ? `${aboutText(w, tierNow(chat.key))} 남음` : pay === 'free' ? `${chat.hub ? '이번 달 ' : ''}무료 질문 ${quotas.get(chat.key).left}번 남음` : '' };
+}
+/** 잔액 게이지: 마지막으로 채운 직후를 가득으로 */
+const gaugeHTML = w => { const p = w && w.top ? Math.min(100, Math.max(w.left ? 3 : 0, Math.round(w.left / w.top * 100))) : 0; return `<span class="bar" aria-hidden="true"><i style="width:${p}%"></i></span>`; };
 
 // 모델 목록: 사용자의 키로 제공사에서 받아온다
 async function listModels(pid, key, signal) {
@@ -1196,7 +1314,7 @@ function readFeed(args) {
   if (!posts.length) lines.push('(글이 없어요)');
   let out = lines.join('\n');
   if (out.length > CAP.feed) out = `${out.slice(0, CAP.feed)}\n…(길어서 줄였어요)`;
-  return { out, act: `피드 글 ${posts.length}개${ncm ? ` · 댓글 ${ncm}개` : ''}를 읽었어요` };
+  return { out, act: `피드 글 ${posts.length}개${ncm ? `, 댓글 ${ncm}개` : ''}를 읽었어요` };
 }
 /** 내 모임 목록 (이름 · 종류 · 날짜 · 인원). list_groups · 예전 이름 list_trips 둘 다 */
 function listGroups() {
@@ -1774,7 +1892,7 @@ function mdHTML(src) {
 
 /* ═══════════════════════════ 스타일 ═══════════════════════════ */
 const CSS = `
-.ai-chat [hidden],.ai-set [hidden]{display:none!important}
+.ai-chat [hidden],.ai-set [hidden],.ai-walov [hidden],.ai-giveov [hidden]{display:none!important}
 .ov.ai-chat{top:var(--ai-top,0px);bottom:auto;height:var(--ai-h,100%)}
 .ov.ai-chat .sheet{position:relative;height:calc(100% - max(10px,env(safe-area-inset-top)));max-height:none}
 .ov.ai-chat.ai-kb .sheet{height:100%;border-radius:0}
@@ -1814,6 +1932,7 @@ const CSS = `
 .ai-cl-more{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-right:calc(-1 * var(--s2));border-radius:var(--r-ctl);color:var(--muted)}
 .ai-cl-all{margin:var(--s3) 0 0 calc(-1 * var(--s2))}
 .ai-list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:var(--s4) var(--s4) var(--s3);display:flex;flex-direction:column;gap:var(--s3)}
+.ai-list:focus-visible,.ai-list li[data-at]:focus-visible{outline-offset:-3px}
 .ai-msg{display:flex;min-width:0;flex:none}
 .ai-msg.me{justify-content:flex-end}
 .ai-col{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;max-width:100%;width:100%}
@@ -1982,13 +2101,51 @@ const CSS = `
 .ov.ai-chat.ai-kb .ai-fine{display:none}
 .ai-form{display:flex;align-items:flex-end;gap:var(--s2)}
 .ai-form textarea{flex:1;display:block;height:48px;max-height:140px}
+.ai-form textarea::placeholder{white-space:nowrap} /* 빈 칸의 높이(growTa)를 자리글이 늘리지 않게 */
 .ai-send{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:48px;height:48px;border-radius:var(--r-ctl);background:var(--accent);color:var(--on-accent);font-weight:600;font-size:var(--fs-14)}
 .ai-send.stop{padding:0 var(--s3) 0 var(--s2);background:var(--surface);border:1.5px solid var(--ink);color:var(--ink)}
-.ai-left{margin:0 var(--s1) 6px;font-size:var(--fs-12);line-height:1.5;color:var(--muted);font-variant-numeric:tabular-nums}
-.ai-set .ai-left{margin:var(--s3) var(--s1) 0;font-size:var(--fs-14)}
-.ai-out{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}
-.ai-out p{margin:0;min-width:0;font-size:var(--fs-14);line-height:1.5}
-.ai-out .btn{flex:none}
+.ai-pay{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin:calc(-1 * var(--s1)) 0 var(--s1)}
+.ai-left{display:inline-flex;align-items:center;gap:var(--s2);min-width:44px;min-height:44px;padding:0 var(--s1);border-radius:var(--r-ctl);font-size:var(--fs-13);line-height:1.25;color:var(--muted);text-align:left;font-variant-numeric:tabular-nums}
+.ai-left .pot{flex:none;display:flex;flex-direction:column;gap:3px;font-size:var(--fs-12);font-weight:600;white-space:nowrap}
+.ai-left .bar{width:100%;min-width:44px}
+.ai-left .chev{flex:none;width:14px;height:14px;margin-left:calc(-1 * var(--s1))}
+.ai-tier{flex:none;display:flex;margin-left:auto}
+.ai-tier button{display:flex;align-items:center;min-width:52px;min-height:44px}
+.ai-tier button span{flex:1;padding:0 var(--s2);border:1.5px solid var(--line-strong);background:var(--surface);font-size:var(--fs-13);font-weight:600;line-height:29px;text-align:center;color:var(--ink)}
+.ai-tier button:first-child span{border-right:0;border-radius:var(--r-ctl) 0 0 var(--r-ctl)}
+.ai-tier button:last-child span{border-left:0;border-radius:0 var(--r-ctl) var(--r-ctl) 0}
+.ai-tier button[aria-pressed="true"] span{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.ai-tier button:active span{box-shadow:inset 0 0 0 999px var(--press)}
+.ai-tier button:disabled{opacity:.45}
+.ai-grade{display:inline-flex;align-items:center;padding:0 var(--s2);font-size:var(--fs-12);font-weight:600;color:var(--muted)}
+.ai-out{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.ai-out p{flex:1 1 100%;margin:0;min-width:0;font-size:var(--fs-14);line-height:1.5}
+.ai-out .btn{flex:1 1 0}
+.ai-sline{margin:var(--s3) var(--s1) 0;font-size:var(--fs-14);line-height:1.5;color:var(--muted)}
+.ai-mode ~ .set-row{margin-top:var(--s3)}
+.ai-ws:not([hidden]) + .ai-ws{margin-top:var(--s4);padding-top:var(--s4);border-top:1.5px solid var(--line)}
+.ai-ws h4{margin:0 0 var(--s3);font-size:var(--fs-17);font-weight:700;line-height:1.25}
+.ai-ws .btn.block{margin-top:var(--s3)}
+.ai-ws .f-hint + .btn.block{margin-top:var(--s2)}
+.ai-ws .f-hint[hidden],.ai-give .f-hint[hidden]{display:none}
+.ai-why{margin:0 0 var(--s4);font-size:var(--fs-14);line-height:1.5}
+.ai-give .opts{display:grid;grid-template-columns:repeat(3,1fr)}
+.ai-give .opt{min-height:56px;justify-content:center;border-radius:var(--r-ctl);font-weight:600;font-size:var(--fs-16)}
+.ai-give .ai-wal{margin-top:var(--s2);min-height:90px}
+.ai-wal .bar{height:8px;border-radius:var(--r-ctl)}
+.ai-wal p{margin:0;font-size:var(--fs-14);line-height:1.5;color:var(--muted)}
+.ai-wal dl{margin:var(--s2) 0 0}
+.ai-wal dl div{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:44px;border-top:1.5px solid var(--line)}
+.ai-wal dl div:first-child{border-top:0}
+.ai-wal dt{font-weight:600}
+.ai-wal dd{margin:0;font-variant-numeric:tabular-nums}
+.ai-wal .miss{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}
+.ai-code{margin-top:var(--s4)}
+.ai-code > div{display:flex;gap:var(--s2)}
+.ai-code input{flex:1;min-width:0;text-transform:uppercase}
+.ai-code input::placeholder{text-transform:none}
+.ai-code .btn{flex:none;min-width:88px}
+.ai-code .f-err{scroll-margin-bottom:var(--s3)}
 .ai-mode{margin-top:var(--s4)}
 .ai-fine{margin:6px var(--s1) 0;font-size:var(--fs-12);line-height:1.5;color:var(--muted);text-align:center}
 .ai-set .seg{margin-top:var(--s4)}
@@ -2024,7 +2181,9 @@ const CSS = `
 .ai-switch[aria-checked="true"]::after{transform:translateX(20px)}
 .ai-switch:disabled{opacity:.45}
 .set-row .ico .i,.hbtn .i{flex:none}
-@media (prefers-reduced-motion:reduce){.ai-dots i{animation:none;opacity:.6}.ai-switch::before,.ai-switch::after{transition:none}}
+@media (prefers-reduced-motion:reduce){.ai-dots i{animation:none;opacity:.6}.ai-switch::before,.ai-switch::after{transition:none}
+/* 페이지의 .01ms 전환이 높이에도 걸려 한 프레임 늦게 바뀜 → fit 이 맨 아래에 못 붙음 */
+.ov.ai-chat,.ov.ai-chat .sheet,.ov.ai-chat .sheet *{transition-duration:0s!important}}
 `;
 (function addCSS() {
   if (document.getElementById('ai-css')) return;
@@ -2183,7 +2342,7 @@ const keepOut = x => (!x.isError && (x.name === 'read_feed' || LIST_ALIASES.incl
 function packChat(c) {
   const msg = m => (m.role === 'user'
     ? { role: 'user', at: m.at || 0, text: m.text, send: m.send || '', kind: m.kind || '', caption: m.caption || '', notes: m.notes || '', imgGone: !!(m.imgGone || m.image) }
-    : { role: 'assistant', at: m.at || 0, text: m.text, live: !!m.live, stop: m.stop || '', err: m.err ? pickKeys(m.err, ERR_KEYS) : null, acts: m.acts.slice(),
+    : { role: 'assistant', at: m.at || 0, text: m.text, tier: TIER[m.tier] ? m.tier : '', live: !!m.live, stop: m.stop || '', err: m.err ? pickKeys(m.err, ERR_KEYS) : null, acts: m.acts.slice(),
       steps: m.steps.map(s => ({ text: s.text, calls: s.calls.map(x => pickKeys(x, ['id', 'gid', 'name', 'raw', 'args', 'bad'])), results: s.results.map(x => keepOut(pickKeys(x, ['id', 'name', 'out', 'isError']))) })),
       cards: m.cards.map(k => ({ ...pickKeys(k, ['cid', 'n', 'trip', 'summary', 'told']), changes: k.changes.map(x => ({ ...pickKeys(x, CHANGE_KEYS), fields: noGeo(x.fields), before: noGeo(x.before), cur: x.cur ? pickKeys(x.cur, CUR_KEYS) : null })) })),
       places: m.places.map(s => ({ dest: !!s.dest, trip: s.trip, items: s.items.map(i => ({ p: pickKeys(i.p, PLACE_KEYS), day: i.day || '', told: i.told || '', done: i.done ? { id: i.done.id } : null })) })) });
@@ -2208,7 +2367,7 @@ function unpackChat(rec, claimed) {
     if (m.role === 'user') return { role: 'user', at: n(m.at), text: s(m.text), notes: s(m.notes), ...(m.send ? { send: s(m.send) } : {}), ...(m.kind ? { kind: s(m.kind) } : {}), ...(m.caption ? { caption: s(m.caption) } : {}), ...(m.imgGone ? { imgGone: true } : {}) };
     if (m.role !== 'assistant') bad();
     return {
-      role: 'assistant', at: n(m.at), text: s(m.text), live: false, stop: m.live ? 'aborted' : s(m.stop), // 받다가 앱이 닫힌 답: 받은 데까지
+      role: 'assistant', at: n(m.at), text: s(m.text), tier: TIER[m.tier] ? m.tier : '', live: false, stop: m.live ? 'aborted' : s(m.stop), // 받다가 앱이 닫힌 답: 받은 데까지
       err: isObj(m.err) && !m.live ? { message: s(m.err.message), kind: s(m.err.kind), retry: !!m.err.retry, set: !!m.err.set } : null, acts: arr(m.acts).map(s),
       steps: arr(m.steps).map(st => ({ text: s(obj(st).text), native: null, calls: arr(st.calls).map(c => ({ ...pickKeys(obj(c), ['gid', 'raw', 'bad']), id: s(c.id), name: s(c.name), args: isObj(c.args) ? c.args : {} })), results: arr(st.results).map(r => ({ id: s(obj(r).id), name: s(r.name), out: s(r.out), isError: !!r.isError })) })),
       cards: arr(m.cards).map(k => ({ cid: s(obj(k).cid) || rid(), n: n(k.n), trip: s(k.trip), summary: s(k.summary), told: !!k.told, busy: '', changes: arr(k.changes).map((c, i) => change(k, c, i)) })),
@@ -2479,6 +2638,7 @@ function wipeChats() {
 function closeChat() { let n = 0; const step = () => { if (!chatOv || n++ > 6) return; closeOverlay(); setTimeout(step, 340); }; step(); }
 /** 나갔거나 지운 모임의 대화를 지움 */
 function dropGroup(key) {
+  quotas.delete(key); pots.delete(key);
   const a = acctId(), b = boxes.get(key);
   if (b) { b.list.forEach(c => { c.dead = true; stopNow(c); dropImages(c); }); boxes.delete(key); if (chatOv && chatOv.aiBox === b) closeChat(); } // 그 모임의 대화를 보고 있었으면 창도 닫음
   if (!a || !key) return Promise.resolve();
@@ -2733,7 +2893,7 @@ function cardHTML(m, ci, busy) {
   const pending = card.changes.filter(c => c.st === 'pending' && allowed(c)).length;
   const blocked = card.changes.filter(c => c.st === 'pending' && !allowed(c)).length;
   const lock = busy || card.busy ? ' disabled' : '';
-  const btn = (act, i, label, cls) => `<button type="button"${cls ? ` class="${cls}"` : ''} data-ai="card-${act}" data-m="${m.idx}" data-c="${ci}" data-i="${i}"${lock}>${label}</button>`;
+  const btn = (act, i, label, cls) => `<button type="button"${cls ? ` class="${cls}"` : ''} data-ai="card-${act}" data-m="${m.idx}" data-c="${ci}" data-i="${i}" aria-label="${h(`${clip(card.changes[i].title, 80)} ${label}`)}"${lock}>${label}</button>`;
   const res = c => {
     if (c.st === 'ok') return `<p class="cp-res ok">${I.check()}적용됨</p>`;
     if (c.st === 'cancelled') return '<p class="cp-res no">취소함</p>';
@@ -2750,7 +2910,7 @@ function cardHTML(m, ci, busy) {
     else if (c.op === 'close') dl = `<dt>마감</dt><dd>더는 표를 넣거나 바꿀 수 없어요${c.cur && toNum(c.cur.마감) > 0 ? ` (원래 ${h(safe(() => deadlineText(toNum(c.cur.마감)), ''))} 마감)` : ''}</dd>`;
     else if (c.op === 'update') dl = keys.map(k => `<dt>${h(kn(k))}</dt><dd><s>${showVal(c.tab, k, c.before[k], c.cur)}</s><span class="ar" aria-label="에서">${pico('arrow', 'sm')}</span><span class="to">${showVal(c.tab, k, c.fields[k], { ...c.cur, ...c.fields })}</span></dd>`).join('');
     const acts = many && c.st === 'pending' ? `<div class="cp-acts">${allowed(c) ? btn('apply', i, '적용') : ''}${btn('cancel', i, '취소', 'no')}</div>` : '';
-    return `<li class="cp-row op-${c.op} st-${c.st}"><div class="cp-main"><div class="cp-top"><span class="cp-op">${opWord[c.op]}</span><span class="cp-tab">${h(c.tab === '여행' ? `${gNoun(curG())} 정보` : tabLabel(curG(), c.tab))}</span><span class="cp-t">${h(clip(c.title, 80))}</span></div>${dl ? `<dl>${dl}</dl>` : ''}${res(c)}</div>${acts}</li>`;
+    return `<li class="cp-row op-${c.op} st-${c.st}" data-at="c${m.idx}-${ci}-${i}" tabindex="-1"><div class="cp-main"><div class="cp-top"><span class="cp-op">${opWord[c.op]}</span><span class="cp-tab">${h(c.tab === '여행' ? `${gNoun(curG())} 정보` : tabLabel(curG(), c.tab))}</span><span class="cp-t">${h(clip(c.title, 80))}</span></div>${dl ? `<dl>${dl}</dl>` : ''}${res(c)}</div>${acts}</li>`;
   }).join('');
   let foot;
   if (!pending && blocked) {
@@ -2763,7 +2923,7 @@ function cardHTML(m, ci, busy) {
     const msg = ok && !bad && !no ? `${ok}건 적용됨` : !ok && !bad ? '취소함' : !ok ? `적용 안 됨${no ? ` (${no}건 취소)` : ''}` : `일부만 적용됨: ${[`${ok}건 적용`, no && `${no}건 취소`, bad && `${bad}건 안 됨`].filter(Boolean).join(', ')}`;
     foot = `<div class="cp-f"><p class="cp-done ${cls}" role="status">${ok ? I.check() : pico('alert')}${h(msg)}</p></div>`;
   }
-  return `<section class="ai-prop" data-card="${m.idx}-${ci}" aria-label="변경 제안 ${card.n}"><div class="cp-h">${I.list()}<b>변경 제안</b><span class="cp-n">${card.changes.length}건</span></div>
+  return `<section class="ai-prop" data-card="${m.idx}-${ci}" data-at="c${m.idx}-${ci}" tabindex="-1" aria-label="변경 제안 ${card.n}"><div class="cp-h">${I.list()}<b>변경 제안</b><span class="cp-n">${card.changes.length}건</span></div>
     <p class="cp-sum">${h(card.summary)}</p><ul class="cp-list">${rows}</ul>${foot}</section>`;
 }
 const placedRow = it => (it.done && rowsIn('일정').find(x => x.id === it.done.id)) || null; // 이 목록에서 넣은 행 (되돌렸거나 지웠으면 없음)
@@ -2793,7 +2953,7 @@ function placesHTML(m, si) {
     const add = can && !ok ? `<button type="button" class="ai-pl-add" data-ai="pl-add" ${at(i)} aria-label="${h(`${p.이름} ${p.날짜 ? `${safe(() => md(p.날짜, false), p.날짜)} 일정에 넣기` : '넣기'}`)}"${p.날짜 ? '' : ` aria-expanded="${!!it.pick}"`}${it.busy ? ' disabled' : ''}>${it.busy ? '<span class="spin"></span>' : pico('plus')}</button>` : '';
     const pick = add && it.pick && !p.날짜 ? `<div class="ai-pl-pick">${dayPick(it)}<button type="button" class="btn primary" data-ai="pl-day" ${at(i)}${it.busy ? ' disabled' : ''}>일정에 넣기</button><button type="button" class="btn" data-ai="pl-hold" ${at(i)}${it.busy ? ' disabled' : ''}>보류에 담기</button></div>` : '';
     const go = set.dest ? `<div class="ai-pl-go"><button type="button" class="ai-act" data-ai="tr-make" ${at(i)}>이 여행 만들기</button></div>` : '';
-    return `<li><div class="ai-pl">${main}${add}</div>${pick}${go}</li>`;
+    return `<li data-at="p${m.idx}-${si}-${i}" tabindex="-1"><div class="ai-pl">${main}${add}</div>${pick}${go}</li>`;
   }).join('');
   const poll = here && canPoll(set) ? `<div class="f-poll"><button type="button" class="btn text" data-ai="pl-poll" data-m="${m.idx}" data-p="${si}">${pico('vote', 'sm')}투표로 올리기</button></div>` : '';
   return `<section class="ai-pls" aria-label="${set.dest ? '여행지 추천' : '장소 추천'}"><ul>${rows}</ul>${poll}</section>${set.dest ? '' : '<p class="ai-pls-fine">가기 전에 영업하는지 확인해 주세요.</p>'}`;
@@ -2872,12 +3032,15 @@ function msgHTML(m, i, chat) {
     const key = m.err ? '' : (m.stop && m.stop !== 'end' ? m.stop : (!m.text && !(m.cards || []).length && !(m.places || []).length ? 'empty' : ''));
     const note = key && stopNote(key), stuck = !!blockWhy(chat); // stuck: 지금은 보낼 수 없어서 다시 받기도 없음
     if (note) extra += `<div class="ai-note ${note[1]}">${note[1] ? '' : pico('alert', 'sm')}<span>${h(note[0])}</span></div>`;
+    const grade = m.tier === 'smart' && body ? `<span class="ai-grade"><span class="sr">이 답의 등급 </span>${TIER.smart}</span>` : '';
     if (m.err) {
-      const acts = `${m.err.retry && lastM && !stuck ? `<button type="button" class="ai-act go" data-ai="${go ? go[0] : 'retry'}">${pico('refresh', 'sm')}${go ? go[1] : '다시 시도'}</button>` : ''}${m.err.set ? `<button type="button" class="ai-act" data-ai="settings">${I.key('sm')}AI 설정</button>` : ''}`;
+      const fl = ERR_FLAG[m.err.kind] || {};
+      if (grade) extra = `<div class="ai-tools">${grade}</div>${extra}`;
+      const acts = `${fl.fresh && lastM ? `<button type="button" class="ai-act go" data-ai="new">${pico('plus', 'sm')}새 대화</button>` : ''}${m.err.retry && lastM && !stuck ? `<button type="button" class="ai-act go" data-ai="${go ? go[0] : 'retry'}">${pico('refresh', 'sm')}${go ? go[1] : '다시 시도'}</button>` : ''}${m.err.set ? `<button type="button" class="ai-act" data-ai="settings">${I.key('sm')}AI 설정</button>` : ''}${fl.fill && useApp() && lastM && !stuck ? `<button type="button" class="ai-act" data-ai="wallet">${pico('wallet', 'sm')}코드 넣기</button>` : ''}`;
       extra += `<div class="ai-err" role="alert"><div class="m">${pico('alert')}<span>${h(m.err.message)}</span></div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
     } else {
       const again = lastM && key && key !== 'max' && !stuck;
-      if (m.text || again) extra += `<div class="ai-tools">${m.text ? `<button type="button" class="ai-tool" data-ai="copy" data-i="${i}">${pico('copy')}복사</button>` : ''}${again ? `<button type="button" class="ai-tool" data-ai="${go ? go[0] : 'retry'}">${pico('refresh')}${go ? go[1] : '다시 받기'}</button>` : ''}</div>`;
+      if (m.text || again || grade) extra += `<div class="ai-tools">${m.text ? `<button type="button" class="ai-tool" data-ai="copy" data-i="${i}">${pico('copy')}복사</button>` : ''}${again ? `<button type="button" class="ai-tool" data-ai="${go ? go[0] : 'retry'}">${pico('refresh')}${go ? go[1] : '다시 받기'}</button>` : ''}${grade}</div>`;
     }
   }
   return `<div class="ai-msg bot${m.live ? ' live' : ''}" data-i="${i}"><div class="ai-col">${body ? `<div class="ai-bub ai-md">${body}</div>` : ''}${extra}</div></div>`;
@@ -2928,7 +3091,8 @@ function emptyHTML(chat) {
   }
   if (blockWhy(chat)) return `<div class="ai-empty"><div class="big">${I.ask()}</div>
       <h4>${h(blockText(chat))}</h4>
-      <button type="button" class="btn primary" data-ai="mykey">${I.key('sm')}내 키 연결</button></div>`;
+      <button type="button" class="btn primary" data-ai="mykey">${I.key('sm')}내 키 연결</button>
+      <button type="button" class="btn" data-ai="wallet">${pico('wallet', 'sm')}코드 넣기</button></div>`;
   const chipHTML = (c, i) => `<button type="button" class="ai-chip${c[2] ? ' w' : ''}" data-ai="quick" data-i="${i}">${c[2] ? pico('plus') : ''}${h(c[0])}</button>`;
   if (hubMode) return `<div class="ai-empty"><div class="big">${pico('compass')}</div>
     <h4>어디로 떠날까요</h4>
@@ -2961,21 +3125,23 @@ function draftHTML(g) {
     <div class="ai-ex" role="group" aria-label="예시">${draftEx(g).map(x => `<button type="button" class="ai-chip ex" data-ai="ex" data-v="${h(x)}">${pico('edit')}<span>예: ${h(x)}</span></button>`).join('')}</div>
     <button type="button" class="ai-txt" data-ai="draft-off">초안 그만두기</button></div>`;
 }
-const toBottom = () => { const l = chatOv && q('[data-ai-list]'); if (l) l.scrollTop = l.scrollHeight; };
+const hasMsgs = () => !!shown && shown.msgs.length > 0;
+/** 맨 아래로. 말이 없는 첫 화면은 제목과 안내가 먼저 보이게 맨 위로 */
+const toBottom = () => { const l = chatOv && q('[data-ai-list]'); if (l) l.scrollTop = hasMsgs() ? l.scrollHeight : 0; };
 function paintBar() {
   const bar = q('[data-ai-bar]');
   const pid = cfg.provider, ready = isReady();
   bar.hidden = !ready;
-  if (useApp()) bar.innerHTML = `<button type="button" class="ai-model" data-ai="settings" aria-label="AI 설정 (지금: 기본)"><span class="nm">기본</span>${pico('chev', 'chev')}</button>`;
+  if (useApp()) bar.innerHTML = `<button type="button" class="ai-model" data-ai="settings" aria-label="AI 설정 (지금: 앱 AI)"><span class="nm">앱 AI</span>${pico('chev', 'chev')}</button>`;
   else if (ready) bar.innerHTML = `<button type="button" class="ai-model" data-ai="settings" aria-label="AI 모델 바꾸기 (지금: ${h(PROV[pid].label)} ${h(modelName(pid, cfg.model[pid]))})"><span class="nm">${h(modelLine(pid))}</span>${pico('chev', 'chev')}</button>`;
 }
 function paintFoot() {
   const chat = shown;
   const form = q('[data-ai-form]'), ta = q('textarea', form), btn = q('.ai-send', form), busy = !!chat && chat.busy, slow = !busy && !!chat && !!chat.slow;
-  const stuck = !busy && blockWhy(chat), left = q('[data-ai-left]', form), out = q('[data-ai-out]', form), lt = stuck ? '' : leftText(chat);
+  const stuck = !busy && blockWhy(chat), out = q('[data-ai-out]', form);
   form.hidden = !isReady() || (!!stuck && !chat.msgs.length); // 빈 대화면 가운데 안내가 그 자리를 대신함
-  q('.ai-form', form).hidden = !!stuck; out.hidden = !stuck; left.hidden = !lt;
-  if (left.textContent !== lt) left.textContent = lt; // 같은 글을 다시 넣어 읽어 주지 않게
+  q('.ai-form', form).hidden = !!stuck; out.hidden = !stuck;
+  paintPay(chat, !stuck);
   if (stuck) q('p', out).textContent = `${blockText(chat)}.`;
   btn.classList.toggle('stop', busy);
   btn.type = busy ? 'button' : 'submit';
@@ -2990,16 +3156,62 @@ function paintFoot() {
   const bar = q('[data-ai-draftbar]', form);
   bar.hidden = !(chat && chat.draft && chat.msgs.length) || !!stuck;
 }
+/** 입력칸 위의 한 줄: 남은 양(누르면 잔액 창)과 등급 고르기. 앱이 주는 AI 에서만 */
+function paintPay(chat, can) {
+  const row = q('[data-ai-pay]'), on = !!chat && can && useApp();
+  if (row.hidden === on) row.hidden = !on;
+  const { t: lt, w, pay } = on ? leftOf(chat) : { t: '' }, left = q('.ai-left', row), key = `${lt}|${pay}|${w ? `${w.left}/${w.top}` : ''}`;
+  left.hidden = !lt;
+  if (left.aiKey !== key) { // 같은 글을 다시 넣어 읽어 주지 않게
+    left.aiKey = key;
+    left.innerHTML = `${w ? `<span class="pot"><span data-ai-from>${POT[pay]}</span>${gaugeHTML(w)}</span>` : ''}<span data-ai-left>${h(lt)}</span><span class="sr">, 잔액 보기</span>${pico('chev', 'chev')}`;
+    q('[data-ai-leftsr]').textContent = w ? `${POT[pay]} ${lt}` : lt;
+  }
+  if (!on) return;
+  const t = tierNow(chat.key);
+  row.querySelectorAll('[data-ai="tier"]').forEach(b => { const p = String(b.dataset.v === t); if (b.getAttribute('aria-pressed') !== p) b.setAttribute('aria-pressed', p); });
+}
+/** 등급 고르기. SMART 는 모임 잔액이나 내 잔액이 있어야: 없으면 고르지 않고 잔액 창에서 까닭을 보임 */
+let tierWait = false;
+async function pickTier(v) {
+  if (tierWait || !TIER[v]) return;
+  if (v === tierNow()) { if (v !== cfg.tier) setTier(v); return; } // SMART 를 고른 채 여기서만 기본으로 보이던 것(/status 가 오기 전): 기본을 누르면 고른 것도 기본
+  if (v === 'smart') {
+    if (cash(hereKey()) === null) {
+      tierWait = true;
+      const ok = await loadQuota(hereKey());
+      tierWait = false;
+      if (!chatOv) return;
+      if (!ok || cash(hereKey()) === null) { say('잔액을 확인하지 못했어요. 다시 눌러 주세요.', { type: 'error' }); return; }
+    }
+    if (!cash(hereKey())) { openWallet({ smart: true }); return; }
+  }
+  setTier(v);
+  paintFoot();
+}
+/** 다시 그려도 초점이 문서 처음으로 떨어지지 않게: 그리기 전에 부르고, 돌려받은 함수를 그린 뒤에 부름.
+ *  같은 단추 → 없어졌거나 꺼졌으면 그 줄 → 그 묶음 → 목록 (다음 단추로 옮기지 않음: Enter 를 누르고 있으면 그것까지 눌림) */
+function keepFocus(list) {
+  const el = document.activeElement;
+  if (!el || el === list || !list.contains(el)) return () => {};
+  const KEY = ['ai', 'm', 'c', 'p', 'i', 'v'], b = el.closest('[data-ai]'), was = b && { ...b.dataset }, ups = [];
+  for (let x = el.closest('[data-at]'); x; x = x.parentElement.closest('[data-at]')) ups.push(x.dataset.at);
+  return () => {
+    const same = was && [...list.querySelectorAll('[data-ai]')].find(x => !x.disabled && KEY.every(k => x.dataset[k] === was[k]));
+    (same || ups.map(v => q(`[data-at="${v}"]`, list)).find(Boolean) || list).focus({ preventScroll: true });
+  };
+}
 let rowsWait = 0;
 function paint() {
   if (!chatOv) return;
   const chat = shown, list = q('[data-ai-list]');
   if (!chat) { list.innerHTML = ''; list.setAttribute('aria-busy', 'true'); paintTabs(); paintBar(); paintFoot(); return; } // 저장된 대화를 읽는 중: 빈 첫 화면을 보이지 않음
-  const top = list.scrollTop;
+  const top = list.scrollTop, refocus = keepFocus(list);
   trimLog(chat);
   list.innerHTML = (chat.msgs.length ? logHTML(chat, chat.from, chat.msgs.length) : missHTML(chat.box)) + (chat.msgs.length && isReady() ? '' : emptyHTML(chat));
+  refocus();
   list.setAttribute('aria-busy', String(chat.busy));
-  const ta = q('textarea'), ph = chat.draft ? `예: ${draftEx(curG())[0]}` : hubMode ? '예: 4월에 2박 3일' : chat.places ? '예: 숙소에서 가까운 카페' : `${gNoun(curG())}에 대해 물어보세요`; // 여행 · 모임
+  const ta = q('textarea'), ph = chat.draft ? `예: ${draftEx(curG())[0].split(',')[0]}` : hubMode ? '예: 4월에 2박 3일' : chat.places ? '예: 숙소에서 가까운 카페' : `${gNoun(curG())}에 대해 물어보세요`; // 여행 · 모임
   if (ta && ta.placeholder !== ph) ta.placeholder = ph;
   paintTabs(); paintBar(); paintFoot();
   if (stick) toBottom(); else list.scrollTop = top;
@@ -3066,7 +3278,8 @@ function show(chat) {
   box.list = box.list.filter(c => c === chat || c.msgs.length || c.draftText); // 비운 채 떠난 새 대화는 남기지 않음
   box.tabs = box.tabs.filter(c => box.list.includes(c));
   if (!box.tabs.includes(chat)) { if (chat.msgs.length) box.tabs.push(chat); else box.tabs.unshift(chat); }
-  q('textarea').value = chat.draftText; growTa();
+  if (q('textarea').value !== chat.draftText) q('textarea').value = chat.draftText;
+  growTa();
   stick = chat.stick;
   if (stick) chat.from = Math.max(0, chat.msgs.length - LOG_PAGE);
   paint();
@@ -3104,7 +3317,7 @@ function paintLive(chat, m) {
 function jumpState() {
   const l = chatOv && q('[data-ai-list]'), j = chatOv && q('[data-ai="jump"]');
   if (!l || !j) return;
-  const off = stick || l.scrollHeight - l.clientHeight < 80;
+  const off = stick || !hasMsgs() || l.scrollHeight - l.clientHeight < 80;
   if (j.hidden !== off) { j.hidden = off; j.parentElement.hidden = off; }
 }
 // 화면 키보드가 올라와도 입력칸이 보이게: 보이는 영역(visualViewport)에 맞춰 높이를 잡는다
@@ -3141,11 +3354,13 @@ async function stillHere(chat, signal) {
 }
 // over: 다시 받기에서 바꿀 앞의 답. 새 답이 하나라도 오기 전에는 화면에도 저장에도 그대로 둔다(오프라인 · 한도로 실패하면 받아 둔 것을 잃지 않게).
 // 오기 시작하면 had 로 옮겨 들고 있다가, 새 답이 도중에 끊기거나 멈췄는데 앞의 답보다 모자라면 되돌린다
-async function answer(chat, over) { // 마지막이 사용자 말인 대화에 답을 받아 붙인다
+// want: 이어서 받기에서 앞의 답의 등급. 질문 하나는 끝까지 시작한 등급 그대로 (도중에 토글을 바꿔도)
+async function answer(chat, over, want) { // 마지막이 사용자 말인 대화에 답을 받아 붙인다
   if (chat.busy || !isReady() || !here(chat)) return;
   const app = useApp(), pid = app ? APP : cfg.provider, shape = app ? 'anthropic' : pid, model = app ? '' : cfg.model[pid], key = app ? '' : cfg.key[pid];
   if (!buildMessages(shape, chat, null, app).length) return;
-  const m = { role: 'assistant', at: Date.now(), text: '', steps: [], cards: [], places: [], acts: [], live: true, stop: '', err: null, over: over || null, had: null };
+  const tier = !app ? '' : TIER[want] && !(want === 'smart' && cash(chat.key) === false) ? want : tierNow(chat.key);
+  const m = { role: 'assistant', at: Date.now(), text: '', tier, steps: [], cards: [], places: [], acts: [], live: true, stop: '', err: null, over: over || null, had: null };
   const take = () => { // 새 답이 오기 시작함: 화면에서 앞의 답을 치움
     if (!m.over) return;
     chat.msgs = chat.msgs.filter(x => x !== m.over); m.had = m.over; m.over = null;
@@ -3156,8 +3371,9 @@ async function answer(chat, over) { // 마지막이 사용자 말인 대화에 �
   chat.receiptTurn = !!(lastU && lastU.kind === 'receipt'); // 영수증 질문: 낸 사람을 짐작한 제안은 받지 않음
   // 사진은 제공사가 첫 요청을 받아들이는 순간 기록에서 지움 → 이 질문의 다음 차례 · 다음 질문에는 글자 자리표시만
   const onSent = () => { if (lastU && lastU.image) { dropImages(chat); setTimeout(() => redraw(chat), 0); } };
+  let way = app ? payNow(chat.key, tier) : ''; // 이 질문을 내는 곳: 처음에는 앱이 아는 대로, 답이 시작되면 서버가 알려 준 대로
   // 서버에 알리는 질문: 답을 새로 받을 때마다 새 turn, 도구 왕복은 같은 turn
-  const srv = app && { group: chat.key, turn: rid(), kind: chat.hub ? 'trip' : (lastU && lastU.kind) || 'chat', onQuota: x => setQuota(chat.key, x) };
+  const srv = app && { group: chat.key, turn: rid(), kind: chat.hub ? 'trip' : (lastU && lastU.kind) || 'chat', tier, onQuota: x => { if (!isObj(x)) return; if (TIER[x.tier]) m.tier = x.tier; way = x.pay || way; setQuota(chat.key, x); setMoney(chat.key, x, true); showPay(chat.key); } };
   chat.msgs.push(m); chat.busy = true; chat.ctrl = ctrl; chat.at = m.at; chat.stick = true;
   holdLock(chat);
   if (isShown(chat)) { stick = true; paint(); } else paintTabs();
@@ -3190,9 +3406,23 @@ async function answer(chat, over) { // 마지막이 사용자 말인 대화에 �
     if (ctrl.signal.aborted) m.stop = 'aborted';
     else {
       m.err = asErr(e, pid, model);
-      if (m.err.kind === 'bad' && lastU && lastU.image) m.err = mkErr('bad_image', pid, model); // 사진을 못 받은 듯: 사진 읽는 모델로 안내
-      if (m.err.kind === 'free') { setQuota(chat.key, { limit: 1, ...quotas.get(chat.key), left: 0 }); loadQuota(chat.key); } // 다른 사람이 마지막 것을 썼음. 처음부터 없던 모임인지는 서버에 물음
-      if (m.err.kind === 'paused') setQuota(chat.key, { left: 0, limit: 0, ...quotas.get(chat.key), paused: true });
+      const kind = m.err.kind, left0 = () => { const p = pots.get(chat.key); setMoney(chat.key, { wallet: { ...wallet, left: 0 }, groupWallet: p && p.has ? { ...p, left: 0 } : null }, true); showPay(chat.key); };
+      if (kind === 'paused') { // 무료 길이 멈췄는지 잔액 길까지 멈췄는지: 기억한 잔액은 낡았을 수 있어서(모임 잔액은 여럿이 씀) 다시 읽고 정함
+        const ok = await Promise.race([loadQuota(chat.key), waitMs(4000)]);
+        if (ok && cash(chat.key)) m.err = mkErr('rest', pid);
+        else if (!ok && !chat.dead) { setQuota(chat.key, { left: 0, limit: 0, ...quotas.get(chat.key), paused: true }); showPay(chat.key); }
+      }
+      if (kind === 'low' || kind === 'stopped') { // 떠안는 돈의 달 상한이 찬 동안에는 잔액이 남아도 다 덮이는 것만 받음: 대화가 길거나 잔액을 다 쓴 것이 아님
+        const now = await Promise.race([loadQuota(chat.key), waitMs(4000)]);
+        const left = kind === 'low' || !way ? cash(chat.key) : way === 'group' ? potLeft(chat.key) : wallet && wallet.left; // 멈춘 것은 그 질문을 내던 잔액으로 봄
+        if (now && now.paused === true && left) m.err = mkErr(kind !== 'low' ? 'stopRest' : (m.tier || tier) === 'smart' ? 'lowRestSmart' : 'lowRest', pid); // SMART 는 기본으로 바꾸면 받을 수도 있음
+        else if (way === 'group' && kind === 'stopped') m.err = mkErr('potStopped', pid);
+      }
+      if (ctrl.signal.aborted) { m.err = null; m.stop = 'aborted'; } // 다시 읽는 사이에 중단을 누름
+      if (way === 'group' && kind === 'busy') m.err = mkErr('potBusy', pid);
+      if (kind === 'empty') { left0(); loadQuota(chat.key); }
+      if (kind === 'bad' && lastU && lastU.image) m.err = mkErr('bad_image', pid, model); // 사진을 못 받은 듯: 사진 읽는 모델로 안내
+      if (kind === 'free') { setQuota(chat.key, { limit: 1, ...quotas.get(chat.key), left: 0 }); left0(); loadQuota(chat.key); } // 다른 사람이 마지막 것을 썼음. 처음부터 없던 모임인지는 서버에 물음
     }
   }
   m.live = false; chat.busy = false; chat.ctrl = null; m.at = chat.at = Date.now();
@@ -3215,6 +3445,7 @@ async function answer(chat, over) { // 마지막이 사용자 말인 대화에 �
   if (seen) paintAnswer(chat, end); else arrived(chat, m);
   if (seen && cut && m.stop === 'aborted') say('새 답을 멈춰서 앞의 답을 다시 보여 드려요.');
   paintList();
+  if (walOv) walOv.aiLoad(); // 답이 잡고 있던 잔액이 풀렸음: 보탤 수 있는 양을 다시
 }
 /** 안 보고 있던 대화의 답이 끝남: 같은 창의 다른 탭이면 탭에 표시, 창이 닫혔거나 다른 모임이면 알림 */
 function arrived(chat, m) {
@@ -3269,7 +3500,8 @@ async function askNotice() {
       ${row('send', '적은 질문이 이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 가요.')}
       ${row('users', '모임 안에서 물으면 그 모임의 켜 둔 기능 내용도 함께 가요. 다른 멤버가 적은 내용도 들어가요.')}
       ${row('calendar', '내 모임 목록의 이름과 날짜, 인원은 AI가 요청할 때만 가요.')}
-      ${row('lock', '서버는 질문과 답을 저장하지 않아요. 누가 어느 모임에서 언제 얼마나 썼는지만 남기고, 마지막으로 쓴 때부터 6개월 뒤에 지워요.')}</div>
+      ${row('lock', '서버는 질문과 답을 저장하지 않아요. 누가 어느 모임에서 언제 얼마나 썼는지는 남기고, 마지막으로 쓴 때부터 6개월 뒤에 지워요.')}
+      ${row('wallet', '잔액을 채우거나 모임에 보태거나 친구에게 선물하면 남은 잔액과 채운 기록, 누가 어느 모임이나 누구에게 언제 얼마를 보냈는지도 서버에 남아요. 계정이 있는 동안 지우지 않고, 탈퇴하면 6개월 뒤에 지워요.')}</div>
       <button type="button" class="btn text" data-ai-pv>개인정보 안내 보기</button>`,
     '<button type="button" class="btn ghost" data-close>취소</button><button type="button" class="btn primary" data-ai-agree>동의하고 계속</button>'),
     { label: 'AI로 보내는 내용', cls: 'ai-notice', onClose: () => { noticeOv = null; resolve(); } });
@@ -3283,7 +3515,7 @@ async function askNotice() {
 }
 /** 입력칸에서 보낸 글만 빼고, 기다리는 동안 더 적은 글은 남김 */
 const unsent = (v, sent) => { const s = v.trimStart(); return s.startsWith(sent) ? s.slice(sent.length).trimStart() : v; };
-// x: { kind, send(실제로 보낼 글), image, caption, title, typed(입력칸에 적은 글) } — 초안 · 영수증 · 빠른 질문. 보냈으면 true
+// x: { kind, send(실제로 보낼 글), image, caption, title, typed(입력칸에 적은 글), tier(이어서 받기: 앞의 답의 등급) } — 초안 · 영수증 · 빠른 질문. 보냈으면 true
 async function send(chat, text, x) {
   const v = hideKeys(String(text || '').trim()).slice(0, CAP.input), extra = x || {}; // 실수로 붙여 넣은 AI 키는 여기서 가림: 보내지도, 화면에 두지도, 저장하지도 않음
   if (!v || chat.busy || chat.wait || isAway(chat)) return false;
@@ -3301,7 +3533,7 @@ async function send(chat, text, x) {
   const notes = later.concat(chat.notes, placedNotes(chat), wait).join('\n');
   chat.notes = []; chat.places = false;
   if (!chat.title) chat.title = chatTitle(v, extra);
-  const { title, typed, ...rest } = extra;
+  const { title, typed, tier, ...rest } = extra;
   ['send', 'caption'].forEach(k => { if (rest[k]) rest[k] = hideKeys(rest[k]); });
   chat.msgs.push({ role: 'user', at: now, text: v, notes, ...rest });
   if (typed) { // 적은 글은 대화에 들어간 이 순간에 비움 (그 전에 앱이 닫혀도 입력칸에 남아 있게)
@@ -3310,7 +3542,7 @@ async function send(chat, text, x) {
     // 한글을 조합하는 중에 값을 바꾸면 글자가 하나 더 생김 → 조합이 끝난 뒤에
     if (box && box.ime) box.addEventListener('compositionend', () => setTimeout(() => { cut(); touchDraft(chat); }, 0), { once: true }); else cut();
   }
-  answer(chat);
+  answer(chat, null, tier);
   saveBox(chat.box);
   return true;
 }
@@ -3321,7 +3553,7 @@ async function retry(chat) {
   const was = chat.msgs[chat.msgs.length - 1], img = safe(() => chat.msgs[chat.msgs.length - 2].image, null);
   if (!(await beforeSend(chat))) return;
   if (img && img.b64 && img.app !== useApp()) { // 사진을 허락받은 곳과 지금 가는 곳이 다름(그사이 설정을 바꿈): 다시 물음
-    if (!(await receiptConsent(img, chat.msgs[chat.msgs.length - 2].caption || ''))) return;
+    if (!(await receiptConsent(img, chat.msgs[chat.msgs.length - 2].caption || '', chat.key))) return;
     img.app = useApp();
   }
   const n = chat.msgs.length, last = chat.msgs[n - 1], ask = chat.msgs[n - 2];
@@ -3334,7 +3566,7 @@ async function retry(chat) {
   answer(chat, last);
 }
 /** 멈춘 답에서 이미 적용하거나 넣은 것이 있을 때: 그 답을 남기고 이어서 물음 (적용한 결과가 앱 알림으로 함께 감) */
-const goOn = chat => send(chat, '이어서 답해 줘');
+const goOn = chat => send(chat, '이어서 답해 줘', { tier: (chat.msgs[chat.msgs.length - 1] || {}).tier });
 function stopNow(chat) { if (chat && chat.ctrl) { try { chat.ctrl.abort(); } catch (e) { /* 이미 끝남 */ } } }
 
 /* ═══════════════════════════ 모임 초안 · 영수증 ═══════════════════════════ */
@@ -3394,7 +3626,7 @@ async function receiptFlow(picked, wait) {
   if (!(await beforeSend(chat))) { img.b64 = ''; return; } // 어디로 가는지 정해진 다음에 물음. 처음이면 안내가 먼저, 닫힌 뒤에 이 사진의 확인 창
   if (chat.busy) { img.b64 = ''; say('답을 받는 중이에요. 끝난 뒤에 다시 보내 주세요.'); return; } // 준비하는 몇 초 동안 다른 글을 보냄
   img.app = useApp();
-  const ok = await receiptConsent(img, chat.draftText.trim());
+  const ok = await receiptConsent(img, chat.draftText.trim(), chat.key);
   if (!ok) { img.b64 = ''; return; } // 취소: 바이트를 바로 버림
   if (chat.dead || chat.busy || !here(chat) || !withChat(chat, canReceipt)) { img.b64 = ''; return; }
   chat.draftText = ''; chat.draft = false; chat.stick = true;
@@ -3429,16 +3661,17 @@ async function shrinkReceipt(file) {
   } finally { try { dec.done(); } catch (e) { /* 이미 정리됨 */ } }
 }
 /** 보내기 전 확인 (매번): 사진 · 어느 회사로 가는지 · 덧붙일 말 → { caption } 또는 null(취소) */
-function receiptConsent(img, caption0) {
+function receiptConsent(img, caption0, key) {
   return new Promise(resolve => {
-    const app = useApp(), to = app ? '이 사진이 서버를 거쳐 AI로 전송돼요' : `이 사진이 ${PROV[cfg.provider].to} 전송돼요`;
+    const app = useApp(), pay = payNow(key), to = app ? '이 사진이 서버를 거쳐 AI로 전송돼요' : `이 사진이 ${PROV[cfg.provider].to} 전송돼요`;
     let url = '';
     try { const bin = atob(img.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); url = URL.createObjectURL(new Blob([u8], { type: img.mime })); } catch (e) { url = ''; }
     let result = null;
     const body = `<div class="ai-rc">${url ? `<img class="ai-rc-img" src="${h(url)}" alt="보낼 영수증 사진">` : ''}
       <p class="ai-rc-to">${pico('send')}<b>${h(to)}</b></p>
       <ul class="ai-info">
-        <li>${I.eye()}<span>카드 번호가 찍혔다면 가리고 다시 찍어 주세요.</span></li></ul>
+        <li>${I.eye()}<span>카드 번호가 찍혔다면 가리고 다시 찍어 주세요.</span></li>
+        ${POT[pay] ? `<li>${pico('wallet')}<span>${tierNow(key) === 'smart' ? 'SMART로 받고 ' : ''}${POT[pay]}에서 써요.</span></li>` : ''}</ul>
       <label class="field"><span class="f-label">덧붙일 말 (선택)</span><input type="text" name="caption" data-ai-cap maxlength="${CAP.caption}" placeholder="예: 지민이 냈어요" enterkeyhint="send" autocomplete="off" value="${h(clip(caption0, CAP.caption).replace(/…\(줄임\)$/, ''))}"></label></div>`;
     const foot = `<button type="button" class="btn ghost" data-close>취소</button><button type="button" class="btn primary" data-ai-ok>${I.cam('sm')}보내기</button>`;
     const ov = openOverlay(sheetShell('영수증 사진 보내기', body, foot, hb('ai-rc', '영수증 사진 보내기', [
@@ -3469,6 +3702,9 @@ function suggestTrip() {
 }
 const FREE_GROUP = ['wallet', '<b>무료 질문</b>모임마다 받아서 함께하는 사람들이 같이 써요. 한 사람이 한 달에 여러 모임을 만들면 무료 질문이 없는 모임도 생겨요.'];
 const FREE_HUB = ['wallet', '<b>무료 질문</b>내 모임의 여행지 추천은 사람마다 매달 따로 받아요.'];
+const TIER_HELP = ['sliders', '<b>기본과 SMART</b>SMART는 기본보다 높은 등급의 AI예요. 기본은 무료 질문부터 쓰고, 없으면 모임 잔액, 그다음 내 잔액에서 써요. SMART는 무료 질문을 쓰지 않고 모임 잔액, 내 잔액 순서로 써요. 기본보다 많이 줄어요. 내 모임의 여행지 추천에는 모임 잔액을 쓰지 않아요.'];
+const GIFT_HELP = ['gift', '<b>친구에게 선물</b>서로 친구인 사람에게 내 잔액을 보내요. 받은 사람에게는 누가 보냈는지만 알림으로 가고, 얼마인지는 적지 않아요. 보태기와 선물은 하루에 할 수 있는 횟수를 함께 세요.'];
+const POT_HELP = ['users', '<b>모임 잔액</b>누가 보탰든 그 모임 멤버 모두의 질문에 써요. 모임을 나가도 보탠 것은 모임에 남아요. 모임이 지워지면 남은 만큼 보탠 사람들에게 나눠 돌아가요. 멈추거나 끊긴 답이 많았으면 조금 덜 돌아올 수 있어요. 탈퇴한 사람의 몫은 돌아가지 않아요.'];
 /** 대화 창. to: 이 대화를 · fresh: 빈 대화에서 · prep: 보여 주기 전에 할 일 (아무것도 없으면 이 모임에서 보던 대화) */
 function open(opt) {
   if (chatOv) return;
@@ -3480,8 +3716,8 @@ function open(opt) {
       ['send', '여기에 적은 질문만 AI 회사로 보내요. 내 모임 이름과 날짜, 인원은 AI가 요청할 때만 보내고, 모임 안의 내용은 보내지 않아요.'],
       ['image', '사진은 위키미디어에 있는 것이에요. 만든 이와 라이선스는 줄을 누르면 보여요.'],
       ['lock', '<b>대화</b>이 기기에만 저장하고, 로그아웃하면 지워요.'],
-      useApp() ? FREE_HUB : ['wallet', '요금은 각자의 AI 계정에 청구돼요.']]) : hb('ai-chat', 'AI 도우미', () => [
-      useApp() ? FREE_GROUP : ['wallet', '요금은 각자의 AI 계정에 청구돼요.'],
+      ...(useApp() ? [FREE_HUB, TIER_HELP] : [['wallet', '요금은 각자의 AI 계정에 청구돼요.']])]) : hb('ai-chat', 'AI 도우미', () => [
+      ...(useApp() ? [FREE_GROUP, TIER_HELP] : [['wallet', '요금은 각자의 AI 계정에 청구돼요.']]),
       ['lock', '<b>대화</b>이 기기에만 저장하고, 로그아웃하면 지워요. 함께하는 사람에게는 보이지 않아요. 창을 닫아도 답은 계속 받아요.'],
       ['compass', '<b>장소 추천</b>추천한 곳을 누르면 사진과 후기를 볼 수 있고, 더하기를 누르면 일정에 들어가요. 없어졌거나 이름이 바뀐 곳일 수 있으니 확인해 주세요. 사진은 위키미디어에 있는 것이에요.'],
       ['edit', '바꿀 것은 제안만 하고, 적용은 내가 눌러요.'],
@@ -3496,8 +3732,10 @@ function open(opt) {
     <div class="ai-jumpbar" hidden><button type="button" class="ai-jump" data-ai="jump" aria-label="맨 아래로" hidden>${I.down()}<span>맨 아래로</span></button></div>
     <form class="ai-foot" data-ai-form autocomplete="off" hidden>
       <div class="ai-draftbar" data-ai-draftbar hidden>${I.draft()}<span>초안 모드, 한 줄로 설명해 주세요</span><button type="button" data-ai="draft-off" aria-label="초안 그만두기">${pico('x')}</button></div>
-      <p class="ai-left" data-ai-left role="status" hidden></p>
-      <div class="ai-out" data-ai-out hidden><p role="status"></p><button type="button" class="btn primary" data-ai="mykey">${I.key('sm')}내 키 연결</button></div>
+      <div class="ai-pay" data-ai-pay hidden><button type="button" class="ai-left" data-ai="wallet" aria-haspopup="dialog"></button>
+        <div class="ai-tier" role="group" aria-label="등급">${Object.keys(TIER).map(t => `<button type="button" data-ai="tier" data-v="${t}" aria-pressed="false"><span>${TIER[t]}</span></button>`).join('')}</div></div>
+      <p class="sr" data-ai-leftsr role="status"></p>
+      <div class="ai-out" data-ai-out hidden><p role="status"></p><button type="button" class="btn" data-ai="wallet">${pico('wallet', 'sm')}코드 넣기</button><button type="button" class="btn primary" data-ai="mykey">${I.key('sm')}내 키 연결</button></div>
       <div class="ai-form"><button type="button" class="ai-attach" data-ai="receipt" aria-label="영수증 사진으로 비용 제안" hidden>${I.cam()}</button><textarea name="ai-msg" autocomplete="off" rows="1" maxlength="${CAP.input}" placeholder="모임에 대해 물어보세요" aria-label="AI에게 보낼 말" enterkeyhint="${coarse() ? 'enter' : 'send'}" autocapitalize="off"></textarea>
         <button type="submit" class="ai-send" aria-label="보내기" disabled>${pico('send')}</button></div>
       <p class="ai-fine">AI의 답은 틀릴 수 있어요. 예약과 금액은 꼭 직접 확인해 주세요.</p>
@@ -3519,6 +3757,7 @@ function open(opt) {
     if (want.prep) want.prep(c);
     orderTabs(box);
     c.stick = true;
+    if (ta.value) { c.draftText = [c.draftText, ta.value].filter(Boolean).join(' '); c.soft = true; } // 읽는 동안 벌써 적은 글
     show(c);
   };
   loadQuota(box.key);
@@ -3530,7 +3769,7 @@ function open(opt) {
     if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
     window.addEventListener('resize', fit);
   }
-  list.addEventListener('scroll', () => { stick = list.scrollHeight - list.scrollTop - list.clientHeight < 56; jumpState(); growLog(); }, { passive: true });
+  list.addEventListener('scroll', () => { stick = hasMsgs() ? list.scrollHeight - list.scrollTop - list.clientHeight < 56 : list.scrollTop < 1; jumpState(); growLog(); }, { passive: true });
   const submit = async () => {
     const v = ta.value.trim(), chat = shown;
     if (!v || !chat || chat.busy || chat.wait || isAway(chat)) return;
@@ -3578,6 +3817,8 @@ function open(opt) {
     if (!a || !a.dataset.ai) return;
     if (a.dataset.ai === 'settings') { openSettings(); return; }
     if (a.dataset.ai === 'mykey') { openSettings({ key: true }); return; }
+    if (a.dataset.ai === 'wallet') { openWallet(); return; }
+    if (a.dataset.ai === 'tier') { pickTier(a.dataset.v); return; }
     const chat = shown;
     if (!chat) return;
     switch (a.dataset.ai) {
@@ -3930,12 +4171,240 @@ function mountReview(el, opt) {
   return () => { gone = true; reviews.delete(onSet); if (ctrl) ctrl.abort(); box.remove(); };
 }
 
+/* ═══════════════════════════ 잔액 ═══════════════════════════ */
+/** 잔액 창: 모임 잔액(모임 안에서만, 보태기)과 내 잔액(코드 넣기). 게이지와 등급마다 ‘보통 N번쯤’. smart: SMART 를 눌렀는데 잔액이 없어서 열었음 (채우면 누른 뜻대로 SMART 로) */
+let walOv = null, giveOv = null;
+/** 보냈는지 답을 못 받은 보태기와 선물: 갈 곳 → { who, id, micro, … }. 다시 누르면 같은 것을 그대로 보냄. /status 를 다시 읽으면 버림 */
+const pends = new Map();
+/** 지금 보내는 중인 것. 끝날 때까지는 다른 곳으로도 새로 보내지 않음: 창을 닫아도 요청은 가고 있고, 그동안 화면의 내 잔액은 옛 값 */
+let moving = null;
+const MOVING = '보내는 중인 잔액이 있어요. 끝난 뒤에 다시 해 주세요.';
+const MOVE_MS = 30000; // 옮기기 요청 하나를 기다리는 시간(잠들어 있던 함수가 깨는 시간은 넘게). 지나면 옮겨졌는지 모르는 것
+/** 시간 안에 끝나지 않으면 연결 실패로. signal 도 끊어서, 로그인 토큰을 기다리던 것이면 뒤늦게 나가지 않음 */
+function inTime(ms, fn) {
+  const c = new AbortController();
+  let t = 0;
+  return Promise.race([fn(c.signal), new Promise((_, no) => { t = setTimeout(() => { no(mkErr('network', APP)); c.abort(); }, ms); })]).finally(() => clearTimeout(t));
+}
+const pendOf = id => { const p = pends.get(id); return p && p.who === cfgFor ? p : null; };
+/** 내 잔액을 옮길 곳. 보태기 = 모임, 선물 = 친구. 창 · 확인 · 다시 보내기는 하나(openMove)이고 다른 것은 여기의 글과 길뿐 */
+const toGroup = key => ({ id: `g:${key}`, key, path: '/group/give', body: { group: key }, can: '보탤', title: '모임에 보태기', share: '내 잔액에서 보탤 몫', plus: '모임에 더해져요', go: '보태기', wait: '보태는 중',
+  ask: '모임에 보탤까요?', say: n => `이 모임에 ${n} 보태요. 되돌려 받을 수 없고, 모임을 나가도 모임에 남아요. 모임이 지워지면 남은 만큼 보탠 사람들에게 나눠 돌아가요.`,
+  done: '모임에 보탰어요.', unsure: '보탰는지 확인하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 두 번 보태지는 않아요.',
+  help: () => [POT_HELP, ['lock', '보탠 뒤에는 되돌려 받을 수 없어요.']] });
+const toFriend = (f, key) => ({ id: `f:${f.uid}`, key, path: '/gift', body: { to: f.uid }, friend: f, can: '선물할', title: '친구에게 선물', share: '내 잔액에서 선물할 몫', plus: '친구가 받아요', go: '선물하기', wait: '선물하는 중',
+  ask: `${f.name}님에게 선물할까요?`, say: n => `${f.name}님에게 ${n} 보내요. 바로 들어가고, 보낸 뒤에는 되돌려 받을 수 없어요.`,
+  done: `${f.name}님에게 선물했어요.`, unsure: '선물이 갔는지 확인하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 두 번 보내지는 않아요.',
+  help: () => [GIFT_HELP, ['lock', '받은 사람은 채운 잔액과 똑같이 써요. 보낸 뒤에는 되돌려 받을 수 없어요.']] });
+/** 지금 옮길 수 없는 까닭 한 줄 (can: 보탤 · 선물할). ''(옮길 수 있음) */
+function moveWhy(can) {
+  const g = caps, left = wallet ? wallet.left : 0;
+  if (!g || !wallet) return '';
+  if (moving) return MOVING;
+  if (!left) return `내 잔액이 없어요. 코드를 넣으면 ${can} 수 있어요.`;
+  if (g.left <= 0) return APP_ERR.giveCap;
+  if (left < g.min) return `내 잔액이 조금만 남아서 ${can} 수 없어요.`;
+  return Math.min(g.max, left) < g.min ? `지금은 ${can} 수 없어요. 받는 중인 답이 있으면 끝난 뒤에 다시 해 주세요.` : '';
+}
+const walHTML = (w, none, gone) => (!w.top ? `<p>${none}</p>`
+  : `${gaugeHTML(w)}${w.left ? `<dl>${Object.keys(TIER).map(t => `<div><dt>${TIER[t]}</dt><dd>${aboutText(w, t)} 남음</dd></div>`).join('')}</dl>` : `<p class="gone">${gone}</p>`}`);
+function openWallet(opt) {
+  if (walOv || !useApp()) return;
+  const want = !!(opt && opt.smart), key = hereKey(), who = cfgFor;
+  let miss = '', busy = false;
+  walOv = openOverlay(sheetShell('잔액', `<p class="ai-why" data-ai-why hidden>SMART는 잔액이 있어야 쓸 수 있어요.</p>
+    <section class="ai-ws" data-ai-pot hidden><h4>모임 잔액</h4><div class="ai-wal"></div><p class="f-hint" id="ai-give-why" hidden></p>
+      <button type="button" class="btn block" data-wal="give" aria-haspopup="dialog" aria-describedby="ai-give-why">보태기</button></section>
+    <section class="ai-ws"><h4>내 잔액</h4><div class="ai-wal" data-ai-wal></div><p class="f-hint" id="ai-gift-why" hidden></p>
+      <button type="button" class="btn block" data-wal="gift" aria-haspopup="dialog" aria-describedby="ai-gift-why" hidden>친구에게 선물</button>
+    <form class="ai-code field" autocomplete="off"><label class="f-label" for="ai-code">코드</label>
+      <div><input type="text" id="ai-code" name="code" maxlength="100" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="받은 코드 적기" aria-describedby="ai-code-err"><button type="submit" class="btn primary">넣기</button></div>
+      <span class="f-err" id="ai-code-err" role="alert" hidden></span></form></section>`, '', hb('ai-wallet', '잔액', [
+    ['wallet', '물어본 만큼 줄어요. 다 쓰면 멈추고, 모자란 양을 나중에 청구하지 않아요.'],
+    TIER_HELP,
+    ['ask', '<b>보통 몇 번쯤</b>보통 질문으로 어림한 수예요. 긴 대화와 영수증 사진은 더 많이 써요.'],
+    POT_HELP,
+    ['plus', '<b>보태기</b>내 잔액에서 모임 잔액으로 옮겨요. 보기만 하는 사람도 보탤 수 있어요. 보탠 뒤에는 되돌려 받을 수 없어요. 누가 얼마를 보탰는지는 함께하는 사람에게 보이지 않아요.'],
+    ['user', '<b>내 잔액</b>어느 모임에서나 써요. 함께하는 사람에게는 보이지 않아요.'],
+    GIFT_HELP,
+    ['key', '<b>코드</b>내 잔액은 코드로 채워요. 한 번 넣은 코드는 다시 넣을 수 없어요.'],
+    ['trash', '회원 탈퇴를 하면 남은 내 잔액은 사라지고 되살릴 수 없어요.']])), { label: '잔액', cls: 'ai-walov', onClose: () => { walOv = null; } });
+  const ov = walOv, el = x => ov.querySelector(x), box = el('[data-ai-wal]'), potBox = el('[data-ai-pot]'), form = el('form'), input = form.querySelector('input'), btn = form.querySelector('button'), err = form.querySelector('.f-err');
+  const put = (b, html) => { if (b.aiHTML !== html) b.innerHTML = b.aiHTML = html; };
+  ov.aiPaint = () => {
+    const pot = potOf(key);
+    [['give', '#ai-give-why', '보탤', pot && pot.has, `g:${key}`], ['gift', '#ai-gift-why', '선물할', true]].forEach(([k, l, can, on, id]) => {
+      const b = el(`[data-wal="${k}"]`), line = el(l), why = on && (moving || !(id && pendOf(id))) ? moveWhy(can) : '';
+      b.hidden = !(on && caps && wallet); b.disabled = !!why;
+      line.hidden = !why; if (line.textContent !== why) line.textContent = why;
+    });
+    el('[data-ai-why]').hidden = !want || !!cash(key);
+    potBox.hidden = !(pot && pot.has);
+    if (!potBox.hidden) put(potBox.querySelector('.ai-wal'), walHTML(pot, '아직 보탠 사람이 없어요.', '모임 잔액을 다 썼어요.'));
+    put(box, !wallet ? (miss === 'fail' ? `<div class="miss" role="status"><p>잔액을 불러오지 못했어요.</p><button type="button" class="ai-act" data-wal="again">${pico('refresh', 'sm')}다시 시도</button></div>` : '<p role="status">잔액을 불러오는 중이에요.</p>')
+      : walHTML(wallet, '아직 넣은 잔액이 없어요.', '내 잔액을 다 썼어요.'));
+  };
+  const load = ov.aiLoad = async () => { miss = ''; ov.aiPaint(); if (!(await loadQuota(key))) miss = 'fail'; if (walOv === ov) ov.aiPaint(); };
+  const showErr = t => { err.textContent = t; err.hidden = !t; if (t) err.scrollIntoView({ block: 'nearest' }); }; // 짧은 화면에서는 창 아래 끝 밖에 생김
+  ov.addEventListener('click', e => {
+    if (e.target.closest('[data-wal="again"]')) load();
+    const to = e.target.closest('[data-wal="give"],[data-wal="gift"]');
+    if (!to) return;
+    if (giveOv) closeOverlay(); // 보태기 · 선물 창에서 코드를 넣으러 온 것: 그 창으로 돌아감
+    else if (to.dataset.wal === 'give') openMove(toGroup(key));
+    else if (typeof pickFriend === 'function') pickFriend('친구에게 선물', f => openMove(toFriend(f, key)));
+  });
+  input.addEventListener('input', () => showErr(''));
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (busy) return; // 두 번 눌러도 한 번만
+    const v = input.value.trim();
+    if (!v) { showErr('코드를 적어 주세요.'); input.focus(); return; }
+    busy = true; showErr(''); btn.disabled = input.readOnly = true;
+    btn.innerHTML = '<span class="spin" aria-hidden="true"></span><span class="sr">넣는 중</span>';
+    const was = wallet ? wallet.left : Infinity;
+    let msg = '', now = null;
+    try {
+      try { now = (await (await appCall('/redeem', { body: { code: v } })).json()).wallet; }
+      catch (er) { // 이미 넣은 코드라는데 잔액이 늘어 있으면: 앞에 보낸 것이 들어가고 답만 못 받은 것
+        if (asErr(er, APP).kind !== 'codeUsed') throw er;
+        if (!(await loadQuota(key)) || !wallet || wallet.left <= was) throw er;
+      }
+      if (who !== storeName('ai')) return; // 그사이 계정이 바뀜
+      if (now) { setMoney(key, { wallet: now }); const had = caps; caps = null; if (!(await loadQuota(key))) caps = had; } // 비어 있으면 위에서 다시 읽은 것이 이미 들어가 있음. 옮길 수 있는 양은 응답에 없어서 다시 물음 (못 받으면 앞의 값: 보태기 · 선물 단추가 사라지지 않게, 옮길 때 서버가 다시 확인)
+      if (who !== storeName('ai')) return;
+      input.value = '';
+      const smart = want && !!wallet && wallet.left > 0;
+      if (smart) setTier('smart');
+      showPay(key);
+      say(smart ? '잔액을 채우고 SMART로 바꿨어요.' : '잔액을 채웠어요.');
+    } catch (er) {
+      const k = asErr(er, APP).kind;
+      msg = k === 'network' || k === 'stream' ? '코드가 들어갔는지 확인하지 못했어요. 인터넷 연결을 확인하고 같은 코드로 다시 눌러 주세요. 두 번 들어가지는 않아요.' : errText(k, APP);
+    } finally {
+      busy = false; btn.disabled = input.readOnly = false; btn.textContent = '넣기';
+    }
+    if (walOv === ov) showErr(msg); else if (msg) say(msg, { type: 'error', ms: 7000 });
+  });
+  load();
+}
+/** 내 잔액을 옮기는 창 (보태기 · 친구에게 선물): 몫을 고르고 → 확인 한 번 → 보냄. 되돌릴 수 없는 일이라 답을 못 받았으면 모른다고 말하고, 같은 열쇠 · 같은 양으로만 다시 보냄 */
+function openMove(to) {
+  if (giveOv || !useApp()) return;
+  if (moving) { say(MOVING); return; }
+  const who = cfgFor, key = to.key, f = to.friend;
+  let at = -1, sent = pendOf(to.id), busy = false, loading = false;
+  giveOv = openOverlay(sheetShell(to.title, `<div class="ai-give">${f ? `<div class="acct">${safe(() => faceHTML(f.name, f.photo, 'lg'), '')}<span class="body"><span class="t">${h(f.name)}</span></span></div>` : ''}
+      <div data-ai-pick><span class="f-label" id="ai-give-l">${to.share}</span>
+      <div class="opts" role="group" aria-labelledby="ai-give-l" aria-describedby="ai-give-min">${[0, 1, 2].map(i => `<button type="button" class="opt" data-share="${i}" aria-pressed="false"></button>`).join('')}</div>
+      <p class="f-hint" id="ai-give-min" hidden>너무 적은 몫은 고를 수 없어요.</p></div>
+      <div class="ai-wal" data-ai-sum aria-live="polite"></div><span class="f-err" role="alert" hidden></span></div>`,
+  '<button type="button" class="btn ghost" data-close>취소</button><button type="button" class="btn primary" data-ai-give></button>', hb('ai-give', to.title, () => [
+    ...to.help(), ['ask', '몇 번쯤인지는 보통 질문으로 어림한 수예요. 긴 대화와 영수증 사진은 더 많이 써요.']])), { label: to.title, cls: 'ai-giveov', onClose: () => { giveOv = null; } });
+  const ov = giveOv, sum = ov.querySelector('[data-ai-sum]'), btn = ov.querySelector('[data-ai-give]'), err = ov.querySelector('.f-err'), opts = [...ov.querySelectorAll('[data-share]')];
+  /** 고를 수 있는 몫 [이름, 양, 고를 수 있는지]. 받는 중인 답이 잡고 있는 만큼은 못 옮겨서, 다 못 옮길 때는 ‘전부’라고 하지 않음 */
+  const shares = () => {
+    const g = caps || { min: Infinity, max: 0 }, left = wallet ? wallet.left : 0, max = Math.floor(Math.min(g.max, left));
+    return [['4분의 1', Math.floor(left / 4)], ['절반', Math.floor(left / 2)], [max < left ? '옮길 수 있는 만큼' : '전부', max]].map(([t, n]) => [t, n, n >= g.min && n <= max, n < g.min]);
+  };
+  const times = n => timesText(wallet && wallet.left ? Math.floor(wallet.about.basic * n / wallet.left) : 0); // 서버가 준 ‘몇 번쯤’을 몫의 비율로
+  /** 지금 이 창이 할 수 있는 것: ''(고르기) · wait · fail(잔액을 모름) · code(내 잔액이 없음) · no(옮길 수 없음) */
+  const now = () => (busy || sent ? '' : !wallet || !caps ? (loading ? 'wait' : 'fail') : !wallet.left ? 'code' : moveWhy(to.can) ? 'no' : '');
+  ov.aiPaint = () => {
+    const S3 = shares(), hold = busy || !!sent, st = now();
+    if (!hold && at >= 0 && (st || !S3[at][2])) at = -1;
+    const on = sent ? sent.at : at, s = S3[at];
+    ov.querySelector('[data-ai-pick]').hidden = !!st;
+    opts.forEach((b, i) => { const t = sent && i === on ? sent.name : S3[i][0]; if (b.textContent !== t) b.textContent = t; b.setAttribute('aria-pressed', String(i === on)); b.disabled = hold ? i !== on : !S3[i][2]; });
+    ov.querySelector('#ai-give-min').hidden = hold || !S3.some(x => x[3]);
+    const html = st ? `<p>${st === 'wait' ? '잔액을 불러오는 중이에요.' : st === 'fail' ? '잔액을 불러오지 못했어요.' : moveWhy(to.can)}</p>`
+      : sent ? sent.html : s ? `<dl><div><dt>${to.plus}</dt><dd>기본 ${times(s[1])}</dd></div><div><dt>내 잔액에 남아요</dt><dd>${wallet.left > s[1] ? `기본 ${times(wallet.left - s[1])}` : '없음'}</dd></div></dl>` : '';
+    if (sum.aiHTML !== html) sum.innerHTML = sum.aiHTML = html;
+    btn.disabled = busy || st === 'wait' || st === 'no' || (!st && !sent && at < 0);
+    const label = busy ? `<span class="spin" aria-hidden="true"></span><span class="sr">${to.wait}</span>` : sent || st === 'fail' ? '다시 시도' : st === 'code' ? '코드 넣기' : to.go;
+    if (btn.aiHTML !== label) btn.innerHTML = btn.aiHTML = label;
+  };
+  const showErr = t => { err.textContent = t; err.hidden = !t; if (t) err.scrollIntoView({ block: 'nearest' }); };
+  const load = async () => { loading = true; ov.aiPaint(); await loadQuota(key); loading = false; if (giveOv === ov) ov.aiPaint(); };
+  const run = async () => {
+    if (busy) return;
+    const st = now();
+    if (st === 'fail') { load(); return; }
+    if (st === 'code') { if (walOv) closeOverlay(); else openWallet(); return; }
+    if (st) return;
+    if (!sent) {
+      const s = shares()[at];
+      if (!s || !s[2]) return;
+      const n = times(s[1]), ok = await confirmDialog({ title: to.ask, ok: to.go, message: to.say(n === '조금' ? n : `기본으로 ${n} 물을 만큼`) });
+      if (!ok || busy || moving || who !== storeName('ai')) return;
+      sent = { who, id: rid(), micro: s[1], at, name: s[0], html: sum.aiHTML }; // 확인 창에서 본 양 그대로
+    }
+    const mine = sent, UNSURE = ['network', 'stream', 'server'];
+    const forget = () => { if (pends.get(to.id) === mine) pends.delete(to.id); };
+    const under = () => { if (walOv) walOv.aiPaint(); };
+    busy = true; moving = mine; showErr(''); ov.aiPaint(); under();
+    let got = null, msg = '';
+    try {
+      for (let n = 0; !got; n++) { // 답을 못 받았으면 같은 열쇠로 한 번 더 (서버가 두 번 옮기지 않음)
+        try {
+          const j = await inTime(MOVE_MS, async signal => (await appCall(to.path, { body: { ...to.body, micro: mine.micro, key: mine.id }, signal })).json());
+          if (!isObj(j) || !purse(j.wallet)) throw mkErr('stream', APP);
+          got = j;
+        } catch (er) {
+          if (!UNSURE.includes(asErr(er, APP).kind)) throw er;
+          mine.maybe = true;
+          if (n) throw er;
+          await waitMs(800);
+        }
+      }
+    } catch (er) {
+      const k = asErr(er, APP).kind;
+      if (who === storeName('ai')) {
+        if (mine.maybe && [...UNSURE, 'offline', 'signin'].includes(k)) { pends.set(to.id, mine); msg = to.unsure; } // 옮겨졌을 수도 있음
+        else {
+          forget(); sent = null;
+          msg = { busy: `받는 중인 답이 있어서 지금은 그만큼 ${to.can} 수 없어요. 답이 끝난 뒤에 다시 해 주세요.`, member: '이 모임에 들어 있는 사람만 보탤 수 있어요.', refused: APP_ERR.giveClash }[k] || errText(k, APP);
+          loadQuota(key);
+        }
+      }
+    }
+    busy = false;
+    if (moving === mine) moving = null;
+    if (who !== storeName('ai')) return; // 그사이 계정이 바뀜
+    under();
+    if (got) {
+      forget(); sent = null; at = -1;
+      setMoney(key, got, !f); showPay(key); // 다시 보내는 사이 모임에서 나갔으면 응답에 모임 잔액이 없음
+      if (giveOv === ov && safe(() => overlays[overlays.length - 1].el === ov, false)) closeOverlay();
+      say(to.done);
+    } else if (giveOv === ov) { ov.aiPaint(); showErr(msg); } else if (msg) say(msg, { type: 'error', ms: 7000 });
+  };
+  ov.addEventListener('click', e => {
+    const o = e.target.closest('[data-share]');
+    if (o && !o.disabled && !busy && !sent) { at = Number(o.dataset.share); showErr(''); ov.aiPaint(); }
+    if (e.target.closest('[data-ai-give]')) run();
+  });
+  ov.aiPaint();
+  if (sent) showErr(to.unsure);
+  else if (!walOv) load(); // 잔액 창에서 왔으면 방금 읽었음
+}
+/** 친구의 선물이 들어옴: 내 잔액을 다시 읽어 열린 창에 보임 */
+function gotGift() { if (useApp()) loadQuota(hereKey()); }
+/** 회원 탈퇴 직전: 서버의 내 잔액을 지움 (모임에 보태거나 친구에게 선물한 것은 그쪽에 남음). 받던 답을 먼저 멈춤(더 쓰지 않게). 못 지웠으면 거절됨 → 부른 쪽이 탈퇴를 멈춤 */
+async function closeWallet() {
+  if (!isLive()) return;
+  ensureCfg();
+  boxes.forEach(b => b.list.forEach(c => { if (c.busy) stopNow(c); }));
+  await appCall('/wallet/close', { post: true }); // 여러 번 불러도 같음
+  setMoney(hereKey(), { wallet: NONE });
+}
+
 /* ═══════════════════════════ AI 설정 ═══════════════════════════ */
 let setOv = null;
 function settingsRowHTML() {
   ensureCfg();
   const pid = cfg.provider;
-  const d = useApp() ? '기본' : isReady() ? modelLine(pid) : (cfg.key[pid] ? '모델을 골라 주세요' : '연결 안 됨');
+  const d = useApp() ? TIER[tierNow()] : isReady() ? modelLine(pid) : (cfg.key[pid] ? '모델을 골라 주세요' : '연결 안 됨');
   return `<button type="button" class="set-row" data-action="ai-settings"><span class="ico">${I.ask()}</span><span class="body"><span class="t">AI 도우미</span><span class="d">${h(d)}</span></span>${pico('chev', 'chev')}</button>`;
 }
 function refreshOutside() { // 설정이 바뀌면 바깥의 표시(설정 행 · 대화 화면)를 새로 그림
@@ -3960,13 +4429,13 @@ function openSettings(opt) {
       ? '키는 이 기기와 내 계정(나만 읽는 칸)에 저장돼 있어요.'
       : `키는 이 기기(브라우저)에만 저장돼요.${isLive() ? ' 이 기기에서도 내 계정으로 로그인했을 때만 쓰여요.' : ' 일행에게는 보이지 않아요.'}`;
     const app = !ui.mine && [
-      ['ask', '<b>기본</b>키를 넣지 않고 바로 써요.'], FREE_GROUP, FREE_HUB,
-      ['send', '<span data-ai-sent>질문과 지금 보는 모임의 켜 둔 기능 내용이 이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요. 서버는 내용을 저장하지 않고 사용량만 기록해요. 그 기록은 마지막으로 쓴 때부터 6개월 뒤에 지워요.</span>'],
+      ['ask', '<b>앱 AI</b>키를 넣지 않고 바로 써요.'], FREE_GROUP, FREE_HUB, TIER_HELP, POT_HELP,
+      ['send', '<span data-ai-sent>질문과 지금 보는 모임의 켜 둔 기능 내용이 이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로 전송돼요. 기본과 SMART 모두 같아요. 서버는 내용을 저장하지 않고 사용량만 기록해요. 그 기록은 마지막으로 쓴 때부터 6개월 뒤에 지워요. 남은 잔액과 채운 기록, 모임에 보태거나 친구와 선물을 주고받은 기록은 계정이 있는 동안 서버에 남아요.</span>'],
       ['image', '피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 글자로 보내요. 영수증 사진은 내가 고르고 보내기를 누를 때만 그 한 장을 보내요. 그 밖의 사진과 이메일은 AI 처리 업체로 보내지 않아요.'],
       ['compass', '<b>추천</b>내 모임에서 여행지를 추천받을 때는 적은 질문만 보내고, 모임 이름과 날짜, 인원은 AI가 요청할 때만 보내요.'],
       ['comment', '<b>대화</b>이 기기에만 저장하고, 로그아웃하면 지워요. 함께하는 사람에게는 보이지 않아요. 영수증 사진은 저장하지 않아요.'],
       ['edit', 'AI는 제안만 하고, 데이터는 내가 적용을 눌러야 바뀌어요.'],
-      ['key', '<b>내 키</b>AI 회사에서 만든 내 API 키로 써요. 무료 질문 수와 상관없고, 요금은 내 AI 계정에 청구돼요.']];
+      ['key', '<b>내 키</b>AI 회사에서 만든 내 API 키로 써요. 무료 질문이나 잔액과 상관없고, 요금은 내 AI 계정에 청구돼요.']];
     return app || [['key', `<b>API 키</b>쓸 AI 회사를 고르고 그 회사에서 만든 내 키를 넣어요.`],
       ['lock', `<span data-ai-where>${h(where)}</span>`],
       ['send', '<span data-ai-sent>질문과 지금 보는 모임의 켜 둔 기능 내용이 고른 AI 회사로 전송돼요.</span>'],
@@ -3984,10 +4453,13 @@ function openSettings(opt) {
   });
   const ov = setOv, body = ov.querySelector('[data-ai-body]'), doneBtn = ov.querySelector('[data-ai="done"]');
 
-  const pickHTML = () => (isLive() ? `<div class="opts two ai-mode" role="group" aria-label="쓸 AI">${[['app', I.ask(), '기본'], ['key', I.key(), '내 키']].map(([m, ic, t]) => `<button type="button" class="opt" data-ai-mode="${m}" aria-pressed="${ui.mine === (m === 'key')}">${ic}${t}</button>`).join('')}</div>` : '');
+  const pickHTML = () => (isLive() ? `<div class="opts two ai-mode" role="group" aria-label="쓸 AI">${[['app', I.ask(), '앱 AI'], ['key', I.key(), '내 키']].map(([m, ic, t]) => `<button type="button" class="opt" data-ai-mode="${m}" aria-pressed="${ui.mine === (m === 'key')}">${ic}${t}</button>`).join('')}</div>` : '');
+  const walLine = w => (!w.top ? '없음' : w.left ? `${aboutText(w, tierNow())} 남음` : '다 썼어요');
   const paintSet = () => {
     if (!ui.mine) {
-      body.innerHTML = `${pickHTML()}<p class="ai-left">${h((chatOv && shown && (blockText(shown) || leftText(shown))) || '키 없이 바로 쓸 수 있어요')}</p>`;
+      const pot = potOf(hereKey());
+      body.innerHTML = `${pickHTML()}<p class="ai-sline">${h((chatOv && shown && blockText(shown)) || '키 없이 바로 쓸 수 있어요')}</p>
+        <button type="button" class="set-row" data-ai="wallet"><span class="ico">${pico('wallet')}</span><span class="body"><span class="t">잔액</span>${pot && pot.has && wallet ? `<span class="d">${POT.group} ${walLine(pot)}</span><span class="d">${POT.wallet} ${walLine(wallet)}</span>` : wallet ? `<span class="d">${walLine(wallet)}</span>` : ''}</span>${pico('chev', 'chev')}</button>`;
       doneBtn.textContent = !fromChat && curG() ? 'AI 도우미 열기' : '완료';
       doneBtn.classList.add('primary');
       return;
@@ -4031,7 +4503,8 @@ function openSettings(opt) {
     const cin = body.querySelector('[data-ai-custom]');
     if (cin) { cin.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyCustom(); } }); setTimeout(() => cin.focus({ preventScroll: true }), 30); }
   };
-  const showErr = msg => { const el = body.querySelector('[data-ai-err]'); if (el) { el.textContent = msg; el.hidden = !msg; } };
+  ov.aiPaint = () => { if (!ui.mine) paintSet(); }; // 잔액이 바뀜 (키를 넣던 화면은 건드리지 않음)
+  const showErr = msg => { const el = body.querySelector('[data-ai-err]'); if (el) { el.textContent = msg; el.hidden = !msg; if (msg) el.scrollIntoView({ block: 'nearest' }); } };
   const setBusy = (btn, on, label) => {
     ui.busy = on;
     if (!btn || !btn.isConnected) return;
@@ -4121,6 +4594,7 @@ function openSettings(opt) {
     if (!a) return;
     const pid = ui.pid;
     switch (a.dataset.ai) {
+      case 'wallet': openWallet(); break;
       case 'connect': connect(); break;
       case 'reload': reload(a); break;
       case 'apply': applyCustom(); break;
@@ -4168,6 +4642,7 @@ function openSettings(opt) {
     }
   });
   paintSet();
+  if (!ui.mine && !(wallet && potOf(hereKey()))) loadQuota(hereKey());
   pullRemote(true).then(changed => {
     if (!changed || !setOv || ui.busy) return;
     const kin = body.querySelector('[data-ai-key]'), cin = body.querySelector('[data-ai-custom]');
@@ -4198,5 +4673,6 @@ setTimeout(() => { pullRemote(); }, 1500); // 로그인돼 있으면 계정에 �
 // proposeTabs: 지금 모임에서 AI 가 바꾸자고 제안할 수 있는 표 (켜진 기능 · 권한 반영, 제안 도구가 없으면 빈 목록)
 const proposeTabs = () => (toolDefs().some(t => t.name === 'propose_changes') ? toolDefs().find(t => t.name === 'propose_changes').schema.properties.changes.items.properties.tab.enum.slice() : []);
 window.AI = Object.freeze({ open, openSettings, settingsRowHTML, isReady, draft, receipt: opt => pickReceipt(opt), proposeTabs, suggestPlaces, suggestTrip, canReview, mountReview,
-  signedIn: ensureCfg, wipeChats, dropGroup, keepGroups });
+  signedIn: ensureCfg, wipeChats, dropGroup, keepGroups, closeWallet, hasPot: key => { ensureCfg(); return potLeft(key) > 0; },
+  canGift: useApp, gift: f => { if (isObj(f) && f.uid) openMove(toFriend(f, hereKey())); }, gotGift });
 })();
