@@ -5,6 +5,7 @@
 //   들어오기 셋(joinCode · joinPass · approve)은 29명인 꽉 찬 모임에 한 명 더. 여유는 burn 칸 수와 식 개수 어림(한 칸 27개 + 나머지를 5개 단위로)
 //   그룹에 든 모임(…C · unlink… · renameC): 같은 꽉 찬 모임에 그룹 칸 셋 + 꽉 찬 그룹(50명). joinCodeGone 은 지운 그룹(껍데기)을 가리키는 모임
 //   이미 있는 모임을 그룹에 넣기: putAsk(모임 밖 운영진의 수락) · putMine · rePut(준비 없이 바로) · ready · unready… · readyAsk(준비와 신청 한 묶음), ask… 는 burn 이 신청(asks) 규칙 앞에
+//   범위와 모집: scope… · unlinkOpen… · recruitTake · mode… 는 모임 문서 앞에, meet… 는 그룹의 카드(meets) 규칙 앞에, req… 는 모임의 참여 요청(requests) 규칙 앞에
 //   ROW=1 FULL=1 N=30 node rules.probe.mjs : 행(rows) 쓰기의 여유 — 팀 송금 표시(가장 무거운 길) · 꽉 찬 반복 일정 · 각자 체크 (burn 은 rows 의 create/update 규칙 앞에)
 //   CIRCLE=1 node rules.probe.mjs : 그룹(circles) 쓰기의 여유 — 꽉 찬 그룹(50명 · 부그룹장 10명 · 막은 사람 49명)의 들어오기 · 내보내기 · 나가기 등과 알림함의 초대 둘
 import { readFileSync } from 'node:fs';
@@ -107,6 +108,35 @@ Object.assign(OPS, {
   // ask… = burn 을 넣기 신청(asks)의 규칙 앞에
   askCreate: [ 'dave', putAsk, S1, seedAll ],
   askReady: [ 'dave', readyAsk, S0, seedAll ],
+});
+// 범위와 모집: 꽉 찬 모임 + 그 30명 · 모임 밖 부그룹장 열 · 모임 밖 그룹 멤버 zed 까지 꽉 찬 그룹(50명). 묶음은 화면이 보내는 모양 그대로
+const UNTIL = Date.now() + 864e5, D5 = { 시작일: '2027-01-02', 종료일: '2027-01-05', ...INC }, OPEN5 = (extra = {}) => ({ ...D5, joinMode: { friends: 'off' }, circleOpen: 'ask', circleMax: 30, circleUntil: UNTIL, ...extra });
+const seedZed = d => { const m = [...uids, ...Array.from({ length: 50 - uids.length }, (_, i) => (i < 10 ? `ad${i}` : i === 10 ? 'zed' : `c${i}`))]; return seedCircle(d, { memberUids: m, admins: m.slice(uids.length, uids.length + 10) }); };
+const meetRef = d => doc(d, 'circles', CIR, 'meets', 'g'), fcRef = d => doc(d, 'users', 'alice', 'cards', 'g');
+const meetCard = (more = {}) => ({ name: '세부', kind: 'trip', date: '2027-01-02', end: '2027-01-05', nextDate: '2027-01-01', last: '2027-01-05', count: uids.length, open: 'ask', max: 30, until: UNTIL, at: serverTimestamp(), ...more });
+const seedMeet = d => setDoc(meetRef(d), meetCard({ born: Timestamp.now(), at: Timestamp.now() })), seedFriend = d => setDoc(doc(d, 'users', 'alice', 'friends', 'zed'), { name: 'Z', at: 1 }), seedReq = d => setDoc(doc(d, 'groups', 'g', 'requests', 'zed'), { name: 'Z', at: 1 });
+const two = (x, card) => d => { const b = writeBatch(d); b.update(doc(d, 'groups', 'g'), x); card(b, d); return b.commit(); }, delMeet = (b, d) => b.delete(meetRef(d));
+const FOFF = { joinMode: { friends: 'off' }, passHash: deleteField(), passV: deleteField() }, FPASS = { joinMode: { friends: 'password' }, passHash: 'b'.repeat(64), passV: 2 }, SHUT = { circleOpen: '', circleMax: 0, circleUntil: 0 };
+const scopeOn = two({ circleOpen: 'ask', circleMax: 30, circleUntil: UNTIL, ...FOFF }, (b, d) => { b.set(meetRef(d), meetCard({ born: serverTimestamp() })); b.delete(fcRef(d)); });
+const askIn = d => setDoc(doc(d, 'groups', 'g', 'requests', 'zed'), { name: 'Z', photo: BIG_PIC, at: serverTimestamp() });
+Object.assign(OPS, {
+  scopeOn: [ 'dave', scopeOn, () => ({ ...D5, joinMode: { friends: 'password' } }), both(seedZed, d => setDoc(fcRef(d), { name: 'x' })) ],
+  scopeEdit: [ 'dave', two({ circleMax: 29, circleUntil: UNTIL + 1 }, (b, d) => b.update(meetRef(d), meetCard({ max: 29, until: UNTIL + 1 }))), OPEN5, both(seedZed, seedMeet) ],
+  scopeOff: [ 'dave', two(SHUT, delMeet), OPEN5, both(seedZed, seedMeet) ],
+  scopeOffFriend: [ 'dave', two({ ...SHUT, ...FPASS }, delMeet), OPEN5, both(seedZed, seedMeet) ],
+  unlinkOpen: [ 'dave', two({ circle: '', circleName: '', ...SHUT }, delMeet), OPEN5, both(seedZed, seedMeet) ],
+  unlinkOpenRun: [ 'ad0', two({ circle: '', circleName: '', ...SHUT }, delMeet), OPEN5, both(seedZed, seedMeet) ],
+  recruitTake: [ 'dave', OPS.approve[1], () => OPEN5(ROOM()), both(seedReq, seedZed) ],
+  // 예전 앱 모양의 친구 공개: 그룹 없는 모임(modeOff · modeOn) · 그룹에 든 닫힌 모임(modeOnC) · 열린 모임의 끄기(modeOffOpen)
+  modeOff: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), FOFF), () => ({ joinMode: { friends: 'password' } }) ],
+  modeOn: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), FPASS), () => ({ joinMode: { friends: 'off' } }) ],
+  modeOnC: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), FPASS), () => ({ ...D5, joinMode: { friends: 'off' }, ...SHUT }), seedZed ],
+  modeOffOpen: [ 'dave', d => updateDoc(doc(d, 'groups', 'g'), FOFF), OPEN5, both(seedZed, seedMeet) ],
+  meetNew: [ 'dave', scopeOn, () => ({ ...D5, joinMode: { friends: 'password' } }), seedZed ],
+  meetFix: [ 'bob', d => updateDoc(meetRef(d), meetCard({ name: '세부 2' })), () => OPEN5({ 이름: '세부 2' }), both(seedZed, seedMeet) ],
+  reqRecruit: [ 'zed', askIn, () => OPEN5(ROOM()), seedZed ],
+  reqFriend: [ 'zed', askIn, () => ({ ...ROOM(), joinMode: { friends: 'approval' } }), seedFriend ],
+  reqFriendC: [ 'zed', askIn, () => ({ ...ROOM(), ...D5, joinMode: { friends: 'approval' } }), both(seedZed, seedFriend) ],
 });
 const ROOM = () => ({ memberUids: uids.slice(0, Math.min(N, 29)), inviteExp: FULL ? Date.now() + 864e5 : 0 });
 const joinArgs = u => (FULL ? { memberUids: arrayUnion(u), viewers: arrayUnion(u) } : { memberUids: arrayUnion(u) });
@@ -223,7 +253,8 @@ async function tryK(opName, k, j) {
       function t5() { return t1() && t1() && t1() && t1() && t1(); }
       function t25() { return t5() && t5() && t5() && t5() && t5(); }`;
   const head = MARK.replace('CALX ', '');
-  const [part, mark] = opName.startsWith('create') ? ['match /groups/{groupId}', 'allow create: if signedIn()'] : opName.startsWith('ask') ? ['match /asks/{gid}', 'allow create, update: if signedIn()'] : ['', MARK];
+  const [part, mark] = opName.startsWith('create') ? ['match /groups/{groupId}', 'allow create: if signedIn()'] : opName.startsWith('ask') ? ['match /asks/{gid}', 'allow create, update: if signedIn()']
+    : opName.startsWith('meet') ? ['match /meets/{gid}', 'allow create, update: if signedIn()'] : opName.startsWith('req') ? ['승인 요청: 주인의 친구가 승인제일 때', 'allow create: if signedIn()'] : ['', MARK];
   const cut = base.indexOf(part);
   if (cut < 0) return false; // 이 규칙 파일에는 없는 자리 (예전 규칙)
   const rules = base.slice(0, cut) + base.slice(cut).replace(mark, `${fn5}
