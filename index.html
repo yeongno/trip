@@ -184,6 +184,8 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .f-label .req{font-style:normal;font-size:var(--fs-12);font-weight:500;color:var(--muted)}
 .f-hint{display:block;margin-top:var(--s2);font-size:var(--fs-13);color:var(--muted);line-height:1.5;text-wrap:pretty}
 .sw-row{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}
+.sw-row > .f-label{margin-bottom:0}
+.sw-row.b-row{min-height:48px} /* 줄 안의 버튼이 생겼다 없어져도 아래 칸이 밀리지 않게 */
 .sw-l{min-width:0}
 .sw-l .f-label{margin-bottom:0}
 .sw-l .f-hint{margin-top:2px}
@@ -1630,7 +1632,7 @@ h3.gc-n + .day-add{border-top:0} /* 이름 바로 아래면 선 없이 (날짜 �
 .fc-d.by span:first-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .fc-m .i{width:15px;height:15px}
 .inv-card + .hub-h,.topics + .hub-h{margin-top:var(--s2)}
-.hub-h + .inv-card,.hub-h + .fcard{margin-top:0}
+.hub-h + .inv-card,.hub-h + .fcard,.hub-h + .fr-hint + .fcard{margin-top:0}
 .hub-h + .fcard,.hub-h + .inv-card > .ic-g{padding-top:var(--s1)}
 .hub-h + .fr-hint{margin:0 calc(-1 * var(--s4));padding:0 var(--s4) var(--s4);background:var(--surface)}
 .fr-hint{margin:var(--s2) 2px 0;font-size:var(--fs-13);color:var(--muted);line-height:1.5}
@@ -2124,7 +2126,7 @@ const LABEL = { 여행: '여행', 일정: '일정', 숙소: '숙소', 항공: '�
 const TITLE_KEY = { 여행: '이름', 일정: '제목', 숙소: '숙소명', 항공: '구간', 투어: '투어명', 비용: '항목', 준비: '할일', 공지: '제목', 투표: '질문', 공유: '제목', 회비: '항목' };
 // 폼 제목이 ‘○○ 추가/수정’과 다른 표
 const FORM_TITLE = { 공지: ['공지 쓰기', '공지 수정'], 공유: ['공유함에 추가', '공유 항목 수정'], 회비: ['회비 기록', '회비 기록 수정'] };
-const NUM_KEYS = ['인원', '환율', '환율시각', '순서', '금액', '인당 선결제(원)', '인당 현장(페소)', '마감', '수정시각', 'inviteExp', 'photoCount', 'circleNo'];
+const NUM_KEYS = ['인원', '환율', '환율시각', '순서', '금액', '인당 선결제(원)', '인당 현장(페소)', '마감', '수정시각', 'inviteExp', 'photoCount', 'circleNo', 'circleMax', 'circleUntil'];
 const DATE_KEYS = ['시작일', '종료일', '날짜', '도착날짜', '체크인', '체크아웃', '기한'];
 const TIME_KEYS = ['시간', '출발시각', '도착시각'];
 const PLAN_CATS = ['이동', '투어', '숙소', '식사', '자유', '기타'];
@@ -2603,7 +2605,7 @@ const RAW_KEYS = ['memberUids', 'people', '좋아요uids', 'modules', 'admins', 
 // 투표의 표 · 공지의 읽음 · 각자 챙길 것의 체크는 사람마다 자기 키만(setMyKeys), 다음 일정 요약(next)은 일정이 바뀔 때 nextWrites 로만, 새 소식 요약(activity)은 activityWrites 로만
 // 정산 팀을 고친 사람·시각(teamsBy · teamsAt)은 teams · 정산방식을 쓸 때 opWrites 가 붙임
 // 권한 칸(viewers · perms · joinRole · banned · inviteExp) · 비밀번호 해시 방식(passV) · 사진 장수(photoCount · photoLast) · 이름 찾기표(pn)도 전용 함수로만
-// 모임이 든 그룹(circle…)은 만들 때 createInCircle 이 넣은 다음에는 일반 저장으로 바뀌지 않음. 넣기 · 준비(circleAsk) · 빼기는 전용 함수로만 (뒤의 세 칸은 아직 아무도 쓰지 않음)
+// 모임이 든 그룹(circle…)은 만들 때 createInCircle 이 넣은 다음에는 일반 저장으로 바뀌지 않음. 넣기 · 준비(circleAsk) · 빼기 · 공개 범위(뒤의 세 칸, setScope)는 전용 함수로만
 const NO_WRITE = ['memberUids', 'people', '좋아요uids', 'admins', 'owner', 'inviteCode', 'kind', '표', '읽음', '체크', 'next', 'joinMode', 'passHash', 'activity', 'bar', 'teamsBy', 'teamsAt',
   'viewers', 'perms', 'joinRole', 'banned', 'inviteExp', 'passV', 'photoCount', 'photoLast', 'pn',
   'circle', 'circleNo', 'circleName', 'circleAsk', 'circleOpen', 'circleMax', 'circleUntil'];
@@ -3451,7 +3453,7 @@ async function loadProfile() {
       const f = (Array.isArray(d.fav) ? d.fav : []).filter(x => typeof x === 'string');
       if (f.join() !== FB.fav.join()) { FB.fav = f; persist(); render(); }
     }
-    frFromProfile(d); crFromProfile(d);
+    frFromProfile(d); crFromProfile(d, !snap.metadata.fromCache);
     if (!snap.metadata.fromCache || d) { FB.seen = mergeSeen(FB.seen, seenFrom(d && d.seen)); FB.seenLoaded = true; persist(); render(); }
     const name = cleanNick((d && d.name) || FB.nick);
     // 내가 고른 사진(photoOwn)은 계정 문서에서, 아니면 구글 사진 → 기본 그림 (다른 기기에서 고른 것도 따라옴)
@@ -3908,19 +3910,34 @@ async function wipeRefs(refs) {
   }
 }
 /** 모임 문서와 그 아래 전부 지우기 (주인만): 사진 → 내용 → 초대 기록 → 모임 순. 지운 사진 id 를 돌려줌.
- *  그룹에 넣는 중이면 그 그룹의 넣기 신청도 모임과 한 묶음으로: 모임이 먼저 없어지면 신청을 지울 자격이 없음 */
-async function deleteGroupDocs(id, ask = '') {
-  const { F, db } = FB;
-  const rows = await F.getDocs(F.collection(db, GROUPS, id, 'rows'));
+ *  그룹에 들었거나 넣는 중이면 그룹 사람들이 모임 id 를 앎(카드 · 넣기 신청의 문서 id). 모임이 없어진 뒤에 아래 문서가 하나라도 남으면 같은 id 로 모임을 만든 사람에게 읽힘 →
+ *  열려 있으면 먼저 닫고(새 참여 요청이 안 옴), 지운 다음 서버에서 다시 읽어 그사이 쓴 것까지 지우고, 카드와 넣기 신청은 모임과 한 묶음으로. g: 지우기 전의 모임 문서 (그룹 칸을 보려고) */
+const WIPE_ROUNDS = 5;
+async function deleteGroupDocs(id, g = (FB.tripDocs.find(d => d.id === id) || {}).data || {}) {
+  const { F, db } = FB, sub = col => F.collection(db, GROUPS, id, col);
+  // 이 기기의 목록은 방금 넣은 것을 아직 모를 수 있음 → 다시 읽은 모임으로 판단 (그룹과 상관없어 보이면 오프라인에서도 예전처럼 되게 getDoc)
+  const now = await (g.circle || g.circleAsk ? F.getDocFromServer(tripRef(id)) : F.getDoc(tripRef(id)).catch(() => null)), d = (now && now.data()) || g, inCircle = !!(d.circle || d.circleAsk);
+  if (d.circleOpen) { const b = F.writeBatch(db); b.update(tripRef(id), SCOPE_SHUT); b.delete(circleSub(d.circle, 'meets', id)); await b.commit(); }
+  const rows = await F.getDocs(sub('rows'));
   // 글에 적힌 사진은 id 로 바로 지우고(내려받지 않음), 남은 것만 목록으로 찾아 지움
   const photoIds = rows.docs.filter(d => d.data().tab === '피드').flatMap(d => photosOf({ 사진정보: d.data().사진정보 }).map(p => p.id));
   await wipeRefs(photoIds.map(p => photoRef(id, p)));
-  await wipeRefs((await F.getDocs(F.collection(db, GROUPS, id, 'photos'))).docs.map(d => d.ref));
+  await wipeRefs((await F.getDocs(sub('photos'))).docs.map(d => d.ref));
   await wipeRefs(rows.docs.map(d => d.ref));
-  await wipeRefs((await F.getDocs(F.collection(db, GROUPS, id, 'joins'))).docs.map(d => d.ref));
-  await wipeRefs((await F.getDocs(F.collection(db, GROUPS, id, 'requests'))).docs.map(d => d.ref)); // 승인 요청
-  const cid = ask || (FB.tripDocs.find(d => d.id === id) || { data: {} }).data.circleAsk;
-  if (cid) { const b = F.writeBatch(db); b.delete(tripRef(id)); b.delete(circleSub(cid, 'asks', id)); await b.commit(); } else await F.deleteDoc(tripRef(id));
+  await wipeRefs((await F.getDocs(sub('joins'))).docs.map(d => d.ref));
+  await wipeRefs((await F.getDocs(sub('requests'))).docs.map(d => d.ref)); // 승인 요청
+  for (let i = 0, left = inCircle; left; i++) {
+    if (i === WIPE_ROUNDS) throw new Error('다른 사람이 쓰는 중이에요. 잠시 뒤에 다시 해 주세요');
+    left = false;
+    for (const col of ['photos', 'rows', 'joins', 'requests']) { const s = await F.getDocsFromServer(sub(col)); if (s.size) { left = true; await wipeRefs(s.docs.map(x => x.ref)); } }
+  }
+  if (inCircle) {
+    const b = F.writeBatch(db);
+    b.delete(tripRef(id));
+    if (d.circle) b.delete(circleSub(d.circle, 'meets', id)); // 카드가 없어도
+    if (d.circleAsk) b.delete(circleSub(d.circleAsk, 'asks', id));
+    await b.commit();
+  } else await F.deleteDoc(tripRef(id));
   await dropMyCard(id); // 친구에게 보이던 카드
   return photoIds;
 }
@@ -3932,7 +3949,7 @@ async function deleteTrip(id) {
     FB.deleting.add(id); applyTrips(true);
     forgetPhotos(await deleteGroupDocs(id));
   }, `${gWord(t)}을 지우지 못했어요`).finally(() => { FB.deleting.delete(id); });
-  if (!ok) { FB.quiet.delete(id); resync(); } else { dropAiChats(id); if (t && putCount(circleById(t.circleAsk))) putsAgain(t.circleAsk); }
+  if (!ok) { FB.quiet.delete(id); resync(); } else { dropAiChats(id); if (t && putCount(circleById(t.circleAsk))) putsAgain(t.circleAsk); if (t && t.circle) dropCard(t.circle, id); }
   return ok;
 }
 /* ── 보관함 (내 모임 화면 정리용, 나에게만): 로그인 모드는 users/{uid}.archived, 데모는 이 기기 ── */
@@ -5224,9 +5241,10 @@ function paint() {
       if (sect === 'feed') FEED_SEEN = new Set(rowsOf('피드').map(r => r.id));
     } else {
       // 같은 섹션: 바뀐 노드만 고침 (사진 <img>·스와이프 위치·입력 중인 값·스크롤 유지)
-      const anchor = scrollAnchor();
+      const anchor = scrollAnchor(), card = circle && document.activeElement && document.activeElement.closest('#view [data-action="circle-card"]');
       morphInner(view.firstElementChild, html);
       restoreAnchor(anchor);
+      if (card && !card.isConnected) cardFocus();
       if (sect === 'feed') noticeNewPosts();
     }
     lastView = { key, deps };
@@ -5500,10 +5518,11 @@ function hubCard(g, arch, recent, tag = false) {
   const newsNames = news.slice(0, 3).map(m => modLabel(m, g)).join(', ') + (news.length > 3 ? ` 외 ${news.length - 3}개` : '');
   const fav = isFav(g);
   const cir = g.circle && !curCircle() ? cCall(circleNameOf(g)) : ''; // 모임이 든 그룹 (그룹 화면 안에서는 머리에 이미 있음)
+  const rec = g.circle && !!curCircle() && recState(recOf(g)) === 'on'; // 그룹 화면에서만
   return `<div class="gcard${arch ? ' arch' : ''}${news.length ? ' has-new' : ''}" data-key="g-${esc(g.id)}">
-    <button class="gc-main" data-action="open-group" data-trip="${esc(g.여행)}" aria-label="${esc(g.이름)} ${esc(KINDS[kind].label)} 열기${cir ? `, ${esc(cir)}` : ''}${news.length ? `, 새 소식: ${esc(newsNames)}` : ''}${asks ? `, 참여 요청 ${asks}개` : ''}">
+    <button class="gc-main" data-action="open-group" data-trip="${esc(g.여행)}" aria-label="${esc(g.이름)} ${esc(KINDS[kind].label)} 열기${cir ? `, ${esc(cir)}` : ''}${news.length ? `, 새 소식: ${esc(newsNames)}` : ''}${asks ? `, 참여 요청 ${asks}개` : ''}${rec ? ', 모집 중' : ''}">
       <span class="gc-t"><b>${esc(g.이름 || g.여행)}</b>${news.length ? '<i class="ndot" aria-hidden="true"></i>' : ''}${recent && !news.length ? '<span class="kb last">최근</span>' : ''}${asks ? `<span class="kb req">요청 ${asks}</span>` : ''}</span>
-      <span class="gc-d">${tag ? `<span class="kb k-${kind}">${icon(KINDS[kind].icon, 'sm')}${KINDS[kind].label}</span>` : ''}${groupWhen(g)}</span>${groupNextHTML(g)}${cir ? `<span class="gc-n" data-gc-ci>${icon('users', 'sm')}<span>${esc(cir)}</span></span>` : ''}
+      <span class="gc-d">${tag ? `<span class="kb k-${kind}">${icon(KINDS[kind].icon, 'sm')}${KINDS[kind].label}</span>` : ''}${groupWhen(g)}${rec ? '<span class="kb">모집 중</span>' : ''}</span>${groupNextHTML(g)}${cir ? `<span class="gc-n" data-gc-ci>${icon('users', 'sm')}<span>${esc(cir)}</span></span>` : ''}
       ${news.length ? `<span class="gc-new"><span class="kb new">새 소식</span><span>${esc(newsNames)}</span></span>` : ''}${groupFaces(g)}</button>
     <span class="gc-side"><button class="gc-fav" data-action="fav-toggle" data-trip="${esc(g.여행)}" aria-pressed="${fav}" aria-label="${esc(g.이름)} 즐겨찾기">${icon('star')}</button>
     <button class="gc-more" data-action="group-menu" data-trip="${esc(g.여행)}" aria-label="${esc(g.이름)} 메뉴">${icon('more')}</button></span></div>`;
@@ -5577,7 +5596,7 @@ function openGroupCardMenu(key) {
   const ov = openOverlay(sheetShell(g.이름 || gWord(g), `
     <button class="set-row" data-g="open"><span class="ico">${icon(KINDS[kindOf(g)].icon)}</span><span class="body"><span class="t">열기</span><span class="d">${esc(KINDS[kindOf(g)].label)}, ${groupWhen(g).replace(/<[^>]+>/g, '')}</span></span>${icon('chev', 'chev')}</button>
     <button class="set-row" data-g="${isFav(g) ? 'unfav' : 'fav'}"><span class="ico">${icon('star')}</span><span class="body"><span class="t">${isFav(g) ? '즐겨찾기에서 빼기' : '즐겨찾기에 넣기'}</span><span class="d">${isFav(g) ? '별 탭에서 빠져요' : '별 탭과 종류 탭 맨 위에 보여요'}</span></span></button>
-    ${asks ? `<button class="set-row" data-g="asks"><span class="ico">${icon('user-plus')}</span><span class="body"><span class="t">참여 요청 <span class="count-dot">${asks}</span></span><span class="d">승인을 기다리는 친구</span></span>${icon('chev', 'chev')}</button>` : ''}
+    ${asks ? `<button class="set-row" data-g="asks"><span class="ico">${icon('user-plus')}</span><span class="body"><span class="t">참여 요청 <span class="count-dot">${asks}</span></span><span class="d">${g.circleOpen === 'ask' ? '수락을 기다리는 그룹 멤버' : '승인을 기다리는 친구'}</span></span>${icon('chev', 'chev')}</button>` : ''}
     ${arch ? `<button class="set-row" data-g="unarch"><span class="ico">${icon('archive')}</span><span class="body"><span class="t">보관함에서 꺼내기</span><span class="d">${past ? '날짜가 지난 모임이라 꺼내도 보관함에 남아요' : '다가오는 모임 목록으로 돌아가요'}</span></span></button>`
       : past ? `<div class="set-row"><span class="ico">${icon('archive')}</span><span class="body"><span class="t">보관함에 있어요</span><span class="d">날짜가 지난 모임은 저절로 보관함에 들어가요</span></span></div>`
         : `<button class="set-row" data-g="arch"><span class="ico">${icon('archive')}</span><span class="body"><span class="t">보관함으로 옮기기</span><span class="d">내 목록에서만 옮겨요</span></span></button>`}
@@ -8201,12 +8220,15 @@ function openForm(sheet, id, preset) {
 /* ── 새 모임을 그룹 안에 만들기 ──
  * 새 모임 폼의 끝에 ‘그룹’ 구역(내 그룹이 하나라도 있을 때만, FIELDS 의 칸이 아님). 그룹을 고르면 먼저 그려 두지 않고 창을 연 채 서버의 답을 기다림:
  * 규칙이 거절할 수 있어서(그새 지워짐 · 빠짐) 적은 것을 그대로 두고, ‘그룹 없이 만들기’는 사람이 고름.
- * cf = { from 그룹 화면에서 열었으면 그 그룹, cid 고른 그룹, mates 그룹마다 고른 함께할 사람 { 그룹 id: [uid…] }, mode 친구에게 보이기, busy 답을 기다림, err 실패한 까닭(createInCircle), sent 보낸 것의 답을 못 받음, born 폼마다 한 번 정한 id · 주인 칸 · 초대 코드, ui } */
+ * cf = { from 그룹 화면에서 열었으면 그 그룹, cid 고른 그룹, mates 그룹마다 고른 함께할 사람 { 그룹 id: [uid…] }, scope 공개 범위(off · friends · circle), how 친구만 공개일 때 들어오는 방법, busy 답을 기다림, err 실패한 까닭(createInCircle), sent 보낸 것의 답을 못 받음, born 폼마다 한 번 정한 id · 주인 칸 · 초대 코드, ui } */
 function circleForm(from = '') {
   if (MODE !== 'live' || !CR.list.length) return null;
   const cid = circleById(from) ? from : '';
-  return { from: cid, cid, mates: {}, mode: 'off', busy: false, err: '', sent: false, born: null, ui: null };
+  return { from: cid, cid, mates: {}, scope: 'circle', how: 'approval', busy: false, err: '', sent: false, born: null, ui: null };
 }
+/** 고른 들어오는 방법 (친구만 공개가 아니면 off) · 숨은 칸에 적는 글 */
+const cfMode = cf => (cf.scope === 'friends' ? cf.how : 'off');
+const cfSig = cf => (cf.scope === 'friends' ? cf.how : cf.scope);
 const cfNoteHTML = cf => (cf.from ? `<div data-cfn>${cfNote(cf)}</div>` : '');
 const cfNote = cf => { const c = circleById(cf.cid); return c ? `<p class="form-note">${icon('users', 'sm')}<span><b>${esc(c.name)}</b>${gTail(c.name, '그룹')} 안에 만들어요.</span></p>` : ''; };
 /** 지금 고른 그룹에서 고른 사람. 그새 그룹에서 빠졌거나 탈퇴한 사람은 빼고 (그룹이 없어진 까닭을 보이는 동안에는 고른 그대로) */
@@ -8215,7 +8237,7 @@ function cfMates(cf) {
   return c ? l.filter(u => c.memberUids.includes(u) && personState(u).st !== 'gone') : l;
 }
 /** 숨은 칸 셋은 formSig 가 보라고 (readForm 은 표의 칸만 읽음) */
-const cfBodyHTML = cf => `<div data-cfb>${cfHTML(cf)}</div><input type="hidden" name="_circle" value="${esc(cf.cid)}"><input type="hidden" name="_mates" value=""><input type="hidden" name="_mode" value="off"><div data-cfe></div>`;
+const cfBodyHTML = cf => `<div data-cfb>${cfHTML(cf)}</div><input type="hidden" name="_circle" value="${esc(cf.cid)}"><input type="hidden" name="_mates" value=""><input type="hidden" name="_mode" value="${cfSig(cf)}"><div data-cfe></div>`;
 function cfHTML(cf) {
   const list = circleById(cf.cid) || !cf.cid ? CR.list : CR.list.concat({ id: cf.cid, name: CR.names.get(cf.cid) || '그룹' }); // 실패한 까닭을 보이는 동안에는 없어진 그룹도 그대로
   const opt = (id, name) => `<button type="button" class="opt" data-nf-c="${esc(id)}" data-key="nf-${esc(id)}" aria-pressed="${cf.cid === id}"><b>${esc(name)}</b></button>`;
@@ -8224,13 +8246,15 @@ function cfHTML(cf) {
   return `<h4 class="f-sec">그룹</h4><div class="field"><div class="opts line" role="group" aria-label="그룹">${opt('', '없음')}${list.map(c => opt(c.id, c.name)).join('')}</div></div>
     <div data-key="nf-in"${cf.cid ? '' : ' hidden'}>
       <button type="button" class="set-row" data-nf-people data-key="nf-people"${alone || !circleById(cf.cid) ? ' disabled' : ''}><span class="ico">${icon('user-plus')}</span><span class="body"><span class="t">함께할 사람</span><span class="d">${esc(who)}</span></span>${icon('chev', 'chev')}</button>
-      <div class="field"><span class="f-label">친구에게 보이기</span><div class="opts" role="group" aria-label="친구에게 보이기">${Object.keys(JM).map(m => `<button type="button" class="opt" data-nf-m="${m}" data-key="nfm-${m}" aria-pressed="${cf.mode === m}">${JM[m][0]}</button>`).join('')}</div></div>
-      <div data-key="nf-pw"${cf.mode === 'password' ? '' : ' hidden'}>${passFieldHTML({ label: '비밀번호' })}</div></div>`;
+      <div class="field"><span class="f-label">공개 범위</span><div class="opts" role="group" aria-label="공개 범위">${Object.keys(SCOPE).map(s => `<button type="button" class="opt" data-nf-s="${s}" data-key="nfs-${s}" aria-pressed="${cf.scope === s}">${SCOPE[s][0]}</button>`).join('')}</div><span class="f-hint" data-key="nf-sh">${CF_HINT[cf.scope]}</span></div>
+      <div data-key="nf-how"${cf.scope === 'friends' ? '' : ' hidden'}>${howHTML(cf.how, 'nf-m')}</div>
+      <div data-key="nf-pw"${cfMode(cf) === 'password' ? '' : ' hidden'}>${passFieldHTML({ label: '비밀번호' })}</div></div>`;
 }
-const cfHelp = cf => [['users', `<b>그룹</b>그룹 안에 만들면 그 그룹의 멤버만 이 모임에 들어올 수 있어요.${cf.cid && cf.mode !== 'off' ? '' : ' 고른 사람 말고는 이 모임이 있는지 알 수 없어요.'}`],
+const CF_HINT = { off: '초대한 사람만 알아요', friends: '내 친구가 이름과 날짜를 봐요', circle: '그룹 멤버 모두가 이름, 날짜, 인원을 봐요' };
+const cfHelp = cf => [['users', `<b>그룹</b>그룹 안에 만들면 그 그룹의 멤버만 이 모임에 들어올 수 있어요.${cf.scope !== 'off' ? '' : ' 고른 사람 말고는 이 모임이 있는지 알 수 없어요.'}`],
   ['calendar', '<b>있던 모임</b>이미 있는 모임은 그 모임의 설정에서 그룹에 넣어요.'],
   ['user-plus', '<b>함께할 사람</b>고른 사람의 받은 초대에 들어가요. 수락해야 들어와요.'],
-  ['eye', '<b>친구에게 보이기</b>모임 주인의 친구가 이 모임의 이름과 날짜를 보고 들어와요. 그룹에 없는 친구는 그룹에 먼저 들어가야 해요.']];
+  ['eye', '<b>공개 범위</b>이 모임이 있다는 것을 누구에게 보일지 정해요. 내용은 들어온 사람만 봐요. 모임의 설정에서 언제든 바꿀 수 있어요.']];
 /** 만들지 못한 까닭 (createInCircle 의 답) → 화면의 글 */
 const cfWhy = r => (r === 'off' ? '인터넷에 연결되어 있지 않아 그룹 안에 만들 수 없어요.' : r === 'no' ? '그룹 안에 만들지 못했어요. 그룹이 지워졌거나 그룹에서 빠졌을 수 있어요.' : `그룹 안에 만들지 못했어요 (${r})`);
 /** 폼의 그룹 구역을 움직이게 함. save(solo) = 만들기. live(on): 창이 떠 있는 동안만 그룹 목록을 따라감 */
@@ -8241,7 +8265,7 @@ function bindCircleForm(ov, form, cf, save) {
   let locked = [], timer = 0, errSig = '';
   const draw = () => {
     morphInner(box, cfHTML(cf)); if (note) morphInner(note, cfNote(cf));
-    form.elements._circle.value = cf.cid; form.elements._mode.value = cf.mode; form.elements._mates.value = cfMates(cf).join();
+    form.elements._circle.value = cf.cid; form.elements._mode.value = cfSig(cf); form.elements._mates.value = cfMates(cf).join();
   };
   const toView = () => say.scrollIntoView({ block: 'nearest' });
   const update = () => {
@@ -8274,14 +8298,14 @@ function bindCircleForm(ov, form, cf, save) {
   const edited = () => { if (cf.err && !cf.busy && formSig(form) !== errSig) { tell(''); update(); } }; // 칸을 고치면 까닭을 거둠
   bindPassField(box);
   box.addEventListener('click', e => {
-    const c = e.target.closest('[data-nf-c]'), m = e.target.closest('[data-nf-m]');
+    const c = e.target.closest('[data-nf-c]'), s = e.target.closest('[data-nf-s]'), m = e.target.closest('[data-nf-m]');
     if (e.target.closest('[data-nf-people]')) { openMatesPick(cf, () => { draw(); edited(); }); return; }
-    if (!c && !m) return;
+    if (!c && !s && !m) return;
     e.stopPropagation(); // 표의 칸이 아님: 폼의 고르기(bindFormUI)가 보지 않게
-    if (c) cf.cid = c.dataset.nfC; else { cf.mode = m.dataset.nfM; clearInvalid(form.elements.pw.closest('.field')); }
+    if (c) cf.cid = c.dataset.nfC; else { if (s) cf.scope = s.dataset.nfS; else cf.how = m.dataset.nfM; clearInvalid(form.elements.pw.closest('.field')); }
     draw(); edited();
     if (c) midScroll(c.parentElement, c, true);
-    else if (cf.mode === 'password' && !form.elements.pw.value) form.elements.pw.focus();
+    else if (cfMode(cf) === 'password' && !form.elements.pw.value) form.elements.pw.focus();
   });
   ['input', 'change', 'click'].forEach(t => form.addEventListener(t, edited)); // bindFormUI 가 값을 바꾼 다음
   const live = on => { if (on) { liveViews.add(update); update(); } else liveViews.delete(update); };
@@ -8319,7 +8343,7 @@ function openMatesPick(cf, done) {
 }
 /** 폼의 ‘추가하기’ · ‘다시 시도’ (그룹이 골라져 있을 때) */
 async function saveInCircle(ov, form, cf, rec, tpl) {
-  const me = myUid(), { cid, mode } = cf, pw = cleanPass(form.elements.pw.value), mates = cfMates(cf);
+  const me = myUid(), { cid, scope } = cf, mode = cfMode(cf), pw = cleanPass(form.elements.pw.value), mates = cfMates(cf);
   if (mode === 'password' && pw.length < 6) { markInvalid(form, 'pw', PASS_SHORT); return; }
   cf.ui.busy(true);
   const r = await createInCircle(rec, cid, { look: cf.sent });
@@ -8329,9 +8353,14 @@ async function saveInCircle(ov, form, cf, rec, tpl) {
   const n = overlays.findIndex(o => o.el === ov), back = cf.from === cid ? cid : ''; // 그룹 화면에서 시작했으면 ‘뒤로’가 그 그룹으로
   if (r !== 'ok') { if (n < 0) toast(cfWhy(r), { type: 'error', ms: 6000 }); else cf.ui.tell(r); return; }
   if (n >= 0) { closeDown(n); openGroup(rec.id, { circle: circleById(back) ? back : '' }); } // 기다리다 창을 닫았으면 화면은 그대로 두고 알림만
-  // 모임이 서버에 생긴 다음에: 템플릿의 할 일 · 일정 → 친구에게 보이기 → 고른 사람의 받은 초대. 알림은 모두 끝난 뒤 하나만
+  // 모임이 서버에 생긴 다음에: 템플릿의 할 일 · 일정 → 공개 범위(만들 때는 늘 비공개) → 고른 사람의 받은 초대. 알림은 모두 끝난 뒤 하나만
   if (tpl) { const ops = tplOps(rec, tpl); if (ops.length) runOps(ops, { label: '템플릿으로 만들기' }); }
-  const shown = mode === 'off' || await Promise.race([setJoinMode(rec.id, mode, pw).then(() => true, () => false), sleep(10000).then(() => false)]);
+  const k = `scope:${rec.id}`; let shown = scope === 'off' ? 'ok' : 'late'; // '' 못 바꿈 · late 10초를 넘겨 아직 모름: 쓰기는 이어지므로 끝날 때까지 공개 범위 창이 기다림
+  if (scope !== 'off') {
+    CR.doing.add(k);
+    const end = x => { shown = x; if (myUid() !== me) return; CR.doing.delete(k); liveViews.forEach(fn => fn()); };
+    await Promise.race([setScope(rec.id, { cid, scope, mode, pw, was: scopeSig({}) }).then(x => end(x === 'ok' ? 'ok' : ''), () => end('')), sleep(10000)]);
+  }
   if (myUid() !== me) return;
   const t = groupById(rec.id), sent = t && mates.length ? await putMateInvites(t, mates, 10000) : [], bad = mates.length - sent.length;
   if (myUid() !== me) return;
@@ -8340,8 +8369,8 @@ async function saveInCircle(ov, form, cf, rec, tpl) {
   const act = bad ? { label: '초대하기', fn: () => { if (here()) { openInvite(); return; } open(); setTimeout(openInvite, 340); } } : !shown ? { label: '다시 하기', fn: () => openJoinMode(rec.id) }
     : !here() ? { label: '열기', fn: open } : !tpl && canDraft() ? { label: 'AI로 초안 채우기', fn: () => AI.draft() } : null;
   // 누구에게 왜 못 보냈는지는 적지 않음 (받지 않기로 한 사람일 수도 있음)
-  const miss = bad && !shown ? ' 초대와 친구에게 보이기는 다 하지 못했어요.' : bad ? (sent.length ? ` ${mates.length}명 중 ${bad}명에게는 초대를 보내지 못했어요.` : ' 초대는 보내지 못했어요.') : shown ? '' : ' 친구에게 보이기는 켜지 못했어요.';
-  toast(`${gCall(rec)}을 ${sent.length && !bad ? `만들고 ${sent.length}명에게 초대를 보냈어요.` : '만들었어요.'}${tpl && tplCount(tpl) ? ` 템플릿의 ${tplCount(tpl)}도 넣었어요.` : ''}${miss}`, { ms: act ? 9000 : 3500, action: act });
+  const miss = bad && !shown ? ' 초대는 보내지 못했고, 공개 범위는 비공개예요.' : bad ? (sent.length ? ` ${mates.length}명 중 ${bad}명에게는 초대를 보내지 못했어요.` : ' 초대는 보내지 못했어요.') : shown ? '' : ' 공개 범위는 바꾸지 못해서 비공개예요.', wait = shown === 'late' ? ' 공개 범위는 아직 바꾸는 중이에요. 모임 설정에서 확인해 주세요.' : '';
+  toast(`${gCall(rec)}을 ${sent.length && !bad ? `만들고 ${sent.length}명에게 초대를 보냈어요.` : '만들었어요.'}${tpl && tplCount(tpl) ? ` 템플릿의 ${tplCount(tpl)}도 넣었어요.` : ''}${miss}${wait}`, { ms: act || wait ? 9000 : 3500, action: act });
 }
 /** 그룹 안에 모임 문서를 만들고 서버의 답을 돌려줌: 'ok' · 'off' 오프라인 · 'no' 규칙이 거절 · 그 밖의 까닭(글자). 답이 오기 전에는 목록에 보이지 않음(FB.making).
  *  look: 앞에 같은 id 로 보낸 것의 답을 못 받았으면 먼저 이미 생겼는지 봄 (없는 문서는 읽기가 거절됨) */
@@ -10257,23 +10286,29 @@ function openSettings() {
       ${sub('화면 테마')}
       ${theme}
       <div class="set-rows">${row('templates', 'box', '내 템플릿', '')}</div></div>`;
-  let tripGroup = '';
+  const tripNow = () => groupById(trip.id) || trip;
+  /** 공개 범위 줄: 이 창에서 그룹에서 빼면 바뀜 (circleUp). 그룹에 든 모임은 그룹 내 공개까지 고름 */
+  const visRow = () => {
+    const t = tripNow(), vis = t.circle ? '공개 범위' : '친구에게 보이기', n = FR.pending[t.id];
+    return row('joinmode', 'eye', vis, t.circle ? scopeLine(t) : joinModeLine(t)).replace(`${vis}</span>`, `${vis}${n ? ` <span class="count-dot" aria-label="참여 요청 ${n}개">${n}</span>` : ''}</span>`);
+  };
+  let tripGroup = '', visNow = '';
   if (trip) {
-    const kind = kindOf(trip), word = gWord(trip);
+    const kind = kindOf(trip), word = gWord(trip); if (live) visNow = visRow();
     const names = live ? peopleNames(trip) : [];
     const money = hasMod(trip, 'money');
-    tripGroup = `<div class="set-group">${lbl(esc(KINDS[kind].label), 'set-trip', [
+    tripGroup = `<div class="set-group">${lbl(esc(KINDS[kind].label), 'set-trip', () => [
         money && ['users', '<b>정산 팀</b>함께 내는 사람을 한 몫으로 묶어요. 송금도 팀끼리 해요.'],
         ['clock', '<b>최근 변경</b>누가 무엇을 바꿨는지 봐요.'],
         ['box', `<b>템플릿으로 저장</b>기능과 할 일, 일정 틀을 다음 ${word}에 다시 써요. 날짜와 사람, 돈은 넣지 않아요.`],
         live && canInvite(trip) && ['link', '<b>친구 초대</b>링크를 보내거나 친구 목록에서 골라 초대해요.'],
         live && ['lock', '<b>권한</b>새로 들어오는 사람과 기능마다 누가 고칠 수 있는지 정해요. 주인과 관리자가 바꿔요.'],
-        live && ['eye', `<b>친구에게 보이기</b>내 친구가 친구의 모임에서 이 ${word}을 보고 들어오게 해요.`]])}
+        live && ['eye', tripNow().circle ? `<b>공개 범위</b>이 ${word}이 있다는 것을 누구에게 보일지 정해요.` : `<b>친구에게 보이기</b>내 친구가 친구의 모임에서 이 ${word}을 보고 들어오게 해요.`]])}
       ${row('trip', KINDS[kind].icon, `${trip.이름}${String(trip.이름).endsWith(word) ? '' : ` ${word}`} 정보`, regionLine(trip)).replace('class="set-row"', 'class="set-row set-name"')}
       ${live ? (canInvite(trip) ? row('invite', 'link', '친구 초대', '') : '')
         + row('members', 'users', `함께하는 사람 ${(trip.memberUids || []).length}명`, names.join(', '))
         + row('perms', 'lock', '권한', permSummary(trip))
-        + row('joinmode', 'eye', '친구에게 보이기', joinModeLine(trip)).replace('친구에게 보이기</span>', `친구에게 보이기${FR.pending[trip.id] ? ` <span class="count-dot" aria-label="참여 요청 ${FR.pending[trip.id]}개">${FR.pending[trip.id]}</span>` : ''}</span>`) : ''}
+        + visNow : ''}
       ${row('modules', 'grid', '기능 켜고 끄기', `${modulesOf(trip).length}개 켜짐`)}
       ${money ? row('teams', 'users', '정산 팀', (() => { const tm = teamUnits(trip); return tm ? `${tm.units.map(u => u.name).join(', ')} (${tm.mode === '사람' ? '사람마다 한 몫' : '팀마다 한 몫'})` : parseUnits(trip.정산단위).length ? '팀으로 바꿀 수 있어요' : ''; })()) : ''}
       ${row('history', 'clock', '최근 변경', '')}
@@ -10304,6 +10339,7 @@ function openSettings() {
     const n = circleNameOf(t), out = canUncircle(t);
     return `<div class="set-group">${lbl('그룹', 'set-circle', [
         ['users', '이 모임에는 그룹 멤버만 들어올 수 있어요. 이미 함께하는 사람은 그룹에서 나가도 그대로예요.'],
+        ['eye', '그룹 멤버에게 보일지는 위의 공개 범위에서 정해요.'],
         out && ['x', '<b>그룹에서 빼기</b>전에 보낸 초대 링크로 그룹에 없는 사람도 들어올 수 있게 돼요. 막으려면 초대 링크를 새로 만들어요.']])}
       ${circleById(t.circle) ? row('circle-go', 'users', n, '') : `<div class="set-row" data-key="set-ci"><span class="ico">${icon('users')}</span><span class="body"><span class="t">${esc(n)}</span></span></div>`}
       ${out ? row('uncircle', 'x', '그룹에서 빼기', '', false, true).replace('<button ', `<button${CR.doing.has(`out:${t.id}`) ? ' disabled' : ''} `) : ''}</div>`;
@@ -10327,7 +10363,11 @@ function openSettings() {
   // 저장 버튼을 안 눌러도: 입력칸을 벗어나거나 설정을 닫으면 적어 둔 닉네임을 저장
   const keepTyped = () => { if (!nf || (live && !FB.user) || FB.wiping) return; const v = cleanNick(nf.nick.value); if (v && v !== getMe()) setNick(v); };
   const ov = openOverlay(sheetShell('설정', body), { label: '설정', onClose: () => { liveViews.delete(circleUp); keepTyped(); } });
-  const cbox = ov.querySelector('[data-setc]'), circleUp = () => { if (cbox && cbox.isConnected) morphInner(cbox, circleSet()); };
+  const cbox = ov.querySelector('[data-setc]'), circleUp = () => {
+    if (!cbox || !cbox.isConnected) return;
+    morphInner(cbox, circleSet());
+    const v = visRow(); if (v !== visNow) { visNow = v; ov.querySelector('[data-act="joinmode"]').outerHTML = v; }
+  };
   if (cbox) liveViews.add(circleUp);
   nf = ov.querySelector('[data-nick]');
   if (nf) nf.nick.addEventListener('change', keepTyped);
@@ -10836,6 +10876,7 @@ const QR = (() => {
 const FRIEND_KEY = `${STORE}:friend`, FRIEND_INFO_KEY = `${STORE}:friend-info`;
 const FR = {
   code: '', sent: [], asked: [], profLoaded: false, // 내 친구 코드 · 보낸 친구 요청(uid) · 승인 요청을 보낸 모임(id) — users/{uid} 에 있음
+  meetReqs: {}, recAt: 0, recJob: null,             // asked 가운데 그룹의 모집으로 보낸 것 { 모임: { c 그룹, name 문장에 쓸 이름 } } · 끝났는지 마지막으로 본 때
   reqs: [], inbox: [],                              // 받은 친구 요청 · 받은 초대 (듣는 중)
   reqsOff: null, inboxOff: null, retry: 0, timer: 0,
   friends: null, friendsAt: 0, friendsJob: null,    // 친구 목록 (null = 아직 안 받음)
@@ -10856,12 +10897,14 @@ const agoMs = ms => postAgo(new Date(ms).toISOString());
 const idList = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)) : []);
 const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
 const jm = g => (g && g.joinMode && ['password', 'approval'].includes(g.joinMode.friends) ? g.joinMode.friends : 'off');
+/** 참여 요청을 받는 모임: 친구 공개 + 승인제이거나 그룹에서 모집 중 */
+const takesAsks = g => jm(g) === 'approval' || g.circleOpen === 'ask';
 const isFriend = uid => !!(FR.friends && FR.friends.some(f => f.uid === uid));
 const personOf = uid => (FR.friends || []).find(f => f.uid === uid) || FR.reqs.find(r => r.uid === uid) || FR.profiles.get(uid) || null;
 const updateMe = fields => FB.F.setDoc(FB.F.doc(FB.db, 'users', myUid()), fields, { merge: true });
 function frReset() {
   frStop();
-  Object.assign(FR, { code: '', sent: [], asked: [], profLoaded: false, reqs: [], inbox: [], gifts: [], retry: 0, friends: null, friendsAt: 0, cards: null, cardsAt: 0, mine: null, pending: {}, pendAt: 0, seen: null, onHub: false, codeErr: '' });
+  Object.assign(FR, { code: '', sent: [], asked: [], meetReqs: {}, recAt: 0, recJob: null, profLoaded: false, reqs: [], inbox: [], gifts: [], retry: 0, friends: null, friendsAt: 0, cards: null, cardsAt: 0, mine: null, pending: {}, pendAt: 0, seen: null, onHub: false, codeErr: '' });
   FR.profiles.clear(); FR.tries.clear(); FR.acked.clear();
 }
 /** users/{uid} 에서 읽은 친구 칸 */
@@ -10870,6 +10913,7 @@ function frFromProfile(d) {
   FR.code = d && typeof d.friendCode === 'string' ? d.friendCode : '';
   FR.sent = idList(d && d.sentReqs);
   FR.asked = idList(d && d.groupReqs);
+  FR.meetReqs = meetReqsOf(d);
   checkAsked();
 }
 /** 공개 프로필(profiles/{uid}): 이 기기에서 마지막으로 쓴 값과 다를 때만 씀 */
@@ -11003,7 +11047,7 @@ function frAfterTrips(list) {
   const ids = new Set(list.map(t => t.id));
   if (FR.seen) {
     for (const id of ids) {
-      if (FR.seen.has(id) || !FR.asked.includes(id)) continue;
+      if (FR.seen.has(id) || !FR.asked.includes(id) || FR.meetReqs[id]) continue; // 모집으로 보낸 것은 meetReqsIn 이 알림
       const t = list.find(x => x.id === id);
       if (!CR.meetOut.some(o => o.ins.includes(id)) && !Object.keys(CR.reqs).some(c => heldMeets(c)[id])) toast(`${gCall(t)}에 들어갔어요.`, { ms: 4500 }); // 걸어 둔 모임이면 meetsTell 이 알림
       setAsked(id, false);
@@ -11019,13 +11063,86 @@ function frAfterTrips(list) {
 /** 승인 요청을 보낸 모임에 이미 들어와 있으면 목록에서 뺌 (앱을 닫은 동안 수락된 경우) */
 function checkAsked() {
   if (!FB.tripsLoaded || !FR.asked.length) return;
-  FR.asked.filter(id => groupById(id)).forEach(id => setAsked(id, false));
+  FR.asked.filter(id => groupById(id) && !FR.meetReqs[id]).forEach(id => setAsked(id, false));
 }
-function setAsked(gid, on) {
-  if (on === FR.asked.includes(gid)) return;
-  FR.asked = on ? FR.asked.concat(gid) : FR.asked.filter(x => x !== gid);
-  updateMe({ groupReqs: on ? FB.F.arrayUnion(gid) : FB.F.arrayRemove(gid) }).catch(() => { });
+/** meet: 그룹의 모집으로 보낸 것이면 { c 그룹, name 문장에 쓸 이름 ‘3월 산행 모임’ } → 같은 쓰기로 users/{나}.meetReqs 에도 (친구 길로 보낸 것에는 칸이 없음). saved: 요청과 한 묶음으로 이미 적음 (sendMeetAsk) */
+function setAsked(gid, on, meet = null, saved = false) {
+  const had = FR.asked.includes(gid), rec = FR.meetReqs[gid];
+  if (on ? had && !meet : !had && !rec) return;
+  FR.asked = FR.asked.filter(x => x !== gid).concat(on ? gid : []);
+  if (meet || (rec && !on)) { FR.meetReqs = { ...FR.meetReqs }; if (on) FR.meetReqs[gid] = meet; else delete FR.meetReqs[gid]; }
+  if (!saved) updateMe({ groupReqs: on ? FB.F.arrayUnion(gid) : FB.F.arrayRemove(gid), ...(meet || (rec && !on) ? { meetReqs: { [gid]: on ? meet : FB.F.deleteField() } } : {}) }).catch(() => { });
 }
+
+/* ── 모집으로 보낸 참여 요청의 끝 ──
+ * 요청 문서는 친구 길과 같은 groups/{모임}/requests/{나}. 어느 그룹의 모집인지는 users/{나}.meetReqs 에만 있고, 다른 기기에서도 이것으로 앎.
+ * 끝맺는 곳은 둘: 들어간 것은 meetReqsIn (모임 목록만 보고 바로), 거절 · 모집 끝 · 그룹에서 빠짐은 checkMeetReqs (내 모임이나 그룹의 [모임] 칸을 열 때, 다시 연결될 때) */
+function meetReqsOf(d) {
+  const q = d && d.meetReqs, out = {};
+  if (q && typeof q === 'object' && !Array.isArray(q)) for (const [k, v] of Object.entries(q)) if (/^[\w-]{1,80}$/.test(k) && v && okCid(v.c)) out[k] = { c: v.c, name: clip(v.name, 80) };
+  return out;
+}
+/** 참여 요청을 보내고 기다리는 모임인지 (친구 길로 보낸 것까지) */
+const askedMeet = gid => !!FR.meetReqs[gid] || FR.asked.includes(gid);
+/** 수락돼서(또는 요청한 뒤 초대 링크로) 내 목록에 나타남: 화면은 그대로 두고 알림 하나. 앱을 닫은 사이의 수락도 다음에 켤 때 한 번. 링크로 들어왔으면 요청이 남아 있어서 지움 */
+function meetReqsIn() {
+  if (!FR.profLoaded || document.hidden || !S.landed || !listSure()) return;
+  for (const [id, { c }] of Object.entries(FR.meetReqs)) {
+    const t = isJoined(id) && groupById(id); if (!t || CR.doing.has(`ask:${id}`)) continue;
+    setAsked(id, false); fixMe(t); // 모임을 열기 전에도 멤버들에게 내 이름이 보이게
+    FB.F.deleteDoc(askRef(id)).catch(() => { });
+    const told = FB.joinTo === id || (S.trip === id && !S.hub) || CR.meetOut.some(o => o.ins.includes(id)) || Object.keys(CR.reqs).some(x => heldMeets(x)[id]); // 링크로 들어온 화면이나 걸어 둔 모임의 알림이 따로 있음
+    if (!told) toast(`${gCall(t)}에 들어갔어요.`, { ms: 6000, action: { label: '열기', fn: () => { if (!groupById(id)) return; closeDown(0, true); openGroup(id, { circle: circleById(c) ? c : '' }); } } });
+  }
+}
+/** look: 이 기기에 기록이 없어도 서버의 기록을 봄 (다른 기기에서 보냈을 수 있음). now: 30초 안에 봤어도 */
+function checkMeetReqs({ look = false, now = false } = {}) {
+  if (MODE !== 'live' || !FB.user || FB.wiping || !FR.profLoaded || document.hidden || !navigator.onLine || !listSure()) return Promise.resolve();
+  if (FR.recJob) return FR.recJob;
+  if (!look && (!Object.keys(FR.meetReqs).length || (!now && Date.now() - FR.recAt < 30000))) return Promise.resolve();
+  const { F, db } = FB, me = myUid(), was = FR.meetReqs, had = FR.asked;
+  const read = ref => F.getDocFromServer(ref).then(s => (s.exists() ? s.data() : null)); // 못 읽음은 ‘없음’이 아님: 던짐
+  FR.recAt = Date.now();
+  const job = FR.recJob = (async () => {
+    const d = await read(F.doc(db, 'users', me)); if (myUid() !== me || FB.wiping) return;
+    takeSeen(d, true);
+    // 기억을 서버의 기록으로. 읽는 사이에 이 기기에서 보내거나 취소한 것은 둠
+    const srv = meetReqsOf(d), list = idList(d && d.groupReqs), next = {};
+    for (const id of new Set([...Object.keys(srv), ...Object.keys(FR.meetReqs)])) { const r = FR.meetReqs[id] !== was[id] ? FR.meetReqs[id] : srv[id]; if (r) next[id] = r; }
+    FR.asked = [...new Set(FR.asked.filter(id => !had.includes(id) || !was[id] || next[id] || list.includes(id)).concat(Object.keys(next)))];
+    FR.meetReqs = next;
+    meetReqsIn();
+    const live = new Map(); // 모집만 꺼지고 그룹에는 계속 보이는 모임의 카드
+    const st = new Map(await Promise.all(Object.entries(next).map(async ([id, r]) => {
+      if (isJoined(id)) return [id, ''];
+      if (!circleById(r.c)) return [id, CR.fresh && !CR.leaving.has(r.c) ? 'left' : ''];
+      try { // 요청을 먼저, 카드를 나중에: 그 사이에 모집이 꺼지면 거절이 아니라 끝난 것으로 보이게
+        const q = await read(askRef(id)), card = await read(circleSub(r.c, 'meets', id));
+        if (card) live.set(id, cardRec(id, card));
+        return [id, !card || card.open !== 'ask' ? 'end' : q ? '' : 'no'];
+      } catch (e) { return [id, '']; }
+    })));
+    if ([...st.values()].some(s => s === 'end' || s === 'no')) await sleep(1500); // 수락 바로 뒤에는 요청이 먼저 없어지고 내 목록이 늦을 수 있음
+    if (myUid() !== me || FB.wiping) return;
+    if (document.hidden) { FR.recAt = 0; return; }
+    const over = [];
+    for (const [id, s] of st) {
+      const r = next[id]; if (!s || FR.meetReqs[id] !== r || isJoined(id) || CR.doing.has(`ask:${id}`)) continue;
+      if (s !== 'no') F.deleteDoc(askRef(id)).catch(() => { }); // 그룹에서 빠진 뒤에도 내 것은 지울 수 있음
+      setAsked(id, false); // 거절 · 그룹에서 빠진 것은 말하지 않음
+      if (s === 'end') { over.push(r.name); if (live.has(id)) swapCard(r.c, live.get(id)); else dropCard(r.c, id); }
+    }
+    if (over.length) toast(over.length > 1 ? `모집 ${over.length}개가 끝났어요.` : `${over[0] || '모임'}의 모집이 끝났어요.`, { ms: 6000 });
+    meetReqsIn(); frChanged();
+  })().catch(() => { }).finally(() => { if (FR.recJob === job) FR.recJob = null; });
+  return job;
+}
+/** 이 그룹으로 보낸 참여 요청을 거둠 (그룹에서 나온 다음에: 나가기와 한 묶음이면 규칙이 거절). 다른 기기에서 보낸 것은 서버의 기록으로 */
+function dropMeetReqs(cid) {
+  for (const id of meetReqsTo(cid)) { FB.F.deleteDoc(askRef(id)).catch(() => { }); setAsked(id, false); }
+  checkMeetReqs({ look: true });
+}
+const meetReqsTo = cid => Object.keys(FR.meetReqs).filter(id => FR.meetReqs[id].c === cid);
 function setSent(uid, on) {
   if (on === FR.sent.includes(uid)) return;
   FR.sent = on ? FR.sent.concat(uid) : FR.sent.filter(x => x !== uid);
@@ -11323,14 +11440,14 @@ function loadFriendCards({ force = false } = {}) {
 /** 승인 요청을 보낸 모임: 요청이 없어졌으면(거절) 목록에서 뺌 */
 async function verifyAsked() {
   const me = myUid();
-  await Promise.all(FR.asked.filter(g => !groupById(g)).map(g => FB.F.getDoc(FB.F.doc(FB.db, GROUPS, g, 'requests', me))
+  await Promise.all(FR.asked.filter(g => !groupById(g) && !FR.meetReqs[g]).map(g => FB.F.getDoc(FB.F.doc(FB.db, GROUPS, g, 'requests', me))
     .then(s => { if (!s.exists()) setAsked(g, false); }).catch(() => { })));
 }
-/** 내가 주인·관리자인 승인제 모임의 기다리는 요청 수 (개수만 · 모임마다 읽기 1) */
+/** 내가 주인·관리자인 승인제 · 모집 중인 모임의 기다리는 요청 수 (개수만 · 모임마다 읽기 1) */
 function refreshPending({ force = false } = {}) {
   if (MODE !== 'live' || !FB.user || FR.pendJob) return Promise.resolve();
   if (!force && Date.now() - FR.pendAt < 30000) return Promise.resolve();
-  const gs = S.data.여행.filter(g => jm(g) === 'approval' && canManage(g) && !FB.fresh.has(g.id));
+  const gs = S.data.여행.filter(g => takesAsks(g) && canManage(g) && !FB.fresh.has(g.id));
   if (!gs.length) { if (Object.keys(FR.pending).length) { FR.pending = {}; render(); } return Promise.resolve(); }
   FR.pendJob = Promise.all(gs.map(g => FB.F.getCountFromServer(FB.F.collection(FB.db, GROUPS, g.id, 'requests'))
     .then(s => [g.id, s.data().count]).catch(() => [g.id, FR.pending[g.id] || 0])))
@@ -11700,85 +11817,115 @@ function bindPassField(root) {
 const PASS_SHORT = '비밀번호는 6자 이상이어야 해요.';
 /** 친구에게 보이기를 서버에 씀 (알림 없음, 실패하면 던짐). mode: off | password | approval, pw: 새 비밀번호 (없으면 지금 것 그대로) */
 async function setJoinMode(gid, mode, pw = '') {
-  const { F } = FB, ch = { joinMode: { friends: mode } };
-  if (mode === 'password' && pw) { ch.passHash = await passHashOf(gid, pw, 2); ch.passV = 2; }
-  if (mode !== 'password') { ch.passHash = F.deleteField(); ch.passV = F.deleteField(); }
-  await F.updateDoc(tripRef(gid), ch);
+  await FB.F.updateDoc(tripRef(gid), joinModeChange(mode, mode === 'password' && pw ? await passHashOf(gid, pw, 2) : ''));
   FR.pendAt = 0;
+}
+function joinModeChange(mode, hash = '') {
+  const no = FB.F.deleteField();
+  return { joinMode: { friends: mode }, ...(mode !== 'password' ? { passHash: no, passV: no } : hash ? { passHash: hash, passV: 2 } : {}) };
+}
+/** 기다리는 참여 요청 (친구에게 보이기 창과 공개 범위 창이 함께 씀): 그리기 · 읽기 · 수락과 거절. update: 그 창을 다시 그리기 */
+function joinReqs(gid, update) {
+  let reqs = null, err = false;
+  const count = n => { FR.pending = { ...FR.pending }; if (n) FR.pending[gid] = n; else delete FR.pending[gid]; render(); };
+  const notIn = (t, r) => { const c = circleById(t.circle); return !!c && !c.memberUids.includes(r.uid); }; // 요청한 뒤 그룹에서 빠진 사람은 규칙이 수락을 거절함 (내가 그 그룹에 없으면 모름)
+  const answer = async (uid, ok, btn) => {
+    const r = (reqs || []).find(x => x.uid === uid); if (!r) return;
+    let role = '';
+    if (ok) { // 수락하는 사람이 역할을 고름 (모임의 처음 역할이 먼저)
+      const tt = groupById(gid), first = tt && tt.joinRole === 'viewer' ? 'viewer' : 'member';
+      const opt = (v, ic, t, d) => `<button class="set-row" data-ar="${v}"><span class="ico">${icon(ic)}</span><span class="body"><span class="t">${t}</span><span class="d">${d}</span></span></button>`;
+      role = await new Promise(resolve => {
+        let x = '';
+        const m = openOverlay(sheetShell(`${r.name}님 수락`, [opt('member', 'edit', '함께 고치기로 수락', '내용을 같이 고쳐요'), opt('viewer', 'eye', '보기만으로 수락', '보기만 하고 고치지는 못해요')][first === 'viewer' ? 'reverse' : 'slice']().join('')), { label: '수락', onClose: () => resolve(x) });
+        m.addEventListener('click', ev => { const b = ev.target.closest('[data-ar]'); if (!b) return; x = b.dataset.ar; closeOverlay(); });
+      });
+      if (!role) return;
+      await sleep(340);
+    }
+    btn.disabled = true;
+    const done = ok ? await approveJoin(gid, r, { viewer: role === 'viewer' }) : await declineJoin(gid, r);
+    if (done) { reqs = (reqs || []).filter(x => x.uid !== uid); count(reqs.length); }
+    else if ((groupById(gid) || {}).circleOpen) api.load(); // 그새 취소했거나 다른 관리자가 답했을 수 있음
+    update();
+  };
+  const api = {
+    list: () => reqs, // null 이면 아직 못 읽음
+    html(t) {
+      if (!takesAsks(t) || !canManage(t)) return '';
+      const ownerName = ((t.people || {})[t.owner] || {}).name || '주인';
+      const rec = t.circleOpen === 'ask' ? recOf(t) : null, st = rec ? recState(rec) : '', packed = !!rec && rec.count >= 30;
+      if (rec && st !== 'on' && reqs && !reqs.length) return ''; // 더 오지도 않음: 모집 줄이 상태를 말함
+      const note = !rec || !reqs || !reqs.length ? '' : packed ? ['alert', '모임이 30명으로 꽉 차서 더 받을 수 없어요.'] : st === 'over' ? ['clock', '마감이 지났어요. 기다리는 사람은 수락할 수 있어요.'] : st === 'full' ? ['users', `정한 ${rec.max}명이 찼어요. 기다리는 사람은 더 받을 수 있어요.`] : '';
+      return `<div data-key="jm-reqs" class="jm-reqs"><p class="fr-lbl">참여 요청${reqs && reqs.length ? ` <span class="count-dot">${reqs.length}</span>` : ''}</p>${note ? `<p class="mem-note" data-key="jr-full">${icon(note[0])}<span>${note[1]}</span></p>` : ''}
+      ${err ? '<p class="cm-empty sm" role="alert">참여 요청을 불러오지 못했어요.</p><button type="button" class="btn text" data-jr-again>다시 시도</button>'
+        : !reqs ? '<div class="wait-box sm" role="status"><span class="spin"></span>불러오는 중…</div>'
+        : reqs.length ? reqs.map(r => `<div class="mem-row fr-row" data-key="jr-${esc(r.uid)}">${faceHTML(r.name, r.photo)}<span class="t">${esc(r.name)}<small>${notIn(t, r) ? '지금 그룹에 없는 사람이에요' : `${rec ? '' : `${esc(ownerName)}님의 친구, `}${esc(agoMs(r.at))}`}</small></span>
+          <span class="acts"><button class="sbtn" data-jr-no="${esc(r.uid)}" aria-label="${esc(r.name)}님 요청 거절">거절</button><button class="sbtn" data-jr-ok="${esc(r.uid)}" aria-label="${esc(r.name)}님 요청 수락"${packed || notIn(t, r) ? ' disabled' : ''}>수락</button></span></div>`).join('')
+          : `<p class="cm-empty sm">기다리는 요청이 없어요.</p>`}</div>`;
+    },
+    /** 그룹에 든 모임에서는 못 읽은 것을 요청이 없는 것으로 보이지 않음 (범위를 바꾸면 지워지는 요청이라) */
+    async load() {
+      const t = groupById(gid);
+      if (!t || !takesAsks(t) || !canManage(t)) return;
+      try {
+        const q = FB.F.collection(FB.db, GROUPS, gid, 'requests'), s = await (t.circle ? FB.F.getDocsFromServer(q) : FB.F.getDocs(q));
+        const inn = d => t.circleOpen === 'ask' && (t.memberUids || []).includes(d.id); // 요청한 뒤 초대 링크로 들어온 사람: 보통은 그 사람의 앱이 지움
+        s.docs.filter(inn).forEach(d => FB.F.deleteDoc(d.ref).catch(() => { }));
+        reqs = s.docs.filter(d => !inn(d)).map(d => { const x = d.data(); return { uid: d.id, name: cleanNick(x.name) || '이름 없음', photo: okPhoto(x.photo), at: tsMs(x.at) }; }).sort((a, b) => a.at - b.at);
+        err = false;
+        if ((FR.pending[gid] || 0) !== reqs.length) count(reqs.length);
+      } catch (e) { if (t.circle) { reqs = null; err = true; } else reqs = []; }
+      update();
+    },
+    /** 창을 연 채 모집을 껐다 켬: 앞의 목록은 버리고 새로 읽음 */
+    drop() { reqs = null; err = false; },
+    /** 이 묶음의 버튼이면 하고 true */
+    click(e) {
+      const ok = e.target.closest('[data-jr-ok]'), no = e.target.closest('[data-jr-no]');
+      if (ok || no) { answer((ok || no).dataset[ok ? 'jrOk' : 'jrNo'], !!ok, ok || no); return true; }
+      if (!e.target.closest('[data-jr-again]')) return false;
+      err = false; update(); this.load();
+      return true;
+    },
+  };
+  return api;
 }
 function openJoinMode(gid) {
   const t0 = groupById(gid); if (!t0 || MODE !== 'live') return;
-  let sel = jm(t0), reqs = null;
+  if (t0.circle) { openScope(gid); return; }
+  let sel = jm(t0);
   const html = () => {
     const t = groupById(gid); if (!t) return TRIP_GONE();
-    const can = canManage(t), w = gWord(t), cur = jm(t), own = isOwner(t);
-    const ownerName = ((t.people || {})[t.owner] || {}).name || '주인';
+    const can = canManage(t), cur = jm(t);
     const opts = ['off', 'password', 'approval'].map(m => `<button type="button" class="jm-opt" role="radio" aria-checked="${sel === m}" data-jm="${m}" data-key="jm-${m}"${can ? '' : ' disabled'}>
       <span class="ico">${icon(JM[m][2])}</span><span class="body"><span class="t">${JM[m][0]}${cur === m ? ' <small class="jm-now">지금</small>' : ''}</span><span class="d">${JM[m][1]}</span></span><span class="rd"></span></button>`).join('');
-    const notIn = r => { const c = circleById(t.circle); return !!c && !c.memberUids.includes(r.uid); }; // 요청한 뒤 그룹에서 빠진 사람은 규칙이 수락을 거절함 (내가 그 그룹에 없으면 모름)
-    const reqHTML = cur === 'approval' && can ? `<div data-key="jm-reqs" class="jm-reqs"><p class="fr-lbl">참여 요청${reqs && reqs.length ? ` <span class="count-dot">${reqs.length}</span>` : ''}</p>
-      ${!reqs ? '<div class="wait-box sm" role="status"><span class="spin"></span>불러오는 중…</div>'
-        : reqs.length ? reqs.map(r => `<div class="mem-row fr-row" data-key="jr-${esc(r.uid)}">${faceHTML(r.name, r.photo)}<span class="t">${esc(r.name)}<small>${notIn(r) ? '지금 그룹에 없는 사람이에요' : `${esc(ownerName)}님의 친구, ${esc(agoMs(r.at))}`}</small></span>
-          <span class="acts"><button class="sbtn" data-jr-no="${esc(r.uid)}" aria-label="${esc(r.name)}님 요청 거절">거절</button><button class="sbtn" data-jr-ok="${esc(r.uid)}" aria-label="${esc(r.name)}님 요청 수락"${notIn(r) ? ' disabled' : ''}>수락</button></span></div>`).join('')
-          : `<p class="cm-empty sm">기다리는 요청이 없어요.</p>`}</div>` : '';
     // 순서: 기다리는 요청(할 일) → 고르기 → 비밀번호 칸 (누가 보는지 · 무엇이 보이는지는 ? 도움말)
-    return `${reqHTML}<div class="jm-opts" role="radiogroup" aria-label="친구에게 보이기">${opts}</div>
+    return `${reqs.html(t)}<div class="jm-opts" role="radiogroup" aria-label="친구에게 보이기">${opts}</div>
       <div data-key="jm-pw"${sel === 'password' && can ? '' : ' hidden'}>${passFieldHTML({ label: cur === 'password' ? '새 비밀번호 (바꿀 때만)' : '비밀번호', placeholder: cur === 'password' ? '그대로 두려면 비워 둬요' : '6자 이상' })}</div>
       ${can ? '' : `<p class="mem-note">${icon('lock')}<span>주인과 관리자만 바꿀 수 있어요.</span></p>`}`;
   };
+  const reqs = joinReqs(gid, () => update());
   const t1 = groupById(gid);
   const jmHelp = () => {
     const t = groupById(gid) || t0, w = gWord(t), own = isOwner(t);
     const ownerName = ((t.people || {})[t.owner] || {}).name || '주인';
     return [['users', `켜면 <b>${own ? '내' : `${esc(ownerName)}님(주인)의`}</b> 친구들이 친구의 모임에서 이 ${w}을 보고 들어와요.`],
-      ['eye', t.circle ? '친구에게는 이름, 날짜, 다음 일정, 인원, 그룹에 든 모임인지만 보여요. 그룹 이름은 보이지 않아요.' : '친구에게는 이름, 날짜, 다음 일정, 인원만 보여요.'],
-      t.circle && ['users', '그룹에 없는 친구는 그룹에 먼저 들어가야 해요.'],
+      ['eye', '친구에게는 이름, 날짜, 다음 일정, 인원만 보여요.'],
       ['key', '<b>비밀번호</b>비밀번호를 아는 친구만 바로 들어와요. 비밀번호는 직접 알려 주세요.'],
       ['user-check', '<b>승인</b>친구가 요청하면 주인이나 관리자가 이 창에서 수락해요.']];
   };
   const ov = openOverlay(sheetShell('친구에게 보이기', `<div data-jmb>${html()}</div>`, canManage(t1) ? `<button class="btn ghost" data-close>닫기</button><button class="btn primary" data-jm-save>저장</button>` : '<button class="btn primary" data-close>확인</button>', helpBtn('joinmode', '친구에게 보이기', jmHelp)),
-
     { label: '친구에게 보이기', onClose: () => liveViews.delete(update) });
   const box = ov.querySelector('[data-jmb]');
   const update = () => { if (box.isConnected) morphInner(box, html()); };
   liveViews.add(update);
   bindPassField(box);
-  const loadReqs = async () => {
-    const t = groupById(gid);
-    if (!t || jm(t) !== 'approval' || !canManage(t)) return;
-    try {
-      const s = await FB.F.getDocs(FB.F.collection(FB.db, GROUPS, gid, 'requests'));
-      reqs = s.docs.map(d => { const x = d.data(); return { uid: d.id, name: cleanNick(x.name) || '이름 없음', photo: okPhoto(x.photo), at: tsMs(x.at) }; }).sort((a, b) => a.at - b.at);
-      const n = reqs.length;
-      if ((FR.pending[gid] || 0) !== n) { FR.pending = { ...FR.pending }; if (n) FR.pending[gid] = n; else delete FR.pending[gid]; render(); }
-    } catch (e) { reqs = []; }
-    update();
-  };
-  loadReqs();
-  ov.addEventListener('click', async e => {
+  reqs.load();
+  ov.addEventListener('click', e => {
     const o = e.target.closest('[data-jm]');
     if (o && !o.disabled) { sel = o.dataset.jm; update(); if (sel === 'password') setTimeout(() => { const i = box.querySelector('input[name=pw]'); if (i && !i.value) i.focus(); }, 60); return; }
-    const ok = e.target.closest('[data-jr-ok]'), no = e.target.closest('[data-jr-no]');
-    if (ok || no) {
-      const uid = (ok || no).dataset[ok ? 'jrOk' : 'jrNo'], r = (reqs || []).find(x => x.uid === uid); if (!r) return;
-      let role = '';
-      if (ok) { // 수락하는 사람이 역할을 고름 (모임의 처음 역할이 먼저)
-        const tt = groupById(gid), first = tt && tt.joinRole === 'viewer' ? 'viewer' : 'member';
-        const opt = (v, ic, t, d) => `<button class="set-row" data-ar="${v}"><span class="ico">${icon(ic)}</span><span class="body"><span class="t">${t}</span><span class="d">${d}</span></span></button>`;
-        role = await new Promise(resolve => {
-          let x = '';
-          const m = openOverlay(sheetShell(`${r.name}님 수락`, [opt('member', 'edit', '함께 고치기로 수락', '내용을 같이 고쳐요'), opt('viewer', 'eye', '보기만으로 수락', '보기만 하고 고치지는 못해요')][first === 'viewer' ? 'reverse' : 'slice']().join('')), { label: '수락', onClose: () => resolve(x) });
-          m.addEventListener('click', ev => { const b = ev.target.closest('[data-ar]'); if (!b) return; x = b.dataset.ar; closeOverlay(); });
-        });
-        if (!role) return;
-        await sleep(340);
-      }
-      (ok || no).disabled = true;
-      const done = ok ? await approveJoin(gid, r, { viewer: role === 'viewer' }) : await declineJoin(gid, r);
-      if (done) { reqs = reqs.filter(x => x.uid !== uid); const n = reqs.length; FR.pending = { ...FR.pending }; if (n) FR.pending[gid] = n; else delete FR.pending[gid]; render(); }
-      update();
-      return;
-    }
+    if (reqs.click(e)) return;
     if (e.target.closest('[data-jm-save]')) saveJoinMode();
   });
   async function saveJoinMode() {
@@ -11787,13 +11934,17 @@ function openJoinMode(gid) {
     if (sel === 'password' && (cur !== 'password' || pw) && pw.length < 6) { markInvalid(box, 'pw', PASS_SHORT); if (input) input.focus(); return; }
     if (sel === cur && !(sel === 'password' && pw)) { closeOverlay(); return; }
     const btn = ov.querySelector('[data-jm-save]'); if (btn) btn.disabled = true;
-    const done = await fbDo(() => setJoinMode(gid, sel, pw), '친구 공개 설정을 저장하지 못했어요');
+    let moved = false; // 그룹에 든 적이 있으면 모집에 온 옛 요청이 남아 있을 수 있음 (들지 않은 운영진이 뺀 모임): 승인제를 켜면 친구의 요청처럼 수락되므로 먼저 지움
+    const done = await fbDo(async () => {
+      if (sel === 'approval' && cur !== 'approval' && num(t.circleNo) > 0 && !await clearOldReqs(gid, scopeSig(t))) { moved = true; return; }
+      await setJoinMode(gid, sel, pw);
+    }, '친구 공개 설정을 저장하지 못했어요');
     if (btn) btn.disabled = false;
+    if (moved) { toast(SCOPE_MOVED); update(); return; }
     if (!done) return;
     // 승인제를 끄면 기다리던 요청은 지움 (더는 수락할 수 없음)
     if (cur === 'approval' && sel !== 'approval') {
-      FB.F.getDocs(FB.F.collection(FB.db, GROUPS, gid, 'requests')).then(s => wipeRefs(s.docs.map(d => d.ref))).catch(() => { });
-      FR.pending = { ...FR.pending }; delete FR.pending[gid];
+      wipeReqs(gid);
     }
     if (overlays.length && overlays[overlays.length - 1].el === ov) closeOverlay();
     toast(sel === 'off' ? '친구에게 보이기를 껐어요. 이제 초대 링크로만 들어와요.' : sel === 'password' ? (cur === 'password' ? '비밀번호를 바꿨어요. 새 비밀번호를 친구에게 알려 주세요.' : '친구에게 보이게 했어요. 비밀번호는 친구에게 직접 알려 주세요.') : '친구에게 보이게 했어요. 요청이 오면 여기서 수락해요.', { ms: 4000 });
@@ -11808,10 +11959,316 @@ async function approveJoin(gid, r, { viewer = false } = {}) {
     b.delete(F.doc(db, GROUPS, gid, 'requests', r.uid));
     return b.commit();
   }, fail = `${r.name}님을 들어오게 하지 못했어요`;
-  return (inCircle ? crTry(job, fail, `${r.name}님은 지금 들어올 수 없어요. 그룹에서 빠졌거나 모임이 꽉 찼을 수 있어요.`) : fbDo(job, fail)).then(ok => { if (ok) toast(viewer ? `${r.name}님이 보기만 하는 멤버로 들어왔어요.` : `${r.name}님이 들어왔어요.`); return ok; });
+  let ok = false;
+  if (!inCircle) ok = await fbDo(job, fail);
+  else {
+    const rec = groupById(gid).circleOpen === 'ask', s = await crDo(job, fail);
+    ok = s === 'ok';
+    if (s === 'denied') { // 규칙은 까닭을 알려 주지 않음 → 서버의 모임을 다시 봄
+      const d = rec ? await F.getDocFromServer(tripRef(gid)).then(x => x.data(), () => null) : null;
+      toast(d && !takesAsks(d) ? '그사이 모집이 꺼졌어요. 다시 확인해 주세요.' : `${r.name}님은 지금 들어올 수 없어요. 그룹에서 빠졌거나 모임이 꽉 찼을 수 있어요.`, { type: 'error', ms: 5000 });
+    }
+  }
+  if (ok) { toast(viewer ? `${r.name}님이 보기만 하는 멤버로 들어왔어요.` : `${r.name}님이 들어왔어요.`); mendMine(gid); }
+  return ok;
 }
 async function declineJoin(gid, r) {
   return fbDo(() => FB.F.deleteDoc(FB.F.doc(FB.db, GROUPS, gid, 'requests', r.uid)), '요청을 거절하지 못했어요').then(ok => { if (ok) toast(`${r.name}님의 요청을 거절했어요.`); return ok; });
+}
+
+/* ── 공개 범위: 그룹에 든 모임이 있다는 것을 누구에게 보일지 (모임 설정 · 주인과 관리자) ──
+ * 비공개 · 친구만 공개(위의 친구에게 보이기) · 그룹 내 공개. 모임의 세 칸 circleOpen('' | card | ask 모집) · circleMax · circleUntil 과 카드 circles/{그룹}/meets/{모임} 이 늘 같이 바뀜:
+ * 둘이 어긋나거나, 친구 공개와 함께 켜지거나, 다른 칸과 섞이면 규칙이 거절 → commit 을 타지 않고 모임마다 한 트랜잭션. 들지 않은 그룹 멤버가 보는 것은 카드에 적힌 열두 칸뿐.
+ * 그룹을 나간 관리자는 그룹도 카드도 못 읽어서 닫기만 함 (닫을 때는 모임만 읽음) */
+const SCOPE = { off: ['비공개', 'lock'], friends: ['친구만 공개', 'user'], circle: ['그룹 내 공개', 'users'] };
+const SCOPE_SHUT = { circleOpen: '', circleMax: 0, circleUntil: 0 };
+const int = v => Math.trunc(Number(v) || 0);
+const noAccess = e => !!e && ['permission-denied', 'not-found'].includes(e.code); // 규칙의 거절 (지워진 모임은 어느 쪽으로도 올 수 있음)
+const scopeOf = g => (g.circle && g.circleOpen ? 'circle' : jm(g) === 'off' ? 'off' : 'friends');
+/** 범위를 가르는 값들 (모임 문서의 원본이나 다듬은 것) */
+const scopeSig = g => [g.circleOpen || '', int(g.circleMax), int(g.circleUntil), jm(g)].join('|');
+const scopeLine = g => ({ off: '비공개, 초대 링크로만 들어와요', friends: `친구만 공개, ${jm(g) === 'password' ? '비밀번호로' : '승인하면'} 들어와요`, circle: `그룹 내 공개${{ on: ', 모집 중', over: ', 모집 마감이 지났어요', full: ', 모집 인원이 찼어요' }[recState(recOf(g))] || ''}` })[scopeOf(g)];
+/* 모집: 그룹 내 공개인 모임이 그룹 멤버의 참여 요청을 받는 상태(circleOpen === 'ask'). 모임 쪽 화면과 그룹의 카드가 같은 함수로 봄. { open, max 전체 인원(0 = 안 정함), until 마감(0 = 없음), count } */
+const recOf = g => ({ open: g.circle ? g.circleOpen || '' : '', max: int(g.circleMax), until: int(g.circleUntil), count: new Set(g.memberUids).size }); // 규칙과 카드가 세는 수 (이름만 적은 사람은 빼고)
+/** off 모집 안 함 · on 받는 중 · over 마감 지남 · full 인원 참 (정하지 않았어도 30명이면) */
+const recState = (r, now = Date.now()) => (r.open !== 'ask' ? 'off' : r.until && r.until <= now ? 'over' : r.count >= (r.max || 30) || r.count >= 30 ? 'full' : 'on');
+const recCount = r => (r.open === 'ask' && r.max ? `${r.count}/${r.max}명` : `${r.count}명`);
+/** 마감 날짜 ‘3월 1일’ (먼 다른 해면 해까지) */
+const recDay = r => rangeText(ymd(new Date(r.until))).replace(/ \(.\)$/, '');
+const recWhen = r => [recCount(r), ...(r.until ? [`${recDay(r)}까지`] : [])];
+/** 친구만 공개일 때 들어오는 방법 두 칸 (공개 범위 창 · 새 모임 폼) */
+const howHTML = (how, attr, dis = '') => `<div class="field"><span class="f-label">들어오는 방법</span><div class="opts two" role="group" aria-label="들어오는 방법">${['password', 'approval'].map(m => `<button type="button" class="opt" data-${attr}="${m}" data-key="${attr}-${m}" aria-pressed="${how === m}"${dis}>${JM[m][0]}</button>`).join('')}</div><span class="f-hint">${JM[how][1]}</span></div>`;
+/** 그룹의 카드에 적는 것. d: 다듬지 않은 모임 문서 (규칙이 원본과 견줌). born 은 카드를 새로 만들 때와 open 이 바뀔 때만 부르는 쪽에서 */
+function meetRec(d, open, max, until) {
+  const day = v => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+  const date = day(d.시작일), end = day(d.종료일), nextDate = day((d.next || {}).date);
+  return { name: d.이름 ?? '', kind: d.kind ?? 'trip', date, end, nextDate, last: [date, end, nextDate].sort().pop() || '9999-12-31',
+    count: new Set(d.memberUids).size, open, max, until, at: FB.F.serverTimestamp() };
+}
+const runsMeet = (d, uid = myUid()) => d.owner === uid || idList(d.admins).includes(uid);
+/** 남은 참여 요청을 지움 (수락할 수 없게 된 다음). 못 지워도 알리지 않음: 규칙이 수락을 막고, 보낸 사람의 앱이 치움. draw: 내 모임 카드의 ‘요청 n’을 바로 거둠 */
+function wipeReqs(gid, draw = false) {
+  const had = FR.pending[gid];
+  FR.pending = { ...FR.pending }; delete FR.pending[gid];
+  if (draw && had) render();
+  return FB.F.getDocs(FB.F.collection(FB.db, GROUPS, gid, 'requests')).then(s => wipeRefs(s.docs.map(d => d.ref))).catch(() => { });
+}
+/** 모집이나 승인제를 켜기 바로 앞에서: 지우지 못하고 남은 옛 요청이 새 요청처럼 수락되지 않게. 서버의 모임이 이미 요청을 받고 있으면(다른 관리자가 막 켬) 지우지 않음. 그새 바뀌었으면 false, 못 지우면 던짐.
+ *  all: 모집에서 바로 승인제로 (지운다고 물어본 다음). 바꾼 뒤에 지우다 실패하면 모집에 온 요청이 친구의 요청처럼 남아서 먼저 지움 */
+async function clearOldReqs(gid, was, all = false) {
+  const { F, db } = FB, d = (await F.getDocFromServer(tripRef(gid))).data();
+  if (!d || scopeSig(d) !== was) return false;
+  if (all || !takesAsks(d)) await wipeRefs((await F.getDocsFromServer(F.collection(db, GROUPS, gid, 'requests'))).docs.map(x => x.ref));
+  return true;
+}
+/** 범위를 서버에 씀. want { cid, scope, mode 친구만 공개일 때 password | approval, pw 새 비밀번호, open · max · until, was 고를 때 본 값(scopeSig) }
+ *  → 'ok' · 'moved' 그새 바뀜(남이 바꾼 것을 덮지 않음) · 'out' 내가 그 그룹에 없음 · { few } 정한 인원이 지금 인원 이하(규칙은 막지 않음) · 'no' 까닭을 모름. 연결 문제는 던짐 */
+async function setScope(gid, want) {
+  const { F, db } = FB, me = myUid(), { cid, scope, mode = 'off', open = 'card', max = 0, until = 0 } = want, card = circleSub(cid, 'meets', gid), friendCard = u => F.doc(db, 'users', u, 'cards', gid);
+  const hash = mode === 'password' && want.pw ? await passHashOf(gid, want.pw, 2) : ''; // 트랜잭션은 여러 번 돌 수 있어서 밖에서
+  const mine = d => !!d && d.circle === cid && runsMeet(d, me) && scopeSig(d) === want.was, inIt = c => !!c && !c.gone && idList(c.memberUids).includes(me);
+  const goal = scope === 'circle' ? [open, max, until, 'off'].join('|') : `|0|0|${mode}`;
+  const done = d => !!d && d.circle === cid && runsMeet(d, me) && scopeSig(d) === goal && (!hash || d.passHash === hash); // 서버는 받았는데 답만 잃으면 SDK 가 처음부터 다시 돌림
+  let shown = null, tried = false; // tried: 앞의 시도에서 썼음. 처음부터 바라던 값이면 남이 바꾼 것이라 ‘ok’가 아님 (‘ok’면 부르는 쪽이 요청을 지움)
+  const send = () => F.runTransaction(db, async tx => {
+    const ref = tripRef(gid), d = (await tx.get(ref)).data();
+    if (!mine(d)) return tried && done(d) ? 'ok' : 'moved';
+    if (scope !== 'circle') { // 닫기 · 친구 공개로 바꾸기. 친구 카드는 바뀐 다음 주인의 앱이 씀 (syncCards)
+      tried = true;
+      tx.update(ref, { ...(d.circleOpen ? SCOPE_SHUT : {}), ...(d.circleOpen && mode === 'off' ? {} : joinModeChange(mode, hash)) });
+      if (d.circleOpen) tx.delete(card);
+      return 'ok';
+    }
+    if (!inIt((await tx.get(circleRef(cid))).data())) return 'out';
+    const now = await tx.get(card), rec = meetRec(d, open, max, until), born = { born: F.serverTimestamp() };
+    if (max && max <= rec.count) return { few: rec.count };
+    tried = true;
+    tx.update(ref, { circleOpen: open, circleMax: max, circleUntil: until, ...(d.joinMode === undefined || (d.joinMode && d.joinMode.friends === 'off') ? {} : joinModeChange('off')) });
+    if (now.exists()) tx.update(card, now.data().open === open ? rec : { ...rec, ...born }); else tx.set(card, { ...rec, ...born });
+    if (!d.circleOpen) { shown = d; tx.delete(friendCard(d.owner)); } // 남은 친구 카드가 있으면 규칙이 거절. 관리자는 읽을 수 없어서 읽지 않고 늘 지움
+    return 'ok';
+  }).catch(e => { if (noAccess(e)) return ''; throw e; });
+  /** 거절된 까닭을 서버에서 다시 봄 (규칙은 알려 주지 않음). 없으면 다른 쓰기와 겹친 것일 수 있음 */
+  const why = async () => {
+    const read = r => F.getDocFromServer(r).then(s => s.data(), e => { if (noAccess(e)) return null; throw e; });
+    if (!mine(await read(tripRef(gid)))) return 'moved';
+    return scope === 'circle' && !inIt(await read(circleRef(cid))) ? 'out' : '';
+  };
+  const r = await send() || await why() || await send() || await why() || 'no';
+  if (r === 'ok' && shown) { // 예전 앱으로 주인을 넘겼으면 옛 주인의 친구 카드가 남아 있을 수 있음 (지금은 관리자)
+    if (shown.owner === me && FR.mine) FR.mine.delete(gid);
+    wipeRefs(idList(shown.admins).map(friendCard)).catch(() => { });
+  }
+  if (r === 'ok') { FR.pendAt = 0; if (CR.cards.cid === cid) CR.cards.at = 0; } // 그 그룹의 카드는 다음에 볼 때 다시 읽음
+  return r;
+}
+const SCOPE_MOVED = '그사이 바뀌었어요. 다시 확인해 주세요.';
+function openScope(gid) {
+  const t0 = groupById(gid), me = myUid(), k = `scope:${gid}`; if (!t0 || MODE !== 'live' || !t0.circle) return;
+  if (FB.fresh.has(gid)) { toast('아직 서버에 올라가지 않았어요. 잠시 뒤에 다시 해 주세요.', { type: 'error' }); return; }
+  const cid = t0.circle;
+  let pick = '', pickHow = '', busy = '', slow = false; // 고르지 않은 것은 지금 값을 따라감. busy: look 묻기 전에 요청을 세는 중 · save
+  const look = () => {
+    const t = groupById(gid); if (!t) return { t };
+    const cur = scopeOf(t), can = canManage(t), c = circleById(cid), sel = pick || cur;
+    return { t, cur, can, sel, how: pickHow || (jm(t) === 'off' ? 'approval' : jm(t)), wait: can && !c && !CR.loaded, out: can && !c && CR.loaded, off: !!busy || CR.doing.has(k) };
+  };
+  const friends = t => (isOwner(t) ? '내 친구' : `${((t.people || {})[t.owner] || {}).name || '주인'}님의 친구`);
+  const reqs = joinReqs(gid, () => update());
+  const html = x => {
+    const { t, cur, can, sel, how, wait, out, off } = x; if (!t) return TRIP_GONE();
+    const d = { off: '초대 링크로만 들어와요', friends: `${esc(friends(t))}가 이름과 날짜를 봐요`, circle: `${esc(cCall(circleNameOf(t)))}의 멤버가 이름과 날짜를 봐요` };
+    const why = !can ? '주인과 관리자만 바꿀 수 있어요.' : !out ? '' : cur === 'circle' ? '그룹에 들어 있지 않아서 끄는 것만 할 수 있어요.' : '그룹에 들어 있지 않아서 그룹 내 공개는 고를 수 없어요.';
+    const opts = Object.keys(SCOPE).map(s => {
+      const lock = !can || (s === 'circle' && (wait || out));
+      return `<button type="button" class="jm-opt" role="radio" aria-checked="${sel === s}" data-sc="${s}" data-key="sc-${s}"${lock || off ? ' disabled' : ''}${lock && why ? ' aria-describedby="sc-why"' : ''}>
+      <span class="ico">${icon(SCOPE[s][1])}</span><span class="body"><span class="t">${SCOPE[s][0]}${cur === s ? ' <small class="jm-now">지금</small>' : ''}</span><span class="d">${d[s]}</span></span><span class="rd"></span></button>`;
+    }).join('');
+    const pass = jm(t) === 'password', dis = !can || off ? ' disabled' : '';
+    const r = recOf(t), st = cur === 'circle' ? recState(r) : '', packed = r.count >= 30 && !(st === 'full' && r.max), fixed = !can || out;
+    const recRow = sel !== 'circle' ? '' : `<${fixed ? 'div' : 'button type="button" data-act="recruit"'} class="set-row" data-key="sc-rec"${!fixed && (off || wait || !st || (st === 'off' && packed)) ? ' disabled' : ''}><span class="ico">${icon('megaphone')}</span><span class="body"><span class="t">${st === 'on' ? '모집 중' : '모집'}</span><span class="d">${
+      !st ? '저장하면 켤 수 있어요' : packed ? '모임이 30명으로 꽉 찼어요' : { off: '꺼짐, 참여 요청을 받지 않아요', on: recWhen(r).join(', '), over: `${recDay(r)}에 마감했어요`, full: `${recCount(r)}, 인원이 찼어요` }[st]}</span></span>${fixed ? '</div>' : `${icon('chev', 'chev')}</button>`}`;
+    return `${reqs.html(t)}<div class="jm-opts" role="radiogroup" aria-label="공개 범위" data-key="sc-opts">${opts}</div>
+      <div class="jm-sec" data-key="sc-how"${sel === 'friends' ? '' : ' hidden'}>${howHTML(how, 'sc-m', dis)}
+        <div data-key="sc-pw"${sel === 'friends' && how === 'password' && can ? '' : ' hidden'}>${passFieldHTML({ label: pass ? '새 비밀번호 (바꿀 때만)' : '비밀번호', placeholder: pass ? '그대로 두려면 비워 둬요' : '6자 이상' })}</div></div>
+      ${recRow ? `<div class="set-group" data-key="sc-recs">${recRow}</div>` : ''}
+      ${why ? `<p class="mem-note" id="sc-why" data-key="sc-why">${icon('lock')}<span>${why}</span></p>` : ''}${wait ? '<div class="wait-box sm" role="status" data-key="sc-wait"><span class="spin"></span>그룹을 확인하는 중…</div>' : ''}
+      ${slow ? `<p class="start-hint" role="status" data-key="sc-slow">${icon('clock')}<span>연결이 느려요. 창을 닫아도 이어서 해요.</span></p>` : ''}`;
+  };
+  const foot = x => (x.t && x.can ? `<button class="btn ghost" data-close data-key="sf-no">닫기</button><button class="btn primary" data-sc-save data-key="sf-ok"${x.off ? ' disabled' : ''}${busy ? ' aria-busy="true"' : ''}>${busy ? `<span class="spin"></span>${busy === 'look' ? '확인하는' : '저장하는'} 중…` : '저장'}</button>` : '<button class="btn primary" data-close data-key="sf-done">확인</button>');
+  const ov = openOverlay(sheetShell('공개 범위', `<div data-scb>${html(look())}</div>`, `<div data-scf class="sf-row">${foot(look())}</div>`, helpBtn('scope', '공개 범위', [
+    ['eye', '친구나 그룹 멤버에게는 이름, 종류, 날짜, 인원만 보여요. 모임의 내용은 들어온 사람만 봐요.'],
+    ['user', '<b>친구만 공개</b>모임 주인의 친구에게 다음 일정도 함께 보여요. 이 그룹에 없는 친구는 그룹에 먼저 들어가야 해요.'],
+    ['users', '<b>그룹 내 공개</b>그룹 멤버 모두에게 보여요. 다음 일정은 날짜만 보여요. 모집을 켜면 참여 요청도 받아요.'],
+    ['alert', '친구만 공개와 그룹 내 공개는 함께 켤 수 없어요.'],
+    ['lock', '그룹에 든 모임에는 어느 범위여도 그룹 멤버만 들어올 수 있어요.']])), { label: '공개 범위', onClose: () => liveViews.delete(update) });
+  const box = ov.querySelector('[data-scb]'), fbox = ov.querySelector('[data-scf]');
+  const at = () => overlays.findIndex(o => o.el === ov), shut = () => { if (at() >= 0) closeDown(at()); }; // 위에 열린 도움말 · 확인 창까지
+  const update = () => {
+    if (at() < 0) return;
+    const x = look();
+    if (x.t && x.t.circle !== cid && busy !== 'save') { shut(); toast(SCOPE_MOVED); return; }
+    const on = !!x.t && takesAsks(x.t);
+    if (on !== taking) { taking = on; reqs.drop(); if (on) reqs.load(); } // 창을 연 채 모집을 켬
+    morphInner(box, html(x)); morphInner(fbox, foot(x));
+    const pw = box.querySelector('input[name=pw]'); if (pw) pw.disabled = !!x.off;
+  };
+  let taking = takesAsks(t0);
+  liveViews.add(update);
+  bindPassField(box);
+  reqs.load();
+  ov.addEventListener('click', e => {
+    const rec = e.target.closest('[data-act="recruit"]'); if (rec) { if (!rec.disabled) openRecruit(gid); return; }
+    const s = e.target.closest('[data-sc]'), m = e.target.closest('[data-sc-m]');
+    if (e.target.closest('[data-sc-save]')) { save(); return; }
+    if ((!s && !m) || (s || m).disabled) { reqs.click(e); return; }
+    if (s) pick = s.dataset.sc; else pickHow = m.dataset.scM;
+    update();
+    const x = look(); if (x.sel === 'friends' && x.how === 'password') setTimeout(() => { const i = box.querySelector('input[name=pw]'); if (i && !i.value) i.focus(); }, 60);
+  });
+  async function save() {
+    const x = look(), { t, cur, sel } = x; if (!t || !x.can || x.off) return;
+    const was = jm(t), mode = sel === 'friends' ? x.how : 'off', input = box.querySelector('input[name=pw]'), pw = mode === 'password' ? cleanPass(input && input.value) : '';
+    if (mode === 'password' && (was !== 'password' || pw) && pw.length < 6) { markInvalid(box, 'pw', PASS_SHORT); if (input) input.focus(); return; }
+    if (sel === cur && mode === was && !pw) { closeOverlay(); return; }
+    if (!navigator.onLine) { toast('인터넷에 연결된 뒤에 할 수 있어요.', { type: 'error' }); return; }
+    const rec = t.circleOpen === 'ask' && sel !== 'circle', wipe = (was === 'approval' && mode !== 'approval') || rec; // 기다리던 요청은 더는 수락할 수 없음
+    if (wipe || (cur === 'friends' && sel === 'circle')) {
+      let gone = ''; // 지워지는 요청 (못 읽었으면 수를 지어내지 않음)
+      if (wipe) {
+        busy = 'look'; update();
+        await Promise.race([reqs.load(), sleep(8000)]);
+        busy = ''; if (myUid() !== me || at() < 0) return;
+        update();
+        const l = reqs.list();
+        gone = l && !l.length ? '' : l ? `기다리는 참여 요청 ${l.length}개는 지워져요.` : '기다리는 참여 요청이 있으면 지워져요.';
+      }
+      const say = cur === 'friends' && sel === 'circle' ? ['그룹 내 공개로 바꿀까요?', `${friends(t)}에게는 더 보이지 않고, 그룹에 있는 사람에게만 보여요.`]
+        : rec ? [`${SCOPE[sel][0]}로 바꿀까요?`, '그룹 멤버에게 더 보이지 않고 모집도 끝나요.'] : gone ? ['참여 요청을 지우고 바꿀까요?', ''] : null;
+      if (say && !await confirmDialog({ title: say[0], message: [say[1], gone].filter(Boolean).join(' '), ok: '바꾸기', danger: !!gone })) return;
+      if (myUid() !== me || at() < 0 || CR.doing.has(k)) return;
+    }
+    const want = { cid, scope: sel, mode, pw, was: scopeSig(t) }, sig = sel === 'circle' ? 'card|0|0|off' : `|0|0|${mode}`;
+    busy = 'save'; slow = false;
+    const timer = setTimeout(() => { slow = true; update(); }, 8000);
+    const run = putRun(gid, async () => { if (mode === 'approval' && !await clearOldReqs(gid, want.was, rec)) return 'moved'; const r = await setScope(gid, want); if (r === 'ok' && wipe) await Promise.race([wipeReqs(gid, true), sleep(8000)]); return r; }, '공개 범위를 바꾸지 못했어요', g => !g.id || scopeSig(g) === sig, 'scope'); // 요청을 다 지운 다음에 ‘하는 중’을 풂: 바로 이어 켠 승인의 새 요청을 지우지 않게
+    update();
+    const r = await run;
+    clearTimeout(timer); busy = ''; slow = false;
+    if (myUid() !== me) return;
+    if (r === 'ok') {
+      shut();
+      if (sel === 'circle') { const g = groupById(gid), more = !!g && recOf(g).count < 30; toast('그룹 내 공개로 바꿨어요.', more ? { ms: 8000, action: { label: '모집 켜기', fn: () => openRecruit(gid) } } : { ms: 4000 }); return; }
+      toast(sel === 'off' ? '비공개로 바꿨어요. 이제 초대 링크로만 들어와요.'
+        : was === 'password' && mode === 'password' ? '비밀번호를 바꿨어요. 새 비밀번호를 친구에게 알려 주세요.'
+          : `친구만 공개로 바꿨어요. ${mode === 'password' ? '비밀번호는 친구에게 직접 알려 주세요.' : '요청이 오면 여기서 수락해요.'}`, { ms: 4000 });
+      return;
+    }
+    if (r) pick = pickHow = ''; // 연결 문제(까닭은 이미 알림)면 고른 것을 둠
+    if (rec && mode === 'approval') { FR.pendAt = 0; reqs.load(); } // 요청은 이미 지웠을 수 있음
+    if (r === 'moved') toast(SCOPE_MOVED);
+    else if (r === 'out') toast('그룹에 들어 있지 않아서 그룹 내 공개로 바꿀 수 없어요.', { type: 'error', ms: 5000 });
+    else if (r) toast('지금은 공개 범위를 바꿀 수 없어요. 잠시 뒤에 다시 해 주세요.', { type: 'error', ms: 5000 });
+    update();
+  }
+}
+
+/* ── 모집: 켜기 · 인원과 마감 고치기 · 끄기 ── */
+const NO_REC = '그룹에 들어 있지 않아서 모집을 바꿀 수 없어요.';
+function openRecruit(gid) {
+  const t0 = groupById(gid), me = myUid(), k = `scope:${gid}`; if (!t0 || MODE !== 'live' || !canManage(t0)) return;
+  if (!t0.circle || !t0.circleOpen) { toast(SCOPE_MOVED); return; } // 알림의 ‘모집 켜기’를 누르기 전에 닫힘
+  if (!circleById(t0.circle)) { toast(NO_REC, { type: 'error', ms: 5000 }); return; }
+  const r0 = recOf(t0), cid = t0.circle, on = r0.open === 'ask'; if (!on && r0.count >= 30) { toast('모임이 30명으로 꽉 찼어요.'); return; }
+  let busy = '', slow = false; // busy: save · look 끄기 전에 요청을 세는 중 · off
+  let was = scopeSig(t0); // 창의 값이 본 모임: 그새 남이 바꾼 것을 덮지 않게
+  const day = ms => (ms ? ymd(new Date(ms)) : ''), now = () => recOf(groupById(gid) || t0), today = () => ymd(new Date());
+  const note = () => {
+    const st = on ? recState(now()) : '', txt = st === 'over' ? ['clock', '마감이 지나서 새 요청을 받지 않아요. 날짜를 바꾸면 다시 받아요.'] : st === 'full' && now().count < 30 ? ['users', '인원이 차서 새 요청을 받지 않아요. 전체 인원을 늘리면 다시 받아요.'] : null;
+    return txt ? `<p class="mem-note" data-key="rc-st">${icon(txt[0])}<span>${txt[1]}</span></p>` : '';
+  };
+  const hint = n => (n >= 30 ? '모임이 30명으로 꽉 찼어요' : n === 29 ? '지금 29명이라 한 명 더 받을 수 있어요' : `지금 ${n}명이에요`);
+  const wait = (b, txt, cls, attr, key) => `<button class="btn ${cls}" ${attr} data-key="${key}"${busy || CR.doing.has(k) ? ' disabled' : ''}${busy === b ? ' aria-busy="true"' : ''}>${busy === b ? `<span class="spin"></span>${txt[1]}` : txt[0]}</button>`;
+  const foot = () => `${on ? wait(busy === 'look' ? 'look' : 'off', ['모집 끄기', busy === 'look' ? '확인하는 중…' : '끄는 중…'], 'danger', 'data-rc-off', 'rf-off') : ''}<button class="btn ghost" data-close data-key="rf-no">취소</button>${wait('save', on ? ['저장', '저장하는 중…'] : ['모집 켜기', '켜는 중…'], 'primary', 'data-rc-save', 'rf-ok')}`;
+  const ov = openOverlay(sheetShell(on ? '모집' : '모집 켜기', `<div data-rcn>${note()}</div><p class="confirm-msg">들어온 사람은 지난 글과 정산을 보고, 모임의 AI 잔액도 써요.</p>
+      <form data-rcf autocomplete="off" novalidate style="margin-top:var(--s3)">
+        <label class="field"><span class="f-label">전체 인원</span><span class="affix" style="display:block"><input name="max" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="정하지 않음" value="${r0.max || ''}"><span class="suf">명</span></span><span class="f-hint" data-rc-n>${hint(r0.count)}</span></label>
+        <div class="field"><div class="sw-row b-row"><label class="f-label" for="rc-until">마감 날짜</label><span data-rc-x></span></div><input id="rc-until" name="until" type="date" min="${today()}" value="${day(r0.until)}"></div><button type="submit" hidden></button></form>
+      <div data-rcs></div>`, `<div data-rcb class="sf-row">${foot()}</div>`, helpBtn('recruit', '모집', [
+    ['user-check', '그룹 멤버가 참여 요청을 보내면 모임의 주인이나 관리자가 수락해요. 바로 들어오지는 않아요.'],
+    ['users', '<b>전체 인원</b>지금 함께하는 사람을 합친 수예요. 이 수가 차면 새 요청을 받지 않아요. 비워 두면 30명까지 받아요.'],
+    ['clock', '<b>마감 날짜</b>그날 밤 12시까지 받아요. 비워 두면 끌 때까지 받아요.'],
+    ['check', '이미 온 요청은 인원이 차거나 마감이 지나도 수락할 수 있어요.']])), { label: on ? '모집' : '모집 켜기', onClose: () => liveViews.delete(update) });
+  const q = s => ov.querySelector(s), form = q('[data-rcf]'), at = () => overlays.findIndex(o => o.el === ov), shut = () => { if (at() >= 0) closeDown(at()); };
+  const update = () => {
+    if (at() < 0) return;
+    const t = groupById(gid);
+    if (!busy && t && (t.circle !== cid || !t.circleOpen || !canManage(t))) { shut(); toast(SCOPE_MOVED); return; }
+    if (!busy && t && CR.loaded && !circleById(cid)) { shut(); toast(NO_REC, { type: 'error', ms: 5000 }); return; }
+    morphInner(q('[data-rcn]'), note()); morphInner(q('[data-rcb]'), foot());
+    q('[data-rc-n]').textContent = hint(now().count);
+    morphInner(q('[data-rc-x]'), form.until.value ? `<button type="button" class="btn text" data-rc-clear aria-label="마감 날짜 지우기"${busy ? ' disabled' : ''}>지우기</button>` : '');
+    morphInner(q('[data-rcs]'), slow ? `<p class="start-hint" role="status">${icon('clock')}<span>연결이 느려요. 창을 닫아도 이어서 해요.</span></p>` : '');
+    form.max.disabled = form.until.disabled = !!busy;
+  };
+  liveViews.add(update); update();
+  const bad = (name, msg) => { clearInvalid(form[name].closest('.field')); markInvalid(form, name, msg); };
+  const few = n => bad('max', n >= 30 ? '모임이 30명으로 꽉 찼어요.' : n === 29 ? '30명만 적을 수 있어요.' : `지금 ${n}명이라 ${n + 1}명부터 적을 수 있어요.`);
+  /** 서버에 쓰고 답을 기다림 → 됐으면 true (창은 닫힘). want: { open, max, until } */
+  const run = async (b, want, fail) => {
+    const sig = [want.open, want.max, want.until, 'off'].join('|'), off = b === 'off', seen = was;
+    busy = b; slow = false;
+    const timer = setTimeout(() => { slow = true; update(); }, 8000);
+    const job = putRun(gid, async () => {
+      if (!on && !await clearOldReqs(gid, seen)) return 'moved';
+      const r = await setScope(gid, { cid, scope: 'circle', ...want, was: seen });
+      if (r === 'ok' && off) await Promise.race([wipeReqs(gid, true), sleep(8000)]); // 다 지운 다음에 ‘하는 중’을 풂: 바로 다시 켠 모집의 새 요청을 지우지 않게
+      return r;
+    }, fail, g => !g.id || scopeSig(g) === sig, 'scope');
+    update();
+    const r = await job;
+    clearTimeout(timer); busy = ''; slow = false;
+    if (myUid() !== me) return false;
+    if (r === 'ok') { shut(); return true; }
+    const t = groupById(gid) || {};
+    if (r === 'moved') { // 창의 값도 지금 것으로
+      toast(SCOPE_MOVED);
+      if ((t.circleOpen === 'ask') !== on) shut();
+      else { const x = recOf(t); was = scopeSig(t); form.max.value = x.max || ''; form.until.value = day(x.until); }
+    } else if (r === 'out') { shut(); toast(NO_REC, { type: 'error', ms: 5000 }); }
+    else if (r && !r.few) toast(`${fail}. 잠시 뒤에 다시 해 주세요.`, { type: 'error', ms: 5000 });
+    update();
+    if (r && r.few && at() >= 0) few(r.few);
+    return false;
+  };
+  form.addEventListener('input', e => { const f = e.target.closest('.field'); if (f) clearInvalid(f); update(); });
+  form.addEventListener('submit', e => { e.preventDefault(); save(); });
+  ov.addEventListener('click', e => {
+    if (e.target.closest('[data-rc-clear]')) { form.until.value = ''; clearInvalid(form.until.closest('.field')); update(); form.until.focus(); return; }
+    const b = e.target.closest('[data-rc-save],[data-rc-off]'); if (!b || b.disabled) return;
+    if (b.matches('[data-rc-off]')) end(); else save();
+  });
+  async function save() {
+    if (busy || CR.doing.has(k)) return;
+    const r = now(), raw = form.max.value.trim(), max = /^\d+$/.test(raw) ? Number(raw) : -1, d = form.until.value;
+    if (raw && (max < 0 || max > 30) && r.count < 29) { bad('max', `${r.count + 1}명부터 30명까지 적어 주세요.`); return; }
+    if (raw && (max <= r.count || max > 30)) { few(r.count); return; }
+    if ((d || form.until.validity.badInput) && (!pd(d) || d < today())) { bad('until', '오늘이나 그 뒤 날짜를 골라 주세요.'); return; }
+    const end = pd(d), want = { open: 'ask', max: raw ? max : 0, until: end ? end.setHours(23, 59, 59, 999) : 0 }; // 고른 날의 끝까지
+    if (on && want.max === r.max && want.until === r.until) { shut(); return; }
+    if (await run('save', want, on ? '모집을 고치지 못했어요' : '모집을 켜지 못했어요')) toast(on ? '모집을 고쳤어요.' : '모집을 켰어요. 그룹 멤버가 참여 요청을 보낼 수 있어요.', { ms: 4000 });
+  }
+  async function end() {
+    if (busy || CR.doing.has(k)) return;
+    if (!navigator.onLine) { toast('인터넷에 연결된 뒤에 할 수 있어요.', { type: 'error' }); return; }
+    busy = 'look'; update();
+    const n = await Promise.race([FB.F.getCountFromServer(FB.F.collection(FB.db, GROUPS, gid, 'requests')).then(s => s.data().count, () => null), sleep(8000).then(() => null)]); // null 못 셈: 수를 지어내지 않음
+    busy = ''; if (myUid() !== me || at() < 0) return;
+    update(); if (at() < 0) return;
+    if (n !== 0 && !await confirmDialog({ title: '모집을 끌까요?', message: `${n ? `기다리는 참여 요청 ${n}개는 지워져요.` : '기다리는 참여 요청이 있으면 지워져요.'} 그룹 멤버에게는 계속 보여요.`, ok: '모집 끄기', danger: true })) return;
+    if (myUid() !== me || at() < 0 || CR.doing.has(k)) return;
+    if (await run('off', { open: 'card', max: 0, until: 0 }, '모집을 끄지 못했어요')) toast('모집을 껐어요. 그룹 멤버에게는 계속 보여요.', { ms: 4000 });
+  }
 }
 
 /* ── 친구의 모임에 들어가기: 비밀번호 · 승인 요청 ── */
@@ -11950,7 +12407,8 @@ function openAskJoin(c) {
 }
 const askRef = gid => FB.F.doc(FB.db, GROUPS, gid, 'requests', myUid());
 /** 내 참여 요청을 씀 (이미 있으면 규칙이 거절 → hasAsk 로 확인) */
-const putAsk = gid => FB.F.setDoc(askRef(gid), { name: FB.nick || '이름 없음', photo: myPhoto(), at: FB.F.serverTimestamp() });
+const askDoc = () => ({ name: FB.nick || '이름 없음', photo: myPhoto(), at: FB.F.serverTimestamp() });
+const putAsk = gid => FB.F.setDoc(askRef(gid), askDoc());
 const hasAsk = gid => FB.F.getDoc(askRef(gid)).then(s => s.exists()).catch(() => false);
 async function askJoin(c) {
   if (!navigator.onLine) { toast('인터넷에 연결된 뒤에 할 수 있어요.', { type: 'error' }); return false; }
@@ -12011,10 +12469,10 @@ function privacyHTML() {
     ${sec('pv-0', 'cloud', '무엇을 어디에 저장하나요', '모임 내용은 Google Cloud Firestore(서울 리전)에, 로그인 정보는 Firebase 인증에 저장해요.', [
       `<b>Google 로그인 정보</b>이름, 이메일, 프로필 사진 주소를 Google의 Firebase 인증에 저장해요. 비밀번호는 받지 않아요.`,
       `<b>모임 내용</b>모임 정보와 각 기능에 적은 내용, 글, 댓글, 사진을 Google Cloud Firestore(서울 리전)에 저장해요. 사진은 긴 변 1080px로 줄여서 올려요. 모임이 그룹에 들어 있거나 넣는 중이면 그 그룹의 이름도 모임 정보에 저장해요.`,
-      `<b>내 계정 문서</b>닉네임, 프로필 사진 주소, 보관함에 넣은 모임과 즐겨찾기한 모임 목록, 친구 코드, 보낸 요청 목록, 새 소식을 마지막으로 본 시각. <b>내 템플릿</b>(기능과 할 일, 일정 틀만 있고 날짜와 사람, 돈은 없음)은 나만 읽어요. 보낸 참가 신청과 그 신청이 수락되면 들어갈 모임 목록, 초대를 받지 않는 사람도 여기에 있고 나만 읽어요.`,
+      `<b>내 계정 문서</b>닉네임, 프로필 사진 주소, 보관함에 넣은 모임과 즐겨찾기한 모임 목록, 친구 코드, 보낸 요청 목록(모집에 보낸 참여 요청은 그 모임의 이름과 그룹까지), 새 소식을 마지막으로 본 시각, 그룹마다 마지막으로 본 모집의 시각. <b>내 템플릿</b>(기능과 할 일, 일정 틀만 있고 날짜와 사람, 돈은 없음)은 나만 읽어요. 보낸 참가 신청과 그 신청이 수락되면 들어갈 모임 목록, 초대를 받지 않는 사람도 여기에 있고 나만 읽어요. 모집에 보낸 참여 요청에는 내 이름과 사진, 보낸 시각이 적혀요. 수락하거나 거절하거나 취소하거나 모집이 끝나면 지워요.`,
       `신청하는 동안 받은 초대 코드나 바꿔 적은 비밀번호는 그 모임에 두고, 나와 그 모임의 주인, 관리자만 읽어요. 신청이 끝나면 지워요. 비밀번호는 적은 지 30초가 지나야 지울 수 있어서, 그 전에 앱을 닫거나 탈퇴하면 남을 수 있어요.`,
       `<b>친구</b>내 친구 목록(이름과 사진), 받은 친구 요청과 초대, 공개 프로필(닉네임과 사진 주소), 친구에게 보이게 한 모임의 카드.`,
-      `<b>그룹</b>그룹 이름과 메모, 멤버와 역할, 다시 못 들어오게 한 사람, 멤버가 빠진 시각을 저장해요. 보낸 초대에는 그룹 이름과 내 이름이 적혀요. 참가 신청에는 내 이름과 사진, 신청한 시각, 링크를 보낸 사람이 적히고, 수락이나 거절, 취소를 하면 지워요. 바로 들어오는 링크로 들어오면 그 링크의 코드와 들어온 시각도 남아요. 모임을 그룹에 넣겠다고 신청하면 모임의 이름과 종류, 날짜, 인원, 신청한 사람의 이름과 계정 id, 시각을 그 그룹에 저장해요. 수락하거나 거절하거나 그만두면 지워요.`,
+      `<b>그룹</b>그룹 이름과 메모, 멤버와 역할, 다시 못 들어오게 한 사람, 멤버가 빠진 시각을 저장해요. 보낸 초대에는 그룹 이름과 내 이름이 적혀요. 참가 신청에는 내 이름과 사진, 신청한 시각, 링크를 보낸 사람이 적히고, 수락이나 거절, 취소를 하면 지워요. 바로 들어오는 링크로 들어오면 그 링크의 코드와 들어온 시각도 남아요. 모임을 그룹에 넣겠다고 신청하면 모임의 이름과 종류, 날짜, 인원, 신청한 사람의 이름과 계정 id, 시각을 그 그룹에 저장해요. 수락하거나 거절하거나 그만두면 지워요. 모임을 그룹 내 공개로 바꾸면 모임의 이름과 종류, 날짜, 다음 일정의 날짜, 인원, 모집 여부와 인원, 마감을 그 그룹에 저장해요. 범위를 바꾸거나 그룹에서 빼면 지워요.`,
       `<b>이 기기</b>빨리 열기 위한 사본, 본 사진의 캐시, 화면 설정을 브라우저 저장소에 둬요. 그룹 화면에서 모임의 일정과 글을 마지막으로 받은 시각도 적어 둬요. 인터넷 없이도 열리도록 앱 파일(화면, 프로그램, 글꼴, 아이콘)을 서비스 워커 캐시에 둬요. 모임 내용은 여기에 넣지 않아요. AI 도우미와 나눈 대화도 이 기기에만 저장해요. 로그아웃하면 사본과 사진 캐시, 받은 시각, AI 대화를 지워요.`])}
     ${sec('pv-1', 'users', '누가 볼 수 있나요', '모임 내용은 그 모임의 멤버만 읽고 쓸 수 있어요.', [
       `모임 내용은 그 모임의 멤버만 읽고 쓸 수 있어요. 서버의 보안 규칙이 막아요. 항목마다 마지막으로 고친 사람과 시각이 남아서 멤버가 최근 변경에서 볼 수 있어요.`,
@@ -12022,8 +12480,8 @@ function privacyHTML() {
       `초대 링크를 가진 사람은 로그인하면 멤버가 될 수 있어요. 함께할 사람에게만 보내고, 필요하면 주인이나 관리자가 링크를 새로 만들어 예전 링크를 막아요.`,
       `그룹에 든 모임에는 그 그룹의 멤버만 들어올 수 있어요. 초대 링크와 받은 초대에는 그룹 이름이 적혀서 받은 사람이 볼 수 있어요.`,
       `내 계정 문서와 비공개 설정(AI 키 동기화)은 나만 읽을 수 있어요.`,
-      `<b>친구가 볼 수 있는 것</b>내 프로필 이름과 사진, 그리고 친구에게 보이기를 켠 모임의 카드(모임 이름, 날짜, 다음 일정, 인원, 그룹에 든 모임인지). 모임 내용은 들어온 뒤에만 보여요. 카드는 모임 주인을 친구로 둔 사람에게만 보여요.`,
-      `<b>그룹</b>그룹 메모와 멤버 목록은 그 그룹의 멤버만 봐요. 그룹 이름은 초대나 링크를 받은 사람에게도 보여요. 멤버끼리는 이름과 사진이 보이고, 각자 든 모임과 그 내용은 보이지 않아요. 참가 신청은 신청한 사람과 그룹장, 부그룹장만 봐요. 다시 못 들어오게 한 사람은 화면에서 그룹장과 부그룹장에게만 보이지만, 기록에는 그 사람의 계정 id가 있어 멤버의 기기에도 전해져요. 그룹에 들었거나 넣는 중인 모임의 멤버는 그룹에 없어도 그룹 이름을 봐요. 넣기 신청은 그룹장과 부그룹장, 그 모임의 주인과 관리자만 봐요. 그 모임에 들지 않은 그룹장과 부그룹장도 신청에 적힌 것은 볼 수 있지만 모임의 내용은 볼 수 없어요. 모임을 그룹에 넣으려는 주인과 관리자는 자기가 그 그룹의 멤버이면 모임 멤버 가운데 누가 아직 그룹에 없는지 봐요. 참가 신청에는 어느 모임 때문인지 적지 않아요.`,
+      `<b>친구가 볼 수 있는 것</b>내 프로필 이름과 사진, 그리고 친구에게 보이기를 켠 모임(그룹에 든 모임은 친구만 공개로 둔 모임)의 카드(모임 이름, 날짜, 다음 일정, 인원, 그룹에 든 모임인지). 모임 내용은 들어온 뒤에만 보여요. 카드는 모임 주인을 친구로 둔 사람에게만 보여요.`,
+      `<b>그룹</b>그룹 메모와 멤버 목록은 그 그룹의 멤버만 봐요. 그룹 이름은 초대나 링크를 받은 사람에게도 보여요. 멤버끼리는 이름과 사진이 보이고, 누가 어느 모임에 들었는지와 모임의 내용은 보이지 않아요. 그룹 내 공개로 바꾼 모임은 이름, 종류, 날짜, 다음 일정의 날짜, 인원, 모집 여부가 그룹의 모든 멤버에게 보여요. 참가 신청은 신청한 사람과 그룹장, 부그룹장만 봐요. 다시 못 들어오게 한 사람은 화면에서 그룹장과 부그룹장에게만 보이지만, 기록에는 그 사람의 계정 id가 있어 멤버의 기기에도 전해져요. 그룹에 들었거나 넣는 중인 모임의 멤버는 그룹에 없어도 그룹 이름을 봐요. 넣기 신청은 그룹장과 부그룹장, 그 모임의 주인과 관리자만 봐요. 그 모임에 들지 않은 그룹장과 부그룹장도 신청에 적힌 것은 볼 수 있지만 모임의 내용은 볼 수 없어요. 모임을 그룹에 넣으려는 주인과 관리자는 자기가 그 그룹의 멤버이면 모임 멤버 가운데 누가 아직 그룹에 없는지 봐요. 참가 신청에는 어느 모임 때문인지 적지 않아요. 모집에 보낸 참여 요청은 보낸 사람과 그 모임의 주인, 관리자만 봐요. 수락되면 그 모임의 지난 글과 정산을 볼 수 있어요.`,
       `친구가 아니어도 같은 모임이나 같은 그룹 사람은 초대를 보낼 수 있어요. 들어갈지는 내가 정하고, 받지 않을 사람을 정할 수 있어요.`,
       `<b>로그인한 다른 사람</b>내 계정 id나 친구 코드를 알 때만 이름과 사진을 찾아볼 수 있어요. 목록으로 훑거나 이메일로 찾을 수는 없어요(가입했는지 드러나지 않게).`,
       `친구 요청은 친구 코드나 QR, 링크를 받은 사람과 같은 모임이나 그룹의 멤버만 보낼 수 있고, 받은 사람이 수락해야 친구가 돼요.`,
@@ -12080,7 +12538,7 @@ function downloadFile(name, text, type = 'application/json') {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
-/** 내 프로필 + 내가 속한 모든 모임(정보 · 행 글자 · 사진 id) + 내가 든 그룹(이름 · 내 역할 · 사람 수만). 사진 바이트·초대 코드·비공개 설정 · 보낸 참가 신청(그룹 id · 남의 uid)은 넣지 않음 */
+/** 내 프로필 + 내가 속한 모든 모임(정보 · 행 글자 · 사진 id) + 내가 든 그룹(이름 · 내 역할 · 사람 수만). 사진 바이트·초대 코드·비공개 설정 · 보낸 참가 신청과 모집에 보낸 참여 요청(그룹 id · 남의 uid)은 넣지 않음 */
 async function buildExport() {
   const { F, db } = FB, u = FB.user;
   const prof = await F.getDocFromServer(F.doc(db, 'users', u.uid));
@@ -12101,14 +12559,17 @@ async function buildExport() {
     delete info.passHash; // 모임 비밀번호 해시
     delete info.passV; delete info.banned; delete info.photoLast; // 비공개 설정 · 내보낸 사람 목록
     for (const k of ['circle', 'circleNo', 'circleName', 'circleAsk', 'circleOpen', 'circleMax', 'circleUntil']) delete info[k];
-    if (g.circle) info.그룹 = circleNameOf(g); // 그룹은 이름만 (id 는 넣지 않음)
+    if (g.circle) { info.그룹 = circleNameOf(g); info.공개범위 = SCOPE[scopeOf(g)][0]; if (g.circleOpen === 'ask') info.모집 = { 전체인원: int(g.circleMax) || '', 마감날짜: int(g.circleUntil) ? ymd(new Date(int(g.circleUntil))) : '' }; } // 그룹은 이름만 (id 는 넣지 않음)
     groups.push({ id: d.id, 내역할: g.owner === u.uid ? '주인' : (g.admins || []).includes(u.uid) ? '관리자' : (g.viewers || []).includes(u.uid) ? '보기만' : '멤버', 정보: info, 행: list, 사진id: photoIds });
   }
   const friends = await F.getDocsFromServer(F.collection(db, 'users', u.uid, 'friends'));
   const tpls = await F.getDocsFromServer(F.collection(db, 'users', u.uid, 'templates'));
   const circles = (await F.getDocsFromServer(F.query(F.collection(db, CIRCLES), F.where('memberUids', 'array-contains', u.uid)))).docs.map(d => circleRec(d.id, d.data())).sort(byName);
   const p = prof.exists() ? { ...prof.data() } : null;
-  if (p) delete p.circleReqs;
+  if (p) {
+    if (p.meetReqs && Array.isArray(p.groupReqs)) p.groupReqs = p.groupReqs.filter(id => !Object.hasOwn(p.meetReqs, id)); // 모집으로 보낸 것은 두 칸에 다 있음
+    for (const k of ['circleReqs', 'meetReqs', 'circleSeen']) delete p[k];
+  }
   return {
     앱: APP_NAME, 형식: 1, 내보낸시각: isoLocal(),
     안내: '사진 파일은 들어 있지 않아요(사진 id만). 모임 초대 코드, 비밀번호 해시, AI 키 같은 비공개 설정은 넣지 않았어요.',
@@ -12257,7 +12718,8 @@ async function runWipe(opts, { onStep = () => { } } = {}) {
   const lastName = getMe();
   onStep(0);
   // 1. 모임 정리: 서버의 지금 목록으로
-  const gs = (await F.getDocsFromServer(F.query(F.collection(db, GROUPS), F.where('memberUids', 'array-contains', me)))).docs;
+  const groupsNow = async () => (await F.getDocsFromServer(F.query(F.collection(db, GROUPS), F.where('memberUids', 'array-contains', me)))).docs;
+  let gs = await groupsNow();
   const circlesNow = async () => (await F.getDocsFromServer(F.query(F.collection(db, CIRCLES), F.where('memberUids', 'array-contains', me)))).docs.map(d => circleRec(d.id, d.data()));
   const stopIfBoss = cs => {
     const blocked = gs.filter(d => d.data().owner === me && (d.data().memberUids || []).length > 1), cBlocked = cs.filter(c => c.owner === me && c.memberUids.length > 1);
@@ -12279,13 +12741,17 @@ async function runWipe(opts, { onStep = () => { } } = {}) {
   }
   // 보낸 참가 신청부터 지우고 그룹 목록을 다시 읽음: 신청이 없으면 규칙이 수락을 거절하므로, 정리하는 사이에 수락돼 탈퇴한 계정이 멤버로 남는 일이 없음.
   // 내 기록(circleReqs)도 같이: 멈췄다가 그만두면 스스로 지운 신청을 ‘수락되지 않았어요’라고 알리게 됨
-  const myDoc = F.doc(db, 'users', me), reqs = circleReqsOf((await F.getDocFromServer(myDoc)).data()), asked = Object.keys(reqs);
+  const myDoc = F.doc(db, 'users', me), acct = (await F.getDocFromServer(myDoc)).data() || {}, reqs = circleReqsOf(acct), asked = Object.keys(reqs);
+  // 모임에 보낸 참여 요청(친구의 모임 · 그룹의 모집)도 같은 까닭으로 먼저
+  const meets = [...new Set([...idList(acct.groupReqs), ...Object.keys(meetReqsOf(acct))])];
+  if (meets.length) { await wipeRefs(meets.map(askRef)); await F.updateDoc(myDoc, { groupReqs: [], meetReqs: F.deleteField() }); FR.asked = []; FR.meetReqs = {}; }
   let late = [];
   if (asked.length) {
     late = await wipeAsks(reqs);
     await F.updateDoc(myDoc, ...reqFields(asked));
     CR.reqs = {};
   }
+  if (meets.length) gs = await groupsNow(); // 요청을 지우기 전에 수락된 모임에서도 나감
   const cs = await circlesNow();
   stopIfBoss(cs); // 그사이 그룹장을 넘겨받았거나 내 그룹에 누가 들어왔을 수 있음
   let n = 0;
@@ -12293,7 +12759,7 @@ async function runWipe(opts, { onStep = () => { } } = {}) {
     const g = d.data();
     onStep(0, `${gs.length}개 중 ${++n}번째, ${g.이름 || '모임'}`);
     FB.quiet.add(d.id);
-    if (g.owner === me) { forgetPhotos(await deleteGroupDocs(d.id, g.circleAsk)); continue; }
+    if (g.owner === me) { forgetPhotos(await deleteGroupDocs(d.id, g)); continue; }
     if (opts.mine) await deleteMyContent(d.id);
     if (g.circleAsk) await dropOwnPut(d.id, g.circleAsk);
     await leaveWrites(d.id, { people: opts.mine ? null : { name: lastName, photo: '' }, admins: g.admins || [] });
@@ -12415,8 +12881,12 @@ const CR = {
   counts: {}, countsAt: 0, countsJob: null, // 운영진인 그룹 id → 기다리는 참가 신청 수 (센 적이 있으면 0 도 둠)
   asks: { cid: '', list: null, err: false, busy: false, at: 0 }, // 지금 화면의 그룹에 온 참가 신청 [{ uid, name, photo, by, at }] 오래된 것부터
   puts: { cid: '', list: null, err: false, busy: false, again: false, at: 0 }, // 지금 화면의 그룹에 온 넣기 신청(모임) [{ gid, name, kind, date, count, by, byName, at }] 오래된 것부터 PUT_LIST 개까지. 참가 신청(asks, 사람)과 다른 것
+  cards: newCards(),                 // 지금 화면의 그룹에 그룹 내 공개로 보이는 모임 (친구의 모임 FR.cards 와 다른 것)
+  cardTried: new Map(), cardVisit: '', // 카드를 맞춰 본 모임 → 그때 쓰려던 값 (되풀이 안 함, tidyCards) · 카드를 읽기 시작한 그룹
+  news: {}, newsJob: null,           // 새 모집 점: 그룹 id → { list 가장 새 카드 다섯, at 읽은 때 } (refreshNewMeets)
+  seen: {}, seenAt: 0, seenCut: false, cardBase: null, // 그룹 id → 본 모집 가운데 가장 새것의 born (users/{나}.circleSeen) · 서버의 기록을 읽은 때 · 나온 그룹의 것을 지웠는지 (켠 뒤 한 번) · [모임] 칸에 들어올 때의 본 때 { cid, v } (카드의 점)
   putCounts: {},                     // 운영진인 그룹 id → 기다리는 넣기 신청 수 (counts 와 같은 때에 셈)
-  doing: new Set(),                  // 수락 · 거절하는 중인 사람 · cm:<uid> · out:<모임> 빼는 중 · put:<모임> 준비 · 넣기 신청 · 넣기 · 그만두기 · 넣기 신청의 수락과 거절
+  doing: new Set(),                  // 수락 · 거절하는 중인 사람 · cm:<uid> · out:<모임> 빼는 중 · ask:<모임> 참여 요청을 보내거나 취소하는 중 · scope:<모임> 공개 범위나 모집을 바꾸는 중 · put:<모임> 준비 · 넣기 신청 · 넣기 · 그만두기 · 넣기 신청의 수락과 거절
   onHub: false, told: false, linkWarned: false, askVisit: '', // told: 켠 뒤 기다리는 신청을 알렸는지 (한 번)
   off: null, timer: 0, wait: 0, retry: 0, err: '', // err: 목록 듣기가 오류로 끊긴 동안의 까닭 (S.error 는 모임 쪽 스냅샷이 지워서 따로)
   mix: newMix(),                     // 모아 보기(그룹 화면의 [일정] · [피드])에 모은 것
@@ -12436,8 +12906,9 @@ function crSet(list) {
 }
 /** 기기 사본: 첫 그림 · 오프라인용 (사진은 없음) */
 const crFromCache = list => { if (Array.isArray(list)) crSet(list.filter(c => c && typeof c.id === 'string').map(c => circleRec(c.id, c))); };
-/** users/{uid} 에서 읽은 그룹 칸 */
-function crFromProfile(d) {
+/** users/{uid} 에서 읽은 그룹 칸. sure: 기기 사본이 아니라 서버의 것 */
+function crFromProfile(d, sure) {
+  takeSeen(d, sure);
   // 읽는 사이에 이 기기에서 보낸 신청은 둠
   const q = circleReqsOf(d);
   for (const [id, x] of CR.reqsLoaded ? [] : Object.entries(CR.reqs)) q[id] = { ...x, meets: { ...(q[id] || {}).meets, ...x.meets } };
@@ -12505,10 +12976,10 @@ function crStop() {
 }
 function crReset() {
   crStop(); clearTimeout(CR.invWait);
-  Object.assign(CR, { list: [], loaded: false, fresh: false, inv: [], invReady: false, invWait: 0, goTo: '', goAt: 0, link: { cid: '', st: 'wait', v: null, at: 0, busy: false }, blocks: null, blocksAt: 0, reqs: {}, reqsLoaded: false, reqsAt: 0, reqsJob: null, counts: {}, countsAt: 0, countsJob: null, asks: { cid: '', list: null, err: false, busy: false, at: 0 }, puts: { cid: '', list: null, err: false, busy: false, again: false, at: 0 }, putCounts: {}, onHub: false, told: false, linkWarned: false, askVisit: '', retry: 0, visit: '', order: null, docs: null, meetOut: [], meetAfter: 0 });
+  Object.assign(CR, { list: [], loaded: false, fresh: false, inv: [], invReady: false, invWait: 0, goTo: '', goAt: 0, link: { cid: '', st: 'wait', v: null, at: 0, busy: false }, blocks: null, blocksAt: 0, reqs: {}, reqsLoaded: false, reqsAt: 0, reqsJob: null, counts: {}, countsAt: 0, countsJob: null, asks: { cid: '', list: null, err: false, busy: false, at: 0 }, puts: { cid: '', list: null, err: false, busy: false, again: false, at: 0 }, cards: newCards(), cardVisit: '', news: {}, newsJob: null, seen: {}, seenAt: 0, seenCut: false, cardBase: null, putCounts: {}, onHub: false, told: false, linkWarned: false, askVisit: '', retry: 0, visit: '', order: null, docs: null, meetOut: [], meetAfter: 0 });
   clearTimeout(CR.mix.timer); clearTimeout(CR.mix.late); clearTimeout(CR.mix.long); CR.mix = newMix();
   clearTimeout(CR.meetTimer); CR.meeting.clear(); CR.meetFix.clear(); CR.meetTold.clear();
-  CR.names.clear(); CR.quiet.clear(); CR.leaving.clear(); CR.doing.clear(); CR.entering.clear(); CR.dead.clear(); CR.ends.clear(); CR.over.clear(); CR.looked.clear(); CR.naming.clear(); CR.putTried.clear(); CR.putSt.clear(); CR.putWin = ''; CR.putLook = 0;
+  CR.names.clear(); CR.quiet.clear(); CR.leaving.clear(); CR.doing.clear(); CR.entering.clear(); CR.dead.clear(); CR.ends.clear(); CR.over.clear(); CR.looked.clear(); CR.naming.clear(); CR.putTried.clear(); CR.putSt.clear(); CR.cardTried.clear(); CR.putWin = ''; CR.putLook = 0;
   PPL.map.clear(); PPL.gone.clear(); PPL.err.clear(); PPL.busy.clear();
   for (const k of ['ppl', 'cinv', 'ginv', 'crhide', 'crputs', 'cmix']) delLS(k);
 }
@@ -12523,21 +12994,23 @@ function crSettle() {
   if (MODE !== 'live' || !FB.user || FB.wiping || gateState()) return;
   crGoTo();
   if (FB.joinWait && FB.tripsLoaded) { FB.joinWait = false; maybeJoin(); } // 기다리던 때에만: maybeJoin 도 끝에서 여기를 부름
-  maybeCircle(); crMeets(); meetsTell(); crArrived(); putsIn(); crPuts(); putsTold(); tidyMeet(); crInvClean(); pruneSentInv(); refreshCircleCounts({ age: Infinity }); crTell();
+  maybeCircle(); crMeets(); meetsTell(); crArrived(); meetReqsIn(); putsIn(); crPuts(); putsTold(); tidyMeet(); crInvClean(); pruneSentInv(); refreshCircleCounts({ age: Infinity }); refreshNewMeets({ age: Infinity }); cutSeen(); crTell();
   if (!CR.reqsAt && askedTurn()) checkCircleReqs(); // 모임이 바로 열린 사람: 내 모임을 거치지 않으니 켠 뒤 한 번은 여기서
 }
 /** 다시 연결됨: Firestore 도 끊긴 상태에서 막 돌아오는 참이라 바로 읽으면 실패함 → 조금 뒤에 (다시 끊겼으면 그만) */
 function crOnline() {
   if (!navigator.onLine) return;
   CR.meetAfter = 0;
-  crSettle(); loadInviters(); CR.visit = CR.askVisit = CR.mix.key = ''; CR.mix.sure = false; circleVisit(curCircle()); // sure: 읽을 모임이 없어도 한 번 다시 그림
+  if (FR.mine && FB.tripDocs.some(d => d.data.circle && FR.mine.has(d.id))) { if (FR.mineBusy) FR.mineAgain = true; else FR.mine = null; syncCardsSoon(); } // 끊긴 사이 다른 관리자가 그룹 내 공개로 바꿨다 되돌리면 서버의 친구 카드만 지워져 있음 → 다시 읽어 맞춤
+  crSettle(); loadInviters(); CR.visit = CR.askVisit = CR.cardVisit = CR.mix.key = ''; CR.mix.sure = false; circleVisit(curCircle()); checkMeetReqs({ now: true }); refreshNewMeets({ age: CARD_AGE - 30000 }); // sure: 읽을 모임이 없어도 한 번 다시 그림 · 30초: 못 읽은 그룹도 바로 다시 (refreshNewMeets)
 }
 /** 다른 앱을 보다 돌아옴 */
 function crBack() {
   if (Date.now() - CR.putLook > 30000) { CR.putLook = Date.now(); CR.putTried.clear(); } // 올려 둔 넣기 신청이 그새 없어졌을 수 있음 (crPuts 가 다시 봄)
-  crSettle(); refreshCircleCounts();
+  crSettle(); refreshCircleCounts(); refreshNewMeets();
   if ((S.hub && !S.circle) || askedTurn()) checkCircleReqs();
   if (isCircleRun(curCircle())) { loadCircleAsks(curCircle()); loadCirclePuts(curCircle()); }
+  if (S.circleTab === 'meets') { loadCards(curCircle()); sawMeets(curCircle()); }
   CR.mix.key = ''; mixVisit(curCircle());
 }
 /** 내 모임에 들어올 때 한 번 (30초 안에는 다시 읽지 않음) */
@@ -12545,7 +13018,7 @@ function crHubVisit(on) {
   if (!on) { CR.onHub = false; return; }
   if (CR.onHub || MODE !== 'live' || !FB.user || FB.wiping || !CR.loaded || !CR.reqsLoaded || !navigator.onLine) return;
   CR.onHub = true;
-  refreshCircleCounts(); checkCircleReqs();
+  refreshCircleCounts(); refreshNewMeets(); checkCircleReqs(); checkMeetReqs();
 }
 
 /* ── 사람: 공개 프로필 읽기 ──
@@ -12613,7 +13086,7 @@ function circleRowHTML() {
   if (!CR.list.length && !mine.length) return '';
   const list = circlesAsked().concat(CR.list.filter(c => !waitCount(c)));
   return `<div class="topics cir-row" role="group" aria-label="그룹" data-key="cir-row"><span class="mt">그룹</span>
-    ${list.map(c => `<button class="tchip" data-action="open-circle" data-cid="${esc(c.id)}" data-key="ci-${esc(c.id)}" aria-label="${esc(cCall(c.name))} 열기${waitCount(c) ? `, ${waitText(c)}` : ''}"><b>${esc(c.name)}</b>${waitCount(c) ? `<span class="count-dot">${many(waitCount(c))}</span>` : ''}</button>`).join('')}
+    ${list.map(c => `<button class="tchip" data-action="open-circle" data-cid="${esc(c.id)}" data-key="ci-${esc(c.id)}" aria-label="${esc(cCall(c.name))} 열기${waitCount(c) ? `, ${waitText(c)}` : ''}${hasNews(c) ? ', 새 모집 있음' : ''}"><b>${esc(c.name)}</b>${hasNews(c) ? NEW_DOT : ''}${waitCount(c) ? `<span class="count-dot">${many(waitCount(c))}</span>` : ''}</button>`).join('')}
     ${mine.map(id => `<button class="tchip" data-action="circle-ask" data-cid="${esc(id)}" data-key="ca-${esc(id)}" aria-label="${esc(cCall(CR.reqs[id].name))}, 신청함">${icon('clock')}<b>${esc(CR.reqs[id].name || '그룹')}</b><small>신청함</small></button>`).join('')}
     <button class="tchip tool" data-action="new-circle" data-key="ci-new" aria-label="그룹 만들기">${icon('plus')}</button></div>`;
 }
@@ -12626,7 +13099,7 @@ function openNewCircle({ from = '' } = {}) {
     `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-ok>만들기</button>`, helpBtn('new-circle', '그룹 만들기', [
       ['users', '자주 만나는 사람을 묶어 두면 새 모임에 한 번에 초대할 수 있어요.'],
       ['crown', '만든 사람이 그룹장이 돼요. 처음에는 나만 있고, 초대를 수락하거나 신청이 수락된 사람이 들어와요.'],
-      ['eye', '멤버는 서로의 이름과 사진을 봐요. 같은 그룹이어도 내가 든 모임은 보이지 않아요.']])), { label: '그룹 만들기' });
+      ['eye', '멤버는 서로의 이름과 사진을 봐요. 같은 그룹이어도 내가 어느 모임에 들었는지는 보이지 않아요.']])), { label: '그룹 만들기' });
   const input = ov.querySelector('input[name="name"]'), btn = ov.querySelector('[data-ok]'), field = input.closest('.field');
   let busy = false;
   const setBusy = on => { busy = on; btn.disabled = on; input.readOnly = on; btn.innerHTML = on ? '<span class="spin"></span>만드는 중…' : '만들기'; };
@@ -12669,8 +13142,8 @@ const CIRCLE_TABS = { // 고른 칸은 S.circleTab · 처음 칸은 showCircle
 function viewCircle(c) {
   const now = S.circleTab, wait = { meets: [putCount(c), '넣기 신청'], members: [askCount(c), '참가 신청'] }; // 기다리는 신청. 보고 있는 칸에는 바로 아래 띠에 같은 수가 있음
   return `${circleTakeHTML(c)}<div class="seg" role="tablist" aria-label="그룹 화면" data-key="ci-tabs">${Object.entries(CIRCLE_TABS).map(([k, t]) => {
-    const n = k === now || !wait[k] ? 0 : wait[k][0];
-    return `<button role="tab" aria-selected="${k === now}" data-action="circle-tab" data-ct="${k}"${n ? ` aria-label="${t.label}, ${wait[k][1]} ${n}개"` : ''}>${t.label}${n ? `<span class="count-dot">${n > 9 ? '9+' : n}</span>` : ''}</button>`;
+    const n = k === now || !wait[k] ? 0 : wait[k][0], news = k === 'meets' && k !== now && hasNews(c); // 네 칸이라 좁아서 수가 있으면 점은 빼고 읽어 주기만
+    return `<button role="tab" aria-selected="${k === now}" data-action="circle-tab" data-ct="${k}"${n || news ? ` aria-label="${t.label}${n ? `, ${wait[k][1]} ${n}개` : ''}${news ? ', 새 모집 있음' : ''}"` : ''}>${t.label}${n ? `<span class="count-dot">${n > 9 ? '9+' : n}</span>` : news ? NEW_DOT : ''}</button>`;
   }).join('')}</div>${CIRCLE_TABS[now].view(c)}`;
 }
 function setCircleTab(t) {
@@ -12682,7 +13155,7 @@ function setCircleTab(t) {
 const circleNameOf = g => (!g || !g.circle ? '' : (circleById(g.circle) || {}).name || g.circleName || '그룹');
 /** 넣는 중인 그룹의 이름 (circleNameOf 는 이때 빈 글자): 내가 그 그룹에 있으면 지금 이름, 아니면 모임에 적힌 이름 */
 const askNameOf = g => (circleById(g.circleAsk) || {}).name || g.circleName || '그룹';
-/** [모임] 칸: 이 그룹에 든 내 모임. 내 모임 목록에서 고르기만 함 (따로 읽지 않음). 차례는 내 모임의 종류 탭과 같음 */
+/** [모임] 칸: 이 그룹에 든 내 모임(내 모임 목록에서 고르기만 함) → 그룹의 다른 모임(circleCardsHTML) → 보관함. 차례는 내 모임의 종류 탭과 같음 */
 function circleMeets(c) {
   if (!FB.tripsLoaded && !S.data.여행.length) return viewWait();
   const m = hubModel(), list = m.list.filter(g => g.circle === c.id), arch = m.archive.filter(g => g.circle === c.id), all = list.concat(arch);
@@ -12690,14 +13163,344 @@ function circleMeets(c) {
   const cards = list.filter(isFav).map(g => card(g, false)).concat(arch.filter(isFav).map(g => card(g, true)), list.filter(g => !isFav(g)).map(g => card(g, false))).join('');
   const old = arch.filter(g => !isFav(g)), more = putCands().length > 0;
   const putting = m.list.concat(m.archive).filter(g => g.circleAsk === c.id && !g.circle && canManage(g) && !(isCircleRun(c) && CR.puts.cid === c.id && (CR.puts.list || []).some(r => r.gid === g.id))).map(g => `<div class="tbar-line" data-key="cp-mine-${esc(g.id)}">${icon('clock', 'sm')}<span class="body"><span class="t">${esc(gCall(g))}을 넣는 중</span><span class="d">${putLine(g, c)}</span></span><button class="btn text" data-action="put-open" data-gid="${esc(g.id)}" aria-label="${esc(gCall(g))} 넣기 보기">보기</button></div>`).join('');
-  const body = !all.length ? `<div class="hub-empty after" data-key="cm-none">${icon('calendar')}<p>이 그룹에서 함께하는 모임이 아직 없어요</p><button class="btn" data-action="circle-meet">${icon('plus')}새 모임</button>${more ? '<button class="btn text" data-action="put-pick">있던 모임 넣기</button>' : ''}</div>`
-    : (cards || '<p class="hub-none">다가오는 모임이 없어요</p>') + (old.length ? `<button class="arch-tog" data-action="circle-arch" aria-expanded="${S.circleArch}">${icon('chev', 'sm')}<span>보관함 <small>${old.length}</small></span></button>
-      ${S.circleArch ? old.map(g => card(g, true)).join('') : ''}` : '');
-  return circlePutsHTML(c) + putting + body + tabHelp('circle-meets', '모임', [
-    ['eye', `내가 든 모임만 보여요. 그룹장도 자기가 들지 않은 모임은 볼 수 없어요.${isCircleRun(c) ? ' 내가 들지 않은 모임은 넣기 신청에 적힌 것만 봐요.' : ''}`],
+  const others = circleCardsHTML(c), read = CR.cards.cid === c.id && !!CR.cards.list;
+  const mine = all.length ? cards || `<p class="hub-none">${others ? '내가 든 ' : ''}다가오는 모임이 없어요</p>` : others ? '<p class="hub-none" data-key="cm-no">아직 내가 든 모임이 없어요</p>'
+    : read ? `<div class="hub-empty after" data-key="cm-none">${icon('calendar')}<p>이 그룹에서 함께하는 모임이 아직 없어요</p><button class="btn" data-action="circle-meet">${icon('plus')}새 모임</button>${more ? '<button class="btn text" data-action="put-pick">있던 모임 넣기</button>' : ''}</div>` : ''; // 카드를 다 읽기 전에는 비었다고 말하지 않음
+  const kept = old.length ? `<button class="arch-tog" data-action="circle-arch" aria-expanded="${S.circleArch}">${icon('chev', 'sm')}<span>보관함 <small>${old.length}</small></span></button>
+      ${S.circleArch ? old.map(g => card(g, true)).join('') : ''}` : '';
+  return circlePutsHTML(c) + putting + mine + others + kept + tabHelp('circle-meets', '모임', [
+    ['eye', `내가 든 모임과, 그룹 내 공개로 연 다른 모임이 보여요. 비공개인 모임은 그룹장에게도 보이지 않아요.${isCircleRun(c) ? ' 넣기 신청에 적힌 이름과 인원은 볼 수 있어요.' : ''}`],
+    ['user-check', '들지 않은 모임은 이름, 날짜, 인원만 보여요. 모집 중이면 참여 요청을 보낼 수 있고, 모임의 주인이나 관리자가 수락하면 들어가요.'],
     more && ['plus', '있던 모임도 넣을 수 있어요. 새 모임을 누르면 맨 아래에 있어요.'],
     ['users', '이 그룹에 든 모임에는 그룹 멤버만 들어올 수 있어요. 그룹에서 나가도 이미 든 모임은 그대로예요.'],
-    ['x', '모임의 주인과 관리자, 그룹장과 부그룹장은 모임을 그룹에서 뺄 수 있어요. 카드의 점 세 개 버튼을 눌러요.']]);
+    ['x', `모임의 주인과 관리자, 그룹장과 부그룹장은 모임을 그룹에서 뺄 수 있어요. 카드의 점 세 개 버튼을 눌러요.${isCircleRun(c) ? ' 들지 않은 모임은 줄을 눌러 연 창에서 빼요.' : ''}`]]);
+}
+/* ── 그룹의 다른 모임: 내가 들지 않은, 그룹 내 공개로 연 모임 ──
+ * circles/{그룹}/meets/{모임} 의 카드만 읽음(열두 칸: 이름 · 종류 · 날짜 · 인원 · 모집). 들지 않은 모임의 문서와 내용은 묻지도 않음(규칙도 막음).
+ * 듣지 않고 [모임] 칸에 들어올 때 읽어 5분 기억, 기기에 저장하지 않음. 카드는 모임을 고칠 때 저절로 따라오지 않아서, 읽은 김에 내가 든 모임의 낡은 카드를 맞춤(tidyCards) */
+const CARD_PAGE = 30, CARD_OLD = 20, CARD_AGE = 5 * 60000;
+function newCards(cid = '') {
+  return {
+    cid, list: null, more: false, last: null, at: 0, // 다가오는 것(null = 아직) · 더 있음 · 질의가 준 마지막 문서(보이는 마지막 줄이 아님) · 읽은 때
+    past: null, pastMore: false, pastLast: null, pastOpen: false, // 지난 것은 펼칠 때만
+    busy: '', again: false, slow: false, err: '', pastErr: false, // busy: list 처음부터 · more · past. err: 못 읽은 것 list · more. pastErr: 지난 것을 못 읽음(목록의 읽기가 지우지 않게 따로). slow: 처음 읽기가 0.5초를 넘김 (그 전에는 제목도 안 그림)
+  };
+}
+/** 카드 문서 → 화면의 값. x: 원본 (tidyCards 가 견줌) */
+function cardRec(gid, x) {
+  const day = v => (pd(v) ? v : ''), kind = Object.hasOwn(KINDS, x.kind) ? x.kind : 'trip';
+  return { gid, kind, name: clip(x.name, 80) || KINDS[kind].label, date: day(x.date), end: day(x.end), nextDate: day(x.nextDate), last: String(x.last || ''), count: int(x.count), open: x.open === 'ask' ? 'ask' : 'card', max: int(x.max), until: int(x.until), born: tsToMs(x.born), x };
+}
+/** 카드를 읽음. part: list 처음부터 · more 더 보기 · past 지난 것(펼칠 때와 그 더 보기). 5분 안에 읽은 것은 그대로 */
+async function loadCards(c, { force = false, part = 'list' } = {}) {
+  if (MODE !== 'live' || !FB.user || FB.wiping || !c) return;
+  if (CR.cards.cid !== c.id) CR.cards = newCards(c.id);
+  const { F, db } = FB, a = CR.cards, me = myUid(), first = part === 'list';
+  if (a.busy) { if (first) a.again = a.again || force; return; }
+  if (first && !force && a.list && !a.err && !a.pastErr && Date.now() - a.at < CARD_AGE) { tidyCards(c); checkMeetReqs(); return; }
+  if (!navigator.onLine) { if (part === 'past' && !a.past) { a.pastErr = true; frChanged(); } if (!first) toast('인터넷에 연결된 뒤에 할 수 있어요.', { type: 'error' }); return; } // 돌아오면 crOnline 이 부름. 펼친 지난 것은 ‘다시 시도’로
+  const live = () => myUid() === me && CR.cards === a;
+  const calm = first && !a.list && !a.err && !force; // 처음 읽기는 0.5초까지 조용히 (‘다시 시도’를 누른 것은 바로 보임)
+  a.busy = part; a.again = false; if (part === 'past') a.pastErr = false; else a.err = ''; a.slow = first && !a.list && !calm;
+  if (calm) setTimeout(() => { if (live() && a.busy === 'list') { a.slow = true; frChanged(); } }, 500); else frChanged();
+  let fresh = '';
+  try {
+    const old = part === 'past', size = old ? CARD_OLD : first ? Math.max(CARD_PAGE, (a.list || []).length) : CARD_PAGE, from = first ? null : old ? a.pastLast : a.last; // 다시 읽을 때는 보이던 만큼
+    const s = await F.getDocsFromServer(F.query(F.collection(db, CIRCLES, c.id, 'meets'), F.where('last', old ? '<' : '>=', TODAY), old ? F.orderBy('last', 'desc') : F.orderBy('last'), ...(from ? [F.startAfter(from)] : []), F.limit(size)));
+    if (!live()) return;
+    const got = s.docs.map(d => cardRec(d.id, d.data())), more = s.docs.length === size, last = s.docs[s.docs.length - 1] || from;
+    const add = was => (was || []).concat(got.filter(r => !(was || []).some(x => x.gid === r.gid)));
+    if (old) Object.assign(a, { past: add(a.past), pastMore: more, pastLast: last });
+    else {
+      Object.assign(a, { list: first ? got : add(a.list), more, last });
+      if (first) { a.at = Date.now(); a.past = a.pastLast = null; a.pastMore = a.pastErr = false; }
+    }
+    if (!first) fresh = (got.find(r => !isJoined(r.gid)) || {}).gid || '';
+  } catch (e) { // 목록을 못 읽었으면 그사이 펼친 지난 것도 읽지 않고 ‘다시 시도’로
+    if (!live()) return;
+    if (part === 'past') a.pastErr = true; else { a.err = part; if (a.pastOpen && !a.past) a.pastErr = true; }
+  } finally { a.busy = ''; a.slow = false; }
+  const focus = !!fresh && (part === 'more' || a.past.length > CARD_OLD) && atCircle(c.id);
+  frChanged();
+  if (focus) { const el = $(`#view [data-key="cc-${CSS.escape(fresh)}"]`); if (el) el.focus({ preventScroll: true }); } // ‘더 보기’가 있던 자리의 첫 줄로
+  if (first && !a.err) {
+    tidyCards(c); checkMeetReqs({ look: true });
+    if (a.list.some(r => FR.asked.includes(r.gid) && !FR.meetReqs[r.gid])) verifyAsked().then(frChanged); // 친구 길로 요청한 뒤 그룹 내 공개로 바뀐 모임: 그 요청은 지워졌음
+  }
+  if (a.again) loadCards(circleById(c.id), { force: true }); // 지난 것은 그 읽기의 끝에서
+  else if (part !== 'past' && !a.err && a.pastOpen && !a.past && a.list.length) loadCards(c, { part: 'past' }); // 처음부터 다시 읽음 · 읽는 동안 ‘지난 모임’을 펼침
+}
+/** 날짜 글: 적힌 날이 지났어도 다음 일정이 있으면 그날 (첫날이 지난 정기 모임) */
+const cardWhen = r => (r.nextDate >= TODAY && (r.end || r.date) < TODAY ? `다음 일정 ${md(r.nextDate)}` : r.date ? rangeText(r.date, r.end) : '날짜 미정');
+const cardShown = list => (list || []).filter(r => !isJoined(r.gid)); // groupById 가 아니라: 서버가 아직 안 받은 가입까지 든 것으로 치면 거절될 때 깜박임
+/** 카드 하나가 지금 어떤 것인지 (줄과 창이 같이 봄): sent 참여 요청을 보냄(마감이나 인원이 차도 온 요청은 수락될 수 있음) · old 지난 모임 · on · over · full · off (recState) */
+const cardState = r => (askedMeet(r.gid) ? 'sent' : r.last < TODAY ? 'old' : recState(r));
+function circleCardRow(c, r, old = false) {
+  const K = KINDS[r.kind], st = cardState(r), rs = recState(r), n = recCount(r), news = !old && isNews(r, cardBase(c.id));
+  const sub = rs === 'on' && st !== 'old' ? ['모집 중', ...recWhen(r)] : rs === 'over' ? [n, '모집 마감'] : rs === 'full' ? [n, '모집 인원 참'] : [n];
+  const say = { sent: '참여 요청함', on: `모집 중, ${r.max ? `${r.max}명 중 ` : ''}${[`${r.count}명`, ...recWhen(r).slice(1)].join(', ')}, 참여하기`, over: '모집 마감', full: '모집 인원이 참' }[st];
+  return `<button class="fcard" data-action="circle-card" data-cid="${esc(c.id)}" data-gid="${esc(r.gid)}" data-key="cc-${esc(r.gid)}" aria-label="${esc(`${news ? '새 모집, ' : ''}${K.label} ${r.name}, ${cardWhen(r)}, ${st === 'on' ? say : `${r.count}명${say ? `, ${say}` : ''}`}${old ? ', 지난 모임' : ''}`)}">
+      <span class="ico">${icon(K.icon)}</span>
+      <span class="fc-body"><span class="fc-t"><b>${esc(r.name)}</b>${news ? NEW_DOT : ''}</span><span class="fc-d"><span>${K.label}</span><span>${esc(cardWhen(r))}</span></span><span class="fc-d">${sub.map(x => `<span>${x}</span>`).join('')}</span></span>${
+    st === 'sent' ? `<span class="fc-m sent">${icon('clock')}요청함</span>` : st === 'on' ? '<span class="sbtn" aria-hidden="true">참여</span>' : ''}</button>`;
+}
+/** ‘그룹의 다른 모임’ 묶음 (보일 것이 없으면 '') */
+function circleCardsHTML(c) {
+  const a = CR.cards.cid === c.id ? CR.cards : newCards(c.id), wait = !a.list && !a.err, off = !navigator.onLine;
+  if (wait && !off && !a.slow) return '';
+  const first = r => (['sent', 'on'].includes(cardState(r)) ? 0 : 1), list = cardShown(a.list).sort((x, y) => first(x) - first(y) || (x.last < y.last ? -1 : x.last > y.last ? 1 : 0) || byName(x, y)), past = cardShown(a.past);
+  if (a.list && !list.length && !a.more) return ''; // 지난 것만 있는지는 묻지 않음 (읽기 하나를 아낌)
+  const spin = '<span class="spin"></span>불러오는 중…', FAIL = '<div class="cm-empty sm" role="alert">그룹의 다른 모임을 불러오지 못했어요.</div>'; // div: 문단의 위아래 여백이 제목과 갈라 놓지 않게
+  const more = (part, act) => `<div class="plan-foot" data-key="cc-${part}">${(part === 'past' ? a.pastErr : a.err === part) ? `${FAIL}<button class="btn text" data-action="${act}"${a.busy ? ' disabled' : ''}>다시 시도</button>`
+    : `<button class="btn text" data-action="${act}" aria-label="${part === 'past' ? '지난 모임' : '그룹의 다른 모임'} 더 보기"${a.busy ? ' disabled' : ''}${a.busy === part ? ' aria-busy="true"' : ''}>${a.busy === part ? spin : '더 보기'}</button>`}</div>`;
+  const head = `<h2 class="hub-h" data-key="h-cc">그룹의 다른 모임${list.length && !a.more ? ` <small>${list.length}</small>` : ''}<span class="sp"></span>${a.busy === 'list' ? '<span class="spin" role="status" aria-label="그룹의 다른 모임을 불러오는 중"></span>'
+    : a.list ? `<button class="lnk" data-action="circle-cards-refresh" aria-label="그룹의 다른 모임 새로 고침">${icon('refresh')}새로 고침</button>` : ''}</h2>`;
+  const bad = a.err === 'list' ? `<div class="fr-hint" data-key="cc-err">${FAIL}${a.list ? '' : '<button class="btn text" data-action="circle-cards-refresh">다시 시도</button>'}</div>` : '';
+  if (!a.list) return head + (bad || (off ? '<div class="fr-hint" data-key="cc-off"><div class="cm-empty sm" role="status">인터넷에 연결되면 그룹의 다른 모임이 보여요.</div></div>' : ''));
+  const olds = !a.pastOpen ? '' : a.past ? (past.length ? past.map(r => circleCardRow(c, r, true)).join('') : a.pastMore ? '' : '<p class="hub-none" data-key="cc-p-none">지난 모임이 없어요</p>') + (a.pastMore || a.pastErr ? more('past', 'circle-past-more') : '')
+    : a.pastErr ? more('past', 'circle-past-more') : `<div class="wait-box sm" role="status" data-key="cc-p-wait">${spin}</div>`;
+  return `${head}${bad}${list.map(r => circleCardRow(c, r)).join('')}${a.more || a.err === 'more' ? more('more', 'circle-cards-more') : ''}
+    <button class="arch-tog" data-action="circle-past" data-key="cc-past-t" aria-expanded="${a.pastOpen}">${icon('chev', 'sm')}<span>지난 모임</span></button>${olds}`;
+}
+function toggleCardPast() {
+  const a = CR.cards, c = curCircle(); if (!c || a.cid !== c.id) return;
+  a.pastOpen = !a.pastOpen;
+  if (a.pastOpen && !a.past && !a.busy) loadCards(c, { part: 'past' }); // 접었다 펴도 다시 읽지 않음
+  render();
+}
+/** 끝난 카드를 읽어 둔 목록에서 뺌 */
+function dropCard(cid, gid) {
+  const a = CR.cards, n = CR.news[cid]; if (n) n.list = n.list.filter(r => r.gid !== gid);
+  if (a.cid !== cid) return;
+  for (const k of ['list', 'past']) if (a[k]) a[k] = a[k].filter(r => r.gid !== gid);
+  frChanged();
+}
+/** 서버에서 다시 읽은 카드로 그 줄을 바꿔 넣음 */
+function swapCard(cid, now) {
+  const a = CR.cards, n = CR.news[cid], put = l => l.map(r => (r.gid === now.gid ? now : r)); if (n) n.list = put(n.list);
+  if (a.cid === cid) for (const k of ['list', 'past']) if (a[k]) a[k] = put(a[k]);
+}
+/** 초점이 있던 카드 줄이 빠지면(그 모임에 들어감 · 카드가 없어짐) 묶음의 첫 줄로, 없으면 [모임] 칸 버튼으로 */
+function cardFocus() { const el = $('#view [data-action="circle-card"]') || $('#view [data-ct="meets"]'); if (el) el.focus({ preventScroll: true }); }
+
+/* ── 새 모집 점 ──
+ * 그룹마다 가장 새로 생기거나 바뀐 카드 다섯 장만 읽음(내 모임이나 그룹 화면을 볼 때, 5분 기억). 한 장만 보면 그 뒤에 공개만 하거나 모집을 끈 카드가 안 본 모집을 가림.
+ * 본 때는 기기 시각이 아니라 본 카드의 born 이고, 계정 문서에 두어 다른 기기에서도 꺼짐. 못 읽으면 점이 없을 뿐 말하지 않음 */
+const NEW_DOT = '<i class="ndot" aria-hidden="true"></i>';
+/** 지금 참여할 수 있고(요청한 것 · 마감 · 찬 것 · 지난 것 · 내가 든 것은 아님) since 뒤에 켜진 모집 */
+const isNews = (r, since) => CR.reqsLoaded && !isJoined(r.gid) && cardState(r) === 'on' && r.born > since;
+const hasNews = c => ((CR.news[c.id] || {}).list || []).some(r => isNews(r, CR.seen[c.id] || 0));
+/** 카드의 점은 이 칸에 들어올 때의 본 때로: 보는 동안 남고, 칸이나 화면을 옮기면 없어짐 (circleVisit) */
+function cardBase(cid) {
+  if (!CR.reqsLoaded) return Infinity;
+  if (!CR.cardBase || CR.cardBase.cid !== cid) CR.cardBase = { cid, v: CR.seen[cid] || 0 };
+  return CR.cardBase.v;
+}
+/** 계정 문서의 본 때를 합침 (늘 큰 쪽: 다른 기기에서 먼저 봤을 수 있음) */
+function takeSeen(d, sure) {
+  const q = d && d.circleSeen;
+  if (q && typeof q === 'object') for (const [k, v] of Object.entries(q)) if (okCid(k) && Number.isFinite(v) && v > (CR.seen[k] || 0)) CR.seen = { ...CR.seen, [k]: v };
+  if (sure) CR.seenAt = Date.now();
+}
+/** 나왔거나 지워진 그룹의 본 때를 계정 문서에서 지움 (켠 뒤 한 번, 서버가 확인한 목록으로. 없으면 쓰지 않음) */
+function cutSeen() {
+  if (CR.seenCut || !CR.fresh || !CR.reqsLoaded || !navigator.onLine) return;
+  CR.seenCut = true;
+  const { F } = FB, gone = Object.keys(CR.seen).filter(id => !circleById(id)).slice(0, 20); if (!gone.length) return;
+  CR.seen = Object.fromEntries(Object.entries(CR.seen).filter(([id]) => !gone.includes(id)));
+  F.updateDoc(F.doc(FB.db, 'users', myUid()), ...gone.flatMap(id => [new F.FieldPath('circleSeen', id), F.deleteField()])).catch(() => { });
+}
+/** age: 이보다 오래된 그룹을 다시 (Infinity 면 아직 안 읽은 그룹만) */
+function refreshNewMeets({ age = CARD_AGE } = {}) {
+  if (MODE !== 'live' || !FB.user || FB.wiping || !S.hub || !CR.loaded || !CR.reqsLoaded || !navigator.onLine || CR.newsJob) return Promise.resolve();
+  const { F, db } = FB, me = myUid(), want = CR.list.filter(c => !CR.leaving.has(c.id) && (!CR.news[c.id] || Date.now() - CR.news[c.id].at >= age));
+  if (!want.length) return Promise.resolve();
+  const lit = () => CR.list.filter(hasNews).map(c => c.id).join(), was = lit();
+  const read = c => F.getDocsFromServer(F.query(F.collection(db, CIRCLES, c.id, 'meets'), F.orderBy('born', 'desc'), F.limit(5)))
+    .then(s => [c.id, { list: s.docs.map(d => cardRec(d.id, d.data())), at: Date.now() }], () => [c.id, { list: (CR.news[c.id] || {}).list || [], at: Date.now() - CARD_AGE + 30000 }]); // 못 읽은 그룹은 30초 뒤부터 다시
+  const job = CR.newsJob = Promise.all(want.map(read)).then(async got => {
+    // 점을 켜기 전에만: 다른 기기에서 이미 봤는지
+    if (myUid() === me && Date.now() - CR.seenAt > 30000 && got.some(([id, n]) => n.list.some(r => isNews(r, CR.seen[id] || 0)))) {
+      const d = await F.getDocFromServer(F.doc(db, 'users', me)).then(s => s.data(), () => null);
+      if (myUid() === me && d) takeSeen(d, true);
+    }
+    if (myUid() !== me) return;
+    CR.news = { ...CR.news, ...Object.fromEntries(got) };
+    if (lit() !== was || (curCircle() && S.circleTab === 'meets')) frChanged();
+  }).finally(() => { if (CR.newsJob !== job) return; CR.newsJob = null; refreshNewMeets({ age: Infinity }); }); // 읽는 사이에 늘어난 그룹
+  return job;
+}
+/** [모임] 칸에 카드가 그려진 다음: 본 때를 적음. 못 읽었거나 화면이 가려져 있으면 아직 안 본 것.
+ *  목록은 날짜순 30장이라 점을 켠 카드가 뒤에 있을 수 있음 → 점의 다섯 장까지 셈. 목록이 더 낡아서 없는 것이면 적지 않고 목록부터 다시 읽음 */
+function sawMeets(c) {
+  const a = CR.cards; if (!c || a.cid !== c.id || !a.list || a.busy === 'list' || a.err === 'list' || document.hidden || FB.wiping || !CR.reqsLoaded) return;
+  const n = CR.news[c.id] || { list: [], at: 0 }, end = a.more && a.list.length ? a.list[a.list.length - 1].last : '';
+  if (n.at > a.at && n.list.some(r => isNews(r, CR.seen[c.id] || 0) && !(end && r.last >= end) && !a.list.some(x => x.gid === r.gid && x.born === r.born))) { loadCards(c, { force: true }); return; }
+  const v = Math.max(0, ...a.list.concat(n.list).map(r => r.born));
+  if (v <= (CR.seen[c.id] || 0)) return;
+  CR.seen = { ...CR.seen, [c.id]: v };
+  updateMe({ circleSeen: { [c.id]: v } }).catch(() => { });
+}
+const CARD_KEYS = ['name', 'kind', 'date', 'end', 'nextDate', 'last', 'count', 'open', 'max', 'until']; // born · at 은 견주지 않음
+const cardSame = x => JSON.stringify(CARD_KEYS.map(k => x[k]));
+const meetCard = d => meetRec(d, d.circleOpen, int(d.circleMax), int(d.circleUntil));
+/** 카드를 지금 모임에 맞춤: 서버의 모임과 카드를 다시 읽어 다를 때만 (없으면 만듦). 모임의 멤버면서 그 그룹의 멤버만 */
+function mendCard(gid, cid) {
+  const { F, db } = FB, ref = circleSub(cid, 'meets', gid);
+  return F.runTransaction(db, async tx => {
+    const d = (await tx.get(tripRef(gid))).data() || {}; if (d.circle !== cid || !d.circleOpen) return;
+    const s = await tx.get(ref), rec = meetCard(d), born = { born: F.serverTimestamp() };
+    if (!s.exists()) tx.set(ref, { ...rec, ...born });
+    else if (cardSame(s.data()) !== cardSame(rec)) tx.update(ref, s.data().open === rec.open ? rec : { ...rec, ...born });
+  });
+}
+/** 내가 막 바꾼 모임의 카드 (수락한 뒤의 인원). 실패는 조용히: 다음에 그룹 화면을 여는 멤버가 맞춤 */
+function mendMine(gid) { const g = groupById(gid); if (g && g.circle && g.circleOpen && circleById(g.circle)) mendCard(gid, g.circle).catch(() => { }); }
+/** 읽은 카드를 내가 든 모임과 견줘 낡은 것(이름 · 날짜 · 인원)만 조용히 맞추고, 닫혔거나 이 그룹이 아닌데 남은 카드는 지움. 같으면 쓰기도 읽기도 없음.
+ *  지난 날로 적힌 낡은 카드는 목록에 안 나옴 → 목록에 있어야 할 모임이 없으면 그 카드도 봄. 같은 값으로는 한 번만 (연결 문제면 다음에 다시) */
+function tidyCards(c) {
+  const a = CR.cards; if (a.cid !== c.id || !a.list || !navigator.onLine || !FB.tripsLoaded || FB.wiping) return;
+  const { F, db } = FB, end = a.more && a.list.length ? a.list[a.list.length - 1].last : '';
+  const once = (gid, sig, job) => {
+    if (CR.cardTried.get(gid) === sig) return;
+    CR.cardTried.set(gid, sig);
+    job().catch(e => { if (!noAccess(e) && CR.cardTried.get(gid) === sig) CR.cardTried.delete(gid); });
+  };
+  for (const { id, data: d, pending } of FB.tripDocs) {
+    if (pending || FB.fresh.has(id) || FB.deleting.has(id) || CR.doing.has(`scope:${id}`)) continue;
+    const have = a.list.find(r => r.gid === id), ref = circleSub(c.id, 'meets', id);
+    if (d.circle !== c.id || !d.circleOpen) {
+      if (have) once(id, 'dead', () => F.runTransaction(db, async tx => { const now = (await tx.get(tripRef(id))).data() || {}; if (now.circle !== c.id || !now.circleOpen) tx.delete(ref); })); // 그룹장은 산 카드도 지울 수 있어서 모임을 다시 봄
+      continue;
+    }
+    const rec = meetCard(d), sig = cardSame(rec);
+    if (have ? sig === cardSame(have.x) : rec.last < TODAY || (end && rec.last >= end)) continue;
+    once(id, sig, () => mendCard(id, c.id).then(() => { if (have) have.x = { ...have.x, ...rec }; }));
+  }
+}
+/** 모집에 참여 요청을 보냄. 내 계정의 기록(meet)과 한 묶음: 답을 기다리다 앱을 닫아도 기록 없는 요청이 남지 않음(나가기와 탈퇴가 이 기록으로 찾아 지움). 규칙은 거절한 까닭을 알려 주지 않아서 다시 읽어 가름 → { s: ok 보냄(이미 보낸 것도) · in 이미 멤버 · left 그룹을 못 봄 · gone 카드가 없거나 모임 없이 카드만 남음 · card 모집이 끝남(rec) · no 까닭을 모름(rec) }. 연결 문제는 던짐.
+ *  no 에는 모임에서 막힌 사람도 있음: 막혔다고 말하지 않고, 이 사람에게만 다른 화면을 만들지 않음 */
+async function sendMeetAsk(cid, gid, meet) {
+  const { F, db } = FB, card = circleSub(cid, 'meets', gid);
+  const no = e => { if (!noAccess(e)) throw e; return null; };
+  const b = F.writeBatch(db);
+  b.set(askRef(gid), askDoc()); b.set(F.doc(db, 'users', myUid()), { groupReqs: F.arrayUnion(gid), meetReqs: { [gid]: meet } }, { merge: true });
+  if (await b.commit().then(() => true, no)) return { s: 'ok', saved: true };
+  if (isJoined(gid)) return { s: 'in' };
+  if ((await F.getDocFromServer(askRef(gid))).exists()) return { s: 'ok' }; // 다른 기기에서 보냄
+  const d = await F.getDocFromServer(card).catch(no);
+  if (!d) return { s: 'left' };
+  if (!d.exists()) return { s: 'gone' };
+  const rec = cardRec(gid, d.data()), c = circleById(cid);
+  if (recState(rec) !== 'on') return { s: 'card', rec };
+  // 예전 앱이 모임만 지우고 남긴 카드인지: 지워지면 그런 카드 (살아 있으면 규칙이 거절). 그룹장은 산 카드도 지울 수 있어서 해 보지 않음
+  if (c && c.owner !== myUid() && await F.deleteDoc(card).then(() => true, no)) return { s: 'gone' };
+  return { s: 'no', rec };
+}
+/** 보낸 참여 요청을 취소 → off · done 이미 없음: 막 수락됐거나 거절됨 (없는 것을 지우는 쓰기도 규칙이 받아서 먼저 봄) */
+async function cancelMeetAsk(gid) {
+  if (!(await FB.F.getDocFromServer(askRef(gid))).exists()) return { s: 'done' };
+  await FB.F.deleteDoc(askRef(gid)); return { s: 'off' };
+}
+/** 내가 들지 않은 모임의 카드: 카드에 적힌 것만. 모집 중이면 여기서 참여 요청을 보내고 취소함 */
+function openCircleCard(cid, gid) {
+  const me = myUid(), k = `out:${gid}`, ka = `ask:${gid}`, seen = () => [CR.cards.list, CR.cards.past].flatMap(l => (CR.cards.cid === cid && l) || []).find(r => r.gid === gid);
+  let r = seen(), st = 'wait'; if (!r) return; // wait 서버에서 다시 보는 중 · ok · gone 카드가 없어짐 · no 그룹을 못 봄
+  let busy = '', slow = false, err = ''; // busy: send · cancel. err: net 못 보냄 · no 보낼 수 없음
+  const name = () => gCall({ 이름: r.name, kind: r.kind });
+  /** 지금 보일 것: gone · full30 · cardState 의 여섯 */
+  const mode = () => { const s = st === 'gone' ? 'gone' : cardState(r); return ['gone', 'sent', 'old'].includes(s) || r.count < 30 ? s : 'full30'; };
+  const TEXT = {
+    gone: () => '이 모임은 이제 그룹에 보이지 않아요.', old: () => '지난 모임이에요.', full30: () => '모임이 30명으로 꽉 찼어요.', full: () => '모집 인원이 모두 찼어요.',
+    on: () => '참여 요청을 보내면 모임의 주인이나 관리자가 수락했을 때 들어가요. 내 이름과 프로필 사진이 함께 가요.',
+    sent: () => '참여 요청을 보냈어요. 모임의 주인이나 관리자가 수락하면 내 모임에 생겨요.',
+    over: () => `모집이 ${recDay(r)}에 끝났어요. 이 모임에 있는 사람이 초대하면 들어갈 수 있어요.`,
+    off: () => '지금은 모집하지 않아요. 이 모임에 있는 사람이 초대하면 들어갈 수 있어요.',
+  };
+  const lost = () => st === 'no' || (!circleById(cid) && CR.loaded), title = () => (!lost() && ['on', 'sent'].includes(mode()) ? '참여 요청' : '그룹의 다른 모임');
+  const html = () => {
+    const c = circleById(cid); if (lost()) return TRIP_GONE('그룹');
+    const K = KINDS[r.kind], m = mode(), head = [K.label, cardWhen(r), ...(['on', 'sent'].includes(m) && recState(r) === 'on' ? recWhen(r) : [recCount(r)])].join(', ');
+    return `<div class="pj-head" data-key="cc-head"><span class="ico">${icon(K.icon)}</span><span class="body"><b>${esc(r.name)}</b><small>${esc(head)}</small></span></div>
+      <p class="confirm-msg ask-msg" data-key="cc-msg-${m === 'gone' ? 'x' : 'o'}"${m === 'gone' ? ' role="alert"' : ''}>${TEXT[m]()}</p>
+      ${m === 'sent' ? `<span class="fr-tag ask-wait" data-key="cc-tag">${icon('clock')}수락을 기다리는 중</span>` : ''}
+      ${err && m === 'on' ? `<p class="pj-err" role="alert" data-key="cc-err-${err}">${icon('alert')}<span>${err === 'net' ? '보내지 못했어요. 다시 시도해 주세요.' : '지금은 참여 요청을 보낼 수 없어요.'}</span></p>` : ''}
+      ${slow ? `<p class="start-hint" role="status" data-key="cc-slow">${icon('clock')}<span>연결이 느려요. 창을 닫아도 이어서 해요.</span></p>` : ''}
+      ${isCircleRun(c) && m !== 'gone' ? `<div class="set-group" data-key="cc-run"><button type="button" class="set-row" data-cc-out${st === 'wait' || CR.doing.has(k) ? ' disabled' : ''}><span class="ico danger">${icon('x')}</span><span class="body"><span class="t danger">그룹에서 빼기</span><span class="d">${CR.doing.has(k) ? '빼는 중…' : '모임과 멤버는 그대로예요'}</span></span></button></div>` : ''}`;
+  };
+  const foot = () => {
+    const m = lost() ? '' : mode(), off = st === 'wait' || CR.doing.has(ka) ? ' disabled' : '', done = '<button class="btn primary" data-close data-key="cf-ok">확인</button>', wait = t => `<span class="spin"></span>${t}`;
+    if (m === 'sent' && busy !== 'send') return `<button class="btn ghost" data-cc-ask="cancel" data-key="cf-cancel"${off}${busy ? ' aria-busy="true"' : ''}>${busy ? wait('취소하는 중…') : '요청 취소'}</button>${done}`;
+    if ((m === 'on' && err !== 'no') || busy === 'send') return `<button class="btn ghost" data-close data-key="cf-no">취소</button><button class="btn primary" data-cc-ask="send" data-key="cf-send"${off}${busy ? ' aria-busy="true"' : ''}>${busy ? wait('보내는 중…') : `${icon('send', 'sm')}참여 요청 보내기`}</button>`;
+    return done;
+  };
+  const ov = openOverlay(sheetShell(title(), `<div data-ccb>${html()}</div>`, `<div data-ccf class="sf-row">${foot()}</div>`), { label: title(), onClose: () => { liveViews.delete(update); if (!overlays.length && atCircle(cid) && S.circleTab === 'meets' && (document.activeElement === document.body || ov.contains(document.activeElement))) cardFocus(); } }); // 누른 줄이 그새 빠졌으면 돌아갈 자리가 없음
+  const box = ov.querySelector('[data-ccb]'), fbox = ov.querySelector('[data-ccf]'), at = () => overlays.findIndex(o => o.el === ov), shut = () => { if (at() >= 0) closeDown(at()); };
+  const update = () => {
+    if (at() < 0) return;
+    if (isJoined(gid)) { shut(); return; } // 그사이 내가 든 모임이 됨
+    r = seen() || r;
+    morphInner(box, html()); morphInner(fbox, foot());
+    ov.querySelector('h3').textContent = title(); ov.querySelector('.sheet').setAttribute('aria-label', title());
+  };
+  /** 서버에서 읽은 카드를 목록에도 */
+  const take = now => { r = now; swapCard(cid, now); };
+  liveViews.add(update);
+  FB.F.getDocFromServer(circleSub(cid, 'meets', gid)).then(s => {
+    if (myUid() !== me) return;
+    st = s.exists() ? 'ok' : 'gone';
+    if (s.exists()) take(cardRec(gid, s.data())); else dropCard(cid, gid);
+    if (FR.meetReqs[gid] && (!s.exists() || r.open !== 'ask')) checkMeetReqs({ now: true }); // 기다리던 모집이 끝남
+    frChanged();
+  }, e => { st = noAccess(e) ? 'no' : 'ok'; }).then(update); // 연결 문제면 기억한 카드 그대로
+  async function ask(send) {
+    if (busy || CR.doing.has(ka)) return;
+    if (!navigator.onLine) { toast('인터넷에 연결된 뒤에 할 수 있어요.', { type: 'error' }); return; }
+    const n = name(), meet = { c: cid, name: clip(n, 80) }, fail = e => { if (!send) toast(`요청을 취소하지 못했어요 (${fbMsg(e)})`, { type: 'error' }); return { s: 'net' }; };
+    busy = send ? 'send' : 'cancel'; slow = false; err = '';
+    CR.doing.add(ka); update();
+    const timer = setTimeout(() => { slow = true; update(); }, 8000);
+    const x = await (send ? sendMeetAsk(cid, gid, meet) : cancelMeetAsk(gid)).catch(fail);
+    clearTimeout(timer); if (myUid() !== me) return;
+    busy = ''; slow = false; CR.doing.delete(ka);
+    if (x.s === 'ok') { setAsked(gid, true, meet, x.saved); shut(); frChanged(); toast(`${n}에 참여 요청을 보냈어요.`); meetReqsIn(); return; }
+    if (x.s === 'done') { shut(); if (FR.meetReqs[gid]) checkMeetReqs({ now: true }); else verifyAsked().then(frChanged); return; } // 들어갔으면 ‘들어갔어요’, 거절됐으면 말없이
+    if (x.s === 'off') { if (isJoined(gid) && FR.meetReqs[gid]) meetReqsIn(); else { setAsked(gid, false); if (!isJoined(gid)) toast('참여 요청을 취소했어요.'); } shut(); frChanged(); return; }
+    if (send && ['card', 'gone', 'no'].includes(x.s)) setAsked(gid, false); // 묶음의 답을 기다리는 사이에 checkMeetReqs 가 아직 안 받은 기록을 봤으면
+    if (x.s === 'in') { shut(); toast(`${n}에 들어가 있어요.`, { ms: 6000, action: { label: '열기', fn: () => { closeDown(0, true); openGroup(gid, { circle: cid }); } } }); return; }
+    if (x.s === 'left') { shut(); toast('이 그룹을 더는 볼 수 없어요.', { type: 'error', ms: 5000 }); return; }
+    if (x.s === 'gone') { st = 'gone'; dropCard(cid, gid); }
+    if (x.rec) take(x.rec);
+    if (['net', 'no'].includes(x.s) && send) { err = x.s; if (at() < 0) toast(err === 'net' ? '참여 요청을 보내지 못했어요. 다시 시도해 주세요.' : '지금은 참여 요청을 보낼 수 없어요.', { type: 'error', ms: 5000 }); } // 창을 닫고 기다린 사람에게
+    frChanged(); update();
+  }
+  ov.addEventListener('click', async e => {
+    const a = e.target.closest('[data-cc-ask]'); if (a) { if (!a.disabled) ask(a.dataset.ccAsk === 'send'); return; }
+    const b = e.target.closest('[data-cc-out]'); if (!b || b.disabled) return;
+    const n = cCall((circleById(cid) || {}).name || '그룹'), rec = r.open === 'ask';
+    if (!await confirmDialog({ title: `${name()}을 ${n}에서 뺄까요?`, message: `멤버와 내용은 그대로예요. 그룹 멤버에게는 더 보이지 않고, 다시 넣는 일은 모임의 주인이나 관리자가 해요.${rec ? ' 모집도 끝나서 기다리는 참여 요청은 지워져요.' : ''}`, ok: '그룹에서 빼기', danger: true })) return;
+    if (myUid() !== me || CR.doing.has(k)) return;
+    if (!isCircleRun(circleById(cid))) { toast('그사이 바뀌었어요. 다시 확인해 주세요.'); return; }
+    let hit = false;
+    CR.doing.add(k); update();
+    const ok = await crTry(async () => { hit = await cardOut(gid, cid); }, '그룹에서 빼지 못했어요');
+    if (myUid() !== me) return;
+    CR.doing.delete(k); update();
+    if (!ok) return;
+    shut(); dropCard(cid, gid);
+    if (FR.meetReqs[gid]) { FB.F.deleteDoc(askRef(gid)).catch(() => { }); setAsked(gid, false); } // 내가 요청해 둔 모임을 내가 뺌: 따로 알리지 않음
+    toast(hit ? `${n}에서 뺐어요.` : '이 모임은 이제 그룹에 보이지 않아요.');
+  });
+}
+/** 들지 않은 모임을 그룹에서 뺌 (운영진). 모임을 읽을 수 없어서 상태를 모름 → 열린 모임의 모양부터 차례로, 앞의 것이 거절됐을 때만 다음으로. 마지막은 카드만(모임이 없거나 이미 빠짐) → 모임을 뺐으면 true */
+async function cardOut(gid, cid) {
+  const { F, db } = FB, out = { circle: '', circleName: '' };
+  for (const ch of [{ ...out, ...SCOPE_SHUT }, out, null]) {
+    const b = F.writeBatch(db);
+    if (ch) b.update(tripRef(gid), ch);
+    b.delete(circleSub(cid, 'meets', gid));
+    try { await b.commit(); return !!ch; } catch (e) { if (!ch || !noAccess(e)) throw e; }
+  }
 }
 /* ── 모아 보기: 내가 든 이 그룹의 모임들을 한 화면에 ──
  * 읽기만 함(본 시각도 모임 문서도 안 바꿈). 듣지 않고, 칸을 열 때 이 기기의 보관본으로 먼저 그린 다음 바뀐 모임만 서버에서 한 번 읽음.
@@ -13150,6 +13953,9 @@ function circleBackTo(b) {
 /** [멤버] 칸을 열었거나 그동안 멤버가 바뀌었으면 사람을 읽음 ([모임] 칸만 보는 동안에는 읽지 않음). 못 읽은 사람은 다음에 들어올 때 · 다시 연결될 때 */
 function circleVisit(c) {
   mixVisit(c); // 아래는 일찍 끝나는 길이 있어 맨 앞에
+  const cards = c && S.circleTab === 'meets' && FB.tripsLoaded ? c.id : '';
+  if (cards !== CR.cardVisit) { CR.cardVisit = cards; if (cards) { loadCards(c); refreshPending(); } } // 그릴 때마다가 아니라 들어올 때만: 못 읽은 것을 저절로 되풀이하지 않게
+  if (cards) sawMeets(c); else if (!c || S.circleTab !== 'meets') CR.cardBase = null;
   const on = !!c && S.circleTab === 'members', k = on ? `${c.id}|${c.memberUids.join()}` : '', run = isCircleRun(c) ? c.id : '';
   if (run !== CR.askVisit) { CR.askVisit = run; if (run) { loadCircleAsks(c); loadCirclePuts(c); } } // 들어올 때 · 부그룹장이 됐을 때
   if (k === CR.visit) return;
@@ -13184,7 +13990,7 @@ function circleMembers(c) {
     ['crown', '<b>그룹장</b>부그룹장을 정하고, 그룹장을 넘기고, 그룹을 지워요.'],
     ['user-check', '<b>부그룹장</b>참가 신청을 수락하고, 사람을 초대하고, 보통 멤버를 내보내고, 그룹 이름과 메모를 고쳐요.'],
     ['users', '<b>멤버</b>멤버 목록을 보고 신청 링크를 보내요.'],
-    ['lock', '그룹에서의 역할은 모임과 따로예요. 그룹장도 자기가 들지 않은 모임은 볼 수 없어요.']])}</h2>
+    ['lock', '그룹에서의 역할은 모임과 따로예요. 그룹장도 자기가 들지 않은 모임의 내용은 볼 수 없어요.']])}</h2>
     <div>${circleOrder(c).map(u => circleMemberRow(c, u)).join('')}</div>${c.memberUids.length < 2 ? `<div class="empty">${icon('users')}<b>아직 나만 있어요</b><button class="btn" data-action="circle-invite">${icon('user-plus', 'sm')}초대하기</button></div>` : ''}</section>`;
 }
 
@@ -14398,7 +15204,7 @@ function circlePutsHTML(c) {
   return `<section class="card" data-key="ci-puts"><h2 class="card-h">넣기 신청${n ? ` <span class="count">${n}</span>` : ''}${helpBtn('circle-puts', '넣기 신청', [
     ['users', '모임의 주인이나 관리자가 이 그룹에 넣겠다고 보낸 신청이에요. 모임의 멤버가 모두 그룹에 있을 때 와요.'],
     ['clock', '이름과 인원은 신청할 때의 값이에요.'],
-    ['eye', '내가 들지 않은 모임은 수락해도 내용을 볼 수 없고 내 화면에 나오지 않아요.'],
+    ['eye', '내가 들지 않은 모임은 수락해도 내용을 볼 수 없고, 그룹 내 공개로 바꾸기 전에는 내 화면에 나오지 않아요.'],
     ['x', '거절하면 신청한 사람에게 그룹에 들어가지 않았다고 한 번 알려요.']])}</h2>
     ${list ? `<div data-key="cp-list">${list.map(row).join('')}</div>`
     : a.err ? '<p class="cm-empty sm" data-key="cp-err" role="alert">넣기 신청을 불러오지 못했어요.</p><button class="btn text" data-action="circle-puts" data-key="cp-retry">다시 시도</button>'
@@ -14412,7 +15218,7 @@ async function circlePutAct(gid, yes) {
   const { F, db } = FB, me = myUid(), cid = c.id, n = putCall(r), ref = circleSub(cid, 'asks', gid);
   if (!yes || !isJoined(gid)) { // 내가 든 모임은 카드에서 다시 뺄 수 있어서 묻지 않음
     const when = r.date ? `${rangeText(r.date)}, ` : '';
-    if (!await confirmDialog(yes ? { title: `${n}을 그룹에 넣을까요?`, message: `${KINDS[r.kind].label}, ${when}${r.count}명이에요. 내가 들지 않은 모임이라 넣은 뒤에도 내 화면에는 나오지 않고, 빼는 일은 모임의 주인이나 관리자가 해요.`, ok: '그룹에 넣기' }
+    if (!await confirmDialog(yes ? { title: `${n}을 그룹에 넣을까요?`, message: `${KINDS[r.kind].label}, ${when}${r.count}명이에요. 내가 들지 않은 모임이라 그룹 내 공개로 바꾸기 전에는 내 화면에 나오지 않고, 빼는 일은 모임의 주인이나 관리자가 해요.`, ok: '그룹에 넣기' }
       : { title: `${n}의 넣기 신청을 거절할까요?`, message: '모임은 그대로 있고 그룹에는 들어오지 않아요. 다시 넣으려면 모임의 주인이나 관리자가 새로 신청해야 해요.', ok: '거절', danger: true })) return;
   }
   const c1 = circleById(cid); if (myUid() !== me || CR.doing.has(k)) return;
@@ -14747,12 +15553,15 @@ function dropMyPuts(cid) {
   const mine = lsObj('crputs');
   S.data.여행.filter(g => g.circleAsk === cid && !g.circle && (canManage(g) || (mine[g.id] || {}).c === cid)).forEach(g => FB.F.deleteDoc(circleSub(cid, 'asks', g.id)).catch(() => { }));
 }
+/** 나가는 확인 글의 끝: 나간 뒤에는 그 모임의 카드가 그룹에 남고 닫기만 할 수 있음 · 내가 보낸 참여 요청 */
+const runsOpen = cid => (meetsIn(cid).some(g => g.circleOpen) ? ' 내가 관리하는 모임은 그룹에 계속 보이고, 나간 뒤에는 닫는 것만 할 수 있어요.' : '')
+  + (meetReqsTo(cid).length ? ' 이 그룹의 모임에 보낸 참여 요청은 취소돼요.' : '');
 async function leaveAsk(cid) {
   const me = myUid(), c = circleById(cid), n = cCall(c.name), adm = c.admins.includes(myUid());
-  if (!await confirmDialog({ title: `${n}에서 나갈까요?`, message: `내 목록에서 그룹이 사라져요. 함께하는 모임은 그대로 남아요. 다시 들어오려면 신청하거나 초대받아야 해요.${adm ? ' 바로 들어오는 링크가 켜져 있으면 꺼져요.' : ''}`, ok: '나가기', danger: true })) return;
+  if (!await confirmDialog({ title: `${n}에서 나갈까요?`, message: `내 목록에서 그룹이 사라져요. 함께하는 모임은 그대로 남아요. 다시 들어오려면 신청하거나 초대받아야 해요.${adm ? ' 바로 들어오는 링크가 켜져 있으면 꺼져요.' : ''}${runsOpen(cid)}`, ok: '나가기', danger: true })) return;
   const now = circleById(cid); if (!now || CR.leaving.has(cid)) return;
   if (!await crAway(cid, () => leaveCircleDocs(cid, now.admins.includes(myUid())), '그룹에서 나가지 못했어요') || myUid() !== me) return;
-  dropMyPuts(cid); toast(`${n}에서 나갔어요.`);
+  dropMyPuts(cid); dropMeetReqs(cid); toast(`${n}에서 나갔어요.`);
 }
 /** 그룹장이 나가기: 새 그룹장 고르기 → 넘기기(쓰기 1) → 부그룹장으로서 나가기(쓰기 2) */
 async function giveAndLeave(cid, atSettings) {
@@ -14772,10 +15581,10 @@ async function giveAndLeave(cid, atSettings) {
     : '<p class="cm-empty">그룹을 맡을 사람이 없어요. 그룹 지우기를 눌러 주세요.</p>');
   if (!uid || !await wait(Promise.all([sleep(340), readName(uid)]))) return;
   const who = callName(uid);
-  if (!await confirmDialog({ title: `${who}에게 넘기고 나갈까요?`, message: `${who}이 그룹장이 되고 나는 이 그룹에서 나가요. 바로 들어오는 링크가 켜져 있으면 꺼져요.`, ok: '넘기고 나가기', danger: true })) return;
+  if (!await confirmDialog({ title: `${who}에게 넘기고 나갈까요?`, message: `${who}이 그룹장이 되고 나는 이 그룹에서 나가요. 바로 들어오는 링크가 켜져 있으면 꺼져요.${runsOpen(cid)}`, ok: '넘기고 나가기', danger: true })) return;
   if (CR.leaving.has(cid) || !await giveCircle(cid, uid) || myUid() !== me) return;
   const out = await crAway(cid, () => leaveCircleDocs(cid, true), '그룹에서 나가지 못했어요'); if (myUid() !== me) return;
-  if (out) { dropMyPuts(cid); toast(`${who}에게 그룹장을 넘기고 나갔어요.`, { ms: 4000 }); }
+  if (out) { dropMyPuts(cid); dropMeetReqs(cid); toast(`${who}에게 그룹장을 넘기고 나갔어요.`, { ms: 4000 }); }
   else toast(`${who}에게 그룹장을 넘겼어요. 나가기는 다시 눌러 주세요.`, { type: 'error', ms: 6000 });
 }
 /** 그룹 지우기(그룹장): 아래 문서를 10개씩 지운 다음 마지막 묶음에서 껍데기 { gone, memberUids: [], at } 로 (문서는 못 지움). 껍데기가 된 뒤에는 아래 문서를 본인만 지울 수 있어 먼저.
@@ -14784,6 +15593,7 @@ async function closeCircleDocs(cid) {
   const { F, db } = FB, link = circleSub(cid, 'secret', 'invite');
   const refs = async col => (await F.getDocsFromServer(F.collection(db, CIRCLES, cid, col))).docs.map(d => d.ref);
   await wipeRefs(await refs('asks'));
+  await wipeRefs(await refs('meets')); // 그룹 내 공개 카드. 껍데기 뒤에는 아무도 못 읽음
   await wipeRefs(await refs('requests'));
   await wipeRefs(await refs('joins'));
   const cuts = await refs('cuts');
@@ -14794,8 +15604,8 @@ async function closeCircleDocs(cid) {
   await b.commit();
 }
 async function closeCircleAsk(cid) {
-  const c = circleById(cid), n = cCall(c.name), m = c.memberUids.length;
-  if (!await confirmDialog({ title: `${n}을 지울까요?`, message: `${m > 1 ? `멤버 ${m}명의 목록에서` : '그룹이'} 사라지고 되돌릴 수 없어요. 모임은 지워지지 않고 그룹 없는 모임이 돼요.${m > 1 ? ' 내가 못 보는 모임도 있을 수 있어요.' : ''}`, ok: '그룹 지우기', danger: true })) return;
+  const c = circleById(cid), n = cCall(c.name), m = c.memberUids.length, open = S.data.여행.some(g => g.circle === cid && g.circleOpen) || (CR.cards.cid === cid && !!(CR.cards.list || []).length); // 아는 것만 (이것 때문에 읽지 않음)
+  if (!await confirmDialog({ title: `${n}을 지울까요?`, message: `${m > 1 ? `멤버 ${m}명의 목록에서` : '그룹이'} 사라지고 되돌릴 수 없어요. 모임은 지워지지 않고 그룹 없는 모임이 돼요.${m > 1 ? ' 내가 못 보는 모임도 있을 수 있어요.' : ''}${open ? ' 그룹 내 공개로 둔 모임은 비공개가 되고 모집도 끝나요.' : ''}`, ok: '그룹 지우기', danger: true })) return;
   if (!circleById(cid) || CR.leaving.has(cid)) return;
   const t = navigator.onLine ? toast('그룹을 지우는 중…', { ms: 60000 }) : null;
   const ok = await crAway(cid, async () => { await closeCircleDocs(cid); CR.over.set(cid, true); }, '그룹을 다 지우지 못했어요. 다시 눌러 주세요', '그룹을 다 지우지 못했어요. 다시 눌러 주세요.');
@@ -14912,13 +15722,22 @@ async function sendMateInvites(gid, uids) {
 }
 
 /* ── 모임을 그룹에서 빼기 ──
- * 모임의 주인 · 관리자, 그리고 이 모임에 든 그 그룹의 운영진. 쓰는 칸은 circle · circleName 둘뿐 (다른 칸을 섞으면 규칙이 거절, circleNo 는 그대로 남음 → 다시 넣으면 다음 번호).
+ * 모임의 주인 · 관리자, 그리고 이 모임에 든 그 그룹의 운영진. 쓰는 칸은 circle · circleName 둘, 그룹 내 공개면 범위 칸 셋과 카드 지우기까지 (다른 칸을 섞으면 규칙이 거절, circleNo 는 그대로 남음 → 다시 넣으면 다음 번호).
  * 친구에게 보이는 카드는 여기서 지우지 않음: 주인의 앱이 바뀐 것을 보고 고침 (cardSig) */
 const canUncircle = g => MODE === 'live' && !!g && !!g.circle && (canManage(g) || ((g.memberUids || []).includes(myUid()) && isCircleRun(circleById(g.circle))));
 /** 서버의 답이 오기 전에는 이 기기의 화면에서도 빠지지 않게 트랜잭션으로. 그새 이미 빠졌으면 쓰지 않고 false */
 async function circleOut(gid, cid) {
-  const ref = tripRef(gid); let hit = false;
-  await FB.F.runTransaction(FB.db, async tx => { hit = ((await tx.get(ref)).data() || {}).circle === cid; if (hit) tx.update(ref, { circle: '', circleName: '' }); });
+  const ref = tripRef(gid); let hit = false, reqs = false;
+  await FB.F.runTransaction(FB.db, async tx => {
+    const d = (await tx.get(ref)).data() || {};
+    if (d.circle !== cid) return; // 다시 돈 것이면(답만 잃음) 앞에서 본 hit 를 둠
+    hit = true;
+    reqs = d.circleOpen === 'ask' && runsMeet(d);
+    tx.update(ref, { circle: '', circleName: '', ...(d.circleOpen ? SCOPE_SHUT : {}) }); // 닫힌 모임에 다섯 칸을 보내면 거절
+    if (d.circleOpen) tx.delete(circleSub(cid, 'meets', gid));
+  });
+  if (reqs) wipeReqs(gid, true);
+  if (hit && CR.cards.cid === cid) CR.cards.at = 0;
   return hit;
 }
 
@@ -14989,9 +15808,9 @@ async function unprepCircle(gid, cid) {
   if (r === 'ok' || r === 'was') { forgetPut(gid); if (putCount(circleById(cid))) putsAgain(cid); }
   return r;
 }
-/** 위의 셋 가운데 하나를 보내고, 바뀐 것이 이 기기의 목록에 닿을 때까지(seen) 기다린 답: 그 함수의 답 · 'denied' 규칙이 거절 · '' 연결 문제(이미 알림) · null 하는 중이거나 계정이 바뀜 */
-async function putRun(gid, job, fail, seen) {
-  const k = `put:${gid}`, me = myUid(), live = () => liveViews.forEach(fn => fn());
+/** 위의 셋이나 공개 범위(tag: scope) 가운데 하나를 보내고, 바뀐 것이 이 기기의 목록에 닿을 때까지(seen) 기다린 답: 그 함수의 답 · 'denied' 규칙이 거절 · '' 연결 문제(이미 알림) · null 하는 중이거나 계정이 바뀜 */
+async function putRun(gid, job, fail, seen, tag = 'put') {
+  const k = `${tag}:${gid}`, me = myUid(), live = () => liveViews.forEach(fn => fn());
   if (CR.doing.has(k)) return null;
   let r = '';
   CR.doing.add(k); live();
@@ -15122,7 +15941,7 @@ async function openPutCircle(gid, cid = '') {
     const { g, c, prep, miss, run, full, names, all, st } = x; if (!g) return TRIP_GONE();
     const head = `<div class="pj-head" data-key="put-head"><span class="gc-art">${icon('users')}</span><span class="body"><b>${esc(name())}</b><small>${esc(gCall(g))}${done ? '이 들어 있어요' : '을 이 그룹에 넣어요'}</small></span></div>${said ? `<p class="sr" role="status" data-key="put-said">${said}</p>` : ''}`;
     const msg = (t, role = '') => `<p class="confirm-msg ask-msg" data-key="put-msg"${role ? ` role="${role}"` : ''}>${t}</p>`;
-    if (done) return head + msg(`${esc(cCall(name()))}에 넣었어요. 전에 보낸 초대 링크로는 이제 그룹 사람만 들어올 수 있어요.`, 'status');
+    if (done) return head + msg(`${esc(cCall(name()))}에 넣었어요. 전에 보낸 초대 링크로는 이제 그룹 사람만 들어올 수 있어요. ${jm(g) === 'off' ? '아직 이 모임의 멤버에게만 보여요.' : '아직 그룹 멤버에게는 보이지 않아요.'} 모임 설정의 공개 범위에서 바꿀 수 있어요.`, 'status');
     const stopRow = prep ? `<div class="set-group" data-key="put-stopg"><button type="button" class="set-row" data-put="stop"${x.off ? ' disabled' : ''}><span class="ico danger">${icon('x')}</span><span class="body"><span class="t danger">넣기 그만두기</span></span></button></div>` : '';
     if (!c) return head + (CR.loaded ? msg(`이 그룹에 들어 있지 않아서 누가 더 들어와야 하는지 볼 수 없어요. ${CR.reqs[cid] ? '참가 신청을 보냈어요. 수락을 기다리고 있어요.' : '나도 참가 신청이 필요해요.'}`) : '<div class="wait-box sm" role="status" data-key="put-wait"><span class="spin"></span>그룹을 확인하는 중…</div>') + stopRow;
     const inAll = all > 1 ? `멤버 ${all}명이 모두 그룹에 있어요.` : '', wait = prep && !miss.length && !run;
@@ -15271,7 +16090,7 @@ async function tidyMeet() {
 async function uncircleAsk(gid) {
   const g = groupById(gid), k = `out:${gid}`; if (!canUncircle(g) || CR.doing.has(k)) return;
   const me = myUid(), cid = g.circle, n = cCall(circleNameOf(g));
-  if (!await confirmDialog({ title: `${gCall(g)}을 ${n}에서 뺄까요?`, message: `멤버와 내용은 그대로예요. 뺀 뒤로는 그룹에 없는 사람도 초대를 받으면 들어올 수 있어요.${jm(g) === 'off' ? '' : ' 친구에게 보이기도 켜져 있어요.'}`, ok: '그룹에서 빼기', danger: true })) return;
+  if (!await confirmDialog({ title: `${gCall(g)}을 ${n}에서 뺄까요?`, message: `멤버와 내용은 그대로예요. 뺀 뒤로는 그룹에 없는 사람도 초대를 받으면 들어올 수 있어요.${{ off: '', friends: ' 친구만 공개는 그대로 켜져 있어요.', circle: g.circleOpen === 'ask' ? ' 그룹 멤버에게는 더 보이지 않고, 모집도 끝나서 기다리는 참여 요청은 지워져요.' : ' 그룹 멤버에게는 더 보이지 않아요.' }[scopeOf(g)]}`, ok: '그룹에서 빼기', danger: true })) return;
   const now = groupById(gid); if (myUid() !== me || !canUncircle(now) || now.circle !== cid || CR.doing.has(k)) return;
   const live = () => liveViews.forEach(fn => fn());
   let hit = false;
@@ -17743,6 +18562,11 @@ document.addEventListener('click', e => {
     case 'new-circle': openNewCircle(); break;
     case 'circle-tab': setCircleTab(d.ct); break;
     case 'circle-arch': S.circleArch = !S.circleArch; render(); break;
+    case 'circle-card': openCircleCard(d.cid, d.gid); break;
+    case 'circle-cards-refresh': if (!navigator.onLine) { toast('인터넷에 연결된 뒤에 할 수 있어요.', { type: 'error' }); break; } loadCards(curCircle(), { force: true }); break;
+    case 'circle-cards-more': loadCards(curCircle(), { part: 'more' }); break;
+    case 'circle-past': toggleCardPast(); break;
+    case 'circle-past-more': loadCards(curCircle(), { part: 'past' }); break;
     case 'circle-meet': openPicker({ circle: S.circle }); break;
     case 'circle-invite': openCircleInvite(S.circle); break;
     case 'put-pick': openPutPicker(S.circle); break;

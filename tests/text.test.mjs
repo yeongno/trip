@@ -37,7 +37,7 @@ describe('색인 파일 (firestore.indexes.json)', () => {
     // 새 정렬을 더하면 여기서 멈춤: 그 질의에 합성 색인이 필요한지 보고(다른 칸의 where 와 같이 쓰면 필요) 파일과 이 목록에 같이 적음
     const sorts = src => [...src.matchAll(/orderBy\(([^()]*)\)/g)].map(m => m[1].trim());
     assert.equal((html + ai).split('orderBy').length - 1, sorts(html).length + sorts(ai).length, '모양이 다른 orderBy');
-    assert.deepEqual(sorts(html).sort(), ["'at'", "'날짜'", "'작성시각', 'desc'"]); // 'at' = 그룹의 넣기 신청 목록(loadCirclePuts) · '날짜' = 모아 보기 [일정](mixPlanQuery): 칸 하나라 자동 색인 · '작성시각' = 모아 보기 [피드](mixFeedQuery): 합성 색인 tab · 작성시각
+    assert.deepEqual(sorts(html).sort(), ["'at'", "'born', 'desc'", "'last'", "'last', 'desc'", "'날짜'", "'작성시각', 'desc'"]); // 'at' = 그룹의 넣기 신청 목록(loadCirclePuts) · 'born' = 새 모집 점(refreshNewMeets): 칸 하나라 자동 색인 · 'last' = 그룹의 다른 모임(loadCards, 다가오는 것은 오름 · 지난 것은 내림): 칸 하나라 자동 색인 · '날짜' = 모아 보기 [일정](mixPlanQuery): 칸 하나라 자동 색인 · '작성시각' = 모아 보기 [피드](mixFeedQuery): 합성 색인 tab · 작성시각
     assert.deepEqual(sorts(ai), []);
   });
   test('모아 보기 [일정]의 질의는 날짜 하나로만 찾고 정렬함: 합성 색인이 필요 없음', () => {
@@ -45,6 +45,18 @@ describe('색인 파일 (firestore.indexes.json)', () => {
     assert.deepEqual([...q.matchAll(/F\.(where|orderBy)\('([^']*)'/g)].map(m => [m[1], m[2]]), [['where', '날짜'], ['orderBy', '날짜']]);
     assert.equal(q.split('where').length + q.split('orderBy').length, 4); // 모양이 다른 것이 섞여 있지 않음
     assert.ok(!q.includes('collectionGroup') && q.includes('F.limit('));
+  });
+  test('그룹의 다른 모임의 질의는 last 하나로만 찾고 정렬함: 합성 색인이 필요 없음', () => {
+    const q = cut(html, 'async function loadCards(', '\n}\n');
+    assert.deepEqual([...q.matchAll(/F\.(where|orderBy)\('([^']*)'/g)].map(m => [m[1], m[2]]), [['where', 'last'], ['orderBy', 'last'], ['orderBy', 'last']]);
+    assert.equal(q.split('where').length + q.split('orderBy').length, 5); // 모양이 다른 것이 섞여 있지 않음
+    assert.ok(!q.includes('collectionGroup') && q.includes('F.limit('));
+  });
+  test('새 모집 점의 질의는 born 하나로만 정렬함: 합성 색인이 필요 없음', () => {
+    const q = cut(html, 'function refreshNewMeets(', '\n}\n');
+    assert.deepEqual([...q.matchAll(/F\.(where|orderBy)\('([^']*)'/g)].map(m => [m[1], m[2]]), [['orderBy', 'born']]); // open 을 where 로 더하면 합성 색인이 필요
+    assert.equal(q.split('where').length + q.split('orderBy').length, 3);
+    assert.ok(!q.includes('collectionGroup') && q.includes('F.limit(5)'));
   });
   test('모아 보기 [피드]의 질의는 색인 파일의 하나와 칸 · 방향 · 범위가 같음', () => {
     const q = cut(html, 'function mixFeedQuery(', '\n}\n'), ix = JSON.parse(readFileSync(new URL('../firestore.indexes.json', import.meta.url), 'utf8')).indexes.filter(x => x.collectionGroup === 'rows');
