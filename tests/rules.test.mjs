@@ -1,6 +1,6 @@
 // 보안 규칙 테스트 — 허용과 거부를 둘 다 본다.
 // 실행: firebase emulators:exec --only firestore --project demo-uritrip "npm --prefix tests test"
-import { test, before, after, beforeEach, describe } from 'node:test';
+import { test, before, after, beforeEach, afterEach, describe } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createHash, pbkdf2Sync } from 'node:crypto';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
@@ -19,7 +19,9 @@ const MODS = ['plan', 'book', 'feed', 'money', 'prep'];
 const bytes = n => Bytes.fromUint8Array(new Uint8Array(n));
 
 let env;
-const db = uid => (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore();
+// 도구가 끝까지 붙들고 있는 연결을 테스트마다 닫음 (안 닫으면 테스트가 늘 때 메모리가 모자라 멈춤)
+const opened = [];
+const db = uid => { const c = uid ? env.authenticatedContext(uid) : env.unauthenticatedContext(), d = c.firestore(); opened.push([c, d]); return d; };
 const group = (d, id = G) => doc(d, 'groups', id);
 const row = (d, id) => doc(d, 'groups', G, 'rows', id);
 const photo = (d, id) => doc(d, 'groups', G, 'photos', id);
@@ -49,6 +51,7 @@ before(async () => {
   });
 });
 after(async () => { await env.cleanup(); });
+afterEach(async () => { await Promise.all(opened.splice(0).map(([c, d]) => { env.contexts?.delete(c); return d.app.delete(); })); });
 
 // alice = 주인, dave = 공동 관리자, bob = 멤버, carol = 남
 beforeEach(async () => {
@@ -2984,8 +2987,8 @@ describe('그룹 (circles)', () => {
       for (const id of ['plan1', 'cmtB-on-A', 'pay1']) { await assertFails(updateDoc(row(db('bob'), id), st('bob', { tab: '피드', 본문: 'x', 좋아요: [] }))); await assertFails(getDoc(row(db('erin'), id))); }
       await assertFails(getDoc(photo(db('erin'), 'pw')));
     });
-    test('표지 등 정해지지 않은 아래 문서는 그룹장도 읽지도 쓰지도 못함', async () => {
-      for (const p of [['posts', `${G}_postA`], ['etc', 'x']]) { await assertFails(setDoc(sub(db('alice'), ...p), { a: 1 })); await assertFails(getDoc(sub(db('alice'), ...p))); await assertFails(getDocs(collection(db('alice'), 'circles', C, p[0]))); }
+    test('정해지지 않은 아래 문서는 그룹장도 읽지도 쓰지도 못함', async () => {
+      for (const p of [['etc', 'x']]) { await assertFails(setDoc(sub(db('alice'), ...p), { a: 1 })); await assertFails(getDoc(sub(db('alice'), ...p))); await assertFails(getDocs(collection(db('alice'), 'circles', C, p[0]))); }
     });
   });
 
@@ -4116,6 +4119,372 @@ describe('그룹 (circles)', () => {
     test('글의 사진도 그 모임의 멤버만', async () => {
       for (const who of ['bob', 'dave']) await assertSucceeds(getDoc(photo(db(who), 'phB')));
       for (const who of ['erin', 'carol', null]) await assertFails(getDoc(photo(db(who), 'phB')));
+    });
+  });
+
+  /* 6단계 ‘글의 폭’: 피드 글을 그룹 전체로(폭 = 그룹 id, 폭번 = 모임의 circleNo). 그룹 멤버에게 열리는 것은 그 글 하나와 그 글의 사진뿐.
+   * alice = 그룹장 · 모임 주인, bob = 둘 다 멤버(글쓴이), erin = 그룹 멤버 · 모임 밖, dave = 부그룹장 · 모임 밖, frank = 모임 멤버 · 그룹 밖, carol = 둘 다 밖. zoe 는 넣을 때마다(모임 관리자 · 그룹 멤버) */
+  describe('6단계: 글의 폭', () => {
+    const NAME = '등산 모임', W = { 폭: C, 폭번: 1 }, OFF = { circle: '', circleName: '' }, DOWN = { 폭: '' }, PEOPLE = ['alice', 'bob', 'frank', 'zoe'];
+    const THUMB = `data:image/webp;base64,${'A/+9'.repeat(280)}`;
+    const info = (...ids) => JSON.stringify(ids.map(id => ({ id, w: 1200, h: 900, t: THUMB, b: 299999 }))); // 앱(runUpload)이 적는 모양 그대로
+    const meet = (extra = {}) => ({ 이름: '세부', kind: 'trip', modules: MODS, owner: 'alice', admins: [], memberUids: ['alice', 'bob', 'frank'], inviteCode: CODE,
+      people: Object.fromEntries(PEOPLE.map(u => [u, { name: u, photo: '' }])), pn: Object.fromEntries(PEOPLE.map(u => [u, u])), photoCount: 4, circle: C, circleNo: 1, circleName: NAME, ...extra });
+    const setMeet = (extra, id = G) => seed(d => setDoc(group(d, id), meet(extra)));
+    const tune = x => seed(d => updateDoc(group(d), x));
+    const withZoe = async () => { await tune({ admins: ['zoe'], memberUids: ['alice', 'bob', 'frank', 'zoe'] }); await put({ memberUids: ['alice', 'dave', 'bob', 'erin', 'zoe'] }); };
+    const outC = who => put({ memberUids: ['alice', 'dave', 'bob', 'erin'].filter(u => u !== who), ...(who === 'dave' ? { admins: [] } : {}) });
+    const shellNow = () => seed(d => setDoc(cir(d), { gone: true, memberUids: [], at: ago(min) }));
+    const post = (who, extra = {}) => ({ tab: '피드', uid: who, 작성자: who, 본문: 'x', 토픽: '', 좋아요: [], 작성시각: '2027-01-02T09:00:00+09:00', 사진정보: '', ...extra });
+    const rowAt = (d, id, gid = G) => doc(d, 'groups', gid, 'rows', id);
+    const mk = (who, extra = {}, id = 'n1') => setDoc(rowAt(db(who), id), st(who, post(who, extra)));
+    const up = (who, id, x) => updateDoc(rowAt(db(who), id), x);
+    const signAt = (d, id = 'w1', gid = G, cid = C) => doc(d, 'circles', cid, 'posts', `${gid}_${id}`);
+    const signDoc = (who, id = 'w1', extra = {}) => ({ gid: G, post: id, uid: who, at: serverTimestamp(), ...extra });
+    const sign = (who, id = 'w1', extra = {}, ref = null) => setDoc(ref ? ref(db(who)) : signAt(db(who), id), signDoc(who, id, extra));
+    const seedSign = (id = 'w1', who = 'bob', gid = G) => seed(d => setDoc(signAt(d, id, gid), { gid, post: id, uid: who, at: ago(min) }));
+    const unsign = (who, id = 'w1', gid = G) => deleteDoc(signAt(db(who), id, gid));
+    const has = async ref => { let x = null; await seed(async d => { x = (await getDoc(ref(d))).data() || null; }); return x; };
+    const same = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)}`); };
+    // 화면이 보낼 한 묶음 [글 + 표지 + 모임의 새 소식 + 내 본 시각]
+    const sendWide = (who, id, { more = {}, mark = {} } = {}) => { const d = db(who); return batch(d, b => {
+      b.set(rowAt(d, id), st(who, post(who, { ...W, ...more }))); if (mark) b.set(signAt(d, id), signDoc(who, id, mark));
+      b.update(group(d), { 'activity.feed': serverTimestamp() }); b.set(uref(d, who), { seen: { [G]: { feed: serverTimestamp() } } }, { merge: true }); }); };
+    const down = (who, id = 'w1', extra = {}) => up(who, id, { ...DOWN, ...extra });
+    const sees = async (who, ok, what = ['w1', 'photo-ab']) => { for (const id of what) await (ok ? assertSucceeds : assertFails)(getDoc(id.startsWith('photo') || id.startsWith('att') ? photo(db(who), id) : row(db(who), id))); };
+    const w1 = (extra = {}) => post('bob', { ...W, 좋아요: ['alice'], 사진정보: info('photo-ab', 'photo-abc', 'photo-al', 'photo-att'), ...extra });
+    const pic = (uid, postId, extra = {}) => ({ post: postId, uid, mime: 'image/jpeg', w: 1, h: 1, at: 'x', data: bytes(10), ...extra });
+    const resetW1 = extra => seed(d => setDoc(row(d, 'w1'), w1(extra)));
+    // JS SDK 는 1.0 을 정수로 보냄 → 실수는 에뮬레이터의 REST 로
+    const restSet = async (who, path, data, stamps) => {
+      const { host, port } = env.emulators.firestore, b64 = x => Buffer.from(JSON.stringify(x)).toString('base64url'), now0 = Math.floor(nowMs() / 1000);
+      const enc = v => (typeof v === 'string' ? { stringValue: v } : typeof v === 'number' ? { integerValue: `${v}` } : Array.isArray(v) ? { arrayValue: { values: v.map(enc) } } : { doubleValue: v.dbl });
+      const root = 'projects/demo-uritrip/databases/(default)/documents';
+      const r = await fetch(`http://${host}:${port}/v1/${root}:commit`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${b64({ alg: 'none', typ: 'JWT' })}.${b64({ sub: who, user_id: who, iss: 'https://securetoken.google.com/demo-uritrip', aud: 'demo-uritrip', iat: now0, exp: now0 + 3600, firebase: { sign_in_provider: 'custom', identities: {} } })}.` },
+        body: JSON.stringify({ writes: [{ update: { name: `${root}/${path}`, fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, enc(v)])) }, updateTransforms: stamps.map(k => ({ fieldPath: `\`${k}\``, setToServerValue: 'REQUEST_TIME' })) }] }) });
+      return r.status;
+    };
+    beforeEach(async () => {
+      await setMeet();
+      await seed(async d => {
+        const b = writeBatch(d);
+        b.set(row(d, 'w1'), w1());
+        b.set(row(d, 'm1'), post('bob', { 사진정보: info('photo-m') }));
+        b.set(row(d, 'c1'), { tab: '댓글', uid: 'bob', 글id: 'w1', 내용: '1', ...W });
+        b.set(row(d, 'p1'), { tab: '일정', 제목: '산행', uid: 'bob', ...W, 사진정보: info('photo-p') });
+        b.set(row(d, 'y1'), { tab: '비용', 항목: '점심', uid: 'bob', ...W });
+        b.set(row(d, 't1'), { tab: '준비', 할일: '여권', uid: 'bob', ...W });
+        for (const id of ['photo-ab', 'photo-abc', 'photo-no']) b.set(photo(d, id), pic('bob', 'w1'));
+        b.set(photo(d, 'photo-al'), pic('alice', 'w1')); b.set(photo(d, 'photo-m'), pic('bob', 'm1')); b.set(photo(d, 'photo-p'), pic('bob', 'p1'));
+        b.set(photo(d, 'att1'), pic('bob', 'p1', { 행id: 'p1', 탭: '일정', 종류: 'image', 이름: 'a.jpg' }));
+        b.set(photo(d, 'photo-att'), pic('bob', 'w1', { 행id: 'w1', 탭: '일정', 종류: 'pdf', 이름: '여권.pdf' })); // 글 id 를 행id 로 적은 지어낸 첨부
+        await b.commit();
+      });
+      await seedSign();
+    });
+    // 글이 닫히는 여섯 가지 (번호나 그룹 하나만 다른 상태까지)
+    const SHUT = {
+      '내림': () => seed(d => updateDoc(row(d, 'w1'), DOWN)),
+      '모임을 뺌': () => tune(OFF),
+      '껍데기 (모임의 circle 은 남음)': () => shellNow(),
+      '다른 그룹에 넣음': async () => { await tune({ circle: C2, circleNo: 2 }); await seed(d => setDoc(cir(d, C2), base())); },
+      '다른 그룹인데 번호가 같음': async () => { await tune({ circle: C2 }); await seed(d => setDoc(cir(d, C2), base())); },
+      '같은 그룹에 다시 넣음 (번호 2)': () => tune({ circleNo: 2 }),
+      '빼고 같은 그룹에 넣는 중': () => tune({ ...OFF, circleAsk: C, circleName: NAME }),
+    };
+
+    describe('읽기', () => {
+      test('그룹 전체 글 하나: 모임 밖의 그룹 멤버 · 부그룹장 · 그룹장이 읽음. 그룹 밖 · 로그인 안 함은 거절', async () => {
+        for (const who of ['erin', 'dave']) await sees(who, true); for (const who of ['carol', null]) await sees(who, false);
+        await put({ owner: 'erin', admins: [] }); await sees('erin', true);
+        for (const who of ['alice', 'bob', 'frank']) await sees(who, true); // 모임의 멤버는 그룹 밖이어도
+        if ((await getDoc(row(db('erin'), 'w1'))).data().본문 !== 'x') throw new Error('본문');
+      });
+      test('나머지는 그대로 닫힘: 모임만 글 · 댓글 · 폭이 붙은 일정 · 비용 · 준비 · 모임 문서 · 참여 요청 · joins (모임 밖 그룹장 · 부그룹장도)', async () => {
+        await put({ owner: 'erin', admins: ['dave'], memberUids: ['alice', 'dave', 'bob', 'erin', 'zoe'] });
+        await seed(async d => { await setDoc(doc(d, 'groups', G, 'requests', 'yan'), { name: 'Y', at: ago(min) }); await setDoc(join(d, 'bob'), { code: CODE, at: 'x' }); });
+        for (const who of ['erin', 'dave', 'zoe']) {
+          await sees(who, true); await sees(who, false, ['m1', 'c1', 'p1', 'y1', 't1', 'photo-m', 'photo-p', 'att1']);
+          const d = db(who); await assertFails(getDoc(group(d))); for (const p of ['requests', 'joins']) await assertFails(getDocs(collection(d, 'groups', G, p))); await assertFails(getDoc(join(d, 'bob')));
+        }
+      });
+      test('모두 열린 사진뿐인 글이어도 사진을 질의로 찾는 것은 거절, 하나씩은 됨', async () => {
+        await seed(async d => { await setDoc(row(d, 'only'), post('bob', { ...W, 사진정보: info('photo-only') })); await setDoc(photo(d, 'photo-only'), pic('bob', 'only')); });
+        for (const who of ['erin', 'dave']) { const d = db(who), one = [where('post', '==', 'only')]; await assertSucceeds(getDoc(photo(d, 'photo-only')));
+          // list 규칙은 질의가 == 로 정한 칸만 봄 → 올린 사람까지 정한 질의도
+          for (const w of [one, [...one, where('uid', '==', 'bob')]]) { const q = query(collection(d, 'groups', G, 'photos'), ...w); await assertFails(getDocs(q)); await assertFails(getCountFromServer(q)); } }
+        await assertSucceeds(getDocs(query(collection(db('frank'), 'groups', G, 'photos'), where('post', '==', 'only'))));
+      });
+      test('목록과 질의는 모임의 멤버만: 전체 · 피드만 · 폭으로 · id 로 · 사진 · 개수 · 모임을 가로지르는 질의', async () => {
+        const all = (d, c) => collection(d, 'groups', G, c);
+        for (const who of ['erin', 'dave', 'carol']) {
+          const d = db(who);
+          for (const q of [all(d, 'rows'), query(all(d, 'rows'), where('tab', '==', '피드')), query(all(d, 'rows'), where('tab', '==', '피드'), where('폭', '==', C)), query(all(d, 'rows'), where('tab', '==', '피드'), where('폭', '==', C), where('폭번', '==', 1)), query(all(d, 'rows'), where('폭', '==', C), limit(1)),
+            all(d, 'photos'), query(all(d, 'photos'), where('post', '==', 'w1')), query(all(d, 'photos'), where('uid', '==', 'bob'))]) await assertFails(getDocs(q));
+          await assertFails(getCountFromServer(query(all(d, 'rows'), where('폭', '==', C)))); for (const c of ['rows', 'photos', 'posts']) await assertFails(getDocs(collectionGroup(d, c)));
+        }
+        await assertFails(getDocs(query(collectionGroup(db('bob'), 'rows'), where('폭', '==', C))));
+        for (const who of ['alice', 'bob', 'frank']) { await assertSucceeds(getDocs(query(all(db(who), 'rows'), where('폭', '==', C)))); await assertSucceeds(getDocs(all(db(who), 'photos'))); }
+      });
+      test('없는 글: 모임의 멤버에게는 없음, 모임 밖 그룹 멤버에게는 거절 (지운 글과 닫힌 글을 가를 수 없음). 모임이 없어진 글도 거절', async () => {
+        if ((await assertSucceeds(getDoc(row(db('bob'), 'none')))).exists()) throw new Error('있음');
+        await sees('erin', false, ['none', 'photo-none']); await seed(d => deleteDoc(group(d))); await sees('erin', false);
+      });
+      for (const [name, shut] of Object.entries(SHUT)) test(`바로 닫힘: ${name} → 그룹 멤버는 글도 사진도 거절, 모임의 멤버는 그대로 읽음`, async () => {
+        await sees('erin', true); await shut(); for (const who of ['erin', 'dave']) await sees(who, false); for (const who of ['alice', 'bob']) await sees(who, true);
+      });
+      test('바로 닫힘: 나간 · 내보내진 사람만 거절. 글쓴이가 그룹이나 모임에서 빠져도 글은 열려 있음', async () => {
+        await assertSucceeds(leave('erin')); await sees('erin', false); await sees('dave', true); await put(); await assertSucceeds(kick('alice', 'erin', { ban: true })); await sees('erin', false);
+        await outC('bob'); await sees('erin', true); await tune({ memberUids: ['alice', 'frank'] }); await sees('erin', true); await sees('bob', false);
+        await put(); await sees('bob', true); // 모임을 나갔어도 그룹 멤버면 열린 글은 읽음
+      });
+      test('번호의 저장 형식(1.0)이 달라도 열림', async () => {
+        await tune({ circleNo: increment(-0) }); await sees('erin', true); await seed(d => updateDoc(row(d, 'w1'), { 폭번: increment(-0) })); await sees('erin', true); await tune({ circleNo: 1 }); await sees('erin', true);
+        await assertSucceeds(mk('bob', W)); await tune({ circleNo: increment(-0) }); await assertSucceeds(mk('bob', W, 'n2')); await sees('erin', true, ['n1', 'n2']);
+      });
+      test('폭이나 폭번이 이상한 글은 안 열림', async () => {
+        for (const x of [{ 폭: 5 }, { 폭: [C] }, { 폭: { a: C } }, { 폭: null }, { 폭: true }, { 폭: `${C}/x/y` }, { 폭번: '1' }, { 폭번: 0 }, { 폭번: 2 }, { 폭번: null }, { 폭번: true }, { tab: '댓글' }]) { await resetW1(x); await sees('erin', false); }
+        for (const k of ['폭', '폭번', 'tab']) { const x = w1(); delete x[k]; await seed(d => setDoc(row(d, 'w1'), x)); await sees('erin', false); }
+        await seed(d => updateDoc(group(d), { circleNo: deleteField() })); for (const x of [{}, { 폭번: 0 }]) { await resetW1(x); await sees('erin', '폭번' in x); } // 번호 칸이 없는 모임(콘솔)은 0
+        await setMeet({ circle: '', circleName: '' }); await resetW1({ 폭: '' }); await sees('erin', false);
+      });
+    });
+
+    describe('만들기', () => {
+      test('[글 + 표지 + 새 소식 + 본 시각] 한 묶음 → 그룹 멤버가 바로 읽음. 글만 보내도 됨', async () => {
+        await assertSucceeds(sendWide('bob', 'n1')); await sees('erin', true, ['n1']); const x = await has(d => signAt(d, 'n1')); same([Object.keys(x).sort(), x.gid, x.post, x.uid], [['at', 'gid', 'post', 'uid'], G, 'n1', 'bob'], '표지');
+        await assertSucceeds(sendWide('bob', 'n2', { mark: null })); await assertSucceeds(sendWide('alice', 'n3')); await sees('erin', true, ['n2', 'n3']);
+        await assertFails(sendWide('bob', 'n1')); // 이미 된 묶음을 또 보내면 표지 덮어쓰기라 통째로 거절
+      });
+      test('폭번: 지난 · 앞선 번호 · 없음 · 글자 · 소수 · 실수 1.0 · 비움 거절', async () => {
+        for (const v of [0, 2, -1, '1', 1.5, null, '', true, [1]]) await assertFails(mk('bob', { 폭: C, 폭번: v })); await assertFails(mk('bob', { 폭: C }));
+        const raw = n => { const { 좋아요: _, ...x } = post('bob', { ...W, 폭번: n, 수정자: 'bob' }); return restSet('bob', `groups/${G}/rows/r${typeof n}`, x, ['수정시각']); };
+        same([await raw({ dbl: 1 }), await raw(1)], [403, 200], 'REST: 실수 1.0 은 거절, 정수 1 은 됨');
+        await tune({ circleNo: 2 }); await assertFails(mk('bob', W)); await assertSucceeds(mk('bob', { 폭: C, 폭번: 2 }));
+      });
+      test('폭: 다른 그룹(내가 멤버여도) · 이상한 값 · 비운 폭에 폭번 거절', async () => {
+        await seed(d => setDoc(cir(d, C2), base())); for (const v of [C2, 5, null, [C], { a: 1 }, true, ' ', `${C}/x/y`]) await assertFails(mk('bob', { 폭: v, 폭번: 1 }));
+        for (const x of [{ 폭: '', 폭번: 1 }, { 폭번: 1 }, { 폭: '', 폭번: 0 }, { 폭: '', 폭번: '' }]) await assertFails(mk('bob', x));
+      });
+      test('사람: 그룹 밖의 모임 멤버 · 모임 밖의 그룹 멤버와 운영진 · 둘 다 밖 · 로그인 안 함 거절', async () => {
+        for (const who of ['frank', 'erin', 'dave', 'carol']) await assertFails(mk(who, W)); await assertFails(setDoc(rowAt(db(null), 'n1'), st('bob', post('bob', W))));
+        await outC('bob'); await assertFails(mk('bob', W)); await tune({ admins: ['bob'] }); await assertFails(mk('bob', W)); await outC('alice'); await seed(d => updateDoc(cir(d), { owner: 'dave', admins: [] })); await assertFails(mk('alice', W)); // 모임의 관리자 · 주인이어도
+      });
+      test('권한: 보기 전용 · 피드가 관리자만인 모임의 멤버 거절, 관리자는 됨', async () => {
+        await tune({ viewers: ['bob'] }); await assertFails(mk('bob', W)); await tune({ viewers: [], perms: { feed: 'admin' } }); await assertFails(mk('bob', W)); await assertSucceeds(mk('alice', W)); await tune({ admins: ['bob'] }); await assertSucceeds(mk('bob', W, 'n2'));
+      });
+      test('모임의 상태: 그룹 없음 · 뺌 · 넣는 중 · 껍데기 · 다른 그룹에 든 모임에서 거절', async () => {
+        await tune(OFF); await assertFails(mk('bob', W)); await tune({ circle: deleteField(), circleNo: deleteField(), circleName: deleteField() }); for (const n of [0, 1, -1]) await assertFails(mk('bob', { 폭: C, 폭번: n }));
+        await tune({ circleAsk: C, circleName: NAME }); for (const n of [0, 1]) await assertFails(mk('bob', { 폭: C, 폭번: n }));
+        await setMeet({ circle: C2 }); await seed(d => setDoc(cir(d, C2), base())); await assertFails(mk('bob', W)); await setMeet(); await shellNow(); await assertFails(mk('bob', W));
+      });
+      test('남의 uid · 좋아요가 찬 채 · 고친 사람 없이는 거절 (지금 규칙 그대로)', async () => {
+        await assertFails(setDoc(rowAt(db('bob'), 'n1'), st('bob', post('alice', W)))); await assertFails(mk('bob', { ...W, 좋아요: ['bob'] })); await assertFails(setDoc(rowAt(db('bob'), 'n1'), post('bob', W)));
+      });
+      test('모임만 글은 지금 그대로: 폭 칸이 없어도 비어 있어도, 그룹 밖 멤버도. 그룹 사람에게는 안 열림', async () => {
+        for (const who of ['bob', 'frank']) { await assertSucceeds(mk(who, {}, `${who}1`)); await assertSucceeds(mk(who, DOWN, `${who}2`)); } await sees('erin', false, ['bob1', 'bob2', 'frank1', 'frank2']);
+      });
+      test('다른 표의 행에 폭이 붙는 것은 막지 않지만 (식 수) 그룹에 안 열리고 피드로 못 바꿈', async () => {
+        const x = { 일정: { 제목: 'x' }, 비용: { 항목: 'x' }, 준비: { 할일: 'x' }, 댓글: { uid: 'frank', 글id: 'w1', 내용: 'x' }, 공유: { uid: 'frank', 종류: '글' } };
+        for (const [tab, more] of Object.entries(x)) { await assertSucceeds(setDoc(row(db('frank'), `z-${tab}`), st('frank', { tab, ...more, ...W }))); await sees('erin', false, [`z-${tab}`]); await assertFails(updateDoc(row(db('frank'), `z-${tab}`), st('frank', { tab: '피드', uid: 'frank', 좋아요: [] }))); }
+        await assertFails(getDoc(photo(db('erin'), 'photo-p'))); // 그 행을 가리키는 사진도
+      });
+    });
+
+    describe('고치기', () => {
+      test('글쓴이(지금도 그룹 멤버): 본문 · 토픽 · 사진 고치기와 되돌리기 → 글은 계속 열려 있음', async () => {
+        await assertSucceeds(up('bob', 'w1', st('bob', { 본문: 'y', 토픽: 't', 사진정보: info('photo-ab') }))); await assertSucceeds(up('bob', 'w1', st('bob', { 본문: 'x', 토픽: '', 사진정보: w1().사진정보 }))); await sees('erin', true);
+        await assertSucceeds(up('bob', 'w1', st('bob', { 본문: 'z', ...W }))); // 같은 값을 다시 적는 것은 바뀐 칸이 아님
+      });
+      test('넓히기는 없음: 모임만 글 · 내린 글 · 뺀 모임 · 다시 넣은 모임의 글에 폭을 붙이거나 번호를 바꾸는 것 거절', async () => {
+        const tryAll = async (id, xs) => { for (const x of xs) for (const who of ['bob', 'alice', 'dave', 'erin', 'frank']) { await assertFails(up(who, id, x)); await assertFails(up(who, id, st(who, { 본문: 'y', ...x }))); await assertFails(up(who, id, st(who, { 토픽: 'y', ...x }))); await assertFails(up(who, id, { 좋아요: arrayUnion(who), ...x })); } };
+        await tryAll('m1', [W, { 폭: C }, { 폭번: 1 }, { 폭: '', 폭번: 1 }]); await tryAll('w1', [{ 폭: C2 }, { 폭번: 2 }, { 폭번: deleteField() }, { 폭: deleteField() }, { 폭: deleteField(), 폭번: deleteField() }, { 폭: null }]);
+        await assertSucceeds(down('bob')); await tryAll('w1', [W, { 폭: C }]); await tune({ circleNo: 2 }); await tryAll('w1', [{ 폭: C, 폭번: 2 }]); await resetW1(); await tryAll('w1', [{ 폭번: 2 }, { 폭번: increment(1) }]);
+      });
+      test('그룹을 나간 글쓴이: 열린 글의 본문 · 사진 고치기와 새 그룹 전체 글 거절. 좋아요 · 토픽 · 모임만 새 글 · 모임만 글 고치기 · 내리기 · 지우기는 됨', async () => {
+        await outC('bob'); for (const x of [{ 본문: 'y' }, { 사진정보: '' }, { 본문: 'y', 토픽: 't' }, { 작성자: 'z' }]) await assertFails(up('bob', 'w1', st('bob', x))); await assertFails(mk('bob', W));
+        await assertSucceeds(up('bob', 'w1', { 좋아요: arrayUnion('bob') })); await assertSucceeds(up('bob', 'w1', st('bob', { 토픽: 't' }))); await assertSucceeds(mk('bob')); await assertSucceeds(up('bob', 'm1', st('bob', { 본문: 'y' })));
+        await assertSucceeds(down('bob')); await assertSucceeds(up('bob', 'w1', st('bob', { 본문: 'y' }))); await resetW1(); await assertSucceeds(deleteDoc(row(db('bob'), 'w1')));
+      });
+      test('이미 닫힌 글(뺀 모임 · 껍데기 · 다시 넣은 모임)은 그룹 밖 글쓴이도 본문을 고침', async () => {
+        await outC('bob'); for (const k of ['모임을 뺌', '같은 그룹에 다시 넣음 (번호 2)']) { await setMeet(); await resetW1(); await assertFails(up('bob', 'w1', st('bob', { 본문: 'y' }))); await SHUT[k](); await assertSucceeds(up('bob', 'w1', st('bob', { 본문: 'y' }))); }
+        await setMeet(); await shellNow(); await assertSucceeds(up('bob', 'w1', st('bob', { 본문: 'y2' })));
+        await put(); await outC('bob'); await tune(OFF); await resetW1(DOWN); await assertSucceeds(up('bob', 'w1', st('bob', { 본문: 'y3' }))); // 내린 뒤 모임까지 뺀 글 (폭도 circle 도 빈 글자)
+      });
+      test('모임의 다른 멤버: 좋아요 · 토픽은 지금 그대로(그룹 밖이어도, 토픽 이름 바꾸기 묶음도), 본문은 거절', async () => {
+        for (const who of ['frank', 'alice']) { await assertSucceeds(up(who, 'w1', { 좋아요: arrayUnion(who) })); await assertSucceeds(up(who, 'w1', { 좋아요: arrayRemove(who) })); await assertFails(up(who, 'w1', st(who, { 본문: 'y' }))); await assertFails(up(who, 'w1', st(who, { uid: who }))); }
+        await seed(async d => { for (let i = 0; i < 9; i++) await setDoc(row(d, `tp${i}`), w1({ uid: i % 2 ? 'bob' : 'frank', 토픽: 'a' })); });
+        const d = db('frank'); await assertSucceeds(batch(d, b => { b.update(group(d), { 토픽: 'b' }); for (let i = 0; i < 9; i++) b.update(row(d, `tp${i}`), st('frank', { 토픽: 'b' })); }));
+      });
+      test('모임 밖의 그룹 멤버 · 운영진: 좋아요 · 본문 · 토픽 · 댓글 · 지우기 거절', async () => {
+        for (const who of ['erin', 'dave']) { for (const x of [{ 좋아요: arrayUnion(who) }, st(who, { 본문: 'y' }), st(who, { 토픽: 't' })]) await assertFails(up(who, 'w1', x)); await assertFails(setDoc(row(db(who), 'cx'), st(who, { tab: '댓글', uid: who, 글id: 'w1', 내용: 'x' }))); await assertFails(deleteDoc(row(db(who), 'w1'))); await assertFails(deleteDoc(photo(db(who), 'photo-ab'))); }
+      });
+    });
+
+    describe('내리기', () => {
+      const lowered = async (id = 'w1') => { const x = await has(d => row(d, id)); same([x.폭, x.폭번, x.본문, x.좋아요], ['', 1, 'x', ['alice']], '내린 글'); };
+      test('{폭: \'\'} 한 칸: 글쓴이 · 모임의 주인과 관리자 · 모임 밖 부그룹장 · 모임 밖 그룹장 → 바로 닫힘. 다른 칸은 그대로', async () => {
+        await withZoe(); for (const who of ['bob', 'alice', 'zoe', 'dave']) { await resetW1(); await assertSucceeds(down(who)); await lowered(); await sees('erin', false); }
+        await put({ owner: 'erin', admins: [] }); await resetW1(); await assertSucceeds(down('erin')); await lowered(); await tune({ admins: ['frank'] }); await resetW1(); await assertSucceeds(down('frank')); // 그룹 밖 모임 관리자
+      });
+      test('그룹의 보통 멤버 · 모임의 보통 멤버(남의 글) · 둘 다 밖 · 로그인 안 함 · 다른 그룹의 운영진 거절', async () => {
+        await withZoe(); await tune({ admins: [] }); await seed(d => setDoc(cir(d, C2), base({ owner: 'carol', admins: ['erin'], memberUids: ['carol', 'erin'] }))); for (const who of ['erin', 'zoe', 'frank', 'carol', null]) await assertFails(down(who)); await sees('erin', true);
+        await outC('dave'); await assertFails(down('dave')); // 부그룹장에서 빠진 뒤
+      });
+      test('다른 칸을 섞으면 거절 (고친 사람 · 시각도, 폭번도)', async () => {
+        for (const who of ['bob', 'alice', 'dave']) for (const x of [{ 본문: 'y' }, { 토픽: 't' }, { 좋아요: [] }, { 좋아요: ['alice', who, 'x'] }, { 폭번: 2 }, { 폭번: 0 }, { 폭번: deleteField() }, { uid: who === 'bob' ? 'alice' : who }, { 사진정보: '' }, { 아무칸: 1 }, { 수정자: who }, { 수정시각: serverTimestamp() }, st(who, {}), st(who, { 본문: 'y' }), st(who, { 토픽: 't' })]) await assertFails(down(who, 'w1', x));
+        await sees('erin', true);
+      });
+      test('폭을 지우기 · null · 빈칸 · 다른 그룹으로는 거절', async () => { for (const who of ['bob', 'alice', 'dave']) for (const v of [deleteField(), null, ' ', C2, 0, false, []]) { await assertFails(up(who, 'w1', { 폭: v })); await assertFails(up(who, 'w1', st(who, { 폭: v }))); } });
+      test('이미 내린 글: 모임 밖 운영진 거절, 모임의 멤버는 바뀌는 것이 없어 됨. 폭이 없던 모임만 글에 빈 폭을 새로 붙이는 것은 모두 거절', async () => {
+        await assertSucceeds(down('bob')); await assertFails(down('dave')); await assertSucceeds(down('bob')); await tune({ memberUids: ['alice', 'frank'] }); await assertFails(down('bob')); for (const who of ['bob', 'alice', 'dave']) await assertFails(down(who, 'm1')); await assertFails(down('dave', 'none'));
+      });
+      test('피드가 아닌 행(폭이 붙은 일정 · 댓글 · 비용)에는 이 길이 없음', async () => { for (const id of ['p1', 'c1', 'y1', 't1']) for (const who of ['dave', 'bob', 'alice']) await assertFails(down(who, id)); });
+      test('이미 닫힌 글(뺀 모임 · 다시 넣은 모임 · 다른 그룹): 운영진은 못 건드리고, 글쓴이 · 모임의 주인은 비울 수 있음. 껍데기의 예전 운영진도 거절', async () => {
+        for (const k of ['모임을 뺌', '같은 그룹에 다시 넣음 (번호 2)', '다른 그룹에 넣음', '다른 그룹인데 번호가 같음', '껍데기 (모임의 circle 은 남음)']) for (const who of ['bob', 'alice']) { await setMeet(); await put(); await resetW1(); await SHUT[k](); await assertFails(down('dave')); await assertSucceeds(down(who)); }
+      });
+      test('보기 전용이 된 · 피드가 관리자만이 된 · 모임에서 나간 · 그룹에서 나간 · 둘 다 나간 글쓴이도 자기 글을 내림. 남의 글은 못 내림', async () => {
+        const states = [() => tune({ viewers: ['bob'] }), () => tune({ perms: { feed: 'admin' } }), () => tune({ memberUids: ['alice', 'frank'] }), () => outC('bob'), async () => { await tune({ memberUids: ['alice', 'frank'] }); await outC('bob'); }];
+        for (const go of states) { await setMeet(); await put(); await resetW1(); await go(); await assertFails(up('bob', 'w1', st('bob', { ...DOWN, 본문: 'y' }))); await assertSucceeds(down('bob')); await lowered(); await seed(d => setDoc(row(d, 'w9'), w1({ uid: 'alice' }))); await assertFails(down('bob', 'w9')); }
+        await assertFails(up('bob', 'w1', W)); // 나간 뒤에는 다시 열지도
+      });
+      test('[내리기 + 표지 지우기] 한 묶음도 됨: 글쓴이 · 모임 관리자 · 모임 밖 부그룹장 · 그룹 밖 모임 관리자', async () => {
+        await withZoe(); await tune({ admins: ['zoe', 'frank'] }); for (const who of ['bob', 'zoe', 'dave', 'frank']) { await resetW1(); await seedSign(); const d = db(who); await assertSucceeds(batch(d, b => { b.update(row(d, 'w1'), DOWN); b.delete(signAt(d)); })); same(await has(d2 => signAt(d2)), null, '표지'); }
+        await resetW1(); await seedSign(); const d = db('erin'); await assertFails(batch(d, b => { b.update(row(d, 'w1'), DOWN); b.delete(signAt(d)); }));
+      });
+    });
+
+    describe('사진', () => {
+      const infoOf = x => seed(d => updateDoc(row(d, 'w1'), { 사진정보: x }));
+      test('글쓴이가 올렸고 글에 적힌 사진만: 남이 올린 사진 · 안 적힌 사진 · 첨부(행id) · 모임만 글의 사진 · 다른 표의 사진 · 없는 사진 거절', async () => {
+        await sees('erin', true, ['photo-ab', 'photo-abc']); await sees('erin', false, ['photo-al', 'photo-no', 'photo-att', 'att1', 'photo-m', 'photo-p', 'photo-none']); for (const who of ['carol', null]) await sees(who, false, ['photo-ab']); await sees('frank', true, ['photo-ab', 'photo-al', 'photo-no', 'photo-att', 'att1', 'photo-m']);
+      });
+      test('앞부분 · 뒷부분만 같은 id 는 거절 (큰따옴표까지 맞춤)', async () => {
+        await infoOf(info('photo-abc')); await sees('erin', false, ['photo-ab']); await sees('erin', true, ['photo-abc']); await infoOf(info('photo-ab')); await sees('erin', false, ['photo-abc']);
+        for (const x of [info('xphoto-ab'), '"id":"photo-ab', 'id:photo-ab', '[{"id":photo-ab}]', '[{"no":"photo-ab"}]', 'photo-ab', '"photo-ab"', '[{ "id": "photo-ab" }]']) { await infoOf(x); await sees('erin', false, ['photo-ab']); }
+      });
+      test('사진정보가 비었거나 · 없거나 · 글자가 아니거나 · 줄바꿈이 들면 거절', async () => { for (const x of ['', deleteField(), 5, null, ['photo-ab'], [{ id: 'photo-ab' }], { id: 'photo-ab' }, `\n${info('photo-ab')}`]) { await infoOf(x); await sees('erin', false, ['photo-ab']); } });
+      test('정규식 글자가 든 옛 사진 id 는 거절', async () => { for (const id of ['p.x', 'p+', '(pax)', '.*', 'p|x', '[p]', 'photo-ab"']) { await seed(d => setDoc(photo(d, id), pic('bob', 'w1'))); await infoOf(info('pax', 'photo-ab', id)); await assertFails(getDoc(photo(db('erin'), id))); await assertSucceeds(getDoc(photo(db('bob'), id))); } });
+      test('사진의 글이 없거나 이상하면 거절', async () => { for (const p of ['none', '', 5, null, 'w1/x/y', 'm1']) { await seed(d => setDoc(photo(d, 'photo-ab'), pic('bob', p))); await sees('erin', false, ['photo-ab']); } });
+      test('글쓴이가 남의 사진 · 첨부 · 모임만 글의 사진 id 를 자기 글에 적어도 안 열림', async () => { await assertSucceeds(up('bob', 'w1', st('bob', { 사진정보: info('photo-ab', 'photo-al', 'photo-att', 'att1', 'photo-m', 'photo-p') }))); await sees('erin', false, ['photo-al', 'photo-att', 'att1', 'photo-m', 'photo-p']); await sees('erin', true, ['photo-ab']); });
+      test('지금 올리기 그대로: 사진을 먼저 한 장씩 올리는 동안은 닫혀 있고 글이 올라가면 열림', async () => { await assertSucceeds(upPhoto(db('bob'), 'photo-n1', pic('bob', 'n1'))); await sees('erin', false, ['photo-n1']); await assertSucceeds(sendWide('bob', 'n1', { more: { 사진정보: info('photo-n1') } })); await sees('erin', true, ['n1', 'photo-n1']); await assertFails(upPhoto(db('erin'), 'photo-n2', pic('erin', 'n1'))); });
+      // 사진은 고칠 수 없지만 지우고 같은 id 로 다시 올릴 수 있음 → 행을 안 고치고도 열린 글의 그림이 바뀜
+      const swap = async (who, data = {}) => { await assertSucceeds(dropPhoto(db(who), 'photo-ab')); return upPhoto(db(who), 'photo-ab', pic(who, 'w1', { data: bytes(20), ...data })); };
+      const putAb = () => seed(d => setDoc(photo(d, 'photo-ab'), pic('bob', 'w1')));
+      test('그룹에서 나간 · 내보내진 글쓴이: 열린 글의 사진을 지우고 같은 id 로 바꿔 올리기 · 글에 적어 둔 빈 id 채우기 · 새 사진 더하기 거절 (모임의 관리자 · 주인이어도)', async () => {
+        await assertSucceeds(up('bob', 'w1', st('bob', { 사진정보: info('photo-ab', 'photo-later') }))); await assertSucceeds(kick('alice', 'bob', { ban: true }));
+        const all = async () => { await assertFails(swap('bob')); await assertFails(upPhoto(db('bob'), 'photo-later', pic('bob', 'w1'))); await assertFails(upPhoto(db('bob'), 'photo-new', pic('bob', 'w1'))); await sees('erin', false, ['photo-ab', 'photo-later']); };
+        await all(); await putAb(); await tune({ admins: ['bob'] }); await all(); await putAb(); await tune({ owner: 'bob', admins: [] }); await all();
+      });
+      test('나간 글쓴이도 닫힌 글 · 모임만 글 · 아직 없는 글의 사진과 첨부는 지금 그대로 올림. 글을 내린 뒤에도', async () => {
+        for (const [name, shut] of Object.entries(SHUT)) { await setMeet(); await put(); await outC('bob'); await resetW1(); await putAb(); await assertFails(swap('bob')); await putAb(); await shut(); try { await assertSucceeds(swap('bob')); } catch (e) { throw new Error(`${name}: ${e.message}`); } await sees('erin', false, ['photo-ab']); }
+        await setMeet(); await put(); await outC('bob'); for (const [id, p] of [['photo-q1', 'm1'], ['photo-q2', 'none'], ['photo-q3', 'p1'], ['photo-q4', 'c1']]) await assertSucceeds(upPhoto(db('bob'), id, pic('bob', p)));
+        await assertSucceeds(upPhoto(db('bob'), 'photo-q5', pic('bob', 'p1', { 행id: 'p1', 탭: '일정', 종류: 'image', 이름: 'a.jpg', mime: 'image/jpeg' }))); await assertSucceeds(upPhoto(db('frank'), 'photo-q6', pic('frank', 'none')));
+      });
+      test('그룹의 멤버인 글쓴이는 열린 글의 사진을 바꾸고 더함. 그룹이 없는 모임은 누구나 지금 그대로', async () => {
+        await assertSucceeds(swap('bob')); await sees('erin', true, ['photo-ab']); await assertSucceeds(upPhoto(db('bob'), 'photo-q1', pic('bob', 'w1'))); await tune({ circle: deleteField(), circleNo: deleteField(), circleName: deleteField() }); for (const who of ['bob', 'frank']) await assertSucceeds(upPhoto(db(who), `photo-${who}`, pic(who, 'w1')));
+      });
+    });
+
+    describe('표지 (circles/{그룹}/posts/{모임}_{글})', () => {
+      const posts = d => collection(d, 'circles', C, 'posts');
+      test('읽기: 그룹의 멤버만 하나 · 목록 · 새것부터 · 모임으로 · 글쓴이로. 없는 표지는 없음으로', async () => {
+        for (const who of ['alice', 'dave', 'bob', 'erin']) { const d = db(who); await assertSucceeds(getDoc(signAt(d))); if ((await assertSucceeds(getDoc(signAt(d, 'none')))).exists()) throw new Error('있음'); for (const q of [posts(d), query(posts(d), orderBy('at', 'desc'), limit(5)), query(posts(d), where('gid', '==', G)), query(posts(d), where('uid', '==', 'bob'))]) same((await assertSucceeds(getDocs(q))).size, 1, who); }
+        const no = async whos => { for (const who of whos) { const d = db(who); await assertFails(getDoc(signAt(d))); await assertFails(getDocs(posts(d))); await assertFails(getDocs(query(posts(d), where('uid', '==', 'frank')))); } };
+        await no(['carol', 'frank', null]); await outC('erin'); await no(['erin']); await shellNow(); await no(['alice', 'dave', 'bob', 'erin']);
+      });
+      test('만들기: 이미 열린 내 글에 따로도 됨 (모임을 나간 뒤에도). 두 모임의 같은 글 id 는 서로 다른 표지', async () => {
+        await seed(d => deleteDoc(signAt(d))); await assertSucceeds(sign('bob')); await setMeet({}, 'G2'); await seed(async d => { await setDoc(rowAt(d, 'w1', 'G2'), w1()); await deleteDoc(signAt(d)); });
+        await assertSucceeds(sign('bob', 'w1', { gid: 'G2' }, d => signAt(d, 'w1', 'G2'))); await tune({ memberUids: ['alice', 'frank'] }); await assertSucceeds(sign('bob'));
+      });
+      test('칸: 더하기 · 빼기 · 지어낸 시각 · 남의 uid · 짝이 안 맞는 id 거절', async () => {
+        await seed(d => deleteDoc(signAt(d))); for (const x of [{ 본문: 'x' }, { 폭번: 1 }, { circle: C }, { at: ago(1000) }, { at: 1 }, { at: 'x' }, { uid: 'alice' }, { uid: '' }, { gid: 'G2' }, { gid: '' }, { post: 'm1' }, { post: '' }, { post: `w1/x/y` }, { gid: 5 }]) await assertFails(sign('bob', 'w1', x));
+        for (const k of ['gid', 'post', 'uid', 'at']) { const x = signDoc('bob'); delete x[k]; await assertFails(setDoc(signAt(db('bob')), x)); }
+        for (const id of ['x', 'w1', `${G}w1`, `${G}_w1x`, `w1_${G}`, `x_${G}_w1`]) await assertFails(setDoc(sub(db('bob'), 'posts', id), signDoc('bob')));
+        const LONG = 'w'.repeat(101); for (const id of ['w.1', '글1', LONG]) { await seed(d => setDoc(row(d, id), w1())); await assertFails(sign('bob', id)); } await setMeet({}, '모.임'); await seed(d => setDoc(rowAt(d, 'w1', '모.임'), w1())); await assertFails(sign('bob', 'w1', { gid: '모.임' }, d => signAt(d, 'w1', '모.임')));
+      });
+      test('글: 없는 글 · 남의 글 · 모임만 글 · 내린 글 · 댓글 · 일정 · 다른 그룹의 글 거절, 없는 모임도', async () => {
+        await seed(async d => { await deleteDoc(signAt(d)); await setDoc(row(d, 'wB'), w1({ 폭: C2 })); await setDoc(row(d, 'wA'), w1({ uid: 'alice' })); await setDoc(row(d, 'wD'), w1(DOWN)); });
+        for (const id of ['none', 'wA', 'm1', 'wD', 'c1', 'p1', 'wB']) await assertFails(sign('bob', id)); for (const who of ['alice', 'erin', 'dave', 'carol', 'frank']) await assertFails(sign(who)); await assertFails(sign('erin', 'w1', { uid: 'bob' })); await assertFails(setDoc(signAt(db(null)), signDoc('bob')));
+        await seed(d => setDoc(cir(d, C2), base())); await assertFails(sign('bob', 'w1', {}, d => signAt(d, 'w1', G, C2))); await assertFails(sign('bob', 'wB', {}, d => signAt(d, 'wB', G, C2))); await seed(d => deleteDoc(group(d))); await assertFails(sign('bob'));
+      });
+      for (const [name, shut] of Object.entries(SHUT)) test(`닫힌 글에는 거절: ${name}`, async () => { await seed(d => deleteDoc(signAt(d))); await shut(); await assertFails(sign('bob')); });
+      test('그룹을 나간 글쓴이 · [그룹 나가기 + 표지] · [모임 빼기 + 표지] · [글을 내리기 + 표지] 거절', async () => {
+        await seed(d => deleteDoc(signAt(d))); const d = db('bob'), a = db('alice');
+        await assertFails(batch(d, b => { b.update(cir(d), { memberUids: arrayRemove('bob') }); b.set(sub(d, 'cuts', 'bob'), now()); b.set(signAt(d), signDoc('bob')); })); await assertFails(batch(d, b => { b.update(row(d, 'w1'), DOWN); b.set(signAt(d), signDoc('bob')); }));
+        await seed(x => setDoc(row(x, 'wA'), w1({ uid: 'alice' }))); await assertFails(batch(a, b => { b.update(group(a), OFF); b.set(signAt(a, 'wA'), signDoc('alice', 'wA')); })); await assertSucceeds(sign('alice', 'wA')); await outC('bob'); await assertFails(sign('bob'));
+      });
+      test('글이 거절되면 표지도, 표지가 거절되면 글도 안 써짐', async () => {
+        await assertFails(sendWide('bob', 'n1', { more: { 폭번: 2 } })); await assertFails(sendWide('bob', 'n1', { mark: { at: ago(1) } })); await assertFails(sendWide('bob', 'n1', { more: DOWN })); { const d = db('bob'); await assertFails(batch(d, b => { b.set(row(d, 'n1'), st('bob', post('bob'))); b.set(signAt(d, 'n1'), signDoc('bob', 'n1')); })); } /* 모임만 글 + 표지 */ same([await has(d => row(d, 'n1')), await has(d => signAt(d, 'n1'))], [null, null], '남은 것');
+      });
+      test('고치기 · 덮어쓰기는 만든 사람도 그룹장도 거절', async () => { for (const who of ['bob', 'alice', 'dave', 'erin']) { await assertFails(updateDoc(signAt(db(who)), { at: serverTimestamp() })); await assertFails(sign(who)); await assertFails(sign(who, 'w1', { uid: 'bob' })); } });
+      test('지우기, 살아 있는 표지: 글쓴이(그룹 · 모임을 나갔어도) · 그룹장만. 부그룹장 · 그룹 멤버 · 모임 관리자(그룹 안팎) · 밖은 거절', async () => {
+        await withZoe(); await tune({ admins: ['zoe', 'frank'] }); for (const who of ['dave', 'erin', 'zoe', 'frank', 'carol', null]) await assertFails(unsign(who)); await assertSucceeds(unsign('alice')); await seedSign(); await outC('bob'); await tune({ memberUids: ['alice'] }); await assertSucceeds(unsign('bob'));
+        await put({ owner: 'dave', admins: [] }); await seedSign(); await assertFails(unsign('alice')); // 그룹장이 아닌 모임 주인
+      });
+      const DEAD = { ...SHUT, '글이 없음': () => seed(d => deleteDoc(row(d, 'w1'))), '모임이 없음 (글은 남음)': () => seed(d => deleteDoc(group(d))), '모임도 글도 없음': () => seed(async d => { await deleteDoc(row(d, 'w1')); await deleteDoc(group(d)); }) };
+      for (const [name, kill] of Object.entries(DEAD)) test(`지우기, 죽은 표지: ${name}`, async () => {
+        const gone = name.startsWith('껍데기'); await assertFails(unsign('erin')); await kill(); await assertFails(unsign('carol')); await assertFails(unsign('frank')); // 그룹 밖의 보통 모임 멤버
+        await (gone ? assertFails : assertSucceeds)(unsign('erin')); await seedSign(); await (gone ? assertFails : assertSucceeds)(unsign('dave')); await seedSign(); await assertSucceeds(unsign('bob')); // 껍데기에서는 글쓴이만
+        if (!gone && !name.startsWith('모임')) { await tune({ admins: ['frank'] }); await seedSign(); await assertSucceeds(unsign('frank')); }
+      });
+      test('그룹 밖의 모임 관리자: 뺀 뒤 · 빼면서 · 글을 지우면서 · 모임을 지우면서 됨. 열려 있거나 모임 문서가 없어진 뒤에는 거절', async () => {
+        await put({ owner: 'dave', admins: [], memberUids: ['dave', 'bob', 'erin'] }); const d = db('alice'), both = fn => batch(d, b => { fn(b); b.delete(signAt(d)); });
+        await assertFails(unsign('alice')); await assertSucceeds(both(b => b.update(group(d), OFF))); await seedSign(); await assertSucceeds(unsign('alice'));
+        await setMeet(); await seedSign(); await assertSucceeds(both(b => b.delete(row(d, 'w1')))); await resetW1(); await seedSign(); await assertSucceeds(both(b => b.delete(group(d)))); await seedSign(); await assertFails(unsign('alice')); await assertSucceeds(unsign('erin'));
+      });
+      test('없는 표지 지우기는 로그인만 하면 됨', async () => { for (const who of ['bob', 'erin', 'frank', 'carol']) await assertSucceeds(unsign(who, 'none')); await assertFails(unsign(null, 'none')); });
+      test('한 묶음: 서로 다른 모임의 죽은 표지 5장을 그룹 멤버가, 그룹 밖 모임 관리자가. 그룹장은 산 것까지 10장. 하나라도 살아 있으면 그룹 멤버는 통째로 거절', async () => {
+        const ids = Array.from({ length: 10 }, (_, i) => `gx${i}`), wipe = (who, list) => { const d = db(who); return batch(d, b => { for (const id of list) b.delete(signAt(d, 'w1', id)); }); };
+        const fill = async live => { for (const id of ids) { await setMeet({ admins: ['frank'], ...(live ? {} : OFF) }, id); await seed(d => setDoc(rowAt(d, 'w1', id), w1())); await seedSign('w1', 'bob', id); } };
+        await fill(false); await assertSucceeds(wipe('erin', ids.slice(0, 5))); await assertSucceeds(wipe('frank', ids.slice(5))); await fill(false); await seed(d => updateDoc(group(d, 'gx4'), { circle: C, circleName: NAME })); await assertFails(wipe('erin', ids.slice(0, 5))); await fill(true); await assertFails(wipe('erin', ids.slice(0, 1))); await assertSucceeds(wipe('alice', ids)); await fill(true); await assertSucceeds(wipe('bob', ids));
+      });
+    });
+
+    describe('전체 흐름 · 꽉 찬 문서 · 예전 앱', () => {
+      test('올림 → 그룹 멤버가 글과 사진을 읽음 → 내림 → 둘 다 못 읽음 → 표지를 따로 지움', async () => {
+        await assertSucceeds(upPhoto(db('bob'), 'photo-z', pic('bob', 'n1'))); await assertSucceeds(sendWide('bob', 'n1', { more: { 사진정보: info('photo-z') } }));
+        const s = await assertSucceeds(getDocs(query(collection(db('erin'), 'circles', C, 'posts'), orderBy('at', 'desc'), limit(5)))); same(s.docs[0].data().post, 'n1', '맨 위'); await sees('erin', true, ['n1', 'photo-z']);
+        await assertSucceeds(down('bob', 'n1')); await sees('erin', false, ['n1', 'photo-z']); await assertSucceeds(getDoc(signAt(db('erin'), 'n1'))); await assertSucceeds(unsign('erin', 'n1'));
+      });
+      test('진짜 쓰기로 뺐다가 같은 그룹에 다시 넣음: 예전 글은 닫혀 있고 (번호를 고쳐 되살리지도 못함) 새 글은 열림', async () => {
+        await put({ memberUids: ['alice', 'dave', 'bob', 'erin', 'frank'] }); await assertSucceeds(updateDoc(group(db('alice')), OFF)); await sees('erin', false); await assertSucceeds(updateDoc(group(db('alice')), { circle: C, circleNo: 2, circleName: NAME, circleAsk: '' }));
+        await sees('erin', false); await assertFails(up('bob', 'w1', st('bob', { 폭번: 2 }))); await assertFails(mk('bob', W)); await assertSucceeds(sendWide('bob', 'n1', { more: { 폭번: 2 } })); await sees('erin', true, ['n1']); await assertSucceeds(unsign('erin')); await assertFails(unsign('erin', 'n1'));
+      });
+      test('그룹을 나간 주인이 모임 지우기: 행 → 표지(그룹마다 5장씩) → 모임 문서. 남는 것이 없음', async () => {
+        await put({ owner: 'dave', admins: [], memberUids: ['dave', 'bob', 'erin'] }); await seed(async d => { for (let i = 0; i < 7; i++) { await setDoc(row(d, `k${i}`), w1()); await setDoc(signAt(d, `k${i}`), { gid: G, post: `k${i}`, uid: 'bob', at: ago(min) }); } });
+        const d = db('alice'), rows = await assertSucceeds(getDocs(collection(d, 'groups', G, 'rows'))), wide = rows.docs.filter(x => x.data().tab === '피드' && x.data().폭).map(x => [x.data().폭, x.id]); same(wide.length, 8, '그룹 전체 글');
+        for (const p of (await getDocs(collection(d, 'groups', G, 'photos'))).docs) await assertSucceeds(deleteDoc(p.ref)); for (let i = 0; i < rows.docs.length; i += 10) await assertSucceeds(batch(d, b => rows.docs.slice(i, i + 10).forEach(x => b.delete(x.ref))));
+        for (let i = 0; i < wide.length; i += 5) await assertSucceeds(batch(d, b => wide.slice(i, i + 5).forEach(([cid, id]) => b.delete(signAt(d, id, G, cid))))); await assertSucceeds(deleteDoc(group(d))); await seed(async x => same((await getDocs(collection(x, 'circles', C, 'posts'))).size, 0, '남은 표지'));
+      });
+      test('그룹 지우기: 그룹장이 표지를 10장씩 지우고 껍데기로 → 모든 글이 닫힘. 껍데기 뒤에는 표지를 읽지도 만들지도 못함', async () => {
+        await seed(async d => { for (let i = 0; i < 12; i++) { await setDoc(row(d, `k${i}`), w1()); await setDoc(signAt(d, `k${i}`), { gid: G, post: `k${i}`, uid: 'bob', at: ago(min) }); } }); const d = db('alice'), all = (await assertSucceeds(getDocs(collection(d, 'circles', C, 'posts')))).docs; same(all.length, 13, '표지');
+        for (let i = 0; i < all.length; i += 10) await assertSucceeds(batch(d, b => all.slice(i, i + 10).forEach(x => b.delete(x.ref)))); await sees('erin', true); await assertSucceeds(setDoc(cir(d), { gone: true, memberUids: [], at: (await read()).at }));
+        for (const id of ['w1', 'k0', 'k11']) await sees('erin', false, [id]); await assertFails(getDocs(collection(d, 'circles', C, 'posts'))); await assertFails(sign('bob')); await assertFails(mk('bob', W)); await assertSucceeds(mk('bob')); await assertSucceeds(updateDoc(group(d), OFF));
+      });
+      test('탈퇴: 내 글을 남기면 내리고 표지를 지움 (모임을 나온 뒤에도 표지의 글쓴이로 찾아서)', async () => {
+        await assertSucceeds(updateDoc(group(db('bob')), { memberUids: arrayRemove('bob') })); const d = db('bob'), mine = (await assertSucceeds(getDocs(query(collection(d, 'circles', C, 'posts'), where('uid', '==', 'bob'))))).docs; same(mine.length, 1, '내 표지');
+        for (const x of mine) { await assertSucceeds(updateDoc(doc(d, 'groups', x.data().gid, 'rows', x.data().post), DOWN)); await assertSucceeds(deleteDoc(x.ref)); } await assertSucceeds(leave('bob')); await sees('erin', false);
+      });
+      test('본 때 postSeen · circleSeen 은 내 계정 문서에 나만', async () => { await assertSucceeds(setDoc(uref(db('erin'), 'erin'), { postSeen: { [C]: nowMs() }, circleSeen: { [C]: 1 } }, { merge: true })); await assertFails(setDoc(uref(db('alice'), 'erin'), { postSeen: { [C]: 1 } }, { merge: true })); });
+      test('예전 앱의 쓰기 그대로 (그룹에 든 모임, 폭을 모름): 글 · 사진 · 고치기 · 되돌리기 · 좋아요 · 토픽 · 댓글 · 글과 댓글과 사진 지우기', async () => {
+        for (const who of ['bob', 'frank']) {
+          const d = db(who), id = `old-${who}`; await assertSucceeds(upPhoto(d, `photo-${who}`, pic(who, id)));
+          await assertSucceeds(batch(d, b => { b.set(row(d, id), st(who, post(who, { 사진정보: info(`photo-${who}`) }))); b.update(group(d), { 'activity.feed': serverTimestamp() }); b.set(uref(d, who), { seen: { [G]: { feed: serverTimestamp() } } }, { merge: true }); })); await sees('erin', false, [id, `photo-${who}`]);
+          for (const x of [{ 본문: 'y', 토픽: 't' }, { 본문: 'x', 토픽: '' }]) await assertSucceeds(up(who, id, st(who, x))); await assertSucceeds(up(who, id, { 좋아요: arrayUnion(who) })); await assertSucceeds(setDoc(row(d, `c-${who}`), st(who, { tab: '댓글', uid: who, 글id: id, 내용: 'x' })));
+          await assertSucceeds(batch(d, b => { b.delete(row(d, id)); b.delete(row(d, `c-${who}`)); })); await assertSucceeds(dropPhoto(d, `photo-${who}`));
+        }
+        await assertSucceeds(up('bob', 'w1', st('bob', { 본문: 'y' }))); const d = db('bob'); await assertSucceeds(batch(d, b => { b.delete(row(d, 'w1')); b.delete(row(d, 'c1')); })); await assertSucceeds(unsign('erin')); // 예전 앱이 지운 그룹 전체 글의 표지는 새 앱이 치움
+      });
+      test('꽉 찬 모임(30명) · 꽉 찬 그룹(50명) · 본문 4,000자 · 사진 5장에서도 식 한도 안: 올리기 · 고치기 · 읽기 · 사진 다섯째 · 내리기 셋 · 표지', async () => {
+        const uids = ['alice', 'bob', 'frank', ...Array.from({ length: 27 }, (_, i) => `m${i}`)], rest = Array.from({ length: 17 }, (_, i) => `c${i}`), PIC = `data:image/webp;base64,${'A'.repeat(5977)}`, five = Array.from({ length: 5 }, (_, i) => `photo-f${i}`), LONG = '글'.repeat(4000);
+        await put({ name: '가'.repeat(40), memo: '나'.repeat(500), memberUids: [...uids, 'dave', ...rest, 'erin', 'zoe'], admins: ['dave', ...rest.slice(0, 9)], banned: Array.from({ length: 49 }, (_, i) => `banned-user-${i}`) });
+        const teams = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`t${i}`, { name: `팀${i}`, members: Array.from({ length: 5 }, (_, j) => `M${i * 5 + j}`), o: i }]));
+        await setMeet({ 메모: '나'.repeat(5000), admins: ['m0'], memberUids: uids, people: Object.fromEntries(uids.map(u => [u, { name: u.toUpperCase(), photo: PIC }])), pn: Object.fromEntries(uids.map(u => [u, u.toUpperCase()])), bar: ['money'], next: { date: '2027-02-01', time: '10:00', title: 'x' }, 외화: 'USD', 환율: 1300, 환율자동: true, 환율시각: 1796860952000, teams, 정산방식: '팀',
+          activity: Object.fromEntries(['notice', 'poll', 'rsvp', 'plan', 'book', 'feed', 'money', 'prep', 'share', 'dues'].map(k => [k, ago(864e5)])), viewers: uids.slice(10, 20), perms: { plan: 'admin', book: 'all', money: 'all', prep: 'admin', feed: 'all', share: 'all', poll: 'all', info: 'all', invite: 'admin' }, joinRole: 'viewer', banned: Array.from({ length: 50 }, (_, i) => `x${i}`), inviteExp: nowMs() + 864e5, photoCount: 120, photoLast: 'p1' });
+        for (const id of five) await assertSucceeds(upPhoto(db('m26'), id, pic('m26', 'f1'))); await assertSucceeds(sendWide('m26', 'f1', { more: { 본문: LONG, 토픽: '산', 사진정보: info(...five) } })); await assertSucceeds(up('m26', 'f1', st('m26', { 본문: `${LONG}!`, 토픽: '강' })));
+        for (const who of ['erin', 'zoe', 'c16']) await sees(who, true, ['f1', 'photo-f4']); for (const who of ['m26', 'm0', 'c8']) { await seed(d => updateDoc(row(d, 'f1'), W)); await assertSucceeds(down(who, 'f1')); await sees('zoe', false, ['f1', 'photo-f4']); } await assertSucceeds(unsign('zoe', 'f1'));
+      });
     });
   });
 });

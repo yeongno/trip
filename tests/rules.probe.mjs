@@ -8,9 +8,10 @@
 //   범위와 모집: scope… · unlinkOpen… · recruitTake · mode… 는 모임 문서 앞에, meet… 는 그룹의 카드(meets) 규칙 앞에, req… 는 모임의 참여 요청(requests) 규칙 앞에
 //   ROW=1 FULL=1 N=30 node rules.probe.mjs : 행(rows) 쓰기의 여유 — 팀 송금 표시(가장 무거운 길) · 꽉 찬 반복 일정 · 각자 체크 (burn 은 rows 의 create/update 규칙 앞에)
 //   CIRCLE=1 node rules.probe.mjs : 그룹(circles) 쓰기의 여유 — 꽉 찬 그룹(50명 · 부그룹장 10명 · 막은 사람 49명)의 들어오기 · 내보내기 · 나가기 등과 알림함의 초대 둘
+//   WIDE=1 FULL=1 N=30 node rules.probe.mjs : 그룹 전체 글(폭)의 여유 — 꽉 찬 모임 · 꽉 찬 그룹 · 본문 4,000자 · 사진 5장. 올리기 · 표지 · 고치기 · 내리기 셋 · 읽기 셋 · 사진 올리기 둘 · 죽은 표지 (burn 은 그 길의 allow 앞에, 읽기와 지우기는 조건 전체를 괄호로 묶어서)
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, deleteField, FieldPath, serverTimestamp, Timestamp, setLogLevel, writeBatch, arrayUnion, arrayRemove, increment, Bytes } from 'firebase/firestore';
+import { doc, getDocFromServer, setDoc, updateDoc, deleteField, FieldPath, serverTimestamp, Timestamp, setLogLevel, writeBatch, arrayUnion, arrayRemove, increment, Bytes } from 'firebase/firestore';
 setLogLevel('silent');
 const base0 = readFileSync(process.env.RULES || new URL('../firestore.rules', import.meta.url), 'utf8');
 const MARK0 = ['allow update: if signedIn() && updateOk(', 'allow update: if signedIn() && gatesOk(', 'allow update: if signedIn() && teamsWriteOk('].find(m => base0.includes(m));
@@ -22,6 +23,8 @@ const CODE = 'invite-code-abcdefghijkl-0123';
 const ACT = Object.fromEntries(['notice', 'poll', 'rsvp', 'plan', 'book', 'feed', 'money', 'prep', 'share', 'dues'].map(k => [k, Timestamp.fromMillis(Date.now() - 864e5)]));
 const many = n => Object.fromEntries(Array.from({ length: n }, (_, i) => [`t${i}`, { name: `팀${i}`, members: Array.from({ length: 5 }, (_, j) => `사람${i}-${j}`), o: i }]));
 const N = +(process.env.N || 3);
+// 에뮬레이터 포트: emulators:exec 가 알려 주는 값(없으면 8080)
+const PORT = +((process.env.FIRESTORE_EMULATOR_HOST || '').split(':')[1] || 8080);
 const uids = ['alice', 'bob', 'dave', ...Array.from({ length: N - 3 }, (_, i) => `m${i}`)];
 const FULL = process.env.FULL === '1';
 const BIG_PIC = `data:image/webp;base64,${'A'.repeat(5977)}`; // 올린 프로필 사진의 가장 큰 모양 (규칙 validPhoto 6,000자)
@@ -181,7 +184,7 @@ if (process.env.ROW) {
     if (!base0.includes(head)) throw new Error(`mark ${head}`);
     const rules = base0.replace(head, `${fn5}\n        allow ${mark}: if ${burn}isMember(groupId)`);
     if (env) await env.cleanup();
-    env = await initializeTestEnvironment({ projectId: 'demo-uritrip', firestore: { rules, host: '127.0.0.1', port: 8080 } });
+    env = await initializeTestEnvironment({ projectId: 'demo-uritrip', firestore: { rules, host: '127.0.0.1', port: PORT } });
     await env.clearFirestore();
     await env.withSecurityRulesDisabled(async c => {
       const d = c.firestore();
@@ -236,13 +239,63 @@ if (process.env.CIRCLE) {
     const burn = [...Array(k).fill('t1()'), ...Array(j).fill('1 == 1')].map(x => `${x} && `).join('');
     const rules = `${base0.slice(0, at)}function t1() { return 1 == 1 && 1 == 1 && 1 == 1 && 1 == 1 && 1 == 1; }\n${AT[where].replace('if signedIn()', `if ${burn}signedIn()`)}${base0.slice(at + AT[where].length)}`;
     if (env) await env.cleanup();
-    env = await initializeTestEnvironment({ projectId: 'demo-uritrip', firestore: { rules, host: '127.0.0.1', port: 8080 } });
+    env = await initializeTestEnvironment({ projectId: 'demo-uritrip', firestore: { rules, host: '127.0.0.1', port: PORT } });
     await env.clearFirestore();
     await env.withSecurityRulesDisabled(async c => { const d = c.firestore(); await setDoc(cir(d), full(members)); if (seed) await seed(d);
       await setDoc(doc(d, 'groups', 'g'), { ...grp(), memberUids: ['alice', 'm13', 'ad5', 'zed'], admins: [], viewers: [], perms: {}, inviteExp: 0 }); });
     try { await fn(env.authenticatedContext(who).firestore()); return true; } catch (e) { if (process.env.V) console.log(String(e.message).slice(0, 200)); return false; }
   };
   for (const opName of (process.env.OPS || Object.keys(COPS).join(',')).split(',')) say(opName, await room((k, j) => circleTry(opName, k, j)));
+  await env.cleanup();
+  process.exit(0);
+}
+if (process.env.WIDE) {
+  // 그룹 전체 글: 모임 = 꽉 찬 grp() + 그룹 칸, 그룹 = 그 30명 · 모임 밖 부그룹장 열 · 나머지까지 50명. bob = 글쓴이, dave = 모임 관리자, ad9 = 모임 밖 부그룹장(목록의 끝), c19 = 모임 밖 그룹 멤버(50명 목록의 끝)
+  const TH = `data:image/webp;base64,${'A/+9'.repeat(280)}`, PH = Array.from({ length: 5 }, (_, i) => `photo-abcdefgh${i}`), W = { 폭: CIR, 폭번: 1 };
+  const post = (extra = {}) => ({ tab: '피드', uid: 'bob', 작성자: 'BOB', 본문: '글'.repeat(4000), 토픽: '산', 좋아요: [], 작성시각: '2027-01-02T09:00:00+09:00', 사진정보: JSON.stringify(PH.map(id => ({ id, w: 1200, h: 900, t: TH, b: 299999 }))), ...extra });
+  const st = (who, d) => ({ ...d, 수정자: who, 수정시각: serverTimestamp() }), rw = (d, id = 'w1', g = 'g') => doc(d, 'groups', g, 'rows', id), sg = (d, id = 'w1', g = 'g') => doc(d, 'circles', CIR, 'posts', `${g}_${id}`);
+  const mark = (id, g, at) => ({ gid: g, post: id, uid: 'bob', at }), batch = (d, fn) => { const b = writeBatch(d); fn(b); return b.commit(); }, five = ['g0', 'g1', 'g2', 'g3', 'g4'];
+  const send = d => batch(d, b => { b.set(rw(d, 'n1'), st('bob', post(W))); b.set(sg(d, 'n1'), mark('n1', 'g', serverTimestamp())); b.update(doc(d, 'groups', 'g'), { 'activity.feed': serverTimestamp() }); b.set(doc(d, 'users', 'bob'), { seen: { g: { feed: serverTimestamp() } } }, { merge: true }); });
+  const low = d => updateDoc(rw(d), { 폭: '' }), clear = (d, gs) => batch(d, b => gs.forEach(g => b.delete(sg(d, 'w1', g)))), pic = d => doc(d, 'groups', 'g', 'photos', PH[4]);
+  const upPic = d => batch(d, b => { b.set(doc(d, 'groups', 'g', 'photos', 'p2'), { post: 'w1', uid: 'bob', mime: 'image/jpeg', w: 1, h: 1, bytes: 300000, data: Bytes.fromUint8Array(new Uint8Array(300000)) }); b.update(doc(d, 'groups', 'g'), { photoCount: increment(1), photoLast: 'p2' }); });
+  const ROWS = 'match /rows/{rowId} {', PICS = 'match /photos/{photoId} {', POSTS = 'match /posts/{pid} {';
+  // [규칙의 자리, 그 뒤 첫 allow 의 머리, 누가, 쓰기나 읽기]. 뺀 모임 다섯(g0~g4)의 표지는 죽은 표지, frank 는 그 모임들의 관리자이고 그룹 밖
+  const WOPS = {
+    postOnly: [ROWS, 'allow create: if ', 'bob', d => setDoc(rw(d, 'n1'), st('bob', post()))],
+    widePost: [ROWS, 'allow create: if ', 'bob', send],
+    signNew: [POSTS, 'allow create: if ', 'bob', send],
+    wideEdit: [ROWS, 'allow update: if isMember(groupId)', 'bob', d => updateDoc(rw(d), st('bob', { 본문: '글'.repeat(4001), 토픽: '강' }))],
+    wideTopic: [ROWS, 'allow update: if isMember(groupId)', 'm26', d => updateDoc(rw(d), st('m26', { 토픽: '강' }))],
+    lowerAuthor: [ROWS, 'allow update: if signedIn() && request', 'bob', low],
+    lowerAdmin: [ROWS, 'allow update: if signedIn() && request', 'dave', low],
+    lowerRun: [ROWS, 'allow update: if signedIn() && request', 'ad9', d => batch(d, b => { b.update(rw(d), { 폭: '' }); b.delete(sg(d)); })],
+    rowGetMember: [ROWS, 'allow get: if ', 'm26', d => getDocFromServer(rw(d))],
+    rowGetWide: [ROWS, 'allow get: if ', 'c19', d => getDocFromServer(rw(d))],
+    photoGetWide: [PICS, 'allow get: if ', 'c19', d => getDocFromServer(pic(d))],
+    photoNew: [PICS, 'allow create: if ', 'bob', upPic], // 열린 글에 그룹의 멤버인 글쓴이가
+    photoNewOut: [PICS, 'allow create: if ', 'bob', upPic], // 그룹을 나간 글쓴이가 번호만 다른 닫힌 글에 (끝까지 셈하는 길)
+    signDead: [POSTS, 'allow delete: if ', 'c19', d => clear(d, ['g0'])],
+    signDead5: [POSTS, 'allow delete: if ', 'c19', d => clear(d, five)],
+    signDeadOut: [POSTS, 'allow delete: if ', 'frank', d => clear(d, five)],
+  };
+  const wideTry = async (opName, k, j) => {
+    const [part, head, who, fn] = WOPS[opName], from = base0.indexOf(part), at = base0.indexOf(head, from), end = base0.indexOf(';', at), body = at + 'allow '.length + base0.slice(at + 'allow '.length).indexOf(': if ') + ': if '.length;
+    if (from < 0 || at < 0) return false; // 이 규칙 파일에는 없는 자리 (예전 규칙)
+    const burn = [...Array(Math.floor(k / 25)).fill('t25()'), ...Array(Math.floor((k % 25) / 5)).fill('t5()'), ...Array(k % 5).fill('t1()'), ...Array(j).fill('1 == 1')].map(x => `${x} && `).join('');
+    const fn5 = 'function t1() { return 1 == 1 && 1 == 1 && 1 == 1 && 1 == 1 && 1 == 1; }\nfunction t5() { return t1() && t1() && t1() && t1() && t1(); }\nfunction t25() { return t5() && t5() && t5() && t5() && t5(); }\n';
+    const all = /get|delete/.test(head), rules = `${base0.slice(0, at)}${fn5}${base0.slice(at, body)}${burn}${all ? '(' : ''}${base0.slice(body, end)}${all ? ')' : ''}${base0.slice(end)}`;
+    if (env) await env.cleanup();
+    env = await initializeTestEnvironment({ projectId: 'demo-uritrip', firestore: { rules, host: '127.0.0.1', port: PORT } });
+    await env.clearFirestore();
+    await env.withSecurityRulesDisabled(async c => {
+      const d = c.firestore(), live = { circle: CIR, circleNo: 1, circleName: CNAME }; await seedAll(d); await setDoc(doc(d, 'groups', 'g'), { ...grp(), ...live, viewers: uids.slice(3, 13) });
+      await setDoc(rw(d), post({ ...W, 좋아요: uids })); await setDoc(sg(d), mark('w1', 'g', Timestamp.now())); await setDoc(pic(d), { post: 'w1', uid: 'bob', mime: 'image/jpeg', w: 1, h: 1, data: Bytes.fromUint8Array(new Uint8Array(9)) });
+      if (opName === 'photoNewOut') { await updateDoc(doc(d, 'circles', CIR), { memberUids: arrayRemove('bob') }); await updateDoc(rw(d), { 폭번: 9 }); }
+      if (opName.startsWith('signDead')) for (const g of five) { await setDoc(doc(d, 'groups', g), { ...grp(), circle: '', circleNo: 1, circleName: '', admins: ['dave', 'frank'] }); await setDoc(rw(d, 'w1', g), post(W)); await setDoc(sg(d, 'w1', g), mark('w1', g, Timestamp.now())); }
+    });
+    try { await fn(env.authenticatedContext(who).firestore()); return true; } catch (e) { if (process.env.V) console.log(String(e.message).slice(0, 200)); return false; }
+  };
+  for (const opName of (process.env.OPS || Object.keys(WOPS).join(',')).split(',')) say(opName, await room((k, j) => wideTry(opName, k, j)));
   await env.cleanup();
   process.exit(0);
 }
@@ -260,7 +313,7 @@ async function tryK(opName, k, j) {
   const rules = base.slice(0, cut) + base.slice(cut).replace(mark, `${fn5}
       ${cut ? mark.replace('signedIn()', `${burn}signedIn()`) : head.replace('if signedIn() && ', 'if ' + burn + 'signedIn() && ').replace(/if $/, 'if ' + burn)}`);
   if (env) await env.cleanup();
-  env = await initializeTestEnvironment({ projectId: 'demo-uritrip', firestore: { rules, host: '127.0.0.1', port: 8080 } });
+  env = await initializeTestEnvironment({ projectId: 'demo-uritrip', firestore: { rules, host: '127.0.0.1', port: PORT } });
   await env.clearFirestore();
   const [who, fn, patch, seed] = OPS[opName];
   await env.withSecurityRulesDisabled(async c => { const d = c.firestore(); await setDoc(doc(d, 'groups', 'g'), { ...grp(), ...(patch ? patch() : {}) }); if (seed) await seed(d); });
