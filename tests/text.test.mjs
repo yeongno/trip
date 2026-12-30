@@ -37,7 +37,7 @@ describe('색인 파일 (firestore.indexes.json)', () => {
     // 새 정렬을 더하면 여기서 멈춤: 그 질의에 합성 색인이 필요한지 보고(다른 칸의 where 와 같이 쓰면 필요) 파일과 이 목록에 같이 적음
     const sorts = src => [...src.matchAll(/orderBy\(([^()]*)\)/g)].map(m => m[1].trim());
     assert.equal((html + ai).split('orderBy').length - 1, sorts(html).length + sorts(ai).length, '모양이 다른 orderBy');
-    assert.deepEqual(sorts(html).sort(), ["'at'", "'born', 'desc'", "'last'", "'last', 'desc'", "'날짜'", "'작성시각', 'desc'"]); // 'at' = 그룹의 넣기 신청 목록(loadCirclePuts) · 'born' = 새 모집 점(refreshNewMeets): 칸 하나라 자동 색인 · 'last' = 그룹의 다른 모임(loadCards, 다가오는 것은 오름 · 지난 것은 내림): 칸 하나라 자동 색인 · '날짜' = 모아 보기 [일정](mixPlanQuery): 칸 하나라 자동 색인 · '작성시각' = 모아 보기 [피드](mixFeedQuery): 합성 색인 tab · 작성시각
+    assert.deepEqual(sorts(html).sort(), ["'at'", "'at', 'desc'", "'born', 'desc'", "'last'", "'last', 'desc'", "'날짜'", "'작성시각', 'desc'"]); // 'at' = 그룹의 넣기 신청 목록(loadCirclePuts) · 'at' 내림 = 그룹 전체 글의 표지(markQuery): 칸 하나라 자동 색인 · 'born' = 새 모집 점(refreshNews): 칸 하나라 자동 색인 · 'last' = 그룹의 다른 모임(loadCards, 다가오는 것은 오름 · 지난 것은 내림): 칸 하나라 자동 색인 · '날짜' = 모아 보기 [일정](mixPlanQuery): 칸 하나라 자동 색인 · '작성시각' = 모아 보기 [피드](mixFeedQuery): 합성 색인 tab · 작성시각
     assert.deepEqual(sorts(ai), []);
   });
   test('모아 보기 [일정]의 질의는 날짜 하나로만 찾고 정렬함: 합성 색인이 필요 없음', () => {
@@ -53,10 +53,16 @@ describe('색인 파일 (firestore.indexes.json)', () => {
     assert.ok(!q.includes('collectionGroup') && q.includes('F.limit('));
   });
   test('새 모집 점의 질의는 born 하나로만 정렬함: 합성 색인이 필요 없음', () => {
-    const q = cut(html, 'function refreshNewMeets(', '\n}\n');
+    const q = cut(html, 'function refreshNews(', '\n}\n');
     assert.deepEqual([...q.matchAll(/F\.(where|orderBy)\('([^']*)'/g)].map(m => [m[1], m[2]]), [['orderBy', 'born']]); // open 을 where 로 더하면 합성 색인이 필요
     assert.equal(q.split('where').length + q.split('orderBy').length, 3);
-    assert.ok(!q.includes('collectionGroup') && q.includes('F.limit(5)'));
+    assert.ok(!q.includes('collectionGroup') && q.includes('F.limit(5)') && q.includes('markQuery(c.id, null, 5)')); // 새 글 점은 표지 질의 그대로 다섯 장
+  });
+  test('그룹 전체 글의 표지 질의는 at 하나로만 정렬함: 합성 색인이 필요 없음', () => {
+    const q = cut(html, 'function markQuery(', '\n}\n');
+    assert.deepEqual([...q.matchAll(/F\.(where|orderBy)\('([^']*)', '([^']*)'/g)].map(m => [m[1], m[2], m[3]]), [['orderBy', 'at', 'desc']]);
+    assert.equal(q.split('where').length + q.split('orderBy').length, 3);
+    assert.ok(!q.includes('collectionGroup') && q.includes("CIRCLES, cid, 'posts'") && q.includes('F.limit(n)') && q.includes('n = MARK_PAGE)') && html.includes('const MARK_PAGE = 20,'));
   });
   test('모아 보기 [피드]의 질의는 색인 파일의 하나와 칸 · 방향 · 범위가 같음', () => {
     const q = cut(html, 'function mixFeedQuery(', '\n}\n'), ix = JSON.parse(readFileSync(new URL('../firestore.indexes.json', import.meta.url), 'utf8')).indexes.filter(x => x.collectionGroup === 'rows');
@@ -110,21 +116,67 @@ describe('일정 줄 · 예약 줄 · 사진의 모임 인자', () => {
     const seen = [], has = { 'B/pb': 1, 'A/pa': 1 }, GONE = new Set(), URLS = new Map();
     const { ensurePhoto, checkCars, near } = new Function('S', 'seen', 'has', 'PHOTO_GONE', 'PHOTO_URL', '$$', `
       let pendingCars = []; const PHOTO_WAIT = new Map(), MODE = 'live', navigator = { onLine: true }, window = { innerHeight: 800 }, photoSlot = f => f(), photoRef = (g, id) => g + '/' + id;
-      const PhotoDB = { get: async () => null, put() {} }, photoGone = id => PHOTO_GONE.add(id), setPhotoURL = (id, b) => { PHOTO_URL.set(id, 'blob:' + id); return 'blob:' + id; };
+      const PhotoDB = { get: async id => { seen.push('db ' + id); return null; }, put(id) { seen.push('put ' + id); } }, photoGone = id => PHOTO_GONE.add(id), setPhotoURL = (id, b) => { PHOTO_URL.set(id, 'blob:' + id); return 'blob:' + id; }, photoKeep = g => g !== 'W', widePhoto = async (id, g) => { seen.push('wide ' + g + '/' + id); return 'blob:w'; };
       const FB = { user: {}, F: { getDoc: async k => { seen.push(k); return { exists: () => !!has[k], metadata: { fromCache: false }, data: () => ({ data: { toUint8Array: () => new Uint8Array(1) } }) }; } } };
       ${fn('ensurePhoto')}${fn('checkCars')}
       return { ensurePhoto, checkCars, near: cars => { pendingCars = cars; } };`)({ trip: 'A' }, seen, has, GONE, URLS, (q, car) => car.imgs);
     assert.equal(await ensurePhoto('pb', 'B'), 'blob:pb'); assert.equal(await ensurePhoto('pa'), 'blob:pa');
-    assert.deepEqual(seen, ['B/pb', 'A/pa']); assert.equal(GONE.size, 0);
+    assert.deepEqual(seen, ['db pb', 'B/pb', 'put pb', 'db pa', 'A/pa', 'put pa']); assert.equal(GONE.size, 0);
     assert.equal(await ensurePhoto('none', 'B'), null); assert.deepEqual([...GONE], ['none']);
+    seen.length = 0; assert.equal(await ensurePhoto('pw', 'W'), 'blob:w'); assert.deepEqual(seen, ['wide W/pw']); // 들지 않은 모임: 기기 보관을 보지도 넣지도 않음
+    seen.length = 0; URLS.clear(); assert.equal(await ensurePhoto('B/pb', 'B'), 'blob:w'); assert.deepEqual(seen, ['wide B/B/pb']); // 들기 전의 열쇠(모임/사진)는 그 모임에 든 뒤에도
+    // 다른 모임의 열쇠를 사진 id 로 적어 둔 글: 묻지도 적지도 않고, 바로 뒤에 오는 진짜 글의 사진은 받음
+    seen.length = 0; URLS.clear(); const [bad, real] = await Promise.all([ensurePhoto('W/pw', 'A'), ensurePhoto('W/pw', 'W')]); assert.equal(bad, null); assert.equal(real, 'blob:w'); assert.deepEqual(seen, ['wide W/W/pw']); assert.deepEqual([...GONE], ['none']); assert.equal(URLS.size, 0);
     // 피드 카드: img 의 data-g 가 그 모임, 없으면 지금 연 모임
     seen.length = 0; URLS.clear();
     near([{ isConnected: true, getBoundingClientRect: () => ({ top: 0, bottom: 100 }), imgs: [{ dataset: { pid: 'pb', g: 'B' } }, { dataset: { pid: 'pa' } }] }]);
     checkCars(); await new Promise(r => setTimeout(r, 0));
-    assert.deepEqual(seen.sort(), ['A/pa', 'B/pb']); assert.deepEqual([...GONE], ['none']);
+    assert.deepEqual(seen.filter(s => s.includes('/')).sort(), ['A/pa', 'B/pb']); assert.deepEqual([...GONE], ['none']);
   });
 });
 
+test('photoSlot: 바로 던지는 일이 있어도 자리가 돌아와 다음 사진을 받음', async () => {
+  const { photoSlot, PQ } = new Function(`${cut(html, 'const PQ = ', '\n')}\n${cut(html, 'function photoSlot(', '\n}\n')}\n}\n return { photoSlot, PQ };`)();
+  for (let i = 0; i < 5; i++) await assert.rejects(Promise.race([photoSlot(() => { throw new Error('이름이 될 수 없는 id'); }), new Promise(r => setTimeout(r, 200))]), /될 수 없는/);
+  assert.equal(await Promise.race([photoSlot(async () => '사진'), new Promise(r => setTimeout(() => r('안 옴'), 200))]), '사진'); await new Promise(r => setTimeout(r, 0)); assert.equal(PQ.active, 0);
+});
+
+describe('글의 폭', () => {
+  const over = new Map(), { wideNow } = new Function('CR', `const num = v => Number(v) || 0; ${cut(html, 'const wideNow = ', '\n')}\n return { wideNow };`)({ over });
+  const g = (circle, circleNo) => ({ id: 'g', circle, circleNo }), r = (폭, 폭번) => ({ tab: '피드', 본문: '글', ...(폭 === undefined ? {} : { 폭 }), ...(폭번 === undefined ? {} : { 폭번 }) });
+  test('wideNow: 지금 그 그룹에 · 그 번호로 든 모임의 글만 열린 글', () => {
+    assert.equal(wideNow(r('c1', 2), g('c1', 2)), true); assert.equal(wideNow(r('c1', '2'), g('c1', 2)), true, '번호가 글자로 적혀 있어도');
+    for (const [row, group, why] of [[r(), g('c1', 2), '모임만 글'], [r('', 2), g('c1', 2), '모임만으로 바꾼 글'], [r('', 2), g('', 2), '둘 다 비어도 열린 글이 아님'], [r('c1', 1), g('c1', 2), '뺐다가 다시 넣은 모임의 예전 글'], [r('c1', 3), g('c1', 2), '앞선 번호'], [r('c1', 2), g('c2', 2), '다른 그룹'], [r('c1', 2), g('', 2), '그룹에서 뺀 모임'], [r('c1', 2), g(undefined, undefined), '그룹에 든 적 없는 모임'],
+      [r('c1', 0), g('c1', 0), '번호 0'], [r('c1'), g('c1'), '번호 없음'], [r('c1', 'x'), g('c1', 'x'), '번호가 아닌 글자'], [null, g('c1', 2), '글 없음'], [r('c1', 2), null, '모임 없음']]) assert.equal(wideNow(row, group), false, why);
+  });
+  test('들지 않은 모임의 글: 필요한 칸만 남기고, 때는 표지의 것, 그림 데이터가 아닌 미리보기는 비움', () => {
+    const fn = name => `${cut(html, `function ${name}(`, '\n}\n')}\n}\n`;
+    const { wideRec, markRec } = new Function(`const normRow = (tab, r) => ({ tab, ...r }), tsToMs = t => t.ms, photosOf = r => { try { return JSON.parse(r.사진정보 || '[]'); } catch (e) { return []; } }, isJoined = g => g === 'mine';
+      ${fn('wideRec')}${cut(html, 'const markRec = ', '\n')}\nreturn { wideRec, markRec };`)();
+    const k = markRec('g_p', { gid: 'g', post: 'p', uid: 'u', at: { ms: 1e12 } }), ok = 'data:image/webp;base64,AAAA';
+    assert.deepEqual(k, { id: 'g_p', gid: 'g', post: 'p', uid: 'u', at: 1e12 });
+    assert.equal(markRec('다른이름', { gid: 'g', post: 'p' }), null); assert.equal(markRec('g_p', { gid: 'g' }), null);
+    const t = [ok, 'https://evil.example/x.png', 'data:text/html;base64,AAAA', 'data:image/svg+xml;base64,AAAA', '//evil.example/x', 'data:image/png;base64,AA" onerror="x'];
+    const x = wideRec({ tab: '피드', uid: 'u', 작성자: '하루', 본문: '글', 작성시각: '2099-01-01T00:00:00Z', 폭: 'c', 폭번: 1, 좋아요: ['a', 'b', 'a'], 토픽: '토픽', 수정자: 'u', 사진정보: JSON.stringify(t.map((s, i) => ({ id: `p${i}`, t: s }))) }, k);
+    assert.deepEqual(Object.keys(x).sort(), ['id', 'tab', 'uid', '본문', '사진정보', '여행', '작성시각', '작성자', '좋아요수', '폭', '폭번']);
+    assert.deepEqual([x.id, x.여행, x.작성시각, x.좋아요수], ['p', 'g', new Date(1e12).toISOString(), 2]);
+    assert.deepEqual(JSON.parse(x.사진정보).map(p => p.t), [ok, '', '', '', '', '']);
+    assert.deepEqual(JSON.parse(x.사진정보).map(p => p.id), t.map((s, i) => `g/p${i}`), '사진의 열쇠에 모임이 붙음: 다른 모임의 같은 id 와 섞이지 않게');
+    assert.deepEqual(JSON.parse(wideRec({ 사진정보: '[{"id":"p"}]' }, { ...k, gid: 'mine' }).사진정보).map(p => p.id), ['p'], '내가 든 모임의 것은 그대로');
+    assert.equal(wideRec({ 본문: '글' }, k).사진정보, ''); assert.equal(wideRec({ 본문: '글' }, k).좋아요수, 0);
+  });
+  test('wideNow: 지워진 것을 확인한 그룹이면 닫힌 글', () => { over.set('c1', true); assert.equal(wideNow(r('c1', 2), g('c1', 2)), false); assert.equal(wideNow(r('c2', 2), g('c2', 2)), true); over.clear(); assert.equal(wideNow(r('c1', 2), g('c1', 2)), true); });
+});
+describe('글의 폭: 그 모임에 막 든 때', () => {
+  const fn = name => `${cut(html, `function ${name}(`, '\n}\n')}\n}\n`, CR = { wide: { cid: 'c', list: [{ id: 'p', 여행: 'g' }, { id: 'far', 여행: 'x' }] }, mix: { feed: new Map() } };
+  const { wideRows } = new Function('CR', `const isJoined = g => g === 'g', groupById = id => ({ id }), mixOwns = isJoined, wideNow = () => true, isArchived = () => false; ${fn('wideRows')} return { wideRows };`)(CR);
+  const ids = e => { CR.mix.feed.clear(); if (e) CR.mix.feed.set('g', e); return wideRows({ id: 'c' }).map(r => r.id); };
+  test('wideRows: 모아 보기에 그 글이 나온 때부터 빠짐 (기기 보관본에서 먼저 나왔고 서버를 기다리는 동안에도 한 장)', () => {
+    const has = { r: { id: 'p' } }, other = { r: { id: 'q' } };
+    assert.deepEqual(ids(null), ['p', 'far']); assert.deepEqual(ids({ st: 'wait', rows: [] }), ['p', 'far']); assert.deepEqual(ids({ st: 'wait', rows: [other] }), ['p', 'far']);
+    assert.deepEqual(ids({ st: 'wait', rows: [other, has] }), ['far']); assert.deepEqual(ids({ st: 'ok', rows: [has] }), ['far']); assert.deepEqual(ids({ st: 'ok', rows: [] }), ['far']);
+  });
+});
 describe('모아 보기의 순수 함수', () => {
   const fn = name => `${cut(html, `function ${name}(`, '\n}\n')}\n}\n`, one = name => `${cut(html, `const ${name} = `, '\n')}\n`;
   const TODAY = '2027-01-14', LS = {}, META = { trips: { fromCache: false } }, LIST = [];
@@ -133,7 +185,7 @@ describe('모아 보기의 순수 함수', () => {
     const num = v => Number(v) || 0, hasMod = (g, k) => (g.mods || ['plan', 'book']).includes(k), kindOf = g => g.kind || 'trip', isMeet = g => kindOf(g) !== 'trip', nextFor = g => (g.next && g.next.date >= TODAY ? g.next : null), curTrip = () => null, rowsOf = () => { throw new Error('지금 연 모임의 행을 보면 안 됨'); };
     ${cut(html, 'const WD = ', '\n')}\n${cut(html, 'function pd(', '\n')}\n${cut(html, 'function ymd(', '\n')}\n${cut(html, 'function diffDays(', '\n')}\n${cut(html, 'function md(', '\n')}\n${fn('rangeText')}
     ${one('isHeld')}${fn('planSort')}${one('groupEnd')}${one('staysShown')}${one('BK_LINE_TABS')}${one('arrDay')}${one('bkLineTime')}${fn('bookLines')}${fn('dayMix')}
-    ${one('mixAct')}${one('listSure')}${one('mixKeep')}${fn('mixMark')}${fn('mixNote')}${fn('mixRec')}${fn('mixStale')}${fn('mixKnown')}${fn('mixDay')}${one('mixSeat')}${one('timeOf')}${one('postKey')}${fn('mixLine')}${fn('mixTail')}
+    ${one('mixAct')}${one('listSure')}${one('mixKeep')}${fn('mixMark')}${fn('mixNote')}${fn('mixRec')}${fn('mixStale')}${fn('mixKnown')}${fn('mixDay')}${one('mixSeat')}${one('timeOf')}${one('postKey')}${one('WIDE')}${fn('mixLine')}${fn('mixTail')}
     const MIX_PAGE = 20; return { mixAct, mixKeep, mixMark, mixNote, mixRec, mixStale, mixKnown, mixDay, mixLine, mixTail };`)(TODAY, LS, META, LIST);
   const { mixAct, mixKeep, mixMark, mixNote, mixRec, mixStale, mixKnown, mixDay, mixLine, mixTail } = lib;
   const plan = (id, 날짜, 시간 = '', more = {}) => ({ tab: '일정', r: { id, 날짜, 시간, 제목: id, 순서: 0, ...more } });
@@ -227,6 +279,16 @@ describe('모아 보기의 순수 함수', () => {
     const x = { g: G('x'), rows: [post('p', 18), post('q', 17), post('z', null)], more: false }, y = { g: G('y'), rows: [u, post('r', 17)], more: false };
     assert.equal(line([x, y])[0], 'x:p,y:u,y:r,x:q,x:z');
     assert.deepEqual(line([{ ...x, more: true }, y]), ['x:p,y:u,y:r,x:q', 'x', '08']); assert.deepEqual(line([{ g: G('w'), rows: [post('z', null)], more: true }]), ['w:z', 'w', '']); // 때를 하나도 모르면 가리지 않고, 이어 읽을 모임으로는 남음
+  });
+  test('mixLine: 들지 않은 모임의 줄기(g 없음)의 선은 마지막으로 확인한 표지의 때. 표지가 남아 있으면 그보다 오래된 내 글을 뺌', () => {
+    const a = { g: G('a'), rows: [post('a1', 20), post('a2', 14), post('a3', 9)], more: false }, at = h => Date.parse(`2027-01-14T${h}:00:00+09:00`);
+    const w = more => ({ rows: [post('w1', 19, { 여행: 'x' }), post('w2', 16, { 여행: 'y' })], more, line: at('12') });
+    assert.deepEqual(line([a, w(true)]), ['a:a1,x:w1,y:w2,a:a2', '*', '03']); // 글은 16시까지지만 12시 표지까지 보았음(그 사이의 것은 죽었거나 내 모임의 글)
+    assert.deepEqual(line([a, w(false)]), ['a:a1,x:w1,y:w2,a:a2,a:a3', '', '']); // 표지를 다 보았으면 빠진 글이 없음
+    assert.deepEqual(line([{ ...a, more: true }, w(true)])[1], '*'); assert.deepEqual(line([{ ...a, rows: a.rows.slice(0, 2), more: true }, w(true)]), ['a:a1,x:w1,y:w2,a:a2', 'a', '05']); // 더 늦은 선이 이김
+    assert.deepEqual(line([a, { rows: [], more: true, line: at('12') }]), ['a:a1,a:a2', '*', '03']); // 볼 수 있는 글이 하나도 없어도 선은 있음
+    assert.deepEqual(line([a, w(true)], new Set(['a-a3']))[0], 'a:a1,x:w1,y:w2,a:a2,a:a3');
+    assert.deepEqual(mixLine([a, w(false)]).posts.map(p => !!p.g.wide), [false, true, true, false, false]);
   });
   test('mixTail: 새 글이 끼어 밀려난 옛 글을 이어 붙임. 겹치는 글이 없으면 사이가 비어 있을 수 있어 안 붙임', () => {
     const r = ids => ids.split('').map(id => ({ r: { id } })), t = (a, b) => mixTail(r(a), r(b)).map(x => x.r.id).join('');
