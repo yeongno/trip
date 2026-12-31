@@ -8,7 +8,7 @@
  *   그 밖(Firestore · Google 로그인 · AI 제공사 · 프로필 사진 · 에뮬레이터 · 지도 그림 OpenFreeMap · 장소 찾기 Photon · 구글 지도 maps.googleapis.com/maps.gstatic.com · 환율 open.er-api.com · 장소 사진과 소개 위키미디어(*.wikipedia.org · *.wikimedia.org · www.wikidata.org) · 카카오맵 장소 화면 place.map.kakao.com)은 가로채지 않음
  *   카카오맵은 따로 된 사이트(uri-trip-map.web.app, 저장소 mapsite/)의 iframe 이라 이 서비스 워커의 범위 밖(다른 출처) · 카카오 SDK · 타일도 가로채지 않고 보관하지 않음(카카오: 리소스를 따로 저장하지 않음)
  * 새 버전이 설치되면 바로 바꾸지 않고 기다림 → 앱이 ‘업데이트가 있어요 · 새로고침’을 보여 주고, 누르면 skip-waiting */
-const VERSION = '2026-12-31.7'; // 알림함, 알림 설정과 푸시, 홈, 예약, 피드, 정산, 준비, 일정과 보류 목록, 모임별 커버와 피드 사진, 화면 개편(Pretendard 글꼴 · 색 · 시작 화면 · 모임 커버 img/cover-*.webp · 피드 바로가기 · 사진 중심 피드), 글의 폭(그룹 전체로 올린 피드 글 · 새 글 점), 범위와 모집(그룹 내 공개 카드 · 참여 요청 · 새 모집 점), 모아 보기(그룹 화면의 일정 · 피드), 있던 모임을 그룹에 넣기, 그룹 안의 모임, 그룹(내 모임의 그룹 줄 · 그룹 화면 · 신청 · 초대 · 멤버 관리), 탭바 한 면, 홈 화면 아이콘 · 앱 안 로고(Higgsfield), 내 모임 종류 탭 · 즐겨찾기, 예약 비용 구역 · 첨부 · 링크, 프로필 사진 · 닉네임 · 빈 화면 그림(img/) · 스크롤바. 캐시 이름 접두어 uritrip- 는 그대로
+const VERSION = '2026-12-31.8'; // 모임 프로필과 알림 종류별 그림, 알림함, 알림 설정과 푸시, 홈, 예약, 피드, 정산, 준비, 일정과 보류 목록, 모임별 커버와 피드 사진, 화면 개편(Pretendard 글꼴 · 색 · 시작 화면 · 모임 커버 img/cover-*.webp · 피드 바로가기 · 사진 중심 피드), 글의 폭(그룹 전체로 올린 피드 글 · 새 글 점), 범위와 모집(그룹 내 공개 카드 · 참여 요청 · 새 모집 점), 모아 보기(그룹 화면의 일정 · 피드), 있던 모임을 그룹에 넣기, 그룹 안의 모임, 그룹(내 모임의 그룹 줄 · 그룹 화면 · 신청 · 초대 · 멤버 관리), 탭바 한 면, 홈 화면 아이콘 · 앱 안 로고(Higgsfield), 내 모임 종류 탭 · 즐겨찾기, 예약 비용 구역 · 첨부 · 링크, 프로필 사진 · 닉네임 · 빈 화면 그림(img/) · 스크롤바. 캐시 이름 접두어 uritrip- 는 그대로
 const SHELL = `uritrip-shell-${VERSION}`;
 const STATIC = `uritrip-static-${VERSION}`;
 const SDK = 'uritrip-firebase-sdk';
@@ -16,8 +16,10 @@ const VENDOR = 'uritrip-vendor'; // 바깥 라이브러리(주소에 ?v=버전):
 const FONTS = 'uritrip-fonts-pretendard-1.3.9';
 const BASE = new URL('./', self.location).href;               // 이 앱의 주소 (끝에 /)
 const INDEX = new URL('index.html', BASE).href;
-const SHELL_FILES = [INDEX, ...['ai.js','alerts.js','alerts.css'].map(f=>new URL(f,BASE).href)];
+const SHELL_FILES = [INDEX, ...['ai.js','alert-art.js','alerts.js','alerts.css'].map(f=>new URL(f,BASE).href)];
+importScripts('alert-art.js');
 const STATIC_FILES = [
+  'icons/badge.png', ...TripPortrait.samples.map(k=>'icons/profiles/'+k+'.png'), ...TripPortrait.kinds.map(k=>'icons/alerts/'+k+'.png'),
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'img/welcome.webp', 'img/cover-trip.webp', 'img/cover-meetup.webp', 'img/cover-event.webp',
   'img/cover-coast.webp', 'img/cover-camp.webp', 'img/cover-rail.webp', 'img/plan-stamps.webp', 'img/travel-kit.webp',
@@ -88,7 +90,7 @@ self.addEventListener('fetch', e => {
   if (rel.startsWith('__/')) return; // Firebase Hosting 예약 경로
   if (req.mode === 'navigate' && /^(vendor|fonts|img|icons)\//.test(rel)) return; // 파일을 주소창으로 바로 연 것: 앱 화면의 보관본을 덮어쓰지 않게
   if (req.mode === 'navigate' || rel === '' || rel === 'index.html') { e.respondWith(networkFirst(req, INDEX, req.mode === 'navigate' ? NAV_WAIT : 0)); return; }
-  if (['ai.js','alerts.js','alerts.css'].includes(rel)) { e.respondWith(networkFirst(req, new URL(rel,BASE).href)); return; }
+  if (['ai.js','alert-art.js','alerts.js','alerts.css'].includes(rel)) { e.respondWith(networkFirst(req, new URL(rel,BASE).href)); return; }
   if (rel === 'manifest.webmanifest' || rel.startsWith('icons/') || rel.startsWith('img/')) { e.respondWith(cacheFirst(STATIC, req)); return; }
   if (rel.startsWith('fonts/')) { e.respondWith(cacheFirst(FONTS, req)); return; }
   if (rel.startsWith('vendor/')) { e.respondWith(cacheFirst(VENDOR, req)); return; }
@@ -107,8 +109,12 @@ self.addEventListener('push', e => {
     const p = await state.json(), now = new Date(), t = now.getHours() * 60 + now.getMinutes();
     if (data.device !== p.device || p.pause > Date.now() || (p.quiet &&
       (p.from < p.to ? t >= p.from && t < p.to : t >= p.from || t < p.to))) return;
+    const art=p.preview?await TripPortrait.icon(data.kind,data.art,p.photos):'icons/icon-192.png';
+    // 그리는 도중 로그아웃하거나 내용 표시를 끈 경우 예전 사진을 보여 주지 않는다.
+    const latest=await (await caches.match('/__alert_state'))?.json();
+    if(!latest || latest.device!==p.device || latest.preview!==p.preview || latest.pause>Date.now())return;
     await self.registration.showNotification('우리 모임', {
-      body:p.preview ? data.title.slice(0,80) : '새 알림이 있어요', tag:data.key, icon:'icons/icon-192.png', data:{trip:true},
+      body:p.preview ? data.title.slice(0,80) : '새 알림이 있어요', tag:data.key, icon:art, badge:'icons/badge.png', data:{trip:true},
     });
   })());
 });

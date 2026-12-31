@@ -1,4 +1,17 @@
 // 이벤트와 기기 설정만 비교한다. 행, 연락처, 사진, 모임 이름은 메시지에 싣지 않는다.
+import {createHash} from 'node:crypto';
+// 기기에 이미 있는 축소판을 찾는 값만 푸시에 싣는다. 가입 전 초대에는 업로드한 사진을 쓰지 않는다.
+const samples=new Set(['trip','meetup','event','coast','rail','camp']);
+export function portrait(group, member=true) {
+  if(!group) return '';
+  for(const [key,limit] of [['feedPhoto',16000],['coverPhoto',96000]]) {
+    const image=group[key];
+    if(samples.has(image)) return image;
+    if(typeof image==='string' && image.length<=limit && /^data:image\/(?:webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(image))
+      return member?'u'+createHash('sha256').update(image).digest('hex').slice(0,24):'';
+  }
+  return samples.has(group.kind)?group.kind:'trip';
+}
 export const notices = {
   invite: '새 초대가 있어요', friend: '친구 소식이 있어요', request: '확인할 참여 신청이 있어요',
   notice: '새 공지가 있어요', poll: '투표 소식이 있어요', rsvp: '참석 응답이 바뀌었어요',
@@ -32,7 +45,7 @@ export function deliveries({devices, kinds, group, activity, seen, now, at}) {
       (!activity || ms(activity[k]) > ms(seen?.[group]?.[k])));
     if (!kind) continue;
     tokens.add(p.token);
-    result.push({id, token:p.token, kind, title:p.preview === true ? notices[kind] : '새 알림이 있어요'});
+    result.push({id, token:p.token, kind, picture:p.preview === true ? kind : '', title:p.preview === true ? notices[kind] : '새 알림이 있어요'});
   }
   return result;
 }

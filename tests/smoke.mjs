@@ -621,6 +621,12 @@ try {
     const back=async()=>{await P.keyboard.press('Escape');await sleep(400);};
     await P.waitForSelector('#alert-btn:not([hidden])');await tap(P,'#alert-btn'); await sheetReady(P,'.al-center.open [data-al=future]');await tap(P,'[data-al=future]');
     const list=()=>text(P,panel+' .sheet-b');
+    check(await P.evaluate(()=>{
+      const row=[...document.querySelectorAll('.al-line')].find(el=>el.textContent.includes('해변에서 만나요'));
+      const g=S.data.여행.find(g=>g.여행==='세부');
+      return row?.querySelector('.al-profile .cover')?.getAttribute('src')===new DOMParser().parseFromString(groupArt(g,true),'text/html').querySelector('img')?.getAttribute('src')
+        && row.querySelector('.al-profile .al-sticker')?.getAttribute('src')==='icons/alerts/events.png';
+    }),'예정 일정은 모임 프로필 사진과 시간 배지를 조합');
     check((await list()).includes('14:30') && (await list()).includes('해변에서 만나요') && (await list()).includes('입국 서류') && !(await list()).includes('표시 금지'), '예정 알림은 담당·완료·보류를 구분하고 기본 30분 전 시각을 표시');
     await tap(P,'.al-center .sheet-h [data-al=settings]');
     await sheetReady(P,'[data-set-alert=quiet]');
@@ -633,6 +639,8 @@ try {
     await choose('pause');await choose('kinds');
     await sheetReady(P,'[data-set-alert=type-feed]');
     check((await P.$$('[data-set-alert^="type-"]')).length===19,'세부 알림 종류 19개');
+    await P.waitForFunction(()=>[...document.querySelectorAll('[data-set-alert^="type-"] .al-sticker')].filter(img=>img.naturalWidth>0).length===19);
+    check(await P.evaluate(()=>new Set([...document.querySelectorAll('[data-set-alert^="type-"] .al-sticker')].map(img=>img.src)).size===19),'종류별 아이콘 19개가 모두 다르고 로드됨');
     await choose('type-feed');
     check(await P.evaluate(()=>TripAlerts.enabled('feed')), '알림 종류 하나만 다시 켜기');
     await back();await choose('groups');await sheetReady(P,'[data-gid="trip-cebu"][data-level="off"]');

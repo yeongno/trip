@@ -39,13 +39,13 @@ public class TripAlertsPlugin extends Plugin {
         });
     }
     @PluginMethod public void sync(PluginCall call) {
-        TripReminders.update(getContext(),call.getString("device",""),call.getArray("jobs",new JSArray()),
+        TripReminders.update(getContext(),call.getString("device",""),call.getArray("jobs",new JSArray()),call.getObject("photos",new JSObject()),
             call.getBoolean("quiet",false),call.getInt("from",1320),call.getInt("to",480),call.getBoolean("preview",false),call.getLong("pause",0L));
         call.resolve();
     }
     @PluginMethod public void test(PluginCall call) {
         if(!TripReminders.allowed(getContext())) { call.reject("permission");return; }
-        TripReminders.show(getContext(),"test","알림이 잘 도착했어요. 눌러서 알림함을 열어 보세요.",true);
+        TripReminders.show(getContext(),"test","","","",true);
         call.resolve();
     }
     @PluginMethod public void opened(PluginCall call) {

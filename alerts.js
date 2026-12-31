@@ -4,16 +4,16 @@
 
   // 모임 문서의 활동 요약과 이미 받은 초대·일정만 사용한다. 다른 모임의 행을 전부 구독하지 않는다.
   const types = {
-    invite:['초대','모임과 그룹에 초대받을 때','users'], friend:['친구','친구 요청과 수락','user-check'],
-    request:['참여 신청','운영진이 확인할 신청','users'], notice:['공지','새 공지와 변경','megaphone'],
+    invite:['초대','모임과 그룹에 초대받을 때','invite'], friend:['친구','친구 요청과 수락','users'],
+    request:['참여 신청','운영진이 확인할 신청','user-plus'], notice:['공지','새 공지와 변경','megaphone'],
     poll:['투표','새 투표와 응답','vote'], rsvp:['참석','참석 응답 변경','user-check'],
     plan:['일정','장소와 시간 변경','calendar'], book:['예약','숙소, 교통, 투어','ticket'],
     prep:['준비','할 일과 담당 변경','check-square'], money:['정산','비용과 송금 변경','wallet'],
     dues:['회비','입금과 지출 기록','coins'], feed:['피드','새 글과 댓글','image'],
-    share:['공유함','새 자료와 수정','box'], gift:['선물','AI 잔액 선물','heart'],
+    share:['공유함','새 자료와 수정','box'], gift:['선물','AI 잔액 선물','gift'],
     dates:['모임 시작','시작일이 있는 모임','calendar'], events:['일정 시작','시간이 정해진 일정','clock'],
     bookings:['출발과 예약','교통, 숙소, 투어','ticket'], tasks:['내 할 일 마감','나에게 배정된 일과 각자 준비물','check-square'],
-    deadline:['투표 마감','아직 응답하지 않은 투표','vote']
+    deadline:['투표 마감','아직 응답하지 않은 투표','reminder']
   };
   const modes = {all:'전체', main:'중요만', off:'끄기'};
   const timeTypes = ['dates','events','bookings','tasks','deadline'];
@@ -155,8 +155,43 @@
   function planLabel(k) {
     return {dates:'모임이 다가와요',events:'곧 시작하는 일정이 있어요',bookings:'다가오는 예약을 확인해 주세요',tasks:'오늘까지 해야 할 일이 있어요',deadline:'투표 마감이 다가와요'}[k];
   }
-  async function notifyWeb(title,tag,test=false) {
-    const opt={body:title,tag,icon:'icons/icon-192.png',data:{trip:true}};
+  // 1개 모임당 하나의 작은 사진만 보관하고 설정 해제와 탈퇴 시 지운다.
+  const portraits=new Map();
+  const profile=g=>validArt(g?.feedPhoto,'feedPhoto')||validArt(g?.coverPhoto,'coverPhoto')||kindOf(g);
+  function artId(g){
+    if(!g)return '';
+    const src=profile(g);
+    return src.startsWith('data:')?portraits.get(src)?.id||'':src;
+  }
+  function updatePhotos(allowed){
+    const needed=new Set();
+    if(allowed)for(const g of S.data.여행){
+      if(isArchived(g)||prefs.groups[g.id]==='off')continue;
+      const src=profile(g);
+      if(src.startsWith('data:'))needed.add(src);
+    }
+    for(const src of portraits.keys())if(!needed.has(src))portraits.delete(src);
+    const result={};
+    for(const src of needed){
+      if(!portraits.has(src)){
+        const entry={};
+        portraits.set(src,entry);
+        TripPortrait.upload(src).then(data=>{
+          if(portraits.get(src)!==entry)return;
+          Object.assign(entry,data);
+          queue();
+        }).catch(()=>{});
+      }
+      const photo=portraits.get(src);
+      if(photo?.id)result[photo.id]=photo.small;
+    }
+    return result;
+  }
+  async function notifyWeb(title,tag,kind='',group=null) {
+    const device=prefs.device, preview=prefs.preview;
+    const art=preview && timeTypes.includes(kind)?await TripPortrait.icon(kind,artId(group),updatePhotos(true)):'icons/icon-192.png';
+    if(!device||device!==prefs.device||preview!==prefs.preview)return;
+    const opt={body:title,tag,icon:art,badge:'icons/badge.png',data:{trip:true}};
     if(SW_OK) {
       const reg=await navigator.serviceWorker.getRegistration();
       if(reg?.active && reg.showNotification) return reg.showNotification(APP_NAME,opt);
@@ -177,9 +212,10 @@
   }
   async function applyDevice(model) {
     const id=prefs.device, uid=account, policy=pushPolicy();
+    const photos=updatePhotos(id && prefs.mode!=='off' && prefs.preview);
     const jobs=model.future.filter(r=>r.at>prefs.pause && !quietAt(prefs,r.at)).slice(0,64)
-      .map(r=>({local:local(r.at),label:planLabel(r.k),key:'a'+fnv(r.key)}));
-    const state={device:prefs.mode==='off'?'':id,quiet:prefs.quiet,from:mm(prefs.from),to:mm(prefs.to),preview:prefs.preview,pause:prefs.pause};
+      .map(r=>({local:local(r.at),kind:r.k,art:prefs.preview?artId(r.g):'',label:planLabel(r.k),key:'a'+fnv(r.key)}));
+    const state={photos,device:prefs.mode==='off'?'':id,quiet:prefs.quiet,from:mm(prefs.from),to:mm(prefs.to),preview:prefs.preview,pause:prefs.pause};
     const arm=JSON.stringify([state,native?jobs:[]]);
     if(lastArm!==arm) {
       lastArm=arm;
@@ -270,7 +306,7 @@
   async function testDevice() {
     try {
       if(native) await native.test();
-      else await notifyWeb('알림이 잘 도착했어요. 눌러서 알림함을 열어 보세요.','test',true);
+      else await notifyWeb('알림이 잘 도착했어요. 눌러서 알림함을 열어 보세요.','test');
       toast('테스트 알림을 보냈어요.');
     } catch {toast('알림 권한을 확인해 주세요.',{type:'error'});}
   }
@@ -278,7 +314,7 @@
     const now=Date.now(), before=priorTick, uid=account;priorTick=now;
     if(known && prefs.device && !native && !quietAt(prefs,now) && now>=prefs.pause){
       const due=model.unread.filter(r=>r.planned && r.at>before && r.at>now-1800000 && r.at>=prefs.pause && !quietAt(prefs,r.at));
-      if(due.length) void notifyWeb(prefs.preview?planLabel(due[0].k):'새 알림이 있어요','reminder-'+due[0].at).catch(()=>{});
+      if(due.length) void notifyWeb(prefs.preview?planLabel(due[0].k):'새 알림이 있어요','reminder-'+due[0].at,due.length===1?due[0].k:'',due.length===1?due[0].g:null).catch(()=>{});
     }
     known=true;
     clearTimeout(clockTimer);
@@ -289,7 +325,7 @@
   }
   function drop() {
     const uid=account;
-    presented.clear();
+    presented.clear();portraits.clear();
     disconnect();
     if(uid) delLS(prefKey(uid));
     account='';prefs=defaults();syncVersion++;lastArm='';pendingOpen=false;active=null;known=false;denied=false;
@@ -345,11 +381,13 @@
     const b=$('#alert-btn'), n=model.unread.length;
     b.hidden=false;
     b.setAttribute('aria-label',n?`알림, 안 읽은 소식 ${n}개`:'알림');
+    b.classList.toggle('has-news',n>0);
     b.classList.toggle('paused',prefs.mode==='off'||prefs.pause>Date.now()||quietAt(prefs,Date.now()));
     const dot=$('#alert-count'); dot.hidden=!n;dot.textContent=n>99?'99+':String(n);
   }
   const shortcut = () => `<button class="al-text" data-al="settings">${icon('sliders','sm')}알림 설정</button>`;
   const glyph=(name,tone='')=>`<span class="al-glyph ${tone}">${icon(name)}</span>`;
+  const sticker=k=>`<img class="al-sticker" alt="" width="44" height="44" src="icons/alerts/${k}.png">`;
   function centerView(model) {
     const {current,unread,future}=model;
     const now=Date.now(), upcoming=filter==='future', list=upcoming?future:filter==='unread'?unread:current;
@@ -362,22 +400,21 @@
         heading=section;
         lines+=`<div class="al-section"><h4>${section}</h4>${!i&&!upcoming&&unread.length?`<button class="al-text" data-al="read">${icon('check','sm')}모두 읽음</button>`:''}</div>`;
       }
-      const tone=['money','dues','tasks','prep','request','friend'].includes(r.k)?'green':r.planned?'gold':'';
-      const symbol=types[r.k][2];
-      const art=r.g?`<span class="al-pic">${groupArt(r.g,r.k==='feed')}<i class="${tone}">${icon(symbol,'sm')}</i></span>`:glyph(symbol,tone);
+      const art=r.g?`<span class="al-profile">${groupArt(r.g,true)}${sticker(r.k)}</span>`:sticker(r.k);
       const time=r.at?(upcoming?local(r.at).slice(-5):ago(r.at)):'';
       const silent=upcoming && (r.at<prefs.pause || quietAt(prefs,r.at));
-      lines+=`<button class="al-line${r.unread?' fresh':''}" data-al="view" data-index="${i}" data-key="${esc(r.key)}">
-        ${art}<span class="al-body"><span class="al-top"><b>${esc(r.title)}</b><small>${esc(time)}</small></span>
-        <span class="al-detail">${esc(r.detail)}</span>${silent?`<span class="al-silent">${icon('moon','sm')}방해 금지 중</span>`:''}</span>
-        ${r.unread?'<i class="al-new" aria-label="안 읽음"></i>':icon('chev','sm al-chev')}</button>`;
+      lines+=`<button class="al-line${r.unread?' fresh':''}" data-kind="${r.k}" data-al="view" data-index="${i}" data-key="${esc(r.key)}">
+        ${art}<span class="al-body"><span class="al-meta"><span>${types[r.k][0]}</span>${time?`<small>${esc(time)}</small>`:''}
+        ${r.unread?'<i class="al-new" aria-label="안 읽음"></i>':''}</span>
+        <span class="al-top"><b>${esc(r.title)}</b></span>
+        <span class="al-detail">${esc(r.detail)}</span>${silent?`<span class="al-silent">${icon('moon','sm')}방해 금지 중</span>`:''}</span></button>`;
     }
     let empty='';
     if(!list.length){
       const [title,desc]=prefs.mode==='off'?['알림을 꺼 두었어요','원하는 소식만 다시 켤 수 있어요.']:
         upcoming?['예정된 알림이 없어요','모임에 일정을 넣거나 할 일에 기한을 정하면 여기에 보여요.']:
         filter==='unread'?['모두 읽었어요','새 소식이 오면 종에 숫자가 표시돼요.']:['아직 새 소식이 없어요','모임 초대와 공지, 일정 변경을 여기서 확인할 수 있어요.'];
-      empty=`<div class="al-empty"><img alt="" src="img/cover-coast.webp"><b>${title}</b><p>${desc}</p>
+      empty=`<div class="al-empty"><span class="al-blank">${icon(prefs.mode==='off'?'moon':upcoming?'reminder':filter==='unread'?'check-square':'inbox')}</span><b>${title}</b><p>${desc}</p>
         ${!upcoming && future.length ? `<button class="btn primary" data-al="future">예정된 알림 ${future.length}개 보기</button>`:shortcut()}</div>`;
     }
     return `<div class="al-tabs" role="group" aria-label="알림 보기">${tabs.map(([key,t,n])=>`<button data-al="${key}" aria-pressed="${filter===key}">${t}${n?`<b>${n}</b>`:''}</button>`).join('')}</div>
@@ -412,7 +449,7 @@
       const b=e.target.closest('[data-al]');if(!b||account!==uid)return;
       const action=b.dataset.al, data=assemble();
       if(action==='settings') {settings();return;}
-      if(action==='read') {mark(data.unread);toast('알림을 모두 읽었어요.');return;}
+      if(action==='read') {mark(data.unread);toast('알림을 모두 읽었어요.',{symbol:'check'});return;}
       if(action==='pause') {prefs.pause=0;changed();return;}
       if(action==='view'){
         const r=[...data.current,...data.future].find(x=>x.key===b.dataset.key);
@@ -462,7 +499,7 @@
       ${!off || on ? section(
         canDevice()?toggle('device',on,'bell','기기 알림',state):row('data-set-alert="unsupported"','bell','기기 알림',state,'<span></span>'),
         denied&&native?cta('os','기기 설정 열기'):on?`<div class="al-actions">${cta('test','테스트 알림')}${delivery?cta('retry','다시 연결'):''}${native?cta('os','기기 설정'):''}</div>`:'',
-        on?toggle('preview',prefs.preview,'eye','알림 내용 표시','끄면 기기에는 새 알림이 있다는 사실만 보여요.'):'',
+        on?toggle('preview',prefs.preview,'eye','알림 내용 표시','켜면 모임 프로필 사진과 알림 종류가 기기에 보여요. 끄면 둘 다 숨겨요.'):'',
         row('data-set-alert="pause"','clock',paused?'일시정지 해제':'1시간 쉬기',paused?`${local(prefs.pause).slice(-5)}까지 기기 알림을 쉬어요.`:'알림함에는 계속 쌓여요.',paused?'<span class="al-value">해제</span>':icon('chev','sm al-chev')),
         toggle('quiet',prefs.quiet,'moon','방해 금지 시간',prefs.quiet?`${prefs.from} ~ ${prefs.to} 기기 알림 끄기`:'매일 조용히 지낼 시간을 정해요.','gold'),
         prefs.quiet?`<div class="al-times">${clock('from','시작')}${clock('to','종료')}</div>`:''
@@ -475,7 +512,7 @@
   }
   function kindsView() {
     return `<p class="al-hint">전체 설정을 바꾸면 종류별 선택이 새로 적용돼요.</p>`+
-      sections.map(([name,keys])=>heading(name)+section(...keys.map(k=>toggle(`type-${k}`,allowed(prefs,k),types[k][2],types[k][0],types[k][1])))).join('');
+      sections.map(([name,keys])=>heading(name)+section(...keys.map(k=>toggle(`type-${k}`,allowed(prefs,k),sticker(k),types[k][0],types[k][1])))).join('');
   }
   function groupsView() {
     const groups=trips().filter(g=>!isArchived(g));

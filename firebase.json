@@ -40,6 +40,10 @@
           "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
         },
         {
+          "source": "/alert-art.js",
+          "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        },
+        {
           "source": "/alerts.js",
           "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
         },

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {deliveries, changed, inboxKind, quietNow} from '../functions/alert-policy.js';
+import {deliveries, changed, inboxKind, quietNow, portrait} from '../functions/alert-policy.js';
 const at=Date.UTC(2026,11,31,14,0), key='0123456789abcdef0123456789abcdef';
 const device={updated:at-100, token:'a'.repeat(100), since:at-60000, allow:['book','feed','invite'], groups:{}, zone:'Asia/Seoul', from:'22:00', to:'08:00'};
 const fire=(p={},extra={})=>deliveries({devices:{[key]:{...device,...p}},kinds:['book','feed'],group:'g',now:at,at,activity:{book:at,feed:at},...extra});
@@ -8,8 +8,20 @@ test('모임 새 소식 묶음을 중복 없이 전달',()=>{
  assert.deepEqual(changed({activity:{feed:100}},{activity:{feed:100,book:300}}),['book']);
  assert.equal(fire().length,1);
  assert.equal(fire().at(0).title,'새 알림이 있어요');
+ assert.equal(fire().at(0).picture,'');
+ assert.equal(fire({preview:true}).at(0).picture,'book');
  assert.equal(fire({preview:true}).at(0).title,'예약이 바뀌었어요');
  assert.equal(fire({},{devices:{[key]:device,['b'.repeat(32)]:device}}).length,1);
+});
+test('모임 사진은 프로필, 커버, 기본 그림 순으로 선택하고 업로드한 사진은 전송하지 않음',()=>{
+  assert.equal(portrait({kind:'meetup'}),'meetup');
+  assert.equal(portrait({coverPhoto:'rail',feedPhoto:'camp'}),'camp');
+  assert.equal(portrait({feedPhoto:'../',coverPhoto:'rail'}),'rail');
+  const g={feedPhoto:'data:image/jpeg;base64,YWJj',coverPhoto:'rail'};
+  assert.match(portrait(g),/^u[0-9a-f]{24}$/);
+  assert.equal(portrait(g,false),'');
+  assert.notEqual(portrait(g),portrait({feedPhoto:'data:image/jpeg;base64,YWJk'}));
+  assert.equal(portrait(null),'');
 });
 test('읽은 요약 및 내가 저장한 요약 제외',()=>{
  assert.equal(fire({},{seen:{g:{book:at,feed:at}}}).length,0);

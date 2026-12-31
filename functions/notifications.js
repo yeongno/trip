@@ -3,7 +3,7 @@ import {getMessaging} from 'firebase-admin/messaging';
 import {getFirestore, FieldPath, FieldValue} from 'firebase-admin/firestore';
 import {createHash} from 'node:crypto';
 import {REGION} from './config.js';
-import {changed, deliveries, inboxKind} from './alert-policy.js';
+import {changed, deliveries, inboxKind, portrait} from './alert-policy.js';
 
 const options = document => ({document, region:REGION, maxInstances:5, concurrency:8, retry:false});
 const eligible = id => typeof id === 'string' && /^[\w-]{1,128}$/.test(id);
@@ -16,7 +16,7 @@ async function clearInvalid(doc, id, token) {
     if (latest?.token===token) tx.update(doc,new FieldPath('devices',id),FieldValue.delete());
   });
 }
-async function dispatch(event, people, kinds, group='', activity=null) {
+async function dispatch(event, people, kinds, group='', activity=null, art='') {
   const at=Date.parse(event.time), now=Date.now();
   if (!Number.isFinite(at) || now-at>3600000 || !kinds.length) return;
   const db=getFirestore(), recipients=[...new Set(people.filter(eligible))].filter(uid=>uid!==event.authId);
@@ -31,6 +31,11 @@ async function dispatch(event, people, kinds, group='', activity=null) {
       for(const d of deliveries({devices, kinds, group, activity, seen:account.data().seen, at, now})){
         // FCM 데이터 전용. 설치 식별자가 일치하는 기기에서만 표시한다.
         const data={type:'trip', device:d.id, key:digest(event.id+'|'+d.id), title:d.title};
+        // 내용 숨김일 때는 알림 그림으로도 종류를 알 수 없게 한다. 이전 버전은 kind를 무시한다.
+        if(d.picture) {
+          data.kind=d.picture;
+          if(art) data.art=art;
+        }
         try{
           await getMessaging().send({token:d.token, data, android:{priority:'high', ttl:3600000}, webpush:{headers:{TTL:'3600'}}});
         }catch(e){
@@ -48,20 +53,26 @@ export const notifyActivity=onDocumentUpdatedWithAuthContext(options('groups/{gi
   if(!kinds.length || members(after).length<2) return;
   const current=await latestGroup(id), allowed=new Set(members(current));
   const fresh=kinds.filter(k=>current?.activity?.[k]?.isEqual?.(after.activity[k]));
-  await dispatch(event,members(after).filter(u=>allowed.has(u)),fresh,id,after.activity);
+  await dispatch(event,members(after).filter(u=>allowed.has(u)),fresh,id,after.activity,portrait(current));
 });
 export const notifyInbox=onDocumentWritten(options('users/{uid}/inbox/{id}'),async event=>{
   const x=event.data?.after.data();
   if(!x || x.fromUid===event.params.uid) return;
   const k=inboxKind(x.type);
-  if(k) await dispatch(event,[event.params.uid],[k]);
+  if (!k) return;
+  let art='';
+  if(k==='invite' && x.type!=='circleInvite' && eligible(event.params.id)){
+    const g=await latestGroup(event.params.id);
+    if(x.code && members(g).includes(x.fromUid) && g.inviteCode===x.code) art=portrait(g,false);
+  }
+  await dispatch(event,[event.params.uid],[k],'',null,art);
 });
 export const notifyFriend=onDocumentCreated(options('users/{uid}/requests/{from}'),async event=>{
   if(event.params.uid!==event.params.from) await dispatch(event,[event.params.uid],['friend']);
 });
 export const notifyJoin=onDocumentCreated(options('groups/{gid}/requests/{uid}'),async event=>{
   const g=await latestGroup(event.params.gid);
-  if(g) await dispatch(event,members(g).filter(u=>u!==event.params.uid && (g.owner===u||g.admins?.includes(u))),['request'],event.params.gid);
+  if(g) await dispatch(event,members(g).filter(u=>u!==event.params.uid && (g.owner===u||g.admins?.includes(u))),['request'],event.params.gid,null,portrait(g));
 });
 async function circleRequest(event, sender) {
   const c=(await getFirestore().doc('circles/'+event.params.cid).get()).data();
