@@ -11,6 +11,7 @@ import { Fail, costMicro, docId, groupId, guessOutput, mergeUsage, mostMicro, no
 import { closeWallet, giftToFriend, giveToGroup, overBudget, ownerFor, readQuota, readWallets, recordUsage, redeemCode, refundTurn, returnGroupWallet, takeTurn } from './store.js';
 
 initializeApp();
+export { notifyActivity, notifyInbox, notifyFriend, notifyJoin, notifyCircle, notifyCircleAsk } from './notifications.js';
 const API_KEY = defineSecret('ANTHROPIC_API_KEY');
 
 async function signedIn(req) {

@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(TripAlertsPlugin.class);
         super.onCreate(savedInstanceState);
         // 내비게이션 바는 늘 투명: 그 자리의 색은 웹(탭바 · 화면 바탕)이 칠한다.
         // 기본값(auto)은 버튼 세 개짜리 내비게이션에 시스템의 반투명 막을 켜고, 테마나 방향이 바뀔 때마다 다시 켠다.

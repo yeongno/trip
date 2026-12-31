@@ -1,3 +1,17 @@
+# 알림과 AI 서버
+
+## 모임 알림
+
+`notifications.js`의 여섯 함수가 모임 활동, 개인 알림함, 친구 요청, 모임 참여 요청과 그룹 신청 두 종류를 감지한다. `alert-policy.js`가 종류와 모임별 설정, 방해 금지 시간, 일시정지, 읽은 시각을 확인한다. 기기별 설정과 FCM 토큰은 본인 전용 `users/{uid}/private/notify`의 `devices`에 저장한다. 최근 90일 안에 갱신한 기기 중 최신 10개까지 확인한다. 발송 중 만료가 확인된 토큰은 해당 값이 그대로일 때만 지운다.
+
+발송 데이터에는 모임 이름, 멤버 이름, 본문, 사진을 넣지 않는다. 미리 보기를 켜도 어떤 종류의 소식인지까지만 표시한다. 안드로이드에서 시간에 맞춰 보내는 알림은 기기가 확인한 데이터에서 다음 64건까지 예약한다. 웹의 시간 기반 미리 알림은 페이지가 열려 있을 때 동작한다.
+
+함수 호출과 문서 읽기에 비용이 발생할 수 있다. 발송 조건은 저장소 루트에서 `node --test tests/alerts.test.mjs`로 검증한다. 알림 함수만 배포할 때는 아래 대상을 지정한다.
+
+```
+firebase deploy --only functions:notifyActivity,functions:notifyInbox,functions:notifyFriend,functions:notifyJoin,functions:notifyCircle,functions:notifyCircleAsk
+```
+
 # AI 서버와 클라이언트의 약속
 
 서버가 쥔 키로 Claude 를 부르고 사용량을 남긴다. 이 문서가 서버(`functions/`)와 앱(`ai.js`) 사이 약속의 기준이다. 숫자의 원본은 `config.js`.

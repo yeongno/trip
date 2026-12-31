@@ -3,6 +3,8 @@
 !/.gitattributes
 !/index.html
 !/ai.js
+!/alerts.js
+!/alerts.css
 !/sw.js
 !/manifest.webmanifest
 !/icons/

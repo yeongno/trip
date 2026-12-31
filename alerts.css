@@ -1,0 +1,93 @@
+/* 알림함과 알림 설정. 모임의 커버를 그대로 쓰고 종류만 작은 표식으로 붙인다. */
+#alert-btn.paused svg{opacity:.6}
+#alert-btn.paused::after{content:"";position:absolute;background:var(--ink);width:2px;height:27px;transform:rotate(-42deg);box-shadow:0 0 0 2px var(--bg);border-radius:2px}
+#alert-count{z-index:1;background:var(--accent);color:var(--on-accent);font-weight:740}
+@media(max-width:389px){
+  .app .top-row{gap:0}
+  .app.hub .brand:not(.in) svg{display:none}
+  .app .brand{margin-right:0}
+  .app .sync .pill{max-width:52px}
+}
+@media(max-width:359px){
+  .app .sync .pill{max-width:30px;justify-content:center}
+  .app .sync #sync-text{display:none}
+  .app .sync[data-state="demo"] .dot{display:block}
+}
+.al-sheet .sheet{max-width:540px}
+.al-center .sheet{height:min(84vh,810px);height:min(84dvh,810px)}
+.al-sheet .sheet-b{min-height:0;scroll-padding-top:58px}
+.al-center .sheet-b{flex:1;padding-top:0}
+.al-sheet button,.al-sheet input,.al-sheet select{min-height:44px;min-width:44px}
+.al-sheet :where(button,select,input):focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.al-sheet .al-text,.al-sheet .al-snooze,.al-actions{display:flex;gap:6px;align-items:center;justify-content:center}
+.al-text,.al-value{color:var(--accent);font-size:var(--fs-14);font-weight:670}
+.al-text{padding-inline:var(--s2);border-radius:var(--r-ctl)}
+.al-section,.al-banner,.al-line,.al-option,.al-top,.al-pic,.al-family>div:first-child,.al-choice{display:flex;align-items:center;gap:var(--s3)}
+.al-tabs{position:sticky;top:0;background:var(--surface);display:flex;z-index:2;border-bottom:1px solid var(--line);gap:var(--s4)}
+.al-tabs button{display:flex;position:relative;align-items:center;justify-content:center;gap:6px;padding:0 5px;min-height:48px;color:var(--muted);font-size:var(--fs-15);font-weight:630}
+.al-tabs b{font-size:var(--fs-12);color:var(--accent);border-radius:16px;background:var(--accent-soft);min-width:20px;padding:2px 5px}
+.al-tabs button[aria-pressed="true"]{color:var(--accent);font-weight:750}
+.al-tabs button[aria-pressed="true"]::after{content:"";height:3px;position:absolute;inset:auto 0 -1px;background:currentColor;border-radius:4px}
+.al-section{justify-content:space-between;min-height:48px;margin-top:var(--s3)}
+.al-section h4,.al-sub{font-size:var(--fs-15);font-weight:720;margin:0;color:var(--ink)}
+.al-line,.al-option{position:relative;width:100%;padding:14px 4px;border-radius:14px;text-align:left;line-height:1.4}
+.al-line{padding:16px 12px;gap:16px}
+.al-line.fresh{background:var(--accent-soft);margin-bottom:4px}
+.al-new{flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.al-glyph,.al-pic i{flex:none;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);width:42px;height:42px;border-radius:14px}
+.al-line.fresh .al-glyph,.al-intro .al-glyph{background:var(--surface)}
+.al-glyph.green,.al-pic i.green{background:var(--mint);color:var(--teal)}
+.al-glyph.gold,.al-pic i.gold{background:var(--peach);color:var(--orange)}
+.al-pic{flex:none;position:relative}
+.al-sheet .al-pic img,.al-sheet .al-family img{width:46px;height:46px;border-radius:50%}
+.al-pic i{width:24px;height:24px;position:absolute;bottom:-4px;right:-6px;border-radius:50%;border:2px solid var(--surface)}
+.al-pic i .i{width:13px;height:13px}
+.al-body{min-width:0;flex:1;display:grid;gap:3px;color:var(--ink);overflow-wrap:anywhere;word-break:keep-all}
+.al-top{gap:8px;justify-content:space-between}
+.al-body b,.al-family b{font-weight:690;font-size:var(--fs-16);letter-spacing:-.025em;line-height:1.4}
+.al-top b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.al-top small{color:var(--muted);white-space:nowrap;font-size:var(--fs-12);font-weight:550;font-variant-numeric:tabular-nums}
+.al-detail,.al-hint,.al-option .al-body span,.al-empty p,.al-intro p{font-weight:490;font-size:var(--fs-14);color:var(--muted);line-height:1.52;word-break:keep-all;overflow-wrap:anywhere}
+.al-line.fresh .al-detail{color:var(--ink)}
+.al-silent,.al-sheet .al-snooze{color:var(--orange);font-size:var(--fs-13);font-weight:630}
+.al-sheet .al-snooze{width:100%;margin-top:12px;background:var(--peach);border-radius:var(--r-ctl)}
+.al-silent{display:flex;gap:4px;align-items:center}
+.al-chev{color:var(--muted);flex:none}
+.al-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:clamp(28px,7vh,78px) 14px 24px}
+.al-empty img{width:152px;height:104px;object-fit:cover;object-position:76%;border-radius:64% 36% 47% 53% / 48% 47% 53% 52%;margin-bottom:20px}
+.al-empty b{font-size:var(--fs-20);letter-spacing:-.035em}
+.al-empty p{margin:8px 0 16px;max-width:250px}
+.al-more{margin:0 auto}
+.al-settings .sheet-b{scroll-padding-top:8px}
+.al-intro{background:var(--accent-soft);border-radius:var(--r-card);padding:16px;margin-bottom:12px}
+.al-banner strong{font-size:var(--fs-17);font-weight:750;letter-spacing:-.025em}
+.al-intro p{margin:0;font-size:var(--fs-13)}
+.al-intro>p{margin-top:10px}
+.al-intro .al-glyph{border-radius:50%}
+.al-choices{display:flex;gap:4px;background:var(--chip);padding:4px;border-radius:16px;margin-top:12px}
+.al-intro .al-choices{background:var(--surface)}
+.al-sheet .al-choices button{flex:1;display:flex;align-items:center;justify-content:center;gap:3px;border-radius:12px;font-weight:675;font-size:var(--fs-14);color:var(--muted)}
+.al-sheet .al-choices [aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.al-actions{gap:12px;justify-content:flex-start;margin-top:-10px;padding-left:42px}
+.al-actions button{font-size:var(--fs-13)}
+.al-set + .al-sub,.al-sub{margin:18px 4px 4px;color:var(--accent)}
+.al-set + .al-sub{padding-top:20px;border-top:1px solid var(--line)}
+.al-option .al-body span{font-size:var(--fs-13)}
+.al-option .al-glyph{width:38px;height:38px;border-radius:12px}
+.al-option .al-glyph .i{width:20px;height:20px}
+.al-option .al-toggle{width:46px;height:28px;border-radius:20px;flex:none;background:var(--line-strong);position:relative}
+.al-toggle::after{content:"";width:22px;height:22px;border-radius:50%;position:absolute;left:3px;top:3px;background:var(--knob);transition:transform .18s}
+.al-option[aria-checked=true] .al-toggle{background:var(--accent)}
+.al-option[aria-checked=true] .al-toggle::after{transform:translateX(18px)}
+.al-hint{padding:10px 4px;margin:0;font-size:var(--fs-13)}
+.al-family{padding:16px 0;border-bottom:1px solid var(--line)}
+.al-family b{overflow-wrap:anywhere}
+.al-choice{justify-content:space-between;min-height:60px;font-weight:600;font-size:var(--fs-15);word-break:keep-all}
+.al-choice select,.al-choice input{background:var(--chip);color:var(--ink);font-size:16px;border:0;border-radius:12px;padding:0 10px;width:auto;max-width:100%;font-weight:620}
+.al-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:var(--chip);padding:12px;border-radius:var(--r-ctl)}
+.al-times .al-choice{display:grid;gap:4px;font-size:var(--fs-13);color:var(--muted)}
+.al-times input{width:100%;background:var(--surface);padding:0 4px}
+.al-sheet :is(.al-option,.al-line,.al-text):active{box-shadow:inset 0 0 0 999px var(--press)}
+@media(hover:hover){.al-sheet :is(.al-option,.al-line,.al-text):hover{box-shadow:inset 0 0 0 999px var(--hover)}}
+@media(prefers-reduced-motion:reduce){.al-toggle::after{transition:none}}
+@media(forced-colors:active){.al-toggle,.al-choices [aria-pressed=true]{outline:2px solid ButtonText}.al-toggle::after,.al-new{forced-color-adjust:none;background:ButtonText}}

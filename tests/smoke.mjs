@@ -603,6 +603,53 @@ try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
   // SMOKE_ONLY=groups | friends | circles | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region | transport | place | ads | heic: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = (process.env.SMOKE_ONLY || '').split(',').filter(Boolean), only = k => !ONLY.length || ONLY.includes(k); // 쉼표로 여러 개, main = 이 파일의 앞부분만
+  if (only('alerts')) {
+    const ctx = await browser.createBrowserContext(), P = await open(ctx, `${BASE}?demo`, 'alerts');
+    await P.bringToFront();await onHub(P);
+    await P.evaluate(() => {
+      saveLS('me','민아');
+      const date=ymd(new Date(Date.now()+3*86400000));
+      S.data.일정.push({여행:'세부',id:'al-new',제목:'해변에서 만나요',날짜:date,시간:'15:00'},
+        {여행:'세부',id:'al-held',제목:'보류 표시 금지',날짜:date,시간:'16:00',보류:'예'});
+      S.data.준비.push({여행:'세부',id:'al-prep',할일:'입국 서류',담당:'민아',기한:date},
+        {여행:'세부',id:'al-finish',할일:'완료 표시 금지',담당:'민아',기한:date,상태:'완료'},
+        {여행:'세부',id:'al-else',할일:'남의 담당 표시 금지',담당:'세윤',기한:date});
+      persist();render();
+    });
+    const panel='.al-center.open', settings='.al-settings.open';
+    const choose=async k=>{await tap(P,`[data-set-alert="${k}"]`);await sleep(150);};
+    const back=async()=>{await P.keyboard.press('Escape');await sleep(400);};
+    await P.waitForSelector('#alert-btn:not([hidden])');await tap(P,'#alert-btn'); await sheetReady(P,'.al-center.open [data-al=future]');await tap(P,'[data-al=future]');
+    const list=()=>text(P,panel+' .sheet-b');
+    check((await list()).includes('14:30') && (await list()).includes('해변에서 만나요') && (await list()).includes('입국 서류') && !(await list()).includes('표시 금지'), '예정 알림은 담당·완료·보류를 구분하고 기본 30분 전 시각을 표시');
+    await tap(P,'.al-center .sheet-h [data-al=settings]');
+    await sheetReady(P,'[data-set-alert=quiet]');
+    await choose('mode-main');
+    check(await P.evaluate(()=>!TripAlerts.enabled('feed') && TripAlerts.enabled('notice') && TripAlerts.enabled('tasks')), '중요만 선택하면 공지와 내 마감 알림을 유지');
+    await choose('quiet');
+    check(!!await P.$('input[data-field=from][value="22:00"]') && !!await P.$('input[data-field=to][value="08:00"]'), '자정을 넘는 방해 금지 시각 표시');
+    await choose('pause');
+    check((await text(P,settings)).includes('일시정지 해제'), '한 시간 쉬기와 해제');
+    await choose('pause');await choose('kinds');
+    await sheetReady(P,'[data-set-alert=type-feed]');
+    check((await P.$$('[data-set-alert^="type-"]')).length===19,'세부 알림 종류 19개');
+    await choose('type-feed');
+    check(await P.evaluate(()=>TripAlerts.enabled('feed')), '알림 종류 하나만 다시 켜기');
+    await back();await choose('groups');await sheetReady(P,'[data-gid="trip-cebu"][data-level="off"]');
+    await tap(P,'[data-gid="trip-cebu"][data-level="off"]');
+    check(await P.evaluate(()=>!TripAlerts.enabled('feed','trip-cebu') && TripAlerts.enabled('feed','other')), '모임별 끄기가 다른 모임에 영향 없음');
+    await tap(P,'[data-gid="trip-cebu"][data-level="base"]');await back();await choose('times');
+    await sheetReady(P,'[data-field=lead]');await P.select('select[data-field=lead]','10');
+    await back();await back();
+    check((await list()).includes('14:50'), '10분 전으로 바꾼 시간을 즉시 반영');
+    await closeSheets(P);
+    await P.reload();await onHub(P);await P.waitForSelector('#alert-btn:not([hidden])');await tap(P,'#alert-btn');await sheetReady(P,'.al-center.open [data-al=future]');await tap(P,'[data-al=future]');
+    check((await list()).includes('14:50'), '새로고침 뒤에 알림 설정 유지');
+    await P.evaluate(()=>[...document.querySelectorAll('.al-line')].find(e=>e.textContent.includes('해변에서 만나요')).click());
+    await P.waitForFunction(()=>S.tab==='plan' && S.trip==='세부' && !overlays.length);
+    ok('예정 알림에서 원래 모임 일정으로 이동');
+    await ctx.close();
+  }
   if (only('tabs')) {
     const ctx = await browser.createBrowserContext(), P = await open(ctx, `${BASE}?demo`, 'tabs');
     await onHub(P);
@@ -925,6 +972,17 @@ try {
   await checkSettlement(B, 'B');
   await A.waitForFunction(() => curTrip().memberUids.length === 2 && Object.values(curTrip().people).some(p => p.name === 'Bob'));
   ok('A: 멤버에 B가 바로 보임');
+
+  // 화면을 열지 않은 쪽에만 표시하고 활동 요약을 읽어도 실제 항목은 변경하지 않는다.
+  await A.evaluate(()=>fbSend(activityWrites(S.trip,['book'],{force:true})));
+  await B.waitForFunction(()=>newsOf(curTrip()).includes('book'));
+  await B.bringToFront();await tap(B,'#alert-btn');await sheetReady(B,'.al-center.open .al-line.fresh');
+  check((await text(B,'.al-center')).includes('예약에 새 소식'), '다른 멤버가 바꾼 예약 알림이 도착');
+  check(await A.evaluate(()=>!newsOf(curTrip()).includes('book')), '내가 바꾼 예약의 중복 알림 없음');
+  await tap(B,'.al-center [data-al=read]');
+  await B.waitForFunction(()=>!newsOf(curTrip()).includes('book') && !document.querySelector('.al-line.fresh'));
+  check(!!await B.$('.al-line') && await B.evaluate(()=>document.querySelector('#alert-count').hidden), '모두 읽음은 알림함에 남겨두고 배지만 지움');
+  await closeSheets(B);
 
   /* ── 실시간: A가 추가한 행이 B에 새로고침 없이 보이고, B가 쓰던 입력은 그대로 ── */
   await goTab(A, 'prep'); await goTab(B, 'prep');
