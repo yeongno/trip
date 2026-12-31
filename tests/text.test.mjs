@@ -77,11 +77,19 @@ describe('색인 파일 (firestore.indexes.json)', () => {
 /* 모임 안의 일정 화면과 그룹의 모아 보기가 같은 줄 함수를 씀: act 를 안 넘기면 지금 화면 그대로, 넘기면 누르는 곳 · 이름 · 첨부 수만 다름 */
 describe('일정 줄 · 예약 줄 · 사진의 모임 인자', () => {
   const line = name => cut(html, `const ${name} = `, '\n') + '\n', fn = name => `${cut(html, `function ${name}(`, '\n}\n')}\n}\n`;
-  const { tlItem, bookItem, bookLines } = new Function('rowsOf', 'staysShown', 'curTrip', 'geoOf', 'geoNote', 'attBadge', 'textNoLinks', `${['LABEL', 'PLAN_CATS', 'CAT_ICON', 'WD', 'BK_ICON', 'esc', 'icon', 'modeName', 'modeOf', 'bkIcon', 'sameName', 'seriesOf'].map(line).join('')}${cut(html, 'const MODE_FREE = ', 'const MODE_KR = ')}${cut(html, 'function pd(', '\n')}\n${cut(html, 'function mdShort(', '\n')}\n${cut(html, 'const BK_LINE_TABS = ', 'function viewPlan(')}\nreturn { tlItem, bookItem, bookLines };`)(
+  const { tlItem, bookItem, bookLines } = new Function('rowsOf', 'staysShown', 'curTrip', 'geoOf', 'geoNote', 'attBadge', 'textNoLinks', `${['LABEL', 'PLAN_CATS', 'CAT_ICON', 'WD', 'BK_ICON', 'esc', 'icon', 'modeName', 'modeOf', 'bkIcon', 'sameName', 'seriesOf', 'isHeld'].map(line).join('')}${cut(html, 'const MODE_FREE = ', 'const MODE_KR = ')}${cut(html, 'function pd(', '\n')}\n${cut(html, 'function mdShort(', '\n')}\n${cut(html, 'const BK_LINE_TABS = ', 'function viewPlan(')}\nreturn { tlItem, bookItem, bookLines };`)(
     tab => HERE[tab], g => g.on, () => ({ on: true }), r => r.위치 || null, () => '', r => (r.첨부 ? '<i class="att-n">1</i>' : ''), s => String(s || '').replace(/https?:\S+/g, ''));
   const HERE = { 항공: [{ id: 'here-air', 날짜: '2027-01-14', 출발시각: '08:00' }], 투어: [] };
   const ACT = { attr: 'data-action="mix-plan" data-trip="G2" data-date="2027-01-14" data-id="x"', key: 'mx-G2-x"', label: '제주 <여행>, 1월 14일 (목)' };
   const aria = h => (/aria-label="([^"]*)"/.exec(h) || [])[1]; // 줄 버튼의 것 (맨 앞)
+  test('보류에만 분류 그림을 붙이고, 제목이 달라도 실제 분류는 그대로 표시한다', () => {
+    const row = { id: 'h', 제목: '바다', 분류: '자유', 보류: '예' };
+    const beach = tlItem(row), shop = tlItem({ ...row, 제목: '마켓' });
+    assert.match(beach, /class="plan-stamp"/);
+    assert.notEqual(beach.match(/style="([^"]+)"/)[1], shop.match(/style="([^"]+)"/)[1]);
+    assert.ok([beach, shop].every(x => x.includes('자유</span>')));
+    assert.ok(!tlItem({ ...row, 보류: '' }).includes('plan-stamp'));
+  });
   test('act 가 없으면 그 행의 폼을 여는 줄', () => {
     const h = tlItem({ id: 'p"1', 제목: '성산일출봉', 장소: '주차장', 시간: '09:00', 첨부: 1 });
     assert.ok(h.startsWith('<button class="tl" data-action="edit" data-sheet="일정" data-id="p&quot;1">'), h);

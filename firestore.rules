@@ -334,6 +334,14 @@ service cloud.firestore {
           && pn.diff(ob).affectedKeys().difference([me()].toSet()).intersection(d.memberUids.toSet().union(pn.keys().toSet())).size() == 0
           && (x == null || x == ob.get(me(), null) || (x == d.get('people', {}).get(me(), {}).get('name', null) && !(x in ob.values())));
       }
+      // 모임 커버와 피드 사진: 빈 값(종류별 기본 그림 · 커버 따라가기), 기본 그림 키 또는 잘라서 줄인 사진만
+      function validArt(v, maxLen) {
+        return v is string && (v in ['', 'trip', 'meetup', 'event', 'coast', 'camp', 'rail']
+          || (v.size() <= maxLen && v.matches('data:image/(webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}')));
+      }
+      function artOk(d) {
+        return validArt(d.get('coverPhoto', ''), 96000) && validArt(d.get('feedPhoto', ''), 16000);
+      }
       // 모임 정보 글자의 길이: 이름 100자 · 메모 5000자 · 멤버(쉼표로 나눈 이름) 1000자
       function infoOk(d) {
         return d.get('이름', '') is string && d.get('이름', '').size() <= 100
@@ -373,6 +381,7 @@ service cloud.firestore {
           && (!ch.hasAny(['people']) || peopleOk(d, b))
           && (!ch.hasAny(['pn']) || pnOk(d, b))
           && (!ch.hasAny(['이름', '메모', '멤버']) || infoOk(d))
+          && (!ch.hasAny(['coverPhoto', 'feedPhoto']) || artOk(d))
           && (!ch.hasAny(['viewers', 'perms', 'joinRole', 'banned', 'inviteExp', 'memberUids', 'admins', 'owner']) || roleFieldsOk(d))
           && (!ch.hasAny(['modules', 'bar']) || (validModules(d) && validBar(d)))
           && (!ch.hasAny(['joinMode', 'passHash', 'passV']) || (validJoinMode(d) && (d.get('circleOpen', '') == '' || friendMode(d) == 'off'))) // 그룹에 열어 둔 모임은 친구 공개를 못 켬(끄기는 됨)
@@ -622,6 +631,7 @@ service cloud.firestore {
           && validTeams(d)
           && validFx(d)
           && infoOk(d)
+          && (!d.keys().hasAny(['coverPhoto', 'feedPhoto']) || artOk(d))
           && roleFieldsOk(d)
           && validCode(d.inviteCode);
       }

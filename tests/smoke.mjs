@@ -367,30 +367,27 @@ async function modulesDetail(D, img) {
   const tk = await D.evaluate(() => { const d = document.createElement('div'); document.querySelector('#view').prepend(d); const t = settlement(curTrip()).flatMap(x => x.transfers)[0];
     const out = [[12345.67, 'NZD'], [8999999.55, 'USD'], [9999999, '원']].map(([amount, cur]) => { d.innerHTML = xferCardHTML(curTrip(), cur, { ...t, amount }); const r = s => d.querySelector(s).getBoundingClientRect(), pad = parseFloat(getComputedStyle(d.querySelector('.tk-main')).paddingRight) || 0; return Math.round(r('.tk-main').right - pad - Math.max(r('.big .n').right, r('.big small').right)); }); d.remove(); return out; });
   check(tk.every(x => x >= 0), '360 폭: 긴 금액과 긴 통화 이름도 송금 티켓 본문 안에', tk);
-  // 좁고 낮은 화면: 알림 때문에 올라간 추가 버튼이 방금 누른 버튼을 많이 덮게 되면 알림이 있는 동안 숨음 (덮은 채로 두면 표시를 풀려다 비용 폼이 열림). 스크롤만 하고 앱이 스스로 다시 보는지
+  // 360×640에서는 알림이 떠도 비용 추가는 정산 바로가기 옆에 그대로 둔다.
   await clearT(); await sleep(700);
-  const cov = await D.evaluate(async () => {
-    const nap = ms => new Promise(r => setTimeout(r, ms)), fab = document.querySelector('#fab'), has = c => fab.classList.contains(c);
-    const part = (r, f) => { const w = Math.min(r.right, f.right) - Math.max(r.left, f.left), h = Math.min(r.bottom, f.bottom) - Math.max(r.top, f.top); return w > 0 && h > 0 ? Math.round((w * h * 100) / (r.width * r.height)) : 0; };
-    document.querySelector('#view .xf-b[aria-pressed="false"]').click(); await nap(700);
-    const a = document.activeElement; if (!a || !a.classList.contains('xf-b')) return { err: '초점이 누른 버튼에 없음' };
-    window.scrollBy(0, Math.round(a.getBoundingClientRect().top - fab.getBoundingClientRect().top)); await nap(300);
-    const r = a.getBoundingClientRect(), f = fab.getBoundingClientRect(), at = document.elementFromPoint(Math.min(r.right, f.right) - 4, Math.max(r.top, f.top) + 4);
-    const out = { part: part(r, f), raised: has('raised'), away: has('away'), mine: !!at && at.closest('.xf-b') === a };
-    window.scrollBy(0, -200); await nap(300); out.free = !part(a.getBoundingClientRect(), fab.getBoundingClientRect()) && !has('away') && has('raised');
-    window.scrollBy(0, 200); await nap(300); out.again = has('away');
-    document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); await nap(150); out.back = !has('away') && !has('raised') && getComputedStyle(fab).visibility === 'visible';
-    // 화면 폭을 다 쓰는 줄(고치고 저장하면 초점이 그 줄로 돌아옴)은 끝만 덮임: 추가 버튼은 올라간 채 그대로 보임
-    const row = document.querySelector('#view [data-key="won-list"] button.row'); if (!row) return { ...out, err: '비용 줄이 없음' };
-    row.focus({ preventScroll: true }); toast('저장했어요.', { ms: 8000 }); await nap(200);
-    window.scrollBy(0, Math.round(row.getBoundingClientRect().top - fab.getBoundingClientRect().top)); await nap(300);
-    const q = row.getBoundingClientRect(), g = fab.getBoundingClientRect(), hit = document.elementFromPoint(g.x + g.width / 2, g.y + g.height / 2);
-    out.row = { part: part(q, g), wide: q.width > innerWidth / 2, raised: has('raised'), away: has('away'), seen: !!hit && hit.closest('#fab') === fab };
-    document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); await nap(150);
-    return out;
+  await D.$eval('#view .xf-b[aria-pressed="false"]', b => b.click()); await sleep(700);
+  const sticky = () => D.evaluate(() => {
+    const fab = document.querySelector('#fab'), nav = document.querySelector('.money-nav');
+    const b = fab.getBoundingClientRect(), r = nav.getBoundingClientRect(), t = document.querySelector('#toasts').getBoundingClientRect();
+    return b.width >= 44 && b.left >= r.right && b.top >= r.top - 1 && b.bottom <= r.bottom + 1 && (!t.height || b.bottom <= t.top)
+      && document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('#fab') === fab;
   });
-  check(cov.part > 25 && cov.raised && cov.away && cov.mine && cov.free && cov.again && cov.back, '360×640: 올라간 추가 버튼이 방금 누른 받았어요를 덮게 되면 숨고(그 자리를 누르면 그 버튼), 스크롤로 비켜나면 다시 보이고, 알림이 사라지면 돌아옴', cov);
-  check(cov.row && cov.row.part > 0 && cov.row.part <= 25 && cov.row.wide && cov.row.raised && !cov.row.away && cov.row.seen, '화면 폭을 다 쓰는 줄은 끝만 덮여서, 알림이 있는 동안에도 추가 버튼이 그대로 보임', cov.row);
+  check(await sticky() && await D.evaluate(() => document.activeElement.classList.contains('xf-b') && document.querySelector('#fab').classList.contains('raised')), '360×640 송금 확인 후에도 초점이 버튼에 남고 알림과 비용 추가가 겹치지 않음');
+  await tap(D, '#view [data-part="costs"]');
+  await D.waitForSelector('.money-nav [data-part="costs"][aria-current]');
+  await sleep(350);
+  check(await sticky() && await D.evaluate(() => {
+    const r = document.querySelector('#view [data-key="won-list"] button.row .amt').getBoundingClientRect();
+    return r.top >= document.querySelector('.toolstrip').getBoundingClientRect().bottom && r.bottom <= document.querySelector('#tabbar').getBoundingClientRect().top;
+  }), '비용 내역으로 이동하면 첫 금액이 바로가기 아래에 보이고 비용 추가가 금액을 덮지 않음');
+  await clearT();
+  await tap(D, '#view [data-part="result"]');
+  await D.waitForFunction(() => scrollY < 2 && !!document.querySelector('.money-nav [data-part="result"][aria-current]'));
+  check(await sticky(), '알림이 사라지고 정산 결과로 돌아가도 비용 추가 버튼이 그대로 보임');
   const dueT = await D.evaluate(() => { const keep = S.data, d = document.createElement('div'); S.data = { ...keep, 비용: keep.비용.map(c => ({ ...c, 지불: '예정' })) }; try { d.innerHTML = viewMoney(curTrip()); } finally { S.data = keep; } return d.querySelector('[data-key="won-list"] .card-h').textContent; });
   check(dueT === '낼 돈186,000원', '더치페이의 내역도 낼 예정뿐이면 제목이 ‘낼 돈’과 그 합계', dueT);
   await D.evaluate(() => window.scrollTo(0, 0));
@@ -606,6 +603,81 @@ try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
   // SMOKE_ONLY=groups | friends | circles | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region | transport | place | ads | heic: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = (process.env.SMOKE_ONLY || '').split(',').filter(Boolean), only = k => !ONLY.length || ONLY.includes(k); // 쉼표로 여러 개, main = 이 파일의 앞부분만
+  if (only('tabs')) {
+    const ctx = await browser.createBrowserContext(), P = await open(ctx, `${BASE}?demo`, 'tabs');
+    await onHub(P);
+    await P.evaluate(() => {
+      saveLS('me', '민아');
+      S.data.준비.push(
+        { id: 'head-test', 여행: '세부', 그룹: '출국 전 구매', 할일: '', 담당: '민아' },
+        { id: 'check-test', 여행: '세부', 그룹: '', 할일: '여권', 각자: '예', 체크: { 세윤: true } });
+      Object.assign(S.data.준비.find(r => r.id === 'todo-03'), { 담당: '세윤' });
+      S.data.여행.push({ ...S.data.여행[0], id: 'tabs-2', 여행: '강릉', 이름: '강릉', 시작일: '2036-09-30', 종료일: '2036-10-01', coverPhoto: 'rail', feedPhoto: 'coast' });
+      render();
+    });
+    check(!!await P.$('.gc-main[data-trip="강릉"] .rail') && !!await P.$('.jump[data-trip="강릉"] .coast'), '두 번째 모임의 커버와 피드 사진을 각각 표시');
+    await openCard(P, '세부');
+    check((await text(P, '.hero-progress [data-tab="book"]')).includes('4/6'), '모임 홈에 전체 예약 진행률');
+    await tap(P, '.hero-progress [data-tab="book"]');
+    await tap(P, '.bk-pending [data-bkt="항공"]');
+    check(await P.evaluate(() => S.seg === '항공' && document.activeElement === document.querySelector('.bk.air') && document.querySelector('#fab-label').textContent === '교통 추가'), '미완료 예약으로 이동하면 해당 탭의 첫 예약에 초점이 가고 추가 버튼도 바뀜');
+    await tap(P, '[data-seg="숙소"]');
+    check((await text(P, '.bk-dates')).includes('2박') && !!await P.$('.bk-title .s-완료'), '체크인과 체크아웃 사이 숙박 일수, 제목 옆 완료 표시');
+    await goTab(P, 'home');
+    await P.evaluate(() => setClosedGroups(['출국 전 구매']));
+    await tap(P, '[data-key="h-todo"] [data-group="출국 전 구매"]');
+    check(!!await P.$('.grp-tog[aria-expanded=true]'), '홈에서 누른 준비 그룹이 접혀 있으면 펼침');
+    await tap(P, '[data-filter="mine"]');
+    const visible = () => P.$$eval('#view .row[data-key^="todo-"]', es => es.map(e => e.dataset.key.slice(5)).sort().join());
+    check((await visible()) === 'check-test,todo-01,todo-02', '내 할 일에 각자 준비물과 그룹 담당, 내 담당을 포함하고 다른 사람 지정 항목은 제외');
+    await tap(P, '[data-action="toggle"][data-id="todo-02"]');
+    await P.waitForFunction(() => itemDone(rowsOf('준비').find(r => r.id === 'todo-02')));
+    check((await visible()) === 'check-test,todo-01' && !await P.$('.grp-tog'), '끝낸 항목이 필터에서 바로 사라지고 빈 그룹도 사라짐');
+    await tap(P, '[data-filter="left"]');
+    check((await visible()) === 'check-test,todo-01,todo-03' && (await text(P, '.grp-tog')).includes('1/2'), '남은 일에서도 그룹 전체 진행률 유지');
+    await tap(P, '[data-filter="all"]');
+    check((await visible()).split(',').length === 4, '전체에서 완료한 항목도 다시 표시');
+    for (const tab of ['prep', 'money', 'book']) {
+      await goTab(P, tab);
+      for (const width of [320, 360, 390, 430]) {
+        await P.setViewport({ width, height: 740, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+        await sleep(100);
+        check(await P.evaluate(() => {
+          const r = document.querySelector('.toolstrip .seg').getBoundingClientRect(), b = document.querySelector('#fab').getBoundingClientRect();
+          return document.documentElement.scrollWidth <= innerWidth && b.left >= r.right && b.width >= 44 && b.right <= innerWidth &&
+            [...document.querySelectorAll('.toolstrip button')].every(x => x.offsetHeight >= 44 && x.offsetWidth >= 44);
+        }), `${width}px ${tab} 바로가기와 추가 버튼 영역 분리, 터치 크기`);
+      }
+    }
+    await goTab(P, 'money'); await tap(P, '[data-part="costs"]');
+    await P.waitForSelector('[data-part="costs"][aria-current]');
+    await tap(P, '[data-part="result"]');
+    await P.waitForFunction(() => scrollY < 2 && document.querySelector('[data-part="result"][aria-current]'));
+    ok('정산 결과와 비용 내역 왕복');
+    await goTab(P, 'feed');
+    const first = '#fab.first-post', body = '.ov.open textarea[name=text]';
+    check((await text(P, first)) === '첫 글 쓰기' && !await P.$('#view [data-action="compose"]'), '빈 피드에 글쓰기 한 곳');
+    await tap(P, first); await sheetReady(P, body); await P.type(body, '함께 출발'); await P.keyboard.press('Escape'); await sleep(420);
+    check((await text(P, first)) === '쓰던 글 이어 쓰기', '창을 뒤로 닫으면 피드의 글쓰기 버튼이 이어 쓰기로 바뀜');
+    await tap(P, first); await sheetReady(P, body);
+    check(await P.$eval(body, e => e.value === '함께 출발'), '초안 복원');
+    await tap(P, '.ov.open [data-ok]'); await viewHas(P, '함께 출발');
+    await P.waitForSelector('.post.words');
+    check((await text(P, '.composer')).includes('사진이나 이야기 남기기') && !await P.$(first), '첫 글을 올린 뒤 글쓰기 칸과 게시물 표시');
+    for (const width of [320, 360, 390, 430]) {
+      await P.setViewport({ width, height: 620, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      await sleep(100);
+      check(await P.evaluate(() => {
+        const fab = document.querySelector('#fab').getBoundingClientRect();
+        const bar = document.querySelector('.feed-head').getBoundingClientRect();
+        return document.documentElement.scrollWidth <= innerWidth && fab.top >= bar.top - 1 && fab.bottom <= bar.bottom + 1 &&
+          [...document.querySelectorAll('.feed-head button')].every(b => b.getBoundingClientRect().right <= fab.left && b.offsetWidth >= 44);
+      }), `${width}px 글·앨범·토픽 옆에 글쓰기 버튼을 배치해 본문을 가리지 않음`);
+    }
+    await tap(P, '[data-m="album"]');
+    check(!!await P.$('#fab.at-tools') && !await P.$('.feed-manage') && !!await P.$('[data-m="album"][aria-selected="true"]'), '앨범에도 상단 글쓰기 버튼 유지');
+    await ctx.close();
+  }
   if (only('main')) {
 
   /* ── 로그인 화면 ── */

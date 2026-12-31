@@ -210,6 +210,7 @@ export async function plan2Flow(h) {
   check(await O.evaluate(() => document.querySelector('.ov.open [data-sw="보류"]').getAttribute('aria-checked') === 'true' && document.querySelector('.ov.open [data-opt-if]').hidden && document.querySelector('.ov.open input[name="보류"]').value === '예'), '보류를 켜면 날짜의 ‘필수’ 표시가 사라짐');
   await O.$eval('.ov.open input[name="날짜"]', el => { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await O.type('.ov.open input[name="제목"]', '야시장');
+  await O.type('.ov.open input[name="장소"]', '야시장');
   await shotsAt(O, 'plan2-held-form', 390, 844);
   await tap(O, '.ov.open [data-save]');
   await hasToast(O, '보류에 담았어요');
@@ -258,9 +259,23 @@ export async function plan2Flow(h) {
   // 접고 펴기
   await tap(O, '#view .held-h');
   await O.waitForFunction(() => document.querySelector('#view .held-h').getAttribute('aria-expanded') === 'false' && !document.querySelector('#view #held-list'));
-  await tap(O, '#view .held-h');
+  await tap(O, '#view .held-jump');
   await O.waitForFunction(() => document.querySelector('#view .held-h').getAttribute('aria-expanded') === 'true' && !!document.querySelector('#view #held-list'));
-  ok('보류 묶음 접고 펴기 (aria-expanded)');
+  await O.waitForSelector('.held-jump[aria-current="location"]');
+  ok('보류 묶음 접기, 날짜 줄에서 보류로 바로 이동하며 펼치기');
+  for (const width of [320, 360, 390, 430]) {
+    await O.setViewport({ width, height: 740, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await sleep(120);
+    const layout = await O.evaluate(id => {
+      const item = document.querySelector(`.held-w[data-pid="${id}"]`);
+      const actions = [...item.querySelectorAll('.tl-maps > *')].map(x => x.getBoundingClientRect());
+      const add = document.querySelector('#fab').getBoundingClientRect(), jump = document.querySelector('.held-jump').getBoundingClientRect();
+      return { sizes: actions.map(r => [r.top, r.height]), art: item.querySelector('.plan-stamp').offsetWidth,
+        clear: add.left >= jump.right && add.bottom <= jump.bottom && document.documentElement.scrollWidth <= innerWidth };
+    }, h1);
+    check(layout.art >= 48 && layout.clear && layout.sizes.length === 3 && layout.sizes.every(([y, h]) => y === layout.sizes[0][0] && h >= 44),
+      `${width}px: 보류 그림과 날짜 줄의 추가 버튼, 지도·사진과 후기·일정에 넣기 한 줄`, layout);
+  }
 
   /* ══════════ 8. ‘일정에 넣기’ → 그날 시간순 자리 · 되돌리기 ══════════ */
   await tap(O, `#view [data-action="unhold"][data-id="${h1}"]`);

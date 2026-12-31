@@ -8,7 +8,7 @@ import { mkdirSync, copyFileSync } from 'node:fs';
 
 export async function hubFlow(h) {
   const { browser, BASE, open, check, ok, tap, sheetReady, text, signedIn, hasToast, closeSheets, onHub, toHub,
-    shotsAt, noSideScroll, restGet, fields, ymdOff, mkGroup, sleep, SHOTS, join, quietDenied } = h;
+    shotsAt, noSideScroll, restGet, fields, ymdOff, mkGroup, sleep, SHOTS, join, quietDenied, openCard } = h;
   const until = async (fn, what, ms = 20000) => {
     const t0 = Date.now();
     for (;;) {
@@ -182,6 +182,78 @@ export async function hubFlow(h) {
   // 내보내기: 프로필의 fav 가 같이 들어감 (회원 탈퇴는 users 문서째 지움)
   const ex = await H.evaluate(async () => { const o = await buildExport(); return o.프로필 && o.프로필.fav; });
   check(Array.isArray(ex) && ex.includes(gHawaii) && ex.includes(gPast), '내 데이터 내보내기: 프로필에 즐겨찾기(fav) 목록이 들어감', ex);
+
+  // 같은 종류 모임 두 개: 커버 따라가기 → 독립 선택 → 업로드 → 초기화.
+  const art = '.ov.open.art-editor', artTap = sel => tap(H, `${art} ${sel}`);
+  const editArt = async () => {
+    await tap(H, '.hero-camera');
+    await sheetReady(H, `${art} .art-grid`);
+  };
+  const saveArt = async () => {
+    await artTap('[data-save]:not(:disabled)');
+    await H.waitForSelector(art, { hidden: true });
+    await settled(H);
+  };
+  const artDoc = async () => fields((await restGet(`groups/${gJeju}`)).doc);
+  await openCard(H, gJeju);
+  await editArt();
+  await H.waitForFunction(() => [...document.querySelectorAll('.art-grid img')].every(i => i.naturalWidth));
+  await noSideScroll(H, '모임 커버 선택');
+  check((await H.$$('.art-grid img')).length === 6, '커버 기본 그림 여섯 장 로드');
+  await artTap('[data-pick="camp"]');
+  await artTap('[data-art="feedPhoto"]');
+  await noSideScroll(H, '모임별 피드 사진 선택');
+  check(!!await H.$('.art-view .jump-ring .camp'), '따로 고르기 전에는 피드 사진이 커버를 따라감');
+  await artTap('[data-pick="rail"]');
+  await artTap('[data-art="coverPhoto"]');
+  await artTap('[data-pick="coast"]');
+  await saveArt();
+  let stored = await artDoc();
+  check(stored.coverPhoto === 'coast' && stored.feedPhoto === 'rail' && !!await H.$('.hero-scene .coast'), '커버를 바꿔도 따로 고른 피드 사진은 유지');
+  await toHub(H); await pickTab(H, 'trip');
+  await H.reload({ waitUntil: 'domcontentloaded' }); await signedIn(H); await onHub(H);
+  const ring = gid => `.jump[data-trip="${gid}"] .jump-ring`;
+  check(!!await H.$(`${ring(gJeju)} .rail`) && !!await H.$(`${ring(gHawaii)} .trip`), '새로고침 뒤에도 같은 종류의 두 피드에 서로 다른 그림');
+  await tap(H, `.gcard[data-key="g-${gJeju}"] .gc-more`);
+  await tap(H, '.ov.open [data-g="group-art"]');
+  await sheetReady(H, `${art} .art-grid`);
+  await artTap('[data-pick="event"]');
+  await artTap('.sheet-f [data-close]');
+  await H.waitForSelector(art, { hidden: true });
+  check((await artDoc()).coverPhoto === 'coast', '카드 메뉴에서 열고 취소하면 변경 없음');
+  await openCard(H, gJeju);
+  await editArt();
+  const upload = async () => {
+    const file = await H.$(`${art} input[type=file]`);
+    await file.uploadFile(join(SHOTS, '../../img/welcome.webp'));
+    await H.waitForSelector(`${art} [data-pick="up"][aria-pressed="true"]`);
+    await H.$eval('.art-position input', el => {
+      el.value = 75;
+      for (const type of ['input', 'change']) el.dispatchEvent(new Event(type, { bubbles: true }));
+    });
+  };
+  await upload();
+  await artTap('[data-art="feedPhoto"]');
+  await upload();
+  await saveArt();
+  stored = await artDoc();
+  const dims = await H.evaluate(async () => Promise.all([curTrip().coverPhoto, curTrip().feedPhoto].map(async url => {
+    const i = new Image(); i.src = url; await i.decode(); return i.width / i.height;
+  })));
+  check(stored.coverPhoto.startsWith('data:image/') && stored.coverPhoto.length <= 96000 && stored.feedPhoto.startsWith('data:image/') && stored.feedPhoto.length <= 16000
+    && Math.abs(dims[0] - 2.65) < 0.02 && dims[1] === 1, '올린 사진은 커버와 원형 피드에 맞춰 잘라서 저장', dims);
+  await editArt();
+  await artTap('[data-reset]');
+  await artTap('[data-art="feedPhoto"]');
+  await artTap('[data-reset]');
+  await saveArt();
+  stored = await artDoc();
+  check(stored.coverPhoto === '' && stored.feedPhoto === '' && !!await H.$('.hero-scene .trip'), '기본 커버와 커버 따라가기로 되돌림');
+  await tap(H, '#toasts [data-key="group-art"] button');
+  await H.waitForSelector('.hero-scene .upload');
+  await settled(H);
+  stored = await artDoc();
+  check(stored.coverPhoto.startsWith('data:image/') && stored.feedPhoto.startsWith('data:image/'), '사진 변경 되돌리기에서 커버와 피드 사진을 함께 복원');
   await H.close(); await ctxH.close();
 
   /* ══════════ 데모(?demo): 이 기기에 저장 · 빈 종류 탭 · 없는 모임 id 무시 ══════════ */

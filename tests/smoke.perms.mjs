@@ -140,6 +140,15 @@ export async function permsFlow(h) {
   check(await V.evaluate(() => { const b = document.createElement('button'); b.dataset.action = 'grp-menu'; b.textContent = 'x'; document.querySelector('#view').append(b); const w = b.offsetWidth, n = overlays.length; b.click(); b.remove(); return w === 0 && overlays.length === n; }), '빅(보기 전용): 할 일 그룹의 ⋯ 메뉴가 보이지 않고 열리지 않음');
   await goTab(V, 'home');
   await V.waitForSelector('#view .ro-bar');
+  await tap(P, '[data-action="settings"]');
+  await tap(P, '.ov.open [data-act="group-art"]');
+  await sheetReady(P, '.ov.open.art-editor [data-pick="camp"]');
+  await tap(P, '.ov.open.art-editor [data-pick="camp"]');
+  await tap(P, '.ov.open.art-editor [data-save]');
+  await V.waitForSelector('.hero-scene .cover.camp');
+  check(!await V.$('.hero-camera') && await V.evaluate(() => {
+    openGroupArt(curTrip().id); return !document.querySelector('.art-editor');
+  }), '다른 멤버가 바꾼 커버가 바로 보이고, 보기 전용이면 사진 편집창을 열 수 없음');
   await shotsAt(V, 'perm-viewer-home', 360, 640);
   // 사람마다 누르는 것은 됨: 투표하기 · 참석
   await goTab(V, 'poll');

@@ -81,6 +81,33 @@ beforeEach(async () => {
   });
 });
 
+describe('모임 사진', () => {
+  test('커버와 피드 사진은 모임 정보 수정 권한을 따른다', async () => {
+    const owner = group(db('alice')), member = group(db('bob'));
+    await assertSucceeds(updateDoc(member, { coverPhoto: 'camp', feedPhoto: 'rail' }));
+    await assertFails(updateDoc(group(db('carol')), { coverPhoto: 'event' }));
+    await assertSucceeds(updateDoc(owner, { viewers: ['bob'] }));
+    await assertFails(updateDoc(member, { feedPhoto: 'coast' }));
+    await assertSucceeds(updateDoc(owner, { viewers: [], perms: { info: 'admin' } }));
+    await assertFails(updateDoc(member, { coverPhoto: 'trip' }));
+    await assertFails(updateDoc(member, { feedPhoto: '' }));
+    await assertSucceeds(updateDoc(group(db('dave')), { coverPhoto: '', feedPhoto: '' }));
+  });
+  test('기본 그림과 제한 안의 업로드만 허용한다', async () => {
+    const d = db('alice'), ref = group(d), pic = 'data:image/webp;base64,';
+    await assertSucceeds(updateDoc(ref, { coverPhoto: pic + 'a'.repeat(95976), feedPhoto: pic + 'b'.repeat(15976) }));
+    await assertSucceeds(updateDoc(ref, { coverPhoto: 'data:image/jpeg;base64,abcd', feedPhoto: 'meetup' }));
+    await assertFails(updateDoc(ref, { coverPhoto: pic + 'a'.repeat(96000) }));
+    await assertFails(updateDoc(ref, { feedPhoto: pic + 'a'.repeat(16000) }));
+    for (const v of ['other', 'https://example.org/a', 'data:image/svg+xml;base64,abcd', pic + 'ab"cd', 4]) {
+      await assertFails(updateDoc(ref, { coverPhoto: v }));
+    }
+    const data = { owner: 'alice', memberUids: ['alice'], kind: 'trip', modules: MODS, inviteCode: CODE };
+    await assertFails(setDoc(group(d, 'new-art'), { ...data, feedPhoto: 'invalid' }));
+    await assertSucceeds(setDoc(group(d, 'new-art'), { ...data, coverPhoto: 'trip', feedPhoto: 'event' }));
+  });
+});
+
 describe('users', () => {
   test('본인은 자기 문서를 읽고 쓴다 (보관함 포함)', async () => {
     await assertSucceeds(getDoc(doc(db('alice'), 'users', 'alice')));

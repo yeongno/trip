@@ -245,7 +245,7 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:var(--s3);gap:var(--s1);padding:var(--s1);border-radius:var(--r-ctl);background:var(--chip)}
 .seg button{min-height:44px;font-weight:620;font-size:var(--fs-14);color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px;border-radius:var(--r-chip)}
 .seg button small{font-size:var(--fs-12);font-weight:550}
-.seg button[aria-selected="true"]{background:var(--surface);color:var(--accent);font-weight:730;box-shadow:var(--shadow-card)}
+.seg button[aria-selected="true"],.art-editor .seg button[aria-pressed="true"]{background:var(--surface);color:var(--accent);font-weight:730;box-shadow:var(--shadow-card)}
 .seg button:focus-visible{outline-offset:-4px}
 
 /* ───────── 상태 칩 · 꼬리표 글 · 숫자 배지 · 점 ─────────
@@ -365,6 +365,26 @@ main{padding:0 var(--s4)}
 .fab:is(.mini,.raised){padding:0} /* raised: 알림 때문에 올라가 있는 동안 (placeToasts) */
 .fab:is(.mini,.raised) #fab-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .fab.away{visibility:hidden} /* 올라간 자리가 방금 누른 버튼을 덮을 때 (placeToasts) */
+.fab.at-tools{top:calc(var(--top-h) + var(--s2));bottom:auto;width:48px;min-width:48px;height:48px;padding:0;background:var(--ink);color:var(--surface);border-radius:var(--r-ctl);box-shadow:none}
+.fab.at-tools #fab-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.toolstrip{position:sticky;top:var(--top-h);z-index:10;display:flex;align-items:center;min-height:64px;margin:0 calc(-1 * var(--s4)) var(--s3);padding:var(--s2) var(--s4);background:var(--bg);box-shadow:0 1px var(--line)}
+.toolstrip.has-add{padding-right:calc(var(--s4) + 48px + var(--s2))}
+.toolstrip .seg{width:100%;margin:0;padding:0;gap:var(--s1);background:none}
+.toolstrip .seg button{min-width:0;min-height:48px;padding:0 2px;gap:var(--s1);font-weight:660;color:var(--muted);border-radius:var(--r-ctl);background:var(--surface);border:1px solid var(--line)}
+.toolstrip .seg button:is([aria-selected="true"],[aria-current],[aria-pressed="true"]){background:var(--accent);color:var(--on-accent);border-color:transparent;box-shadow:none}
+.toolstrip .seg small{font-size:var(--fs-13);font-variant-numeric:tabular-nums}
+.toolstrip .seg .i{width:17px;height:17px}
+@media(max-width:359px){.toolstrip .seg button{font-size:var(--fs-13);gap:3px}.toolstrip .seg small{font-size:var(--fs-12)}.toolstrip .seg .i{display:none}}
+html:has(.toolstrip){scroll-padding-top:calc(var(--top-h) + 72px)}
+.kit{display:block;width:88px;aspect-ratio:1;flex:none;background:url(img/travel-kit.webp) no-repeat 0 0 / 200% 200%}
+.kit.passport{background-position:100% 0}
+.kit.wallet{background-position:0 100%}
+.kit.camera{background-position:100% 100%}
+.view[data-page="home"] > :is(.card,.stats),.view[data-page="prep"] > .card,.view[data-page="book"] > .card:not(.bk-list),
+.view[data-page="money"] > :is(.card,.tbar-line,.settle:not(.xt)){margin:var(--s3) 0 0;border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+.view[data-page="home"] .card-h,.view[data-page="prep"] .card-h{letter-spacing:-.025em}
+.view[data-page="home"] .row .t,.view[data-page="prep"] .row .t{font-weight:650;line-height:1.4}
+.view[data-page="home"] .card-h .more{font-weight:650}
 .app.hub .fab{bottom:calc(16px + env(safe-area-inset-bottom) + var(--fab-up,0px))} /* 그룹 화면: 탭바가 없음 */
 .fab[hidden],.tabbar[hidden]{display:none}
 /* 탭바가 없는 화면(내 모임 · 로그인)의 맨 아래: 버튼 세 개짜리 시스템 내비게이션(48px 안팎)이면 그 자리를 화면 바탕으로 덮어 카드 글과 버튼이 겹치지 않게.
@@ -457,6 +477,9 @@ html.ad body::after{height:calc(var(--ad-h) + env(safe-area-inset-bottom));box-s
 .hero-scene{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;aspect-ratio:2.65;padding:var(--s4) 20px;color:var(--on-media);background:var(--media)}
 .hero-scene .cover,.hero-scene::after{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
 .hero-scene::after{content:"";background:linear-gradient(75deg,rgba(21,13,52,.86),rgba(21,13,52,.52) 35%,transparent 72%)}
+.hero-camera{position:absolute;top:var(--s1);right:var(--s1);width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--on-media)}
+.hero-camera .i{width:34px;height:34px;padding:7px;border-radius:50%;background:var(--media-scrim)}
+.hero-camera:active .i{background:var(--media)}
 .hero-kicker{margin:0;font-size:var(--fs-14);font-weight:650}
 .dday{margin:2px 0 0;font-size:clamp(38px,11vw,52px);line-height:1;font-weight:820;letter-spacing:-.055em}
 .dday small{font-size:var(--fs-20);font-weight:600;letter-spacing:0;margin-left:var(--s1)}
@@ -472,6 +495,23 @@ html.ad body::after{height:calc(var(--ad-h) + env(safe-area-inset-bottom));box-s
 .hero-set{margin:-8px 0 -6px -8px}
 .hero-people{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s1);min-height:30px;flex-wrap:wrap;width:100%;font-size:var(--fs-13);font-weight:600;color:var(--muted)}
 .hero-people .avs{margin:0}
+.hero-progress{display:flex;margin:0 var(--s4);border-top:1px solid var(--line)}
+.hero-progress button{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;flex:1;min-width:0;min-height:66px;padding:var(--s3) 0;font-size:var(--fs-14);font-weight:650;text-align:left}
+.hero-progress button+button{margin-left:var(--s4)}
+.hero-progress .num{color:var(--muted);font-size:var(--fs-13)}
+.hero-progress .track{grid-column:1/-1;margin:0;height:5px}
+.hero-progress .i{color:var(--accent)}
+.hero-progress [data-tab="prep"] .i{color:var(--teal)}
+.hero-progress [data-tab="prep"] .track i{background:var(--teal)}
+.hero-progress button:active{background:var(--hover)}
+.view[data-page="home"] .tl .bub,.view[data-page="home"] .row:not(.role) > .ico,.view[data-page="home"] .next.same > .i:first-child{width:28px;height:28px;background:var(--art-bg,var(--accent-soft));color:var(--art-ink,var(--accent));border-radius:9px}
+.view[data-page="home"] .tl .bub{margin-top:-3px}
+.view[data-page="home"] .row .ico .i{width:18px;height:18px}
+.view[data-page="home"] .next.same > .i:first-child{padding:5px}
+.view[data-page="home"] .card-sub > span{font-size:var(--fs-12);color:var(--accent);background:var(--accent-soft);padding:2px 6px;border-radius:8px;font-weight:650}
+.view[data-page="home"] .mine .card-h{color:var(--accent)}
+.view[data-page="home"] .rs-b:not([aria-pressed="true"]){background:var(--bg);border-color:var(--line)}
+.view[data-page="home"] .rs-b[aria-pressed="false"] .i{color:var(--muted)}
 .hero-people .invite{margin:-7px -6px -7px auto;font-size:var(--fs-14)}
 .mchip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 var(--s2) 0 var(--s1);border-radius:var(--r-chip);background:var(--chip);color:var(--ink);font-size:var(--fs-13);font-weight:500}
 .mchip.ghost{position:relative;padding:0 var(--s2);background:transparent;border:1.5px dashed var(--line-strong);color:var(--ink);min-width:0}
@@ -550,7 +590,15 @@ button.mchip.ghost::before{content:'';position:absolute;inset:8px 0;border:1.5px
 .tags:empty{display:none}
 
 /* ───────── 일정: 날짜 줄(위에 붙음), 날짜마다 띠 하나(왼쪽 날짜 칸 + 오른쪽 일정 줄) ───────── */
-.days{position:sticky;top:var(--top-h);z-index:10;margin:0 -16px;padding:var(--s2) var(--s4);display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;background:var(--bg);border-bottom:1px solid var(--line)}
+.plan-nav{position:sticky;top:var(--top-h);z-index:10;margin:0 calc(-1 * var(--s4));padding:0 var(--s4);display:flex;gap:var(--s2);align-items:center;background:var(--bg);border-bottom:1px solid var(--line)}
+.days{flex:1;min-width:0;display:flex;gap:6px;padding:var(--s2) 0;overflow-x:auto;scrollbar-width:none}
+.plan-nav.has-add{padding-right:calc(var(--s4) + 56px + var(--s2))}
+/* 날짜 줄이 있으면 손잡이나 보류 동작 위에 추가 버튼이 뜨지 않도록 날짜 칸 옆에 고정 */
+.fab.at-days{top:calc(var(--top-h) + var(--s2));bottom:auto;width:56px;height:56px;padding:0;border-radius:var(--r-ctl);box-shadow:none;background:var(--ink);color:var(--surface)}
+.fab.at-days.raised{width:52px;height:52px;transform:translate(-2px,2px)}
+.fab.at-days #fab-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.held-jump{flex:none;display:grid;align-content:center;justify-items:center;min-height:56px;min-width:56px;line-height:1.45;font-size:var(--fs-12);font-weight:600;background:var(--accent-soft);color:var(--accent);border-radius:var(--r-ctl)}
+.held-jump b{font-size:var(--fs-17);line-height:1.25}
 .days::-webkit-scrollbar{display:none}
 .daybtn{flex:1 0 auto;min-width:52px;min-height:56px;padding:0 var(--s2);border-radius:var(--r-ctl);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:var(--surface);border:1px solid var(--line);font-weight:600;position:relative}
 .daybtn .w{font-size:var(--fs-12);font-weight:500;color:var(--muted)}
@@ -559,6 +607,9 @@ button.mchip.ghost::before{content:'';position:absolute;inset:8px 0;border:1.5px
 .daybtn.today{border-color:var(--accent);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .daybtn.today .w{color:var(--accent)}
 .daybtn.today .cnt{background:var(--accent)}
+.plan-nav [aria-current="location"]{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
+.plan-nav [aria-current="location"] .w{color:inherit}
+.plan-nav [aria-current="location"] .cnt{background:currentColor}
 .day{display:grid;grid-template-columns:44px minmax(0,1fr);gap:var(--s3);padding:0 var(--s4) var(--s1);scroll-margin-top:calc(var(--top-h) + 84px)}
 .day-h{display:flex;flex-direction:column;align-items:center;padding:var(--s3) 0 var(--s2);text-align:center;line-height:1.25}
 .day-h .dm{font-size:var(--fs-12);font-weight:500;color:var(--muted)}
@@ -619,25 +670,88 @@ body.dnd-on,body.dnd-on *{user-select:none;-webkit-user-select:none;cursor:grabb
 .bl-air .i{margin-top:3px}
 .bl-air .num{margin-left:var(--s1)}
 .bl-air .num.ad{margin-left:0}
-/* 보류: 일정 화면 맨 아래 띠 */
-.held{padding:var(--s1) var(--s4)}
-.held-hd{margin:0;font-size:inherit}
-.held-h{display:inline-flex;align-items:center;gap:var(--s2);min-height:44px;padding:0 var(--s2);margin-left:calc(-1 * var(--s2));border-radius:var(--r-ctl);font-size:var(--fs-17);font-weight:700;color:var(--ink)}
-.held-h .cnt{font-size:var(--fs-14);font-weight:500;color:var(--muted)}
-.held-c{color:var(--muted);transform:rotate(90deg)}
+/* 일정 탭의 날짜별 묶음. 그룹 모아 보기의 세로 날짜 칸은 그대로 둔다. */
+.plan-day,.held{display:block;margin:var(--s3) 0 0;padding:0;background:transparent;scroll-margin-top:0}
+.plan-nav ~ :is(.plan-day,.held){scroll-margin-top:73px}
+.plan-day .day-h{flex-direction:row;flex-wrap:wrap;gap:var(--s1);padding:var(--s2) 0 var(--s3)}
+.plan-day .day-h :is(.dm,.dd){font-size:var(--fs-20);letter-spacing:-.035em;color:var(--ink);font-weight:760}
+.plan-day .day-h .dw{font-size:var(--fs-16);font-weight:620;margin-left:var(--s1)}
+.plan-day .day-h .dn,.plan-day .day-h .dt-now{margin:0 0 0 var(--s1);padding:var(--s1) var(--s2);height:auto}
+.plan-day .daycard,.held-w{background:var(--surface);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+.plan-day .daycard{padding:var(--s1) var(--s4)}
+.plan-day .day-acts .day-add{justify-content:center;flex:1}
+.plan-day .day-acts .rt{color:var(--ink)}
+.plan-day .tl .time{font-weight:730;color:var(--accent)}
+.plan-day .tl-w .t{font-weight:680}
+.plan-day .tl-w .bub{height:24px;width:24px;margin-top:-2px;border-radius:50%;background:var(--art-bg,var(--chip));color:var(--art-ink,var(--muted))}
+.plan-day .tl-maps .mapb{font-size:var(--fs-13);color:var(--muted)}
+.plan-day .tl-maps .mapb .i{color:var(--accent)}
+.c-이동,.c-교통,.c-항공{--art-bg:var(--sky);--art-ink:var(--blue)}
+.c-식사,.c-식비,.c-카페{--art-bg:var(--peach);--art-ink:var(--orange)}
+.c-숙소{--art-bg:var(--accent-soft);--art-ink:var(--accent)}
+.c-자유,.c-쇼핑,.c-장소{--art-bg:var(--mint);--art-ink:var(--teal)}
+.c-투어,.c-선물{--art-bg:var(--rose);--art-ink:var(--berry)}
+/* 보류: 장소별 그림, 제목과 분류, 한 줄의 동작 */
+.held-hd{margin:0 0 var(--s2);font-size:inherit}
+.held-h{display:flex;width:100%;align-items:center;gap:var(--s2);min-height:44px;border-radius:var(--r-ctl);font-size:var(--fs-20);font-weight:760;letter-spacing:-.035em;color:var(--ink)}
+.held-h .cnt{font-size:var(--fs-14);font-weight:720;color:var(--accent);background:var(--accent-soft);border-radius:var(--r-chip);min-width:26px;line-height:26px;padding:0 6px}
+.held-c{margin-left:auto;color:var(--muted);transform:rotate(90deg)}
 .held-c.up{transform:rotate(-90deg)}
-.tl-w > .held-in{grid-column:1;justify-self:start;margin:calc(-1 * var(--s2)) 0 var(--s1) calc(-1 * var(--s2));gap:var(--s1)}
-.unhold-t{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s3);font-size:var(--fs-16)}
-.unhold-t .i{color:var(--muted)}
+.held .tl-list{gap:var(--s3)}
+.held-w{border-top:0;padding:0 var(--s3) var(--s1)}
+.held-w .ct{overflow-wrap:anywhere}
+.held-w .tl-grip{grid-row:1;margin-top:var(--s2)}
+.held .held-w .tl{grid-template-columns:auto minmax(0,1fr);gap:var(--s3);align-items:center;border-radius:var(--r-ctl)}
+.plan-stamp{flex:none;display:block;width:60px;aspect-ratio:1;border-radius:var(--r-ctl);background:var(--chip) url(img/plan-stamps.webp) var(--sx) var(--sy)/303% 303% no-repeat}
+.held-w .tl .t{font-size:var(--fs-17);font-weight:720;letter-spacing:-.025em}
+.held-w .tl .d{margin-top:2px}
+.held-type{display:flex;align-items:center;gap:var(--s1);font-weight:660;color:var(--art-ink,var(--muted));font-size:var(--fs-12);margin-bottom:var(--s1)}
+.held-type .i{width:14px;height:14px}
+.held .held-w > .tl-maps{align-items:center;margin:0;padding:var(--s1) 0 0;border-top:1px solid var(--line);gap:0 var(--s2)}
+.held .tl-maps .mapb{color:var(--muted);padding:0 var(--s1);font-size:var(--fs-13)}
+.held .tl-maps .held-in{margin-left:auto;gap:var(--s1);min-height:44px;font-size:var(--fs-13);font-weight:690;color:var(--accent);padding:0 var(--s2);position:relative;isolation:isolate}
+.held-in::before{content:"";position:absolute;inset:var(--s1) 0;border-radius:var(--r-chip);background:var(--accent-soft);z-index:-1}
+.held-in:active::before{background:var(--press)}
+.held .held-in .i{width:16px;height:16px}
+@media(max-width:374px){
+  .held .held-w > .tl-maps{gap:0 var(--s1)}
+  .held .tl-maps .mapb{padding:0 2px}
+  .held .tl-maps .held-in{padding:0 6px}
+  .plan-stamp{width:52px}
+}
+@media(max-width:349px){.held .held-in .i{display:none}}
+.unhold-t{display:flex;align-items:center;gap:var(--s3);margin:0 0 var(--s4);font-size:var(--fs-17)}
+.unhold-t .plan-stamp{width:52px}
 
-/* ───────── 예약: 숙소, 투어는 줄, 항공은 탑승권 ───────── */
-.bk-list{padding:var(--s1) var(--s4)}
-.bk.row{align-items:flex-start;padding:var(--s3) 0;border-radius:0}
+/* 예약 현황과 예약별 날짜. 교통은 구간이 보이는 탑승권을 쓴다. */
+.bk-progress{display:flex;align-items:center;gap:var(--s3);margin:0;padding:var(--s4);background:var(--accent-soft);border-radius:var(--r-card)}
+.bk-progress .summary-line{display:block;margin:0;font-size:var(--fs-17);font-weight:740;letter-spacing:-.025em;color:var(--ink)}
+.bk-progress .kit{width:80px}
+.bk-pending{display:flex;align-items:center;flex-wrap:wrap;gap:0 var(--s3);margin:var(--s1) 0 -10px}
+.bk-pending button{display:inline-flex;align-items:center;gap:2px;min-height:44px;font-size:var(--fs-14);font-weight:660;color:var(--accent);border-radius:var(--r-chip)}
+.bk-pending button:active{background:var(--press)}
+.bk-list .list{gap:var(--s3);margin-top:var(--s3)}
+.bk-w{background:var(--surface);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+.bk.row{display:block;padding:var(--s4);border-radius:var(--r-card);border-top:0}
 .bk.row:focus-visible{outline-offset:-2px}
-.bk.row > .tag{margin-top:2px}
-.bk-w{border-top:1px solid var(--line)}
-.bk-w:first-child{border-top:0}
-.bk-w > .bk.row{border-top:0}
+.bk[data-jump]:focus{outline:2px solid var(--accent);outline-offset:-2px}
+.bk-title{display:flex;align-items:center;gap:var(--s2)}
+.bk-title .t{flex:1;min-width:0;font-size:var(--fs-17);font-weight:730;letter-spacing:-.02em}
+.bk-title .ico,.view[data-page="money"] .row > .ico{width:36px;height:36px;border-radius:12px;background:var(--art-bg,var(--chip));color:var(--art-ink,var(--muted))}
+.bk-title .i,.view[data-page="money"] .row > .ico .i{width:20px;height:20px}
+.bk.row .body{display:block;margin-top:var(--s3)}
+.bk.row .body .d{font-size:var(--fs-14);margin-top:var(--s1)}
+.bk-dates{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:var(--s2);padding:var(--s3);margin-bottom:var(--s3);background:var(--bg);border-radius:var(--r-ctl)}
+.bk-dates > span:last-child{text-align:right}
+.bk-dates small{display:block;color:var(--muted);font-size:var(--fs-12);font-weight:550;margin-bottom:2px}
+.bk-dates b,.bk-when{font-size:var(--fs-16);font-weight:680}
+.bk-dates .nights{display:grid;justify-items:center;color:var(--accent);font-size:var(--fs-13);font-weight:660}
+.bk-when{display:flex;align-items:center;gap:var(--s2);margin-bottom:6px;color:var(--accent)}
+.bk-when .i{flex:none}
+.bk-w .bk-links{margin:0 var(--s4);padding:var(--s1) 0;border-top:1px solid var(--line)}
+.bk-w .bk-price{padding-top:var(--s1)}
+.bk-w .bk-price b{font-size:var(--fs-16)}
+@media(max-width:359px){.bk-progress .kit,.prog .kit{width:64px}.bk-dates{padding:var(--s3) var(--s2)}.bk-dates b{font-size:var(--fs-14)}}
 .bk-map{margin:calc(-1 * var(--s2)) 0 var(--s1) calc(var(--lead) + var(--s1))}
 .bk .d.memo{color:var(--ink)}
 /* 예약 가격 한 줄 (선택 칸, 있으면 정산의 비용으로 연결) */
@@ -705,7 +819,9 @@ a.btn{text-decoration:none}
 .bl-n > span{flex:1;min-width:0}
 .bl-n .i{flex:none}
 .bl-n .btn{flex:none}
-.bk.air{width:100%;margin-top:var(--s3)}
+.bk.air{width:100%;margin-top:var(--s3);box-shadow:var(--shadow-card);border-color:var(--bg)}
+.bk.air .tk-stub{background:var(--sky);color:var(--blue);border-radius:0 var(--r-card) var(--r-card) 0}
+.bk.air .tk-stub::before{border-color:var(--control)}
 .bk.air .tk-main{display:flex;flex-direction:column}
 .air-h{font-size:var(--fs-13);font-weight:600;color:var(--muted)}
 .air-r{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s2)}
@@ -720,7 +836,7 @@ a.btn{text-decoration:none}
 .air-r.tr .ap b,.air-r.one b{font-size:var(--fs-17);overflow-wrap:anywhere}
 .air-r .ap small:empty,.bk.air .d:empty{display:none}
 .bk.air .d.bk-price{display:flex}
-.air-m{flex:none;color:var(--muted)}
+.air-m{flex:none;color:var(--blue)}
 .bk.air .d{display:block;margin-top:var(--s2);font-size:var(--fs-13);line-height:1.5;color:var(--muted)}
 .bk.air .d.memo{margin-top:var(--s1);color:var(--ink)}
 .bk.air .tk-stub{gap:0}
@@ -800,6 +916,29 @@ a.btn{text-decoration:none}
 .unit-bar em{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
 .unit-f{display:flex;justify-content:space-between;font-size:var(--fs-13);color:var(--muted)}
 .unit-f b{color:var(--ink);font-weight:600}
+.view[data-page="money"] .card-h{flex-wrap:wrap;row-gap:var(--s1)}
+.view[data-page="money"] .card-h .r{font-weight:680;font-size:var(--fs-16);color:var(--ink);max-width:100%}
+.view[data-page="money"] [data-key^="per-"] .card-h{display:grid;grid-template-columns:auto 1fr;gap:2px var(--s3);align-items:center;font-size:var(--fs-14);color:var(--muted);font-weight:610}
+.view[data-page="money"] [data-key^="per-"] .r{grid-column:2;margin:0;font-size:var(--fs-20);font-weight:760}
+.card-h .kit.wallet{grid-row:1 / 3;width:50px}
+.view[data-page="money"] .row .amt{font-weight:720;font-size:var(--fs-17);max-width:54%;white-space:normal;overflow-wrap:anywhere}
+.view[data-page="money"] .row .amt small{font-weight:520}
+.view[data-page="money"] .row .t{line-height:1.4;font-weight:660}
+.view[data-page="money"] .row{padding-block:var(--s3)}
+.view[data-page="money"] .row:focus-visible{outline-offset:0}
+.view[data-page="money"] .tbar-line > .i,.rate .ico{color:var(--accent)}
+.view[data-page="money"] .xt-line{padding-block:var(--s3)}
+.view[data-page="money"] .xt-ok.wait{background:var(--warn-soft);color:var(--warn)}
+.view[data-page="money"] .xt-ok.wait .i{width:17px;height:17px}
+.view[data-page="money"] .xt-b{row-gap:2px}
+.view[data-page="money"] .xt-b .big b{font-size:var(--fs-17);font-weight:760}
+.view[data-page="money"] .xf-b:not([aria-pressed="true"]){color:var(--accent);background:var(--accent-soft)}
+.view[data-page="money"] .xf-b .i{color:inherit}
+.view[data-page="money"] .unit-bar{height:8px}
+.unit-f{flex-wrap:wrap;gap:var(--s1)}
+.unit-f > span::before{content:"";display:inline-block;vertical-align:1px;width:8px;height:8px;border-radius:50%;margin-right:var(--s1);background:var(--accent)}
+.unit-f > span:last-child::before{width:2px;height:10px;vertical-align:-1px;border-radius:1px;background:var(--ink)}
+@media(max-width:359px){.view[data-page="money"] :is(.row,.xt-line,.tbar-line){gap:var(--s2)}.view[data-page="money"] .row > .ico{width:28px;height:28px;border-radius:9px}.view[data-page="money"] .row .amt{font-size:var(--fs-16)}}
 .rate{display:flex;align-items:center;gap:var(--s3);width:100%;text-align:left;min-height:56px}
 .fx-card{padding:var(--s1) var(--s4)}
 .rate .ico{font-size:var(--fs-17)}
@@ -811,22 +950,32 @@ a.btn{text-decoration:none}
 .group-total{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2);padding:var(--s3) 0 2px;border-top:1px solid var(--line);margin-top:2px;font-size:var(--fs-14);color:var(--muted);font-weight:500}
 .group-total b{color:var(--ink);font-size:var(--fs-16);font-weight:700;white-space:nowrap}
 
-/* ───────── 준비: 남은 일 제목, 보조 한 줄, 얇은 막대(끝낸 것이 있을 때만) ───────── */
-.prog{margin-bottom:var(--s3)}
-.prog .t{margin:0;font-size:var(--fs-17);font-weight:700;line-height:1.25}
+/* 준비와 예약의 진행 막대는 아직 끝낸 것이 없어도 총량을 보여 준다. */
+.prog{display:flex;align-items:center;gap:var(--s3)}
+.prog-copy{flex:1;min-width:0}
+.prog .t{margin:0;font-size:var(--fs-24);font-weight:780;line-height:1.25;letter-spacing:-.04em}
+.prog .t .num{color:var(--accent)}
 .prog .d{margin:var(--s1) 0 0;font-size:var(--fs-14);line-height:1.5;color:var(--muted)}
-.prog .bar{margin-top:var(--s3)}
+.track{display:flex;height:8px;overflow:hidden;border-radius:8px;background:var(--line);margin-top:var(--s3)}
+.bk-progress .track{background:var(--surface)}
+.track i{background:var(--accent)}
+.track i:last-child:not(:first-child){background:var(--warn);border-left:2px solid var(--surface)}
+.track.complete i{background:var(--ok)}
+.prog + .quick{margin-top:var(--s4)}
 .quick{display:flex;gap:var(--s2)}
-.quick input{flex:1}
+.quick input{flex:1;min-width:0;background:var(--bg);border-color:var(--control)}
+.quick input:focus{background:var(--surface)}
+.quick input::placeholder{font-size:var(--fs-14);color:var(--muted)}
 .quick button{min-height:48px;padding:0 var(--s4);border-radius:var(--r-ctl);background:var(--accent-soft);color:var(--accent);font-weight:680;flex:none}
 .grp{padding:var(--s1) var(--s4)}
 .grp-h{display:flex;align-items:center;gap:var(--s1)}
 .grp-more{margin-right:calc(-1 * var(--s3))}
 .grp-tog{flex:1;min-width:0;display:grid;grid-template-columns:var(--lead) minmax(0,1fr);column-gap:var(--s3);align-items:center;min-height:56px;padding:var(--s2) 0;text-align:left;border-radius:var(--r-ctl)}
-.grp-chev{height:28px;display:grid;place-items:center;color:var(--muted);transition:transform .2s}
+.grp-chev{height:28px;display:grid;place-items:center;color:var(--accent);background:var(--accent-soft);border-radius:50%;transition:transform .2s}
+.grp-chev .i{width:18px;height:18px}
 .grp-tog[aria-expanded="true"] .grp-chev{transform:rotate(90deg)}
 .grp-t{display:flex;align-items:baseline;gap:var(--s2);min-width:0}
-.grp-t b{font-size:var(--fs-16);font-weight:600}
+.grp-t b{font-size:var(--fs-17);font-weight:730;overflow-wrap:anywhere}
 .grp-t small{font-size:var(--fs-13);color:var(--muted);font-weight:500;white-space:nowrap}
 .grp-t .grp-who{display:inline-flex;align-items:center;gap:2px;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .grp-who .i{width:14px;height:14px}
@@ -834,7 +983,7 @@ a.btn{text-decoration:none}
 .grp-tog .bar{grid-column:2;margin-top:var(--s1)}
 .grp-tog .bar i{transition:width .3s}
 .grp-list{border-top:1px solid var(--line)}
-.grp-add{margin:var(--s2) 0 var(--s2)}
+.grp-add{margin:var(--s2) 0 var(--s3)}
 .grp-empty{margin:0;padding:var(--s1) 0 var(--s2) calc(var(--lead) + var(--s3));font-size:var(--fs-14);color:var(--muted)}
 .row .bar{margin-top:var(--s2)}
 
@@ -881,17 +1030,19 @@ a.btn{text-decoration:none}
 .tchip small{font-size:var(--fs-12);font-weight:500;color:var(--muted)}
 .tchip[aria-pressed="true"] small{color:inherit}
 .tchip .i{width:16px;height:16px}
-.feed-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin:0 calc(-1 * var(--s4));padding:0 var(--s4);background:var(--surface);border-bottom:1px solid var(--line)}
+.view[data-page="feed"] .toolstrip{margin-bottom:0;background:var(--surface)}
+.feed-head{display:flex;width:100%;align-items:center;justify-content:space-between;gap:var(--s2)}
 .fseg{display:flex;align-items:stretch;gap:var(--s4)}
 .fseg button,.feed-manage{display:inline-flex;align-items:center;justify-content:center;gap:var(--s1);min-height:48px;min-width:44px;color:var(--muted);font-size:var(--fs-16);font-weight:650;border-radius:var(--r-chip)}
 .fseg button{position:relative;padding:0 var(--s1)}
 .fseg button small{font-size:var(--fs-13);font-weight:600}
 .fseg button[aria-selected="true"]{color:var(--accent);font-weight:750}
-.fseg button[aria-selected="true"]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;border-radius:3px 3px 0 0;background:currentColor}
-.feed-manage{font-size:var(--fs-14);flex:none}
+.fseg button[aria-selected="true"]::after{content:"";position:absolute;inset:auto 0 calc(-1 * var(--s2));height:3px;border-radius:3px 3px 0 0;background:currentColor}
+.feed-manage{font-size:var(--fs-14);padding:0 var(--s2);color:var(--ink);background:var(--chip);border-radius:var(--r-ctl)}
 .feed-head button:active{background:var(--press)}
 @media (hover:hover){.feed-head button:hover{background:var(--hover)}}
-@media (max-width:359px){.fseg{gap:var(--s2)}.fseg button{padding:0}.feed-manage .i{display:none}}
+@media (max-width:389px){.fseg{gap:var(--s2)}.fseg button{padding:0}.feed-manage{font-size:var(--fs-13)}}
+@media (max-width:359px){.fseg .i{display:none}.feed-manage{padding-inline:var(--s1)}}
 .feed-topics{margin-top:0;padding-block:var(--s2) var(--s1)}
 .feed-topics .tchip{border:0;border-radius:24px;padding-inline:var(--s4);font-weight:600}
 .feed-topics .tchip[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
@@ -908,7 +1059,7 @@ a.btn{text-decoration:none}
 .slide.gone img,.lb-slide.gone img{filter:blur(14px) grayscale(.7);opacity:.55}
 .lb-slide{position:relative}
 .lb-slide .gone-t{position:absolute;left:0;right:0;top:50%;text-align:center;font-size:var(--fs-14);font-weight:600}
-.newpill{position:fixed;left:50%;top:calc(var(--top-h, 120px) + 10px);transform:translate(-50%,-8px);opacity:0;pointer-events:none;z-index:30;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 var(--s4);border-radius:var(--r-ctl);background:var(--accent);color:var(--on-accent);font-weight:600;font-size:var(--fs-14);box-shadow:var(--shadow-float);transition:opacity .2s,transform .2s}
+.newpill{position:fixed;left:50%;top:calc(var(--top-h, 120px) + 74px);transform:translate(-50%,-8px);opacity:0;pointer-events:none;z-index:30;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 var(--s4);border-radius:var(--r-ctl);background:var(--accent);color:var(--on-accent);font-weight:600;font-size:var(--fs-14);box-shadow:var(--shadow-float);transition:opacity .2s,transform .2s}
 .newpill.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .newpill .i{transform:rotate(-90deg);width:18px;height:18px}
 .nick-form{display:flex;gap:var(--s2);margin-top:2px}
@@ -981,6 +1132,26 @@ a.btn{text-decoration:none}
 .post-cms .c b{font-weight:700;margin-right:6px}
 .post-pad{height:var(--s4)}
 .post-act + .post-pad{height:var(--s1)}
+/* 글이 없을 때는 바로 쓰기, 글이 있으면 본문 폭은 유지하고 글끼리 간격을 둔다. */
+.view[data-page="feed"] > .card{margin:var(--s3) 0;border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+.view[data-page="feed"] > .feed-intro{margin:0;padding:clamp(24px,12vh,112px) 0 0;background:none;box-shadow:none}
+.feed-intro .empty{padding:0 0 var(--s5)}
+.feed-intro .empty b{font-size:var(--fs-20);font-weight:760;letter-spacing:-.035em}
+.feed-intro .e-art{position:relative;margin-bottom:var(--s4)}
+.feed-intro .e-art::after{content:"";position:absolute;right:-18px;bottom:-12px;width:78px;height:78px;background:url(img/travel-kit.webp) no-repeat 100% 100% / 200% 200%;transform:rotate(8deg)}
+.fab.first-post{display:flex;position:static;margin:0 auto;padding-inline:var(--s5);border-radius:28px}
+.fab.first-post #fab-label{position:static;width:auto;height:auto;overflow:visible;clip:auto}
+.view[data-page="feed"] .composer{margin:var(--s3) 0;width:100%;border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+.view[data-page="feed"] .composer .ph:not(.pav){font-weight:550}
+.view[data-page="feed"] .composer.has-draft .ph:not(.pav){background:var(--accent-soft);color:var(--accent);font-weight:660}
+.view[data-page="feed"] .post{margin-top:var(--s3);border:none}
+.view[data-page="feed"] .post.words{margin-inline:0;border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+.post.words .post-act{margin:var(--s3) var(--s4) 0;padding:var(--s1) 0 0;border-top:1px solid var(--line)}
+.post.words .post-act .like{margin-left:-9px}
+.post.words .post-h{padding-block:var(--s4) var(--s3)}
+.post.words .post-text.big{font-weight:500;line-height:1.6}
+.feed-topics{background:none;padding-bottom:0}
+.feed-topics .tchip:not([aria-pressed="true"]){background:var(--surface);border:1px solid var(--line)}
 .post-act + .post-cms{padding-top:0}
 
 .post.up .up-strip{display:flex;gap:6px;padding:0 var(--s4);overflow:hidden}
@@ -1064,7 +1235,7 @@ a.btn{text-decoration:none}
 .gate-top p{margin:var(--s1) 0 0;font-size:var(--fs-14);line-height:1.5;color:var(--muted)}
 /* 로그인: 모임 풍경, 브랜드, 기능, 로그인 순. 위아래 여백부터 줄여 작은 화면에서도 로그인은 바로 보이게 한다. */
 .gate:has(.gate-tk){--inset:clamp(20px,6vw,32px);background:var(--surface)}
-.gate-scene{display:block;flex:1 1 34vh;min-height:128px;max-height:45vh;width:100%;object-fit:cover;object-position:50% 44%}
+.gate-scene{display:block;flex:1 1 34vh;min-height:128px;max-height:45vh;width:100%;object-fit:cover;object-position:50% 44%;border-top:env(safe-area-inset-top) solid var(--bg)}
 .gate-tk{flex:none;padding:clamp(20px,3.6vh,36px) var(--inset) 0}
 .gate-tk .gate-top{padding:0;align-items:flex-start;text-align:left}
 .gate-brand h1,.gate-hero h1{font-weight:820;letter-spacing:-.055em}
@@ -1104,7 +1275,7 @@ a.btn{text-decoration:none}
 /* :has() 를 모르는 브라우저는 좁은 화면과 같은 한 단으로 둔다(그림이 로그인 버튼을 덮지 않게). */
 @media(min-width:880px) and (min-height:600px){@supports selector(:has(*)){
   .gate:has(.gate-tk):not([hidden]){--inset:clamp(36px,4vw,58px);display:grid;grid-template-columns:52% 48%;grid-template-rows:auto auto;align-content:center;max-width:1050px;width:92%;height:auto;min-height:min(680px,92vh);border-radius:32px;box-shadow:0 12px 60px rgba(35,23,73,.1);margin:clamp(24px,50vh - 340px,18vh) auto}
-  .gate-scene{width:52%;height:100%;max-height:none;min-height:0;position:absolute;inset:0;object-position:33% 50%}
+  .gate-scene{width:52%;height:100%;max-height:none;min-height:0;position:absolute;inset:0;object-position:33% 50%;border-top:0}
   .gate-tk{grid-area:1/2;align-self:end;padding-top:40px}
   .gate-tk h1{font-size:38px}
   .gate-tk + .gate-panel{grid-area:2/2;align-self:start;padding-bottom:40px}
@@ -1196,11 +1367,11 @@ button.acct .chev{color:var(--muted)}
 .av-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3);margin-top:var(--s2)}
 .av-o{position:relative;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line-strong);overflow:hidden}
 .av-o img{width:calc(100% - 8px);height:calc(100% - 8px);border-radius:50%;object-fit:cover;display:block}
-.av-o[aria-checked="true"]{border-color:var(--accent);background:var(--accent-soft)}
-.av-o[aria-checked="true"]::after{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid var(--accent);pointer-events:none}
+.av-o:is([aria-checked="true"],[aria-pressed="true"]){border-color:var(--accent);background:var(--accent-soft)}
+.av-o:is([aria-checked="true"],[aria-pressed="true"])::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid var(--accent);pointer-events:none}
 .av-o .ck{position:absolute;right:2px;bottom:2px;width:22px;height:22px;border-radius:50%;display:none;place-items:center;background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 2px var(--surface)}
 .av-o .ck .i{width:14px;height:14px;stroke-width:2.6}
-.av-o[aria-checked="true"] .ck{display:grid}
+.av-o:is([aria-checked="true"],[aria-pressed="true"]) .ck{display:grid}
 .prof-acts{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s4)}
 .prof-up{position:relative;cursor:pointer}
 .prof-up input{position:absolute;inset:-1.5px;opacity:0;cursor:pointer;font-size:var(--fs-16)} /* 테두리 밖까지 덮어 누르는 곳 = 버튼 전체(44) */
@@ -1229,6 +1400,27 @@ button.acct .chev{color:var(--muted)}
 .cover{display:block;object-fit:cover;width:100%;aspect-ratio:3.07;background:var(--accent-soft)}
 .cover.trip{object-position:70% center}
 .cover.meetup{object-position:56% center}
+.cover.camp{object-position:89% center}
+.cover.coast,.cover.rail{object-position:81% center}
+/* 모임 사진: 홈과 같은 가로 비율, 피드는 바로가기처럼 원으로 자름 */
+.art-editor .seg{margin:0 0 var(--s3)}
+.art-view{aspect-ratio:2.65;border-radius:var(--r-ctl);overflow:hidden;background:var(--bg);display:grid;place-items:center}
+.art-view > .cover{height:100%;min-height:0;aspect-ratio:2.65}
+.art-view .jump-ring .cover{width:88px;height:88px}
+.art-actions{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin:var(--s3) 0}
+.art-actions .btn{padding:0 var(--s2)}
+.art-actions [aria-pressed="true"]{color:var(--accent);background:var(--accent-soft)}
+.art-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2)}
+.art-grid .av-o{width:100%;min-height:52px;aspect-ratio:2.35;border-radius:var(--r-ctl)}
+.art-grid .av-o img{position:absolute;border-radius:var(--r-chip);aspect-ratio:auto}
+.art-grid .ck{right:var(--s2);bottom:var(--s2)}
+.art-grid.round{grid-template-columns:repeat(3,minmax(0,1fr));place-items:center;aspect-ratio:1.5}
+.art-grid.round .av-o{max-width:96px;aspect-ratio:1;border-radius:50%;overflow:visible}
+.art-grid.round .ck{right:4px;bottom:4px}
+.art-grid.round img{border-radius:50%}
+.art-position{display:flex;align-items:center;gap:var(--s3);font-size:var(--fs-13);color:var(--muted)}
+.art-position[hidden]{display:none}
+.art-position input{flex:1;min-width:0;height:44px;accent-color:var(--accent)}
 .hub-top{display:flex;align-items:center;gap:var(--s2);margin:var(--s4) 0 var(--s1)}
 .hub-top h1{margin:0;flex:1;min-width:0;font-size:28px;font-weight:800;letter-spacing:-.05em}
 .hub-top .btn{flex:none;padding:0 var(--s4) 0 var(--s3);gap:var(--s1);border-radius:24px}
@@ -1249,6 +1441,9 @@ button.acct .chev{color:var(--muted)}
 .gcard.featured .gc-fav{position:absolute;right:var(--s2);top:var(--s2);background:var(--surface);border-radius:50%;box-shadow:var(--shadow-card)}
 .gcard.featured .gc-more{position:absolute;right:var(--s1);top:0;margin-top:calc(100% / 2.55 + 5px)}
 .gcard.featured .avs .pav,.hero .avs .pav{width:30px;height:30px;font-size:var(--fs-13)}
+.hub-list .gc-main.has-thumb{position:relative;justify-content:center;min-height:108px;padding-left:104px}
+.gc-main.has-thumb .cover{position:absolute;left:var(--s3);top:50%;transform:translateY(-50%);width:80px;height:80px;border-radius:var(--r-ctl)}
+@media(max-width:359px){.hub-list .gc-main.has-thumb{padding-left:80px}.gc-main.has-thumb .cover{width:58px;height:64px}}
 /* 모임 종류: 작은 선 아이콘 + 글(.kb, 바탕 없음). 새 소식, 요청은 색 있는 칩 */
 .kb.new{background:var(--accent-soft);color:var(--accent)}
 .kb.req{background:var(--warn-soft);color:var(--warn)}
@@ -1856,7 +2051,7 @@ h3.gc-n + .day-add{border-top:0} /* 이름 바로 아래면 선 없이 (날짜 �
 .mapb > span{display:inline-flex;align-items:center;gap:var(--s1)}
 .mapb .i{width:16px;height:16px}
 .tl-maps{margin:calc(-1 * var(--s3)) 0 0;padding:0 0 var(--s1) 44px}
-.tl-w:not(:has(.tl .d)) > .tl-maps{margin-top:calc(-1 * var(--s2))} /* 설명 없는 줄: 제목 줄 52 - 8 = 44 가 눌리게 */
+.tl-w:not(.held-w):not(:has(.tl .d)) > .tl-maps{margin-top:calc(-1 * var(--s2))} /* 설명 없는 줄: 제목 줄 52 - 8 = 44 가 눌리게 */
 /* 지도: 장소 고르기 · 하루 경로 (구글 지도 · MapLibre 모두 지도를 열 때만 받음). 지도 그림 위 글자 · 핀도 토큰 색. 구글 로고 · 약관 표시는 가리지 않음 */
 .day-acts{display:flex;border-top:1px solid var(--line)}
 .day-acts .day-add{border-top:0;flex:1;width:auto}
@@ -4458,6 +4653,8 @@ async function commitBatch({ ops, apply, rollback, done, label = '저장', undo 
 
 function createRow(sheet, record) {
   const rec = normRow(sheet, { ...record, id: record.id || uid(sheet), 여행: record.여행 || S.trip });
+  // 필터에 가려지는 새 항목도 추가한 자리에서 확인할 수 있게 한다.
+  if (sheet === '준비' && S.tab === 'prep' && (prepFilter === 'mine' || isGroupHead(rec) || itemDone(rec))) prepFilter = 'all';
   return commit({
     action: 'create', sheet, id: rec.id, record: rec,
     apply: () => { S.data[sheet] = S.data[sheet].filter(r => r.id !== rec.id).concat(rec); },
@@ -5164,6 +5361,11 @@ function setClosedGroups(list) { const all = loadLS('prepClosed', {}); all[S.tri
 function pendingTodos() {
   return prepItems().filter(r => !itemDone(r)).sort((a, b) => STATUS.indexOf(b.상태) - STATUS.indexOf(a.상태) || String(a.기한 || '9').localeCompare(String(b.기한 || '9')));
 }
+// 홈의 내 차례와 준비 탭이 같은 기준을 쓴다. 개인 지정이 그룹 담당보다 우선한다.
+function myPendingTodos(trip, items, groups) {
+  const me = myWhoKey(trip), heads = new Map(groups.map(G => [G.name, G.head ? G.head.담당 : '']));
+  return items.filter(r => !itemDone(r) && (isEach(r) || (!!me && whoKey(trip, String(r.담당 || '').trim() || heads.get(groupName(r)) || '') === me)));
+}
 function pendingBookings() {
   return ['숙소', '항공', '투어'].map(t => ({ t, rows: rowsOf(t).filter(r => r.상태 !== '완료' && bookable(r)) })).filter(g => g.rows.length);
 }
@@ -5337,6 +5539,7 @@ function paint() {
   const wait = cid ? !circle : !S.landed || notLoaded(trip);
   const sect = trip ? S.tab : cid ? 'circle' : 'hub';
   const key = `${trip ? S.trip : cid ? `c:${cid}` : '-'}/${sect}${wait ? '/wait' : ''}`;
+  if (key !== lastView.key) prepFilter = 'all';
   const deps = sectionDeps(cid ? 'hub' : sect, trip).map(t => S.data[t]).concat(trip ? (sect === 'home' ? [CR.list, CR.reqs, CR.inv, CR.loaded, CR.reqsLoaded, CR.over.size, uiVer] : sect === 'feed' ? [CR.list, CR.over.size, uiVer] : [uiVer]) : [CR.list, CR.inv, PPL.ver, uiVer, CR.mix.ver]); // 홈에는 모임이 든 그룹의 이름과 넣는 중인 그룹의 참가 신청 줄(putTurn)이 있음 · 피드의 점 세 개와 ‘그룹 전체’ 표시는 내가 그 그룹의 운영진인지, 지워진 그룹인지를 봄
   if (DND.on && key !== lastView.key) dndAbort(); // 끄는 중에 다른 화면으로 가면 그만둠
   // 일정을 끄는 중에 온 바뀜(다른 사람의 쓰기 등)은 놓은 뒤에 그림 (끄는 줄을 화면에서 떼어 내지 않게)
@@ -5352,7 +5555,7 @@ function paint() {
     const view = $('#view');
     if (key !== lastView.key || !view.firstElementChild) {
       // 섹션·여행이 바뀐 경우만 통째로 새로 그림
-      view.innerHTML = `<div class="view">${html}</div>`;
+      view.innerHTML = `<div class="view" data-page="${esc(sect)}">${html}</div>`;
       restoreCarousels(view);
       if (sect === 'feed') FEED_SEEN = new Set(rowsOf('피드').map(r => r.id));
     } else {
@@ -5367,6 +5570,8 @@ function paint() {
     hydratePhotos(view);
   }
   renderFab(trip);
+  if (sect === 'plan') syncPlanNav();
+  if (sect === 'money') syncMoneyNav();
   renderFrBadge();
   if (trip && !wait) fxMaybe(trip); // 여행의 환율: 자동이고 오래됐으면 한 번 받음 (실패하면 예전 값 그대로)
   // 새 소식: 지금 연 기능은 본 것으로 (탭바 점이 바로 사라짐)
@@ -5524,8 +5729,13 @@ function fabTarget() {
 function renderFab() {
   const t = fabTarget();
   const fab = $('#fab');
+  fab.classList.toggle('at-days', !!t && S.tab === 'plan' && !!$('#view .plan-nav.has-add'));
+  fab.classList.toggle('at-tools', !!t && !!$('#view .toolstrip.has-add'));
+  const first = !!t && S.tab === 'feed' && !!$('#view .feed-intro');
+  fab.classList.toggle('first-post', first);
   if (fab.hidden !== !t) fab.hidden = !t;
-  if (t && $('#fab-label').textContent !== t[1]) $('#fab-label').textContent = t[1];
+  const label = first ? composeLabel(curTrip(), true) : t && t[1];
+  if (label && $('#fab-label').textContent !== label) $('#fab-label').textContent = label;
   if (fab.classList.contains('raised')) fabAway(); // 화면이 바뀌면 방금 누른 것이 없어졌을 수 있음
 }
 
@@ -5541,6 +5751,15 @@ function measureBars() {
 window.addEventListener('resize', () => { measureBars.on = 0; measureBars(); });
 
 /* ── 공통 조각 ── */
+// 추가 버튼은 #fab 하나만 사용한다. 편집 가능할 때만 고정 줄 오른쪽에 버튼이 들어갈 폭을 남긴다.
+function toolstrip(trip, mod, body) {
+  return `<div class="toolstrip${canEdit(trip, mod) ? ' has-add' : ''}" data-key="tools-${mod}">${body}</div>`;
+}
+const kitArt = kind => `<span aria-hidden="true" class="kit ${kind}"></span>`;
+function progressTrack(done, total, doing = 0) {
+  const part = n => `<i style="width:${100 * n / total}%"></i>`;
+  return `<span class="track${done === total ? ' complete' : ''}" aria-hidden="true">${part(done)}${doing ? part(doing) : ''}</span>`;
+}
 function emptyBox(title, sub, btn, art = '') {
   return `<div class="empty">${art ? emptyArt(art) : icon('inbox')}<b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${btn || ''}</div>`;
 }
@@ -5560,10 +5779,21 @@ function checkBtn(r) {
   return `<button class="check" data-action="toggle" data-id="${esc(r.id)}" data-s="${esc(r.상태)}" aria-label="${esc(r.할일)} ${r.상태 === '완료' ? '완료 취소' : '완료로 표시'}"><span>${icon('check')}</span></button>`;
 }
 
-/** 여행, 간단 모임, 행사를 그림으로 구분. 실제 모임 사진과 구별되는 장식용 일러스트 */
-function groupCover(kind) {
-  const key = Object.keys(KINDS).includes(kind) ? kind : 'trip';
-  return `<img class="cover ${key}" alt="" src="img/cover-${key}.webp" decoding="async">`;
+/** 모임 사진은 모임 정보에 저장. 빈 커버는 종류별 그림, 빈 피드 사진은 현재 커버를 따라간다. */
+const GROUP_ART = { trip: '해안 도로', coast: '여름 바다', camp: '호숫가 캠핑', rail: '벚꽃 열차', meetup: '카페에서', event: '야외 공연' };
+const ART_LIMIT = { coverPhoto: 96000, feedPhoto: 16000 };
+function validArt(v, field) {
+  return typeof v === 'string' && v.length <= ART_LIMIT[field] &&
+    (Object.keys(GROUP_ART).includes(v) || /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(v)) ? v : '';
+}
+function groupCover(kind, value = '') {
+  const fallback = Object.keys(KINDS).includes(kind) ? kind : 'trip';
+  const key = value.startsWith('data:') ? 'upload' : value || fallback;
+  const src = key === 'upload' ? value : `img/cover-${key}.webp`;
+  return `<img class="cover ${key}" alt="" src="${esc(src)}" decoding="async"${key === 'upload' ? ` data-fallback="${fallback}"` : ''}>`;
+}
+function groupArt(g, feed = false) {
+  return groupCover(kindOf(g), (feed && validArt(g.feedPhoto, 'feedPhoto')) || validArt(g.coverPhoto, 'coverPhoto'));
 }
 const HUB_ART = '<span class="e-art" aria-hidden="true"><img src="img/welcome.webp" alt=""></span>';
 
@@ -5637,9 +5867,10 @@ function hubCard(g, arch, recent, tag, featured) {
   const fav = isFav(g);
   const cir = g.circle && !curCircle() ? cCall(circleNameOf(g)) : ''; // 모임이 든 그룹 (그룹 화면 안에서는 머리에 이미 있음)
   const rec = g.circle && !!curCircle() && recState(recOf(g)) === 'on'; // 그룹 화면에서만
+  const thumb = !featured && !arch && !curCircle() && !!validArt(g.coverPhoto, 'coverPhoto');
   return `<div class="gcard${featured ? ' featured' : ''}${arch ? ' arch' : ''}${news.length ? ' has-new' : ''}" data-key="g-${esc(g.id)}">
-    <button class="gc-main" data-action="open-group" data-trip="${esc(g.여행)}" aria-label="${esc(g.이름)} ${esc(KINDS[kind].label)} 열기${cir ? `, ${esc(cir)}` : ''}${news.length ? `, 새 소식: ${esc(newsNames)}` : ''}${asks ? `, 참여 요청 ${asks}개` : ''}${rec ? ', 모집 중' : ''}">
-      ${featured ? groupCover(kind) : ''}<span class="gc-t"><b>${esc(g.이름 || g.여행)}</b>${news.length ? '<i class="ndot" aria-hidden="true"></i>' : ''}${recent && !news.length ? '<span class="kb last">최근</span>' : ''}${asks ? `<span class="kb req">요청 ${asks}</span>` : ''}</span>
+    <button class="gc-main${thumb ? ' has-thumb' : ''}" data-action="open-group" data-trip="${esc(g.여행)}" aria-label="${esc(g.이름)} ${esc(KINDS[kind].label)} 열기${cir ? `, ${esc(cir)}` : ''}${news.length ? `, 새 소식: ${esc(newsNames)}` : ''}${asks ? `, 참여 요청 ${asks}개` : ''}${rec ? ', 모집 중' : ''}">
+      ${featured || thumb ? groupArt(g) : ''}<span class="gc-t"><b>${esc(g.이름 || g.여행)}</b>${news.length ? '<i class="ndot" aria-hidden="true"></i>' : ''}${recent && !news.length ? '<span class="kb last">최근</span>' : ''}${asks ? `<span class="kb req">요청 ${asks}</span>` : ''}</span>
       <span class="gc-d">${tag ? `<span class="kb k-${kind}">${icon(KINDS[kind].icon, 'sm')}${KINDS[kind].label}</span>` : ''}${groupWhen(g)}${rec ? '<span class="kb">모집 중</span>' : ''}</span>${groupNextHTML(g)}${cir ? `<span class="gc-n" data-gc-ci>${icon('users', 'sm')}<span>${esc(cir)}</span></span>` : ''}
       ${news.length ? `<span class="gc-new"><span class="kb new">새 소식</span><span>${esc(newsNames)}</span></span>` : ''}${groupFaces(g)}</button>
     <span class="gc-side"><button class="gc-fav" data-action="fav-toggle" data-trip="${esc(g.여행)}" aria-pressed="${fav}" aria-label="${esc(g.이름)} 즐겨찾기">${icon('star')}</button>
@@ -5668,7 +5899,7 @@ function feedJumps(groups) {
     <h2>모임별 피드</h2><div class="jump-list">${feeds.map(({ g, unread }) => {
       const name = esc(g.이름 || g.여행);
       return `<button class="jump${unread ? ' unread' : ''}" data-action="open-feed" data-trip="${esc(g.여행)}" data-key="feed-${esc(g.id)}" aria-label="${name} 피드${unread ? ', 새 소식' : ''}">
-        <span class="jump-ring">${groupCover(kindOf(g))}</span>
+        <span class="jump-ring">${groupArt(g, true)}</span>
         <span class="jump-name">${name}</span>${groupFaces(g)}${icon('chev', 'sm')}</button>`;
     }).join('')}</div></aside>`;
 }
@@ -5732,6 +5963,7 @@ function openGroupCardMenu(key) {
   const asks = MODE === 'live' ? (FR.pending[g.id] || 0) : 0;
   const ov = openOverlay(sheetShell(g.이름 || gWord(g), `
     <button class="set-row" data-g="open"><span class="ico">${icon(KINDS[kindOf(g)].icon)}</span><span class="body"><span class="t">열기</span><span class="d">${esc(KINDS[kindOf(g)].label)}, ${groupWhen(g).replace(/<[^>]+>/g, '')}</span></span>${icon('chev', 'chev')}</button>
+    ${canEdit(g, 'info') ? `<button class="set-row" data-g="group-art"><span class="ico">${icon('image')}</span><span class="body"><span class="t">${hasMod(g, 'feed') ? '커버와 피드 사진' : '커버 사진'}</span></span>${icon('chev', 'chev')}</button>` : ''}
     <button class="set-row" data-g="${isFav(g) ? 'unfav' : 'fav'}"><span class="ico">${icon('star')}</span><span class="body"><span class="t">${isFav(g) ? '즐겨찾기에서 빼기' : '즐겨찾기에 넣기'}</span><span class="d">${isFav(g) ? '별 탭에서 빠져요' : '별 탭과 종류 탭 맨 위에 보여요'}</span></span></button>
     ${asks ? `<button class="set-row" data-g="asks"><span class="ico">${icon('user-plus')}</span><span class="body"><span class="t">참여 요청 <span class="count-dot">${asks}</span></span><span class="d">${g.circleOpen === 'ask' ? '수락을 기다리는 그룹 멤버' : '승인을 기다리는 친구'}</span></span>${icon('chev', 'chev')}</button>` : ''}
     ${arch ? `<button class="set-row" data-g="unarch"><span class="ico">${icon('archive')}</span><span class="body"><span class="t">보관함에서 꺼내기</span><span class="d">${past ? '날짜가 지난 모임이라 꺼내도 보관함에 남아요' : '다가오는 모임 목록으로 돌아가요'}</span></span></button>`
@@ -5742,6 +5974,7 @@ function openGroupCardMenu(key) {
     const a = e.target.closest('[data-g]'); if (!a) return;
     closeOverlay();
     if (a.dataset.g === 'open') setTimeout(() => openGroup(key, { circle: from }), 340);
+    else if (a.dataset.g === 'group-art') setTimeout(() => openGroupArt(g.id), 340);
     else if (a.dataset.g === 'asks') setTimeout(() => openJoinMode(g.id), 340);
     else if (a.dataset.g === 'uncircle') setTimeout(() => uncircleAsk(g.id), 340);
     else if (a.dataset.g === 'fav' || a.dataset.g === 'unfav') setFav(g, a.dataset.g === 'fav');
@@ -5859,10 +6092,20 @@ function heroPeople(trip) {
   return `<div class="hero-people">${list.length ? `<span class="avs" role="img" aria-label="함께하는 사람 ${esc(list.map(p => p.name).join(', '))}">${list.slice(0, 5).map(p => faceHTML(p.name, p.photo)).join('')}${list.length > 5 ? `<small>+${list.length - 5}</small>` : ''}</span>` : ''}${chip}${list.length ? `<span>총 ${headCount(trip)}명</span>` : ''}${invite}</div>`;
 }
 /** 날짜 덩어리 사이와 ‘~’ 앞에서만 줄이 바뀌도록 한다. */
+function homeProgress(trip) {
+  if (isMeet(trip)) return '';
+  const bookings = hasMod(trip, 'book') ? BK_TABS.flatMap(rowsOf).filter(bookable) : [];
+  const items = hasMod(trip, 'prep') ? prepItems() : [];
+  const link = (tab, done, n) => n ? `<button data-action="goto" data-tab="${tab}" aria-label="${MODULES[tab].label} ${n}개 중 ${done}개 완료, 전체 보기">
+      ${icon(MODULES[tab].icon, 'sm')}${MODULES[tab].label}<span class="num">${done}/${n}</span>${progressTrack(done, n)}</button>` : '';
+  const both = link('book', bookings.filter(r => r.상태 === '완료').length, bookings.length) + link('prep', items.filter(itemDone).length, items.length);
+  return both ? `<div class="hero-progress">${both}</div>` : '';
+}
 function heroTicket(trip, { kicker, big, when = '', place = '', time = '' }) {
   return `<section class="hero">
     <div class="hero-scene">
-      ${groupCover(kindOf(trip))}
+      ${groupArt(trip)}
+      ${canEdit(trip, 'info') ? `<button class="hero-camera" data-action="group-art" aria-label="모임 사진 변경">${icon('camera')}</button>` : ''}
       <p class="hero-kicker">${esc(kicker)}</p>
       <p class="dday${big ? ' num' : ' tbd'}">${big || '미정'}</p>
     </div>
@@ -5870,7 +6113,7 @@ function heroTicket(trip, { kicker, big, when = '', place = '', time = '' }) {
       ${when.length ? `<p class="hero-when">${icon('calendar', 'sm')}${Array.isArray(when) ? when.map((x, i) => `${x}${i < when.length - 1 ? ',' : ''}`.split(/(?=~)/).map(t => `<span class="nb">${esc(t)}</span>`).join('<wbr>')).join(' ') : esc(when)}${time ? `<span class="hero-time num">${esc(time)} 시작</span>` : ''}</p>` : ''}${place ? `<p class="hero-place">${icon('pin', 'sm')}<span>${esc(place)}</span></p>` : ''}
       ${!big && kindOf(trip) === 'trip' ? `<button class="btn text hero-set" data-action="edit-trip">${icon('calendar', 'sm')}날짜 정하기</button>` : ''}
       ${heroPeople(trip)}
-    </div></section>`;
+    </div>${homeProgress(trip)}</section>`;
 }
 function meetHero(trip) {
   const w = meetWhen(trip), ev = kindOf(trip) === 'event';
@@ -5977,8 +6220,7 @@ function myTurn(trip) {
     out.lines.push({ k: 'put', put: true, asked: p.asked, ic: p.asked ? 'clock' : 'users', t: `${n} ${p.inv ? '들어가기' : '참가 신청'}`, d: p.asked ? '신청함, 수락을 기다리고 있어요' : p.inv ? `${why}. 받은 초대가 있어요` : why });
   }
   if (hasMod(trip, 'prep')) {
-    const me = myWhoKey(trip), heads = new Map(prepModel().groups.map(G => [G.name, G.head ? G.head.담당 : '']));
-    const mine = pendingTodos().filter(r => (isEach(r) ? !eachMine(r) : !!me && whoKey(trip, String(r.담당 || '').trim() || heads.get(groupName(r)) || '') === me));
+    const mine = myPendingTodos(trip, pendingTodos(), prepModel().groups);
     out.todos = mine.slice(0, 5); out.more = mine.length - out.todos.length; out.ids = new Set(mine.map(r => r.id));
   }
   return out;
@@ -6033,8 +6275,8 @@ function homeTodo(trip) {
   const books = hasMod(trip, 'book') ? pendingBookings() : [];
   const groupRows = pgroups.map(G => {
     const d = G.items.filter(itemDone).length, n = G.items.length;
-    return `<button class="row" data-key="hg-${esc(G.name)}" data-action="goto" data-tab="prep">
-      <span class="ico">${icon('check-square')}</span>
+    return `<button class="row" data-key="hg-${esc(G.name)}" data-action="goto" data-tab="prep" data-group="${esc(G.name)}">
+      <span class="ico c-자유">${icon('check-square')}</span>
       <span class="body"><span class="t">${esc(G.name)} <span class="num muted">${d}/${n}</span></span>
       ${barHTML(d, n)}</span>${icon('chev', 'chev')}</button>`;
   }).join('');
@@ -6044,7 +6286,7 @@ function homeTodo(trip) {
         <span class="tags">${r.상태 === '진행중' ? statusTag('진행중') : ''}${whoTag(whoName(trip, r.담당))}${dueTag(r.기한)}</span>
       </button></div>`)).join('');
   const bookRows = books.map(g => `<button class="row" data-action="goto" data-tab="book" data-seg="${g.t}">
-      <span class="ico">${icon(g.rows.every(r => bkIcon(g.t, r) === bkIcon(g.t, g.rows[0])) ? bkIcon(g.t, g.rows[0]) : BK_ICON[g.t])}</span>
+      <span class="ico c-${g.t}">${icon(g.rows.every(r => bkIcon(g.t, r) === bkIcon(g.t, g.rows[0])) ? bkIcon(g.t, g.rows[0]) : BK_ICON[g.t])}</span>
       <span class="body"><span class="t">${LABEL[g.t]} 예약 ${g.rows.length}건 마무리</span>
       <span class="d">${g.rows.map(r => esc(bookTitle(g.t, r))).join(', ')}</span></span>${icon('chev', 'chev')}</button>`).join('');
   const todoCount = todos.length + pgroups.length + sum(books.map(b => b.rows.length));
@@ -6396,6 +6638,18 @@ function bookItem(x, act = null) {
 }
 
 /* ── 일정 ── */
+/** 보류와 날짜 선택 창에서 쓰는 분류 그림. 장소를 외부에 보내지 않고, 입력한 분류는 바꾸지 않는다. */
+function planStamp(r) {
+  const name = `${r.제목 || ''} ${r.장소 || ''}`;
+  const n = r.분류 === '숙소' ? 4 : r.분류 === '이동' ? 5
+    : /커피|카페|베이커리|디저트|빵집|café|cafe|coffee/i.test(name) ? 2
+    : r.분류 === '식사' ? 0 : /시장|마켓|쇼핑|백화점|market/i.test(name) ? 3
+    : /해변|바다|해수욕장|비치|해안|수영|beach/i.test(name) ? 1
+    : /공원|등산|산책|숲|오름|둘레길|트레킹|휴양림/.test(name) ? 6
+    : /호텔|펜션|리조트|숙소|체크인|체크아웃/.test(name) ? 4
+    : r.분류 === '투어' || /등대|전망대/.test(name) ? 7 : 8;
+  return `<span class="plan-stamp" aria-hidden="true" style="--sx:${n % 3 * 50}%;--sy:${Math.floor(n / 3) * 50}%"></span>`;
+}
 /** 일정 한 줄: 시간 칸, 제목(분류 아이콘), 장소, 메모. mock: 로그인 화면 미리보기용(누를 수 없는 div) · act: bookItem 위의 설명 */
 function tlItem(r, mock = false, noLinks = false, act = null) { // noLinks: 메모의 주소는 줄 아래 링크로 따로 (planItem)
   const cat = PLAN_CATS.includes(r.분류) ? r.분류 : '';
@@ -6404,9 +6658,12 @@ function tlItem(r, mock = false, noLinks = false, act = null) { // noLinks: 메�
   const place = r.장소 || geoOf(r) ? r.장소 || geoOf(r).이름 || '지도에서 고른 곳' : '';
   const title = r.제목 || '(제목 없음)', at = place && !sameName(r.제목, place) ? place : ''; // 장소가 제목과 같으면 한 번만
   const go = mock ? '' : act ? ` ${act.attr} data-key="${esc(act.key)}" aria-label="${esc(`${act.label}, ${r.시간 ? `${r.시간} ` : ''}${title}${at ? `, ${at}` : ''}${memo ? `, ${memo}` : ''}`)}"` : ` data-action="edit" data-sheet="일정" data-id="${esc(r.id)}"`;
+  const held = isHeld(r), symbol = cat ? icon(cat === '이동' && MODES[r.수단] ? MODES[r.수단].icon : CAT_ICON[cat], 'sm') : '';
+  const label = held && cat ? `<span class="held-type c-${cat}">${symbol}${cat}</span>` : '';
+  const bubble = !held && cat ? `<span class="bub c-${cat}" aria-hidden="true">${symbol}</span>` : '';
   return `<${tag} class="tl"${go}>
-      <span class="time${r.시간 ? '' : ' none'}">${r.시간 ? esc(r.시간) : '<span class="sr">시간 미정</span>'}</span>
-      <span class="ct"><span class="t">${cat ? `<span class="bub c-${cat}" aria-hidden="true">${icon(cat === '이동' && MODES[r.수단] ? MODES[r.수단].icon : CAT_ICON[cat], 'sm')}</span>` : ''}<span>${esc(title)}</span>${seriesOf(r) ? `<span class="rp-i" role="img" aria-label="반복">${icon('repeat', 'sm')}</span>` : ''}${act ? '' : attBadge(r)}</span>${at ? `<span class="d">${icon('pin', 'sm')}${esc(at)}</span>` : ''}${memo ? `<span class="d">${esc(memo)}</span>` : ''}</span>
+      ${held ? planStamp(r) : `<span class="time${r.시간 ? '' : ' none'}">${r.시간 ? esc(r.시간) : '<span class="sr">시간 미정</span>'}</span>`}
+      <span class="ct">${label}<span class="t">${bubble}<span>${esc(title)}</span>${seriesOf(r) ? `<span class="rp-i" role="img" aria-label="반복">${icon('repeat', 'sm')}</span>` : ''}${act ? '' : attBadge(r)}</span>${at ? `<span class="d">${icon('pin', 'sm')}${esc(at)}</span>` : ''}${memo ? `<span class="d">${esc(memo)}</span>` : ''}</span>
     </${tag}>`;
 }
 function viewPlan(trip) {
@@ -6417,27 +6674,28 @@ function viewPlan(trip) {
   const aiBtn = !isMeet(trip) && canEdit(trip, 'plan') ? `<button class="btn text" data-action="ai-places">${icon('compass', 'sm')}장소 추천받기</button>` : ''; // AI (ai.js 의 suggestPlaces)
   if (!days.length && !undated.length && !held.length) return `<div class="card">${emptyBox('일정이 없어요', !canEdit(trip, 'plan') ? '' : isMeet(trip) ? '언제 어디서 만날지 아래 버튼으로 추가해 보세요.' : '여행 날짜를 정하고 일정을 추가해 보세요.', '', 'plan')}</div>${aiBtn ? `<div class="plan-foot" data-key="pl-ai">${aiBtn}</div>` : ''}`;
   const manyMonths = new Set(days.map(d => d.slice(0, 7))).size > 1; // 두 달 이상에 걸치면 첫 칸과 달이 바뀌는 칸에 월도
-  const strip = `<div class="days" role="group" aria-label="날짜 바로 가기">${days.map((d, i) => {
+  const jumpHeld = held.length ? `<button class="held-jump" data-action="jump-day" data-date="held" aria-label="보류 ${held.length}개로 이동">보류<b class="num">${held.length}</b></button>` : '';
+  const strip = `<div class="plan-nav${canEdit(trip, 'plan') ? ' has-add' : ''}" data-key="plan-nav"><div class="days" role="group" aria-label="날짜 바로 가기">${days.map((d, i) => {
     const dt = pd(d); const has = plans.some(p => p.날짜 === d) || bookLines(d, trip).length > 0;
     return `<button class="daybtn ${wdClass(d)} ${d === TODAY ? 'today' : ''}" data-action="jump-day" data-date="${d}" aria-label="${esc(md(d))}${d === TODAY ? ' 오늘' : ''}">
       <span class="w">${d === TODAY ? '오늘' : WD[dt.getDay()]}</span><span class="n">${manyMonths && (!i || days[i - 1].slice(0, 7) !== d.slice(0, 7)) ? `${dt.getMonth() + 1}/` : ''}${dt.getDate()}</span>${has ? '<span class="cnt"></span>' : ''}</button>`;
-  }).join('')}</div>`;
+  }).join('')}</div>${jumpHeld}</div>`;
   const meet = isMeet(trip);
-  // 날짜마다 띠 하나: 왼쪽 날짜 칸(월, 일, 요일, n일차) + 오른쪽 일정 줄
+  // 날짜와 요일 아래에 그날의 일정과 예약을 모은다.
   const sections = days.map(d => {
     const items = plans.filter(p => p.날짜 === d), st = stayLines(d, trip), bl = bookLines(d, trip);
     const stLast = items.some(r => r.분류 === '숙소') ? [] : st.last; // 그날 숙소 일정을 직접 적었으면 예약에서 나온 밤 · 체크인 줄은 겹쳐서 뺌
     const rows = st.first.map(x => stayItem(x)).join('') + dayMix(items, bl).map(x => (x.bk ? bookItem(x) : planItem(x, items.length > 1))).join('') + stLast.map(x => stayItem(x)).join('');
     const idx = meet ? -1 : range.indexOf(d); // 간단 모임은 ‘n일차’ 없이 날짜만
     const dt = pd(d);
-    return `<section class="day${d === TODAY ? ' today' : ''}" id="day-${d}">
+    return `<section class="day plan-day${d === TODAY ? ' today' : ''}" id="day-${d}">
       <h2 class="sr">${esc(md(d))}${idx >= 0 ? `, ${idx + 1}일차` : ''}${d === TODAY ? ', 오늘' : ''}</h2>
-      <div class="day-h" aria-hidden="true"><span class="dm">${dt.getMonth() + 1}월</span><b class="dd num">${dt.getDate()}</b><span class="dw ${wdClass(d)}">${WD[dt.getDay()]}</span>${idx >= 0 ? `<span class="dn">${idx + 1}일차</span>` : ''}${d === TODAY ? '<span class="dt-now">오늘</span>' : ''}</div>
+      <div class="day-h" aria-hidden="true"><span class="dm">${dt.getMonth() + 1}월</span><b class="dd num">${dt.getDate()}일</b><span class="dw ${wdClass(d)}">${WD[dt.getDay()]}요일</span>${idx >= 0 ? `<span class="dn">${idx + 1}일차</span>` : ''}${d === TODAY ? '<span class="dt-now">오늘</span>' : ''}</div>
       <div class="daycard">${rows ? `<div class="tl-list${items.some(r => r.시간) || bl.some(x => x.time) ? '' : ' untimed'}" data-day="${d}">${rows}</div>` : '<p class="day-empty">아직 정해진 일정이 없어요</p>'}
         <div class="day-acts"><button class="day-add" data-action="add" data-sheet="일정" data-date="${d}">${icon('plus', 'sm')}이 날에 추가</button>${items.some(geoOf) || bl.some(x => geoOf(x.r)) ? `<button class="day-add rt" data-action="route" data-date="${d}">${icon('map', 'sm')}지도로 보기</button>` : ''}</div></div>
     </section>`;
   }).join('');
-  const undatedHTML = undated.length ? `<section class="day"><h2 class="sr">날짜 미정</h2><div class="day-h" aria-hidden="true"><span class="dm">날짜</span><b class="dd">미정</b></div><div class="daycard"><div class="tl-list${undated.some(r => r.시간) ? '' : ' untimed'}" data-day="">${undated.map(r => planItem(r, undated.length > 1)).join('')}</div></div></section>` : '';
+  const undatedHTML = undated.length ? `<section class="day plan-day"><h2 class="sr">날짜 미정</h2><div class="day-h" aria-hidden="true"><span class="dm">날짜</span><b class="dd">미정</b></div><div class="daycard"><div class="tl-list${undated.some(r => r.시간) ? '' : ' untimed'}" data-day="">${undated.map(r => planItem(r, undated.length > 1)).join('')}</div></div></section>` : '';
   const w = gWord(trip);
   const help = helpBtn('plan', '일정', [
     ['grip', '<b>순서 바꾸기</b>손잡이를 끌거나 눌러서 위로, 아래로 옮겨요. 시간이 정해진 일정끼리는 시간 순서대로 놓여요.'],
@@ -6447,7 +6705,7 @@ function viewPlan(trip) {
   const ics = `<div class="plan-foot" data-key="pl-ics">${plans.some(p => pd(p.날짜)) || pd(trip.시작일) ? `<button class="btn text" data-action="ics-all">${icon('calendar', 'sm')}캘린더로 내보내기</button>` : ''}${aiBtn}${help}</div>`;
 
   const all = routeAllOk(trip) ? `<div class="plan-all" data-key="pl-all"><button class="btn text sm" data-action="route" data-date="${ROUTE_ALL}">${icon('map', 'sm')}전체 동선</button></div>` : '';
-  return (days.length > 1 ? strip : '') + all + sections + undatedHTML + heldHTML(held) + ics; // 날짜가 하나면 날짜 줄은 생략
+  return (days.length > 1 || (days.length && jumpHeld) ? strip : '') + all + sections + undatedHTML + heldHTML(held) + ics;
 }
 /** 일정 화면 아래 ‘보류’ 묶음: 접고 펼 수 있음(이 기기에 모임마다 기억) · 손잡이로 순서 · 줄마다 ‘일정에 넣기’ */
 const heldOpen = () => !(loadLS('heldClosed', {})[S.trip]);
@@ -6458,20 +6716,35 @@ function heldHTML(held) {
     ${open ? `<div class="daycard" id="held-list"><div class="tl-list untimed" data-day="held">${held.map(r => planItem(r, held.length > 1)).join('')}</div></div>` : ''}</section>`;
 }
 
-/* ── 예약 ── 숙소, 투어는 줄, 교통(표 이름 항공)은 표 그대로 티켓 */
+/* ── 예약 ── 진행 현황은 예약이 필요한 건만 센다. 구간 목록에는 도보 등도 그대로 둔다. */
 function viewBook(trip) {
-  const segs = ['숙소', '항공', '투어'];
+  const segs = BK_TABS;
   const all = segs.map(t => rowsOf(t)).flat().filter(bookable);
   const done = all.filter(r => r.상태 === '완료').length;
   const seg = `<div class="seg" role="tablist">${segs.map(t => `<button role="tab" aria-selected="${S.seg === t}" data-action="seg" data-seg="${t}">${LABEL[t]}<small>${rowsOf(t).length}</small></button>`).join('')}</div>`;
-  const line = (all.length ? `<div class="summary-line"><span>예약 ${all.length}건 중 ${done}건 완료</span>${barHTML(done, all.length)}</div>` : '') + bkSumHTML(S.seg);
+  const pending = pendingBookings();
+  const jumps = pending.map(({ t, rows }) => `<button data-action="bk-pending" data-bkt="${t}" aria-label="${LABEL[t]} 예약 ${rows.length}건 남음, 첫 미완료 예약으로 이동">${LABEL[t]} ${rows.length}건 남음${icon('chev', 'sm')}</button>`).join('');
+  const line = (all.length ? `<div class="bk-progress" data-key="book-progress"><div class="prog-copy">
+    <div class="summary-line"><span>예약 ${all.length}건 중 ${done}건 완료</span>${progressTrack(done, all.length)}</div>
+    ${jumps ? `<div class="bk-pending">${jumps}</div>` : ''}</div>${kitArt('passport')}</div>` : '') + bkSumHTML(S.seg);
   let cards = '';
   if (S.seg === '숙소') cards = rowsOf('숙소').slice().sort((a, b) => String(a.체크인).localeCompare(String(b.체크인))).map(stayCard).join('');
   if (S.seg === '항공') cards = rowsOf('항공').slice().sort((a, b) => String(a.날짜).localeCompare(String(b.날짜)) || String(a.출발시각 || '~').localeCompare(String(b.출발시각 || '~'))).map(airCard).join('');
   if (S.seg === '투어') cards = rowsOf('투어').slice().sort((a, b) => String(a.날짜).localeCompare(String(b.날짜))).map(tourCard).join('');
-  if (!cards) cards = `<div class="card">${emptyBox(`${LABEL[S.seg]} 예약이 없어요`, S.seg === '항공' ? '비행기, 기차, 버스, 렌터카를 모아 둬요.' : canEdit(trip, 'book') ? '아래 버튼으로 추가해 보세요.' : '')}</div>`;
-  else if (S.seg !== '항공') cards = `<div class="card bk-list"><div class="list">${cards}</div></div>`;
-  return seg + line + cards;
+  if (!cards) cards = `<div class="card">${emptyBox(`${LABEL[S.seg]} 예약이 없어요`, S.seg === '항공' ? '비행기, 기차, 버스, 렌터카를 모아 둬요.' : '', canEdit(trip, 'book') ? `<button class="btn empty-go" data-action="add" data-sheet="${S.seg}">${icon('plus', 'sm')}${LABEL[S.seg]} 추가</button>` : '')}</div>`;
+  else if (S.seg !== '항공') cards = `<div class="bk-list"><div class="list">${cards}</div></div>`;
+  return toolstrip(trip, 'book', seg) + line + cards;
+}
+function openPendingBooking(tab) {
+  S.seg = tab; savePrefs(); render();
+  const pending = new Set(rowsOf(tab).filter(r => bookable(r) && r.상태 !== '완료').map(r => r.id));
+  const first = $$('#view .bk[data-id]').find(el => pending.has(el.dataset.id));
+  if (first) {
+    first.focus({ preventScroll: true });
+    first.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    first.dataset.jump = '';
+    first.addEventListener('blur', () => { delete first.dataset.jump; }, { once: true });
+  }
 }
 // 카드(누르는 버튼) 안의 메모: 주소는 빼고 글만. 주소는 카드 아래 링크 줄(bkLinks)에서 눌러 엶
 const bkMemo = r => { const t = textNoLinks(r.메모); return t ? `<span class="d memo">${esc(t)}</span>` : ''; };
@@ -6489,18 +6762,19 @@ function geoViewURL(g, name = '') {
 }
 function stayCard(r) {
   const nights = pd(r.체크인) && pd(r.체크아웃) ? diffDays(r.체크인, r.체크아웃) : null;
-  const when = pd(r.체크인) ? `${mdShort(r.체크인)}~${pd(r.체크아웃) ? mdShort(r.체크아웃) : '미정'}${nights > 0 ? `, ${nights}박` : ''}` : '날짜 미정';
+  const date = (label, value) => `<span><small>${label}</small><b>${md(value) || '미정'}</b></span>`;
+  const when = `<span class="bk-dates num">${date('체크인', r.체크인)}<span class="nights">${nights > 0 ? nights + '박' : ''}${icon('arrow', 'sm')}</span>${date('체크아웃', r.체크아웃)}</span>`;
   const g = geoOf(r), name = bookTitle('숙소', r);
   const at0 = r.주소 || (g && g.이름) || (g ? geoNote(g) || '지도에서 고른 곳' : ''), at = sameName(name, at0) ? '' : at0;
   const url = geoViewURL(g, r.숙소명 || r.주소);
   const addr = String(r.주소 || '').trim(), app = !url && addr ? placeApp(r) : ''; // 위치를 안 골랐으면 주소 글자로 지도 앱에서 찾기 (국내 카카오맵 · 해외 구글 지도)
   return `<div class="bk-w" data-key="bk-${esc(r.id)}"><button class="bk row" data-action="edit" data-sheet="숙소" data-id="${esc(r.id)}">
-    <span class="ico">${icon('bed')}</span>
-    <span class="body"><span class="t${r.숙소명 ? '' : ' tbd'}">${esc(r.숙소명 || `${r.유형 || '숙소'} (이름 미정)`)}${attBadge(r)}</span>
-      <span class="d num">${esc(when)}</span>
+    <span class="bk-title c-숙소"><span class="ico">${icon('bed')}</span>
+      <span class="t">${esc(r.숙소명 || `${r.유형 || '숙소'} (이름 미정)`)}${attBadge(r)}</span>${statusTag(r.상태)}</span>
+    <span class="body">${when}
       <span class="d">${esc([r.숙소명 ? r.유형 : '', bkWho(r)].filter(Boolean).join(', '))}</span>
       ${at ? `<span class="d">${icon('pin', 'sm')}${esc(at)}</span>` : ''}${bkPriceHTML(r, '숙소')}${bkMemo(r)}</span>
-    ${statusTag(r.상태)}</button>${bkLinks(r, '', (url ? `<a class="mapb bk-map" data-stay-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(name)} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>`
+    </button>${bkLinks(r, '', (url ? `<a class="mapb bk-map" data-stay-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(name)} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>`
     : app ? `<a class="mapb bk-map" data-addr-map href="${esc(mapURL[app](addr))}" target="_blank" rel="noopener noreferrer" aria-label="${MAP_APP[app]}에서 ${esc(addr)} 찾기"><span>${icon('pin', 'sm')}${MAP_APP[app]}</span></a>` : '') + placeBtn('숙소', r))}</div>`;
 }
 /** 역 · 터미널 · 공항 이름: 좁으면 낱말 사이에서 끊기게 끊을 자리(wbr)를 넣음 */
@@ -6527,16 +6801,18 @@ function tourCard(r) {
   const n = num(r.인원);
   const pre = num(r['인당 선결제(원)']), site = num(r['인당 현장(페소)']); // 예전 칸 (정산과 상관없음, 값이 있는 예전 행만)
   const rate = fxOf(curTrip()) === 'PHP' ? num((curTrip() || {}).환율) : 0; // 예전 칸은 늘 페소: 모임 외화가 페소일 때만 원으로
-  const meta = [r.날짜 ? `${mdShort(r.날짜)}${r.시간 ? ` ${r.시간}` : ''}` : '날짜 미정', n ? `${n}명` : '', r.업체 || '', bkWho(r)].filter(Boolean).join(', ');
+  const when = [md(r.날짜) || '날짜 미정', r.시간].filter(Boolean).join(' ');
+  const meta = [n ? `${n}명` : '', r.업체 || '', bkWho(r)].filter(Boolean).join(', ');
   const g = geoOf(r), at = g && !sameName(r.투어명, g.이름) ? g.이름 || geoNote(g) || '지도에서 고른 곳' : '';
   const url = geoViewURL(g, r.투어명);
   return `<div class="bk-w" data-key="bk-${esc(r.id)}"><button class="bk row" data-action="edit" data-sheet="투어" data-id="${esc(r.id)}">
-    <span class="ico">${icon('waves')}</span>
-    <span class="body"><span class="t">${esc(r.투어명 || '투어')}${attBadge(r)}</span><span class="d">${esc(meta)}</span>
+    <span class="bk-title c-투어"><span class="ico">${icon('waves')}</span>
+      <span class="t">${esc(r.투어명 || '투어')}${attBadge(r)}</span>${statusTag(r.상태)}</span>
+    <span class="body"><span class="bk-when num">${icon('calendar','sm')}${esc(when)}</span><span class="d">${esc(meta)}</span>
       ${at ? `<span class="d">${icon('pin', 'sm')}${esc(at)}</span>` : ''}${bkPriceHTML(r, '투어')}
       ${pre ? `<span class="d">선결제 <b class="num">${money(pre * (n || 1), '원')}</b>${n ? ` (인당 ${fmt(pre)}원)` : ''}</span>` : ''}
       ${site ? `<span class="d">현장 지불 <b class="num">${money(site * (n || 1), '페소')}</b>${n ? ` (인당 ${fmt(site)}페소)` : ''}${rate ? `, 약 ${fmt(site * (n || 1) * rate)}원` : ''}</span>` : ''}${bkMemo(r)}</span>
-    ${statusTag(r.상태)}</button>${bkLinks(r, '', (url ? `<a class="mapb bk-map" data-bk-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.투어명 || '투어')} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>` : '') + placeBtn('투어', r))}</div>`;
+    </button>${bkLinks(r, '', (url ? `<a class="mapb bk-map" data-bk-map href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(r.투어명 || '투어')} 지도에서 보기"><span>${icon('map', 'sm')}지도에서 보기</span></a>` : '') + placeBtn('투어', r))}</div>`;
 }
 
 /* ── 환율 자동으로 받기 ──
@@ -6748,7 +7024,7 @@ function viewDutch(trip) {
   }
   html += teamBarHTML(trip);
   if (units.length && g.total) {
-    html += `<section class="card" data-key="per-원"><h3 class="card-h">${T && g.hasTeams ? '팀별' : '사람별'}<span class="r num">총 ${money(g.total, '원')}</span></h3>
+    html += `<section class="card" data-key="per-원"><h3 class="card-h">${kitArt('wallet')}${T && g.hasTeams ? '팀별' : '사람별'}<span class="r num">총 ${money(g.total, '원')}</span></h3>
       ${T && g.hasTeams ? insideToggleHTML() : ''}${unitRowsHTML(g, '원', false)}
       ${g.excluded.length ? `<div class="note">${icon('alert')}<span>낸 사람이 정해지지 않은 ${g.excluded.length}건(${money(sum(g.excluded.map(c => num(c.금액))), '원')})은 빼고 나눴어요.</span></div>` : ''}</section>`;
   }
@@ -6758,7 +7034,7 @@ function viewDutch(trip) {
     const cat = MEET_COST_CATS.includes(c.분류) ? c.분류 : '기타';
     const s = T ? null : splitOf(trip, c, uNames);
     const tag = T ? costSplitTag(trip, g, c) : s ? `<span class="split-tag">${icon('user-check', 'sm')}참석 ${s.names.length}명: ${esc(s.names.join(', '))}</span>` : hasMod(trip, 'rsvp') && units.length ? `<span class="split-tag all">${icon('users', 'sm')}모두 ${units.length}명이 나눔</span>` : '';
-    return `<button class="row" data-key="ct-${esc(c.id)}" data-action="edit" data-sheet="비용" data-id="${esc(c.id)}"><span class="ico">${icon(CAT_ICON[cat] || 'dot')}</span>
+    return `<button class="row" data-key="ct-${esc(c.id)}" data-action="edit" data-sheet="비용" data-id="${esc(c.id)}"><span class="ico c-${cat}">${icon(CAT_ICON[cat] || 'dot')}</span>
       <span class="body"><span class="t">${esc(c.항목 || '(항목 없음)')}</span>
         <span class="d">${esc([c.결제자 ? `${c.결제자} 냄` : '낸 사람 미정', c.날짜 ? mdShort(c.날짜) : ''].filter(Boolean).join(', '))}</span>${c.메모 ? `<span class="d">${esc(c.메모)}</span>` : ''}
         ${tag}</span>
@@ -6793,8 +7069,27 @@ function xfersHTML(trip, st, sub) {
 }
 const bkUnlHTML = unl => (unl.length ? `<div class="tbar-line bk-unl" data-key="bk-unl">${icon('ticket', 'sm')}<span class="body"><span class="t">예약 가격 ${unl.length}건이 정산에 없어요</span><span class="d">${esc(unl.slice(0, 3).map(x => bookTitle(x.t, x.r)).join(', '))}${unl.length > 3 ? ` 외 ${unl.length - 3}건` : ''}</span></span>
       <button class="btn text sm" data-action="link-bookings">정산에 넣기</button></div>` : '');
+const costStart = () => $('#view [data-key="won-list"], #view [data-key^="fx-list-"]');
+function syncMoneyNav() {
+  const bar = $('#view .money-nav');
+  if (!bar) return;
+  const target = costStart();
+  const costs = target && (target.getBoundingClientRect().top <= bar.getBoundingClientRect().bottom + 32 ||
+    (scrollY > 1 && scrollY + innerHeight >= document.documentElement.scrollHeight - 2));
+  const active = bar.querySelector(costs ? '[data-part="costs"]' : '[data-part="result"]');
+  if (active.hasAttribute('aria-current')) return;
+  bar.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  active.setAttribute('aria-current', 'location');
+}
 function viewMoney(trip) {
-  if (isMeet(trip)) return viewDutch(trip);
+  const n = rowsOf('비용').length;
+  const nav = n ? toolstrip(trip, 'money', `<div class="seg money-nav" role="group" aria-label="정산 바로가기">
+    <button data-action="money-jump" data-part="result">${icon('wallet', 'sm')}정산 결과</button>
+    <button data-action="money-jump" data-part="costs">${icon('note', 'sm')}비용 내역<small>${n}</small></button>
+  </div>`) : '';
+  return nav + (isMeet(trip) ? viewDutch(trip) : viewTravelMoney(trip));
+}
+function viewTravelMoney(trip) {
   const st = settlement(trip);
   const units = tripUnits(trip), even = evenUnits(trip, units);
   const rate = num(trip.환율);
@@ -6826,7 +7121,7 @@ function viewMoney(trip) {
   let tin = st.some(g => g.teams && g.hasTeams); // ‘팀 안에서도 나누기’는 첫 팀별 내역 위에 한 번
   st.forEach(g => {
     if (!units.length || (g.cur !== '원' && !g.count) || !g.total) return;
-    html += `<section class="card" data-key="per-${esc(g.cur)}"><h3 class="card-h">누가 얼마 냈나${gName(g) ? ` (${esc(gName(g))})` : ''}<span class="r num">총 ${money(g.total, g.cur)}</span></h3>
+    html += `<section class="card" data-key="per-${esc(g.cur)}"><h3 class="card-h">${kitArt('wallet')}누가 얼마 냈나${gName(g) ? ` (${esc(gName(g))})` : ''}<span class="r num">총 ${money(g.total, g.cur)}</span></h3>
       ${tin ? insideToggleHTML() : ''}${unitRowsHTML(g, g.cur, true)}
       ${g.excluded.length ? `<div class="note">${icon('alert')}<span>낸 사람이 정해지지 않은 결제 ${g.excluded.length}건(${money(sum(g.excluded.map(c => num(c.금액))), g.conv ? '원' : g.cur)})은 정산에서 뺐어요.</span></div>` : ''}
       </section>`;
@@ -6847,7 +7142,7 @@ function viewMoney(trip) {
     const cat = COST_CATS.includes(c.분류) ? c.분류 : '기타';
     const g = st.find(x => x.teams && x.byCost && x.byCost[c.id]);
     return `<button class="row" data-key="ct-${esc(c.id)}" data-action="edit" data-sheet="비용" data-id="${esc(c.id)}">
-      <span class="ico">${icon(CAT_ICON[cat])}</span>
+      <span class="ico c-${cat}">${icon(CAT_ICON[cat])}</span>
       <span class="body"><span class="t">${esc(c.항목 || '(항목 없음)')}</span>
         <span class="d">${esc([c.결제자 ? `${c.결제자} 결제` : '낸 사람 미정', c.날짜 ? mdShort(c.날짜) : ''].filter(Boolean).join(', '))}</span>${c.메모 ? `<span class="d">${esc(c.메모)}</span>` : ''}${costBooking(c) ? `<span class="split-tag bk-tag">${icon(bkIcon(c.예약탭, costBooking(c)), 'sm')}${esc(LABEL[c.예약탭])} 예약</span>` : ''}${g ? costSplitTag(trip, g, c) : ''}</span>
       <span class="amt num">${money(num(c.금액), c.통화)}${c.지불 === '예정' ? '<small>낼 예정</small>' : ''}${c.통화 === fx && rate ? `<small>약 ${fmt(num(c.금액) * rate)}원</small>` : ''}</span></button>`;
@@ -7114,7 +7409,7 @@ function todoRow(r, G) {
         ${r.메모 ? `<div class="d">${esc(r.메모)}</div>` : ''}
       </button></div>`;
 }
-function groupCard(G) {
+function groupCard(G, visible = G.items) {
   const n = G.items.length, d = G.items.filter(itemDone).length;
   const open = !closedGroups().includes(G.name);
   const done = groupDone(G);
@@ -7128,28 +7423,44 @@ function groupCard(G) {
       </button>
       <button class="grp-more" data-action="grp-menu" data-group="${esc(G.name)}" aria-label="${esc(G.name)} 그룹 메뉴">${icon('more')}</button>
     </div>
-    ${open ? `${n ? `<div class="list grp-list">${G.items.slice().sort(todoSort).map(r => todoRow(r, G)).join('')}</div>` : '<p class="grp-empty">아직 항목이 없어요</p>'}
+    ${open ? `${n ? `<div class="list grp-list">${visible.slice().sort(todoSort).map(r => todoRow(r, G)).join('')}</div>` : '<p class="grp-empty">아직 항목이 없어요</p>'}
       <form class="quick grp-add" data-form="grp-add" data-group="${esc(G.name)}" autocomplete="off"><input name="grp-item" autocomplete="off" placeholder="이 그룹에 항목 추가" enterkeyhint="done" aria-label="${esc(G.name)} 그룹에 항목 추가"><button type="submit">추가</button></form>` : ''}
   </section>`;
 }
+let prepFilter = 'all'; // 이 화면을 떠나면 해제. 그룹 접기 설정과 독립적이다.
 function viewPrep(trip) {
   const items = prepItems();
   const { singles, groups } = prepModel();
   const done = items.filter(itemDone).length; // 각자 챙길 것은 내가 체크했으면 완료
   const doing = items.filter(r => !isEach(r) && r.상태 === '진행중').length;
   const left = items.length - done;
-  // 맨 위: 남은 일 수, 보조 한 줄, 얇은 막대. 할 일이 하나도 없으면 빠른 추가만(안내는 아래 빈 칸), 모두 끝냈으면 그렇게
-  const prog = items.length ? `<div class="prog"><h2 class="t">${left ? `남은 일 <span class="num">${left}</span>개` : '모두 끝냈어요'}</h2><p class="d">${left ? `${items.length}개 중 ${done}개 끝냄${doing ? `, 진행중 ${doing}개` : ''}` : `할 일 ${items.length}개`}</p>${barHTML(done, items.length)}</div>` : '';
-  const list = singles.slice().sort(todoSort).map(r => todoRow(r, null)).join('');
+  const mine = new Set(myPendingTodos(trip, items, groups));
+  const which = items.length ? prepFilter : 'all';
+  const match = r => which === 'all' || (which === 'mine' ? mine.has(r) : !itemDone(r));
+  const filters = [['all', '전체', items.length], ['left', '남은 일', left], ['mine', '내 할 일', mine.size]];
+  const tools = items.length ? toolstrip(trip, 'prep', `<div class="seg" role="group" aria-label="할 일 필터">${filters.map(([key, text, n]) =>
+    `<button data-action="prep-filter" data-filter="${key}" aria-pressed="${key === which}">${text}<small>${n}</small></button>`).join('')}</div>`) : '';
+  const prog = items.length ? `<div class="prog" role="status"><div class="prog-copy">
+      <h2 class="t">${left ? `남은 일 <span class="num">${left}개</span>` : '모두 끝냈어요'}</h2>
+      <p class="d">${items.length}개 중 ${done}개 완료${doing ? `, 진행 중 ${doing}개` : ''}</p>
+      ${progressTrack(done, items.length, doing)}</div>${kitArt('case')}</div>` : '';
+  const grouped = groups.map(G => {
+    const visible = G.items.filter(match);
+    return which === 'all' || visible.length ? groupCard(G, visible) : '';
+  }).join('');
+  const list = singles.filter(match).sort(todoSort).map(r => todoRow(r, null)).join('');
   const meet = isMeet(trip), home = regionOf(trip) === '국내', can = canEdit(trip, 'prep');
-  const singlesCard = singles.length
-    ? `<section class="card" data-key="singles">${groups.length ? '<h2 class="card-h">개별 항목</h2>' : ''}<div class="list">${list}</div></section>`
-    : groups.length ? '' : `<section class="card" data-key="singles">${emptyBox('할 일이 없어요', !can ? '' : meet ? '장소 예약, 연락 돌리기 같은 할 일을 적어요.' : home ? '신분증, 충전기, 상비약 같은 준비물을 적어요.' : '여권, 환전, 보험 같은 준비물을 적어요.')}</section>`;
-  return `${items.length || can ? `<section class="card" data-key="prep-sum">${prog}
+  const none = which === 'all' ? emptyBox('할 일이 없어요', !can ? '' : meet ? '장소 예약, 연락 돌리기 같은 할 일을 적어요.' : home ? '신분증, 충전기, 상비약 같은 준비물을 적어요.' : '여권, 환전, 보험 같은 준비물을 적어요.')
+    : `<div class="empty sm">${icon('check-square')}<b>${which === 'mine' ? '내게 남은 일이 없어요' : '남은 일이 없어요'}</b><button class="btn text" data-action="prep-filter" data-filter="all">전체 보기</button></div>`;
+  const singlesCard = list
+    ? `<section class="card" data-key="singles">${grouped ? '<h2 class="card-h">개별 항목</h2>' : ''}<div class="list">${list}</div></section>`
+    : grouped ? '' : `<section class="card" data-key="singles">${none}</section>`;
+  return `${tools}${items.length || can ? `<section class="card" data-key="prep-sum">${prog}
       <form class="quick" data-form="quick" autocomplete="off"><input id="quick-input" name="quick" autocomplete="off" placeholder="할 일 빠르게 추가" enterkeyhint="done" aria-label="할 일 빠르게 추가"><button type="submit">추가</button></form></section>` : ''}
-    ${groups.map(groupCard).join('')}
+    ${grouped}
     ${singlesCard}
     ${items.length ? tabHelp('prep', modLabel('prep', trip), [
+      ['user', '<b>내 할 일</b>내가 맡은 일과 각자 챙길 것 중 아직 끝내지 않은 항목을 보여 줘요.'],
       ['check', '동그라미를 누르면 완료로 표시해요. 진행중은 항목을 눌러 상태에서 골라요.'],
       ['users', `<b>각자 챙길 것</b>${home ? '신분증' : '여권'}처럼 모두가 따로 챙기는 것은 항목에서 각자 챙길 것을 켜요. 동그라미는 내 것만 체크하고, 오른쪽 숫자를 누르면 누가 챙겼는지 보여요.`],
       ['note', '그룹은 제목 아래 여러 항목을 묶어요. 그룹의 기본 담당은 담당이 빈 항목에 적용돼요.']]) : ''}`;
@@ -8127,11 +8438,28 @@ function togglePick(form, ref) {
   clearInvalid(input.closest('.field'));
 }
 
+/** 고정된 날짜 줄 아래의 첫 일정. 맨 아래라 더 스크롤할 수 없으면 방금 누른 날을 우선한다. */
+function planSection(nav) {
+  const top = nav ? nav.getBoundingClientRect().bottom : $('#top').getBoundingClientRect().bottom;
+  if (nav && nav.dataset.jump && scrollY + innerHeight >= document.documentElement.scrollHeight - 2) {
+    const target = document.getElementById('day-' + nav.dataset.jump);
+    if (target && target.getBoundingClientRect().top >= top - 1) return target;
+  }
+  return $$('#view .plan-day, #day-held').find(s => s.getBoundingClientRect().bottom > top + 32);
+}
+function syncPlanNav() {
+  const nav = $('#view .plan-nav'); if (!nav) return;
+  const sec = planSection(nav);
+  const cur = nav.querySelector('[aria-current]'), key = sec && sec.id.slice(4);
+  if (cur && cur.dataset.date === key) return;
+  if (cur) cur.removeAttribute('aria-current');
+  const b = key && nav.querySelector(`[data-date="${key}"]`);
+  if (b) b.setAttribute('aria-current', 'location');
+}
 /** 일정 화면에서 지금 보고 있는 날 (화면 위쪽에 걸친 날짜 칸). 일정 화면이 아니면 '' */
 function viewedDay() {
   if (S.tab !== 'plan') return '';
-  const top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-h')) || 0) + 8;
-  const sec = $$('#view section.day[id^="day-"]').find(el => el.getBoundingClientRect().bottom > top + 40);
+  const sec = planSection($('#view .plan-nav'));
   const d = sec ? sec.id.slice(4) : '';
   return pd(d) ? d : '';
 }
@@ -8550,7 +8878,7 @@ function openUnhold(id) {
   const trip = curTrip() || {};
   const day0 = pd(r.날짜) ? r.날짜 : tripDays(trip).find(d => d >= TODAY) || (pd(trip.시작일) ? trip.시작일 : TODAY);
   const fields = [{ k: '날짜', label: '날짜', type: 'tripdate', req: true }, { k: '시간', label: '시간', type: 'time' }];
-  const body = `<p class="unhold-t">${icon('calendar', 'sm')}<b>${esc(r.제목 || '(제목 없음)')}</b></p><form data-form="unhold" novalidate autocomplete="off">${fields.map(f => fieldHTML(f, f.k === '날짜' ? day0 : r.시간 || '', {})).join('')}<button type="submit" hidden></button></form>`;
+  const body = `<p class="unhold-t">${planStamp(r)}<b>${esc(r.제목 || '(제목 없음)')}</b></p><form data-form="unhold" novalidate autocomplete="off">${fields.map(f => fieldHTML(f, f.k === '날짜' ? day0 : r.시간 || '', {})).join('')}<button type="submit" hidden></button></form>`;
   const ov = openOverlay(sheetShell('일정에 넣기', body, '<button class="btn ghost" data-close>취소</button><button class="btn primary" data-ok>넣기</button>'), { label: '일정에 넣기' });
   const form = ov.querySelector('form');
   bindFormUI(form);
@@ -9380,6 +9708,9 @@ async function compressImage(file) {
 }
 
 /* ── 그리기 ── */
+function composeLabel(trip, empty) {
+  return DRAFTS.has(trip.여행) ? '쓰던 글 이어 쓰기' : empty ? '첫 글 쓰기' : '사진이나 이야기 남기기';
+}
 function viewFeed(trip) {
   const me = getMe();
   const ups = [...UP.values()].filter(u => u.trip === S.trip).reverse();
@@ -9393,15 +9724,17 @@ function viewFeed(trip) {
       ${topics.map(t => `<button class="tchip" data-key="tp-${esc(t)}" data-action="topic" data-topic="${esc(t)}" aria-pressed="${sel.includes(t)}">${esc(t)}<small>${count(t)}</small></button>`).join('')}
     </div>` : '';
   const nPhotos = sum(all.map(r => photosOf(r).length));
-  const modeSeg = `<div class="feed-head" data-key="f-seg">
+  const modeSeg = toolstrip(trip, 'feed', `<div class="feed-head" data-key="f-seg">
     <div class="fseg" role="tablist" aria-label="피드 보기">
       <button role="tab" aria-selected="${FEED_MODE !== 'album'}" data-action="feed-mode" data-m="posts">${icon('comment', 'sm')}글<small>${all.length}</small></button>
       <button role="tab" aria-selected="${FEED_MODE === 'album'}" data-action="feed-mode" data-m="album">${icon('grid', 'sm')}앨범<small>${nPhotos}</small></button>
     </div>
-    ${FEED_MODE === 'album' ? '' : `<button class="feed-manage" data-key="tp-manage" data-action="topic-manage">${topics.length ? icon('edit', 'sm') + '토픽 관리' : icon('plus', 'sm') + '새 토픽'}</button>`}
-  </div>`;
-  // 글이 하나도 없으면: 보기 바꾸기 · 토픽 줄 · 글쓰기 칸 없이 한 줄 안내만 (글쓰기 입구는 추가 버튼 하나)
-  if (!all.length && !ups.length) return `<div class="card" data-key="feed-empty">${emptyBox('아직 올라온 글이 없어요', '사진과 이야기를 남겨 함께 봐요.', '', 'feed')}</div>`;
+    ${FEED_MODE === 'album' ? '' : `<button class="feed-manage" data-key="tp-manage" data-action="topic-manage">${topics.length ? '토픽 관리' : '새 토픽'}</button>`}
+  </div>`);
+  if (!all.length && !ups.length) {
+    const hint = canEdit(trip, 'feed') ? '함께 찍은 사진이나 이야기를 남겨 보세요.' : '멤버들이 올린 사진과 글이 여기에 모여요.';
+    return `<div class="card feed-intro" data-key="feed-empty">${emptyBox('아직 올라온 글이 없어요', hint, '', 'feed')}</div>`;
+  }
   if (FEED_MODE === 'album') return modeSeg + viewAlbum(trip);
   const shownUps = sel.length ? ups.filter(u => sel.includes(u.topic || '')) : ups;
   let list;
@@ -9411,10 +9744,9 @@ function viewFeed(trip) {
   else list = `<div class="card" data-key="feed-empty">${emptyBox('아직 올라온 글이 없어요', '사진과 이야기를 남겨 함께 봐요.', '', 'feed')}</div>`;
   return `${modeSeg}
     ${chips}
-    <button class="composer" data-action="compose">${me ? myFace() : `<span class="pav" aria-hidden="true">${icon('user', 'sm')}</span>`}<span class="ph">사진이나 이야기 남기기${icon('image')}</span></button>
+    <button class="composer${DRAFTS.has(trip.여행) ? ' has-draft' : ''}" data-action="compose">${me ? myFace() : `<span class="pav" aria-hidden="true">${icon('user', 'sm')}</span>`}<span class="ph"><span data-write>${composeLabel(trip, false)}</span>${icon('image')}</span></button>
     ${shownUps.map(upHTML).join('')}
-    ${list}
-    <div style="height:48px" aria-hidden="true"></div>`;
+    ${list}`;
 }
 const feedPosts = () => rowsOf('피드').slice().sort((a, b) => timeOf(b.작성시각) - timeOf(a.작성시각) || String(b.id).localeCompare(String(a.id)));
 const postTopic = r => String((r && r.토픽) || '').trim();
@@ -9508,7 +9840,7 @@ function postHTML(r) {
       ${likeLine(r, likes)}
     </div>`;
   const cmHTML = cms.length ? `<button class="post-cms" data-action="comments" data-id="${esc(r.id)}">${cms.slice(-2).map(c => `<span class="c"><b>${esc(c.작성자)}</b>${esc(c.내용)}</span>`).join('')}${cms.length > 2 ? `<span class="all">댓글 ${cms.length}개 모두 보기</span>` : ''}</button>` : '';
-  return `<article class="post" id="post-${esc(r.id)}">
+  return `<article class="post${ph.length ? '' : ' words'}" id="post-${esc(r.id)}">
     <header class="post-h">${rowFace(r, r.작성자)}<div class="who"><b>${esc(r.작성자 || '알 수 없음')}</b><small>${esc(postAgo(r.작성시각))}${r.수정됨 === '예' ? ', 수정됨' : ''}</small>${wide ? ` ${wideTag()}` : ''}</div>
       ${postTopic(r) ? `<button class="ptopic" data-action="topic-only" data-topic="${esc(postTopic(r))}" aria-label="${esc(postTopic(r))} 토픽 글만 보기"><span>${esc(postTopic(r))}</span></button>` : ''}
       ${own ? `<button class="more" data-action="post-menu" data-id="${esc(r.id)}" aria-label="글 메뉴">${icon('more')}</button>` : ''}</header>
@@ -9593,6 +9925,141 @@ function joinMembers(name) {
 const NICK_NOTE = MODE === 'live'
   ? '정해 둔 담당과 결제자 이름은 그대로예요.'
   : '이미 올린 글과 정해 둔 담당 이름은 그대로예요.';
+
+/* ── 모임 사진: 원본은 올리지 않고, 저장할 때 보이는 영역만 남긴다. ── */
+async function prepareGroupArt(file, field) {
+  const { src, W, H, done } = await decodeImage(file);
+  const feed = field === 'feedPhoto', ratio = feed ? 1 : 2.65;
+  const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+  try {
+    const scale = Math.min(1, (feed ? 960 : 2048) / Math.max(W, H));
+    cv.width = Math.max(1, Math.round(W * scale)); cv.height = Math.max(1, Math.round(H * scale));
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, 0, 0, cv.width, cv.height);
+  } finally { done(); }
+  const w = Math.min(cv.width, cv.height * ratio), h = w / ratio;
+  const wide = cv.width > w + 1;
+  return {
+    pos: 50, axis: wide ? '좌우' : cv.height > h + 1 ? '상하' : '',
+    // 위치를 옮기는 동안은 작은 미리보기만 다시 그린다.
+    crop(preview = false) {
+      const out = document.createElement('canvas'), c = out.getContext('2d');
+      const x = (cv.width - w) * this.pos / 100, y = (cv.height - h) * this.pos / 100;
+      for (const px of (feed ? [224, 160, 112] : [1060, 848, 636])) {
+        out.width = Math.max(1, Math.round(Math.min(w, px, preview ? 440 : px)));
+        out.height = Math.max(1, Math.round(out.width / ratio));
+        c.imageSmoothingQuality = 'high';
+        c.drawImage(cv, x, y, w, h, 0, 0, out.width, out.height);
+        if (preview) return out.toDataURL('image/jpeg', 0.8);
+        for (const q of [0.86, 0.74, 0.6, 0.46]) {
+          let url = out.toDataURL('image/webp', q);
+          if (!url.startsWith('data:image/webp')) url = out.toDataURL('image/jpeg', q);
+          if (validArt(url, field)) return url;
+        }
+      }
+      throw new Error('사진을 줄이지 못했어요. 다른 사진을 골라 주세요.');
+    },
+  };
+}
+function openGroupArt(id) {
+  const g = groupById(id);
+  if (!g || !canEdit(g, 'info')) return;
+  $$('#toasts [data-key="group-art"]').forEach(t => t.remove());
+  const kind = kindOf(g), hasFeed = hasMod(g, 'feed');
+  const fields = hasFeed ? ['coverPhoto', 'feedPhoto'] : ['coverPhoto'];
+  const initial = {}, pick = {}, uploads = {};
+  for (const k of fields) {
+    initial[k] = validArt(g[k], k);
+    if (initial[k].startsWith('data:')) uploads[k] = { url: initial[k] };
+    pick[k] = uploads[k] ? 'up' : initial[k];
+  }
+  let field = 'coverPhoto';
+  const help = helpBtn('group-art', '모임 사진', [
+    ['image', '<b>커버 사진</b>모임 홈과 내 모임의 첫 카드에 보여요. 모임 정보를 고칠 수 있는 사람이 바꾸면 멤버 모두에게 적용돼요.'],
+    hasFeed && ['users', '<b>모임별 피드</b>피드를 켠 모임이 둘 이상이면 내 모임에 원형 사진이 보여요. 커버와 같게를 고르면 커버가 바뀔 때 함께 바뀌어요.'],
+    ['camera', '<b>사진 올리기</b>사진을 잘라서 작게 저장해요. 원본은 남기지 않아요.'],
+  ].filter(Boolean));
+  const body = `${hasFeed ? `<div class="seg" role="group" aria-label="바꿀 사진">
+      <button data-art="coverPhoto">커버 사진</button><button data-art="feedPhoto">모임별 피드</button></div>` : ''}
+    <div class="art-view" role="img" aria-label="미리보기"></div>
+    <label class="art-position" hidden><span></span><input type="range" min="0" max="100"></label>
+    <div class="art-actions">
+      <label class="sbtn prof-up">${icon('camera', 'sm')}사진 올리기<input type="file" accept="image/*" aria-label="사진 올리기"></label>
+      <button class="btn sm text" data-reset></button>
+    </div>
+    <p class="prof-err" role="alert" hidden></p>
+    <div class="art-grid" role="group" aria-label="사진 선택"></div>`;
+  const title = hasFeed ? '모임 사진' : '커버 사진';
+  const ov = openOverlay(sheetShell(title, body, '<button class="btn ghost" data-close>취소</button><button class="btn primary" data-save>저장</button>', help), { label: title, cls: 'art-editor' });
+  const grid = ov.querySelector('.art-grid'), view = ov.querySelector('.art-view'), reset = ov.querySelector('[data-reset]');
+  const position = ov.querySelector('.art-position'), slider = position.querySelector('input');
+  const up = ov.querySelector('.prof-up'), input = up.querySelector('input'), save = ov.querySelector('[data-save]'), err = ov.querySelector('.prof-err');
+  const value = k => pick[k] === 'up' ? uploads[k].url : pick[k];
+  const paint = () => {
+    const feed = field === 'feedPhoto', sel = pick[field], upload = sel === 'up' && uploads[field];
+    const image = groupCover(kind, value(field) || value('coverPhoto'));
+    view.innerHTML = feed ? `<span class="jump-ring">${image}</span>` : image;
+    position.hidden = !upload || !upload.axis;
+    if (!position.hidden) {
+      position.querySelector('span').textContent = `${upload.axis} 위치`;
+      slider.value = upload.pos;
+    }
+    if (feed) reset.setAttribute('aria-pressed', String(!sel)); else reset.removeAttribute('aria-pressed');
+    reset.innerHTML = feed ? `${!sel ? icon('check', 'sm') : ''}커버와 같게` : `${icon('refresh', 'sm')}기본으로`;
+    reset.disabled = !feed && !sel;
+    $$('.av-o', grid).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pick === (sel || (feed ? '' : kind)))));
+    save.disabled = !fields.some(k => value(k) !== initial[k]);
+  };
+  const show = () => {
+    const tile = (key, label, url) => `<button class="av-o" data-pick="${key}" aria-label="${label}">${groupCover(kind, url)}<span class="ck">${icon('check')}</span></button>`;
+    $$('[data-art]', ov).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.art === field)));
+    grid.classList.toggle('round', field === 'feedPhoto');
+    grid.innerHTML = (uploads[field] ? tile('up', '올린 사진', uploads[field].url) : '')
+      + Object.entries(GROUP_ART).map(([key, label]) => tile(key, label, key)).join('');
+    paint();
+  };
+  show();
+  const choose = key => {
+    pick[field] = field === 'coverPhoto' && key === kind ? '' : key;
+    err.hidden = true; paint();
+  };
+  reset.addEventListener('click', () => choose(''));
+  grid.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) choose(b.dataset.pick); });
+  $$('[data-art]', ov).forEach(b => b.addEventListener('click', () => { field = b.dataset.art; err.hidden = true; show(); }));
+  const fail = e => { err.textContent = e.message || '사진을 열 수 없어요. 다른 사진을 골라 주세요.'; err.hidden = false; };
+  slider.addEventListener('input', () => {
+    const u = uploads[field]; u.pos = Number(slider.value);
+    view.querySelector('img').src = u.crop(true);
+  });
+  slider.addEventListener('change', () => {
+    const u = uploads[field];
+    try { u.url = u.crop(); show(); } catch (e) { fail(e); save.disabled = true; }
+  });
+  input.addEventListener('change', async () => {
+    const f = input.files[0]; input.value = ''; if (!f) return;
+    err.hidden = true; up.setAttribute('aria-busy', 'true');
+    const controls = $$('button:not([data-close]), input', ov);
+    controls.forEach(b => { b.disabled = true; });
+    try {
+      const u = await prepareGroupArt(await holdFile(f), field);
+      if (!ov.isConnected) return;
+      u.url = u.crop(); uploads[field] = u; pick[field] = 'up';
+    } catch (e) { fail(e); }
+    finally {
+      up.removeAttribute('aria-busy');
+      controls.forEach(b => { b.disabled = false; }); show();
+    }
+  });
+  save.addEventListener('click', () => {
+    const now = groupById(id);
+    if (!now || !canEdit(now, 'info')) { fail(new Error('지금은 모임 사진을 바꿀 수 없어요.')); return; }
+    // 다른 멤버가 그사이 바꾼 사진을 덮지 않게, 내가 고친 칸만 한 번에 보낸다.
+    const changes = Object.fromEntries(fields.filter(k => value(k) !== initial[k]).map(k => [k, value(k)]));
+    closeOverlay();
+    if (Object.keys(changes).length) updateRow('여행', id, changes, { undo: { msg: '모임 사진을 바꿨어요.', key: 'group-art' } });
+  });
+}
 
 /* ── 프로필 (로그인 모드): 닉네임 + 사진 (구글 사진 · 올린 사진 · 기본 그림 6개) ── */
 /** 올린 사진 → 가운데를 정사각형으로 잘라 96px WebP(안 되면 JPEG) data URL, 6,000자 안이 될 때까지 화질 → 크기를 낮춤. 원본은 남기지 않음 */
@@ -9756,10 +10223,17 @@ async function openCompose(editId, { from = false } = {}) {
     { label: post ? '글 수정' : '새 글', onClose: () => {
       liveViews.delete(drawWide);
       if (!post) DRAFTS.delete(trip.여행);
-      if (sent) return;
-      const left = items.splice(0); // 비워 두면 남은 사진은 준비하지 않음
-      left.forEach(it => it.url && URL.revokeObjectURL(it.url));
-      if (!post && !drop && (ta.value.trim() || left.length) && S.data.여행.some(t => t.여행 === trip.여행)) DRAFTS.set(trip.여행, { text: ta.value, topic, newTopics, items: left });
+      if (!sent) {
+        const left = items.splice(0); // 비워 두면 남은 사진은 준비하지 않음
+        left.forEach(it => it.url && URL.revokeObjectURL(it.url));
+        if (!post && !drop && (ta.value.trim() || left.length) && S.data.여행.some(t => t.여행 === trip.여행)) DRAFTS.set(trip.여행, { text: ta.value, topic, newTopics, items: left });
+      }
+      if (!post && S.trip === trip.여행 && S.tab === 'feed') {
+        const label = $('#view [data-write]');
+        if (label) label.textContent = composeLabel(trip, false);
+        if ($('#fab.first-post')) renderFab();
+        label?.closest('.composer')?.classList.toggle('has-draft', DRAFTS.has(trip.여행));
+      }
     } });
   const ta = ov.querySelector('textarea');
   ov.addEventListener('click', e => { if (e.target.closest('button[data-close]')) drop = true; }, true); // 취소와 X 만 버림. 뒤로 · Esc · 가림막 · 끌어내리기는 남김
@@ -10609,6 +11083,7 @@ function openSettings() {
         live && ['lock', '<b>권한</b>새로 들어오는 사람과 기능마다 누가 고칠 수 있는지 정해요. 주인과 관리자가 바꿔요.'],
         live && ['eye', tripNow().circle ? `<b>공개 범위</b>이 ${word}이 있다는 것을 누구에게 보일지 정해요.` : `<b>친구에게 보이기</b>내 친구가 친구의 모임에서 이 ${word}을 보고 들어오게 해요.`]])}
       ${row('trip', KINDS[kind].icon, `${trip.이름}${String(trip.이름).endsWith(word) ? '' : ` ${word}`} 정보`, regionLine(trip)).replace('class="set-row"', 'class="set-row set-name"')}
+      ${canEdit(trip, 'info') ? row('group-art', 'image', hasMod(trip, 'feed') ? '커버와 피드 사진' : '커버 사진', '') : ''}
       ${live ? (canInvite(trip) ? row('invite', 'link', '친구 초대', '') : '')
         + row('members', 'users', `함께하는 사람 ${(trip.memberUids || []).length}명`, names.join(', '))
         + row('perms', 'lock', '권한', permSummary(trip))
@@ -10691,6 +11166,7 @@ function openSettings() {
     const act = a.dataset.act;
     const go = fn => { closeOverlay(); setTimeout(fn, 340); };
     if (act === 'trip') go(() => openForm('여행', trip.id));
+    if (act === 'group-art') go(() => openGroupArt(trip.id));
     if (act === 'modules') go(openModules);
     if (act === 'teams') go(() => (!teamUnits(trip) && parseUnits(trip.정산단위).length ? convertUnits() : openTeams()));
     if (act === 'invite') go(openInvite);
@@ -12773,7 +13249,8 @@ function privacyHTML() {
   return `<div class="doc">
     ${sec('pv-0', 'cloud', '무엇을 어디에 저장하나요', '모임 내용은 Google Cloud Firestore(서울 리전)에, 로그인 정보는 Firebase 인증에 저장해요.', [
       `<b>Google 로그인 정보</b>이름, 이메일, 프로필 사진 주소를 Google의 Firebase 인증에 저장해요. 비밀번호는 받지 않아요.`,
-      `<b>모임 내용</b>모임 정보와 각 기능에 적은 내용, 글, 댓글, 사진을 Google Cloud Firestore(서울 리전)에 저장해요. 사진은 긴 변 1080px로 줄여서 올려요. 모임이 그룹에 들어 있거나 넣는 중이면 그 그룹의 이름도 모임 정보에 저장해요.`,
+      `<b>모임 내용</b>모임 정보와 각 기능에 적은 내용, 글, 댓글, 사진을 Google Cloud Firestore(서울 리전)에 저장해요. 글에 올리는 사진은 긴 변 1080px 이내로 줄여요. 모임이 그룹에 들어 있거나 넣는 중이면 그 그룹의 이름도 모임 정보에 저장해요.`,
+      `<b>모임 사진</b>커버와 모임별 피드에 올린 사진은 잘라서 줄인 뒤 모임 정보에 저장해요. 모임에서 나가거나 회원 탈퇴를 해도 모임 사진은 남아요. 지우려면 나가기 전에 커버는 기본으로, 피드 사진은 커버와 같게로 바꿔 주세요.`,
       `<b>내 계정 문서</b>닉네임, 프로필 사진 주소, 보관함에 넣은 모임과 즐겨찾기한 모임 목록, 친구 코드, 보낸 요청 목록(모집에 보낸 참여 요청은 그 모임의 이름과 그룹까지), 새 소식을 마지막으로 본 시각, 그룹마다 마지막으로 본 모집의 시각, 그룹의 글을 마지막으로 본 때. <b>내 템플릿</b>(기능과 할 일, 일정 틀만 있고 날짜와 사람, 돈은 없음)은 나만 읽어요. 보낸 참가 신청과 그 신청이 수락되면 들어갈 모임 목록, 초대를 받지 않는 사람도 여기에 있고 나만 읽어요. 모집에 보낸 참여 요청에는 내 이름과 사진, 보낸 시각이 적혀요. 수락하거나 거절하거나 취소하거나 모집이 끝나면 지워요.`,
       `신청하는 동안 받은 초대 코드나 바꿔 적은 비밀번호는 그 모임에 두고, 나와 그 모임의 주인, 관리자만 읽어요. 신청이 끝나면 지워요. 비밀번호는 적은 지 30초가 지나야 지울 수 있어서, 그 전에 앱을 닫거나 탈퇴하면 남을 수 있어요.`,
       `<b>친구</b>내 친구 목록(이름과 사진), 받은 친구 요청과 초대, 공개 프로필(닉네임과 사진 주소), 친구에게 보이게 한 모임의 카드.`,
@@ -17098,11 +17575,11 @@ const planItem = (r, grip = false) => {
   grip = grip && canEdit(curTrip(), 'plan'); // 권한: 일정을 고칠 수 없으면 손잡이 없음
   const place = String(r.장소 || '').trim();
   const h = grip ? `<button type="button" class="tl-grip" data-action="plan-grip" data-id="${esc(r.id)}" aria-label="${esc(r.제목 || '(제목 없음)')} 순서 바꾸기" aria-describedby="dnd-help">${icon('grip')}</button>` : '';
-  const inBtn = isHeld(r) ? `<button type="button" class="btn text sm held-in" data-action="unhold" data-id="${esc(r.id)}" aria-label="${esc(r.제목 || '(제목 없음)')} 일정에 넣기">${icon('calendar', 'sm')}일정에 넣기</button>` : '';
+  const inBtn = isHeld(r) && canEdit(curTrip(), 'plan') ? `<button type="button" class="btn text sm held-in" data-action="unhold" data-id="${esc(r.id)}" aria-label="${esc(r.제목 || '(제목 없음)')} 일정에 넣기">${icon('calendar', 'sm')}일정에 넣기</button>` : '';
   // 장소 지도 링크 + 메모에 적은 주소 링크: 한 줄 (버튼 안에는 링크를 넣을 수 없어서 줄 아래)
   const links = linksIn(r.메모, 3), app = place ? placeApp(r) : '';
-  const maps = place || links.length ? `<div class="maps tl-maps">${place ? `<a class="mapb" href="${esc(mapURL[app](place))}" target="_blank" rel="noopener noreferrer" aria-label="${MAP_APP[app]}에서 ${esc(place)} 찾기"><span>${icon('pin', 'sm')}${MAP_APP[app]}</span></a>` : ''}${placeBtn('일정', r)}${links.map(linkBtn).join('')}</div>` : '';
-  return `<div class="tl-w${grip ? ' dnd' : ''}${isHeld(r) ? ' held-w' : ''}" data-key="tw-${esc(r.id)}" data-pid="${esc(r.id)}">${tlItem(r, false, true)}${h}${maps}${inBtn}</div>`;
+  const maps = place || links.length || inBtn ? `<div class="maps tl-maps">${place ? `<a class="mapb" href="${esc(mapURL[app](place))}" target="_blank" rel="noopener noreferrer" aria-label="${MAP_APP[app]}에서 ${esc(place)} 찾기"><span>${icon('pin', 'sm')}${MAP_APP[app]}</span></a>` : ''}${placeBtn('일정', r)}${inBtn}${links.map(linkBtn).join('')}</div>` : '';
+  return `<div class="tl-w${grip ? ' dnd' : ''}${isHeld(r) ? ' held-w' : ''}" data-key="tw-${esc(r.id)}" data-pid="${esc(r.id)}">${tlItem(r, false, true)}${h}${maps}</div>`;
 };
 
 /* ═══════════════════════════ 지도: 일정 장소 고르기 · 하루 경로 ═══════════════════════════
@@ -19073,7 +19550,7 @@ function placeToasts() {
  *  좁고 낮은 화면에서 ‘받았어요’를 누른 바로 뒤에 표시를 풀려다 추가 폼이 열리지 않게. 화면 폭을 다 쓰는 줄 · 버튼은 끝만 덮여서 그대로(줄을 고치고 저장한 뒤에도 추가 버튼이 보임).
  *  올라가 있는 동안에는 알림 · 창 · 화면 그리기 · 스크롤 · 초점을 돌려줄 때마다 다시 봄 */
 function fabAway() {
-  const fab = $('#fab'), at = fab.classList.contains('raised') && document.activeElement;
+  const fab = $('#fab'), at = fab.classList.contains('raised') && !fab.matches('.at-tools,.at-days,.first-post') && document.activeElement;
   let off = false;
   if (at && $('#view').contains(at)) {
     const a = at.getBoundingClientRect(), f = fab.getBoundingClientRect();
@@ -19212,7 +19689,18 @@ document.addEventListener('click', e => {
   if (need && g0 && !canEdit(g0, need)) { toast(denyMsg(g0, need)); return; }
   switch (d.action) {
     case 'tab': setTab(d.tab); break;
-    case 'goto': if (d.seg) S.seg = d.seg; setTab(d.tab); break;
+    case 'goto': {
+      if (d.seg) S.seg = d.seg;
+      if (d.tab === 'prep' && d.group) setClosedGroups(closedGroups().filter(n => n !== d.group));
+      setTab(d.tab);
+      if (d.tab === 'prep' && d.group) {
+        const btn = $$('#view .grp-tog').find(b => b.dataset.group === d.group);
+        btn?.focus({ preventScroll: true });
+        btn?.scrollIntoView({ block: 'start' });
+      }
+      if (d.tab === 'book' && d.seg) openPendingBooking(d.seg);
+      break;
+    }
     case 'open-group': openGroup(d.trip, { circle: S.hub ? S.circle : '' }); break;
     case 'open-feed': FEED_MODE = 'posts'; openGroup(d.trip, { tab: 'feed' }); break;
     case 'mix-plan': goRow(d.trip, 'plan', d.id, d.date, a.closest('[data-key]').dataset.key); break;
@@ -19260,6 +19748,7 @@ document.addEventListener('click', e => {
     case 'new-kind': if (KINDS[d.kind]) openForm('여행', null, { kind: d.kind }); break;
     case 'add-trip': openPicker(); break;
     case 'edit-trip': if (curTrip()) openForm('여행', curTrip().id); break;
+    case 'group-art': if (g0) openGroupArt(g0.id); break;
     case 'invite': openInvite(); break;
     case 'friends': openFriends(); break;
     case 'friend-groups-refresh': loadFriendCards({ force: true }); break;
@@ -19285,6 +19774,7 @@ document.addEventListener('click', e => {
     case 'edit': openForm(d.sheet, d.id); break;
     case 'add': openForm(d.sheet, null, d.date ? { 날짜: d.date } : {}); break;
     case 'fab': { const t = fabTarget(); if (t) { if (t[0] === 'circle-invite') openCircleInvite(S.circle); else if (t[0] === 'circle-meet') openPicker({ circle: S.circle }); else if (t[0] === 'circle-write') circleWrite(S.circle); else if (t[0] === '피드') openCompose(); else if (t[0] === '준비') openPrepAdd(); else if (t[0] === '투표') openPollForm(); else openForm(t[0], null); } break; }
+    case 'prep-filter': prepFilter = d.filter; render(); window.scrollTo(0, 0); break;
     case 'grp-toggle': { const c = closedGroups(); setClosedGroups(c.includes(d.group) ? c.filter(g => g !== d.group) : c.concat(d.group)); render(); break; }
     case 'grp-menu': openGroupMenu(d.group); break;
     case 'compose': openCompose(); break;
@@ -19305,7 +19795,14 @@ document.addEventListener('click', e => {
       if (tr) tr.scrollBy({ left: num(d.dir) * tr.clientWidth, behavior: 'smooth' });
       break;
     }
-    case 'seg': S.seg = d.seg; savePrefs(); render(); break;
+    case 'seg': S.seg = d.seg; savePrefs(); render(); window.scrollTo(0, 0); break;
+    case 'bk-pending': openPendingBooking(d.bkt); break;
+    case 'money-jump': {
+      const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+      if (d.part === 'costs') costStart()?.scrollIntoView({ block: 'start', behavior });
+      else window.scrollTo({ top: 0, behavior });
+      break;
+    }
     case 'each-check': toggleEach(d.id); break;
     case 'each-list': openEachList(d.id); break;
     case 'toggle': {
@@ -19316,9 +19813,13 @@ document.addEventListener('click', e => {
       break;
     }
     case 'jump-day': {
+      if (d.date === 'held' && !heldOpen()) $('#day-held .held-h').click();
+      const nav = $('#view .plan-nav');
+      if (nav) nav.dataset.jump = d.date;
       const el = document.getElementById(`day-${d.date}`);
-      midScroll(a.parentElement, a, true); // 먼저: 뒤에 부르면 Chromium 129 이하에서는 아래의 본문 스크롤이 끊김
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (d.date !== 'held') midScroll(a.parentElement, a, true); // 먼저: 뒤에 부르면 Chromium 129 이하에서는 아래의 본문 스크롤이 끊김
+      if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      syncPlanNav();
       break;
     }
     case 'copy': copyText(d.text); break;
@@ -19334,7 +19835,7 @@ document.addEventListener('click', e => {
     case 'unhold': openUnhold(d.id); break;
     case 'place': { const p = placeOfRow(d.sheet, rowsOf(d.sheet).find(x => x.id === d.id)); if (p) openPlace(p); break; }
     case 'held-toggle': { const all = loadLS('heldClosed', {}); if (heldOpen()) all[S.trip] = 1; else delete all[S.trip]; saveLS('heldClosed', all); render(); break; }
-    case 'feed-mode': if (FEED_MODE !== d.m) { FEED_MODE = d.m === 'album' ? 'album' : 'posts'; NEW_COUNT = 0; showNewPill(); render(); } break;
+    case 'feed-mode': if (FEED_MODE !== d.m) { FEED_MODE = d.m === 'album' ? 'album' : 'posts'; NEW_COUNT = 0; showNewPill(); render(); window.scrollTo(0, 0); } break;
     default: moduleAction(a);
   }
 });
@@ -19390,6 +19891,8 @@ const copyText = text => copyPlain(text, `${fmt(num(text))} 복사했어요.`);
 let lastY = 0;
 window.addEventListener('scroll', () => {
   const y = window.scrollY;
+  if (!S.hub && S.tab === 'plan') syncPlanNav();
+  if (!S.hub && S.tab === 'money') syncMoneyNav();
   $('#top').classList.toggle('scrolled', y > 4);
   const fab = $('#fab');
   if (y < 80 || y < lastY - 6) fab.classList.remove('mini');
@@ -19398,6 +19901,10 @@ window.addEventListener('scroll', () => {
   if (Math.abs(y - lastY) > 6) lastY = y;
 }, { passive: true });
 window.addEventListener('resize', measureTop);
+window.addEventListener('resize', () => {
+  if (!S.hub && S.tab === 'plan') syncPlanNav();
+  if (!S.hub && S.tab === 'money') syncMoneyNav();
+});
 
 // Google 로그인 화면에서 ‘뒤로’로 돌아온 경우(페이지 캐시): 버튼을 다시 누를 수 있게
 window.addEventListener('pageshow', e => { if (e.persisted && MODE === 'live' && FB.loginBusy && !FB.user) { FB.loginBusy = ''; FB.viaGate = false; renderGate(); } });
@@ -19411,7 +19918,11 @@ document.addEventListener('visibilitychange', () => {
   if (t && MODULES[S.tab] && markSeen(t, S.tab)) renderTabbar();
 });
 // 계정 사진을 못 불러오면 지워서 아래에 있는 이름 첫 글자가 보이게 (error 는 버블링이 안 돼서 capture 로 받음)
-document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.parentElement && t.parentElement.classList.contains('ph')) t.remove(); }, true);
+document.addEventListener('error', e => {
+  const t = e.target; if (!t || t.tagName !== 'IMG') return;
+  if (t.dataset.fallback) { const kind = t.dataset.fallback; delete t.dataset.fallback; t.className = 'cover ' + kind; t.src = `img/cover-${kind}.webp`; }
+  else if (t.parentElement && t.parentElement.classList.contains('ph')) t.remove();
+}, true);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && overlays.length) closeOverlay(true); });
 if (IS_NATIVE) {
