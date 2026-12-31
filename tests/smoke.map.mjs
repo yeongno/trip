@@ -488,14 +488,14 @@ async function googleFlow(h, M, mode, { day, day2, gid, libReq }) {
       titles: m.markers.map(mk => mk.title), click: m.markers.every(mk => mk.gmpClickable && mk.opts.anchorLeft === '-50%' && mk.opts.anchorTop === '-50%'),
       span: m.markers.every(mk => mk.content.tagName === 'SPAN'),
       path: m.lines[0].path.map(p => `${p.lng},${p.lat}`), exp: m.coords.map(c => c.join(',')),
-      color: m.lines[0].opts.strokeColor, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+      color: m.lines[0].opts.strokeColor, dayColor: getComputedStyle(document.querySelector('.ov.open [data-rt-list]')).getPropertyValue('--pin').trim(), accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
       poi: fm.opts.clickableIcons, fitted: !!fm.fitted, maps: __gm.maps.length,
     };
   });
   check(r1.pins.join() === r1.list.join() && r1.pinNums.join() === '1,2,3,4' && r1.titles[0].startsWith('1번') && r1.click && r1.span,
     '구글 경로: 번호 핀(AdvancedMarkerElement, 가운데 기준 · 누를 수 있음 · 안쪽은 글자만) 순서 = 목록 순서', r1);
-  check(r1.path.join('|') === r1.exp.join('|') && r1.path.length === 4 && r1.color === r1.accent && r1.poi === false && r1.fitted,
-    '구글 경로: Polyline 이 같은 순서 · --accent 색 · 모든 핀이 보이게 맞춤(fitBounds) · 경로 지도는 장소 아이콘 누르기 끔', r1);
+  check(r1.path.join('|') === r1.exp.join('|') && r1.path.length === 4 && /^#[0-9A-F]{6}$/i.test(r1.color) && r1.color === r1.dayColor && r1.poi === false && r1.fitted,
+    '구글 경로: Polyline 이 같은 순서 · 그날의 색(목록의 핀 색과 같음) · 모든 핀이 보이게 맞춤(fitBounds) · 경로 지도는 장소 아이콘 누르기 끔', r1);
   await M.evaluate(() => document.querySelector('.ov.open [data-rt-pin="plan-mc"]').click());
   await M.waitForFunction(() => document.querySelector('.ov.open .rt-row[data-rt="plan-mc"]').classList.contains('on'));
   check(await M.evaluate(() => topMap().markers.find(mk => mk.content.dataset.rtPin === 'plan-mc').zIndex === 1000 && document.querySelectorAll('.ov.open .rt-row.on').length === 1),
@@ -761,7 +761,7 @@ async function kakaoFlow(h, M, mode, { day2 }) {
     if (dk.app === dk.fr) break;
   }
   await M.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
-  check(dk.app === dk.fr && dk.app.toLowerCase() === '#7096ff', '다크로 바뀌면 iframe 의 핀 색(--accent)도 다크 토큰으로 (theme 메시지)', dk);
+  check(dk.app === dk.fr && dk.app.toLowerCase() === '#bea6ff', '다크로 바뀌면 iframe 의 핀 색(--accent)도 다크 토큰으로 (theme 메시지)', dk);
   await shotsAt(M, 'kmap-route', 390, 844);
   await shotsAt(M, 'kmap-route', 360, 640);
   await noSideScroll(M, '카카오 경로 창', false);

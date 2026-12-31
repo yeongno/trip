@@ -1837,7 +1837,7 @@ async function mingles(h) {
   await patch(`groups/${g1}`, { 시작일: '2031-10-04', 종료일: '2031-10-04', next: { date: '2031-10-04', time: '09:00', title: '출발' } });
   await toHub(M); await M.evaluate(() => setHubTab('meetup')); await M.waitForFunction(g => !!document.querySelector(`#view [data-key="g-${g}"] [data-gc-ci]`) && !!document.querySelector(`#view [data-key="g-${g}"] .gc-n:not([data-gc-ci])`), {}, g1);
   let k = await kinds(M);
-  check(k.cir === '등산 모임 그룹' && !k.tag && k.label === '가을 산행 간단 모임 열기, 등산 모임 그룹' && k.seq.startsWith('gc-t,gc-d,gc-n,cir'), '내 모임 카드: 다음 일정 아래에 그룹 이름 한 줄 · 읽어 주는 이름에도', k);
+  check(k.cir === '등산 모임 그룹' && !k.tag && k.label === '가을 산행 간단 모임 열기, 등산 모임 그룹' && k.seq.replace(/^cover,/, '').startsWith('gc-t,gc-d,gc-n,cir'), '내 모임 카드: 다음 일정 아래에 그룹 이름 한 줄 · 읽어 주는 이름에도', k);
   check(!(await M.$(`#view [data-key="g-${walk}"] [data-gc-ci]`)) && await M.$eval(`#view [data-key="g-${walk}"] .gc-main`, b => b.getAttribute('aria-label')) === '산책 간단 모임 열기', '그룹에 안 든 모임의 카드는 그대로');
   await patch(base, { name: long }); await M.waitForFunction((g, n) => document.querySelector(`#view [data-key="g-${g}"] [data-gc-ci]`).textContent.startsWith(n), {}, g1, long.slice(0, 20)); await noSideScroll(M, '내 모임 카드(긴 그룹 이름)');
   await tap(M, `#view [data-key="g-${g1}"] [data-action="fav-toggle"]`); await M.evaluate(() => setHubTab('fav')); await M.waitForFunction(g => !!document.querySelector(`#view [data-key="g-${g}"] .gc-d .kb`), {}, g1); k = await kinds(M);

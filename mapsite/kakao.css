@@ -1,5 +1,5 @@
 /* 우리 모임 지도(카카오) — 색은 앱이 init 메시지로 보내 준 토큰 값(--accent 등)을 그대로 씀 (CSS 변수는 출처를 넘지 못해서) */
-:root{--accent:#1F4FD1;--on-accent:#FFFFFF;--ink:#142033;--bg:#EEF1F4;--surface:#FFFFFF;--chip:#EEF1F4}
+:root{--accent:#6840DF;--on-accent:#FFFFFF;--ink:#201E2C;--bg:#F6F6FA;--surface:#FFFFFF;--chip:#F2F1F7}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--chip);-webkit-tap-highlight-color:transparent}
 #map{position:absolute;inset:0}
 /* 핀: 앱의 .mk 와 같은 모양. 보이는 30px 원, 누르는 곳 44px */

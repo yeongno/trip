@@ -1,7 +1,7 @@
 /* 우리 모임 — 서비스 워커: 인터넷이 없어도 앱 껍데기(index.html · ai.js · 아이콘)가 열리게.
  * 모임 데이터는 여기서 다루지 않는다 — Firestore 가 기기에 따로 보관(persistentLocalCache)하고, 로그인 상태는 Firebase Auth 가 보관.
  *   index.html · ai.js · 화면 열기(navigate): 네트워크 먼저 → 실패(오프라인)하면 보관본. 새 배포가 늘 바로 보이게
- *   아이콘 · manifest · 그림(img/: 프로필 기본 그림 6장 · 빈 화면 그림): 보관본 먼저 (바뀌면 VERSION 을 올림). 기본 그림은 설치 때 미리 받음(오프라인 얼굴), 빈 화면 그림은 처음 볼 때
+ *   아이콘 · manifest · 그림(img/: 시작 화면 · 모임 커버 · 프로필 기본 그림 6장 · 빈 화면 그림): 보관본 먼저 (바뀌면 VERSION 을 올림). 시작 화면 · 커버 · 기본 그림은 설치 때 미리 받음(오프라인 얼굴), 빈 화면 그림은 처음 볼 때
  *   글꼴(fonts/): Pretendard Variable을 설치할 때 보관. 파일 이름의 버전을 바꿔 업데이트한다.
  *   Firebase SDK(gstatic, 버전이 주소에 박힌 파일): 보관본 먼저 — 같은 주소의 내용은 바뀌지 않아서 안전, 오프라인 시작에 필요
  *   vendor/(지도 라이브러리 MapLibre · 고효율 사진을 여는 libheif, 주소에 ?v=버전): 보관본 먼저. 지도를 처음 열 때, HEIC 사진을 처음 고를 때만 받음 (앱 껍데기에 넣지 않음)
@@ -32,7 +32,7 @@ self.addEventListener('install', e => {
     const st = await caches.open(STATIC);
     const fonts = await caches.open(FONTS);
     const font = new URL('fonts/PretendardVariable-1.3.9.woff2', BASE).href;
-    await Promise.all([st.addAll(STATIC_FILES), (await fonts.match(font)) || fonts.add(font)]);
+    await Promise.all([st.addAll(STATIC_FILES.map(u => new Request(u, { cache: 'no-cache' }))), (await fonts.match(font)) || fonts.add(font)]); // 이름이 그대로인 그림은 서버에 물어서 받음 (브라우저 보관본의 예전 그림이 새 판에 박히지 않게)
   })());
 });
 

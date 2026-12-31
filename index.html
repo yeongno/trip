@@ -222,7 +222,7 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .sw:disabled{opacity:.45}
 
 /* ───────── 고르기 (칩 · 선택 버튼 · 나누기 선택) ─────────
- * 안 고름: --surface + 1.5px --line-strong. 고름: --accent-soft 채움 + --accent 테두리·글자 (2px 처럼 보이게 안쪽 1px 더) */
+ * 안 고름: --surface + 1px --control. 고름: --accent-soft 채움 + --accent 테두리·글자 */
 .opts{display:flex;flex-wrap:wrap;gap:var(--s2)}
 .opt,.pick,.hp-o{min-height:44px;padding:0 var(--s3);border-radius:var(--r-chip);border:1px solid var(--control);background:var(--surface);color:var(--ink);
   font-weight:500;font-size:var(--fs-14);display:inline-flex;align-items:center;gap:var(--s2);max-width:100%}
@@ -241,7 +241,7 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .mode-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .opt.md{flex-direction:column;justify-content:center;gap:var(--s1);min-height:64px;padding:var(--s2) 0;font-size:var(--fs-13);line-height:1.25;white-space:nowrap}
 .opt.md .i{width:22px;height:22px}
-/* 나누기 선택: 1.5px 테두리 묶음, 고름 = --ink 채움 + --bg 글자 */
+/* 나누기 선택: --chip 바탕 묶음, 고름 = --surface 채움 + --accent 글자 */
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:var(--s3);gap:var(--s1);padding:var(--s1);border-radius:var(--r-ctl);background:var(--chip)}
 .seg button{min-height:44px;font-weight:620;font-size:var(--fs-14);color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px;border-radius:var(--r-chip)}
 .seg button small{font-size:var(--fs-12);font-weight:550}
@@ -370,6 +370,7 @@ main{padding:0 var(--s4)}
 /* 탭바가 없는 화면(내 모임 · 로그인)의 맨 아래: 버튼 세 개짜리 시스템 내비게이션(48px 안팎)이면 그 자리를 화면 바탕으로 덮어 카드 글과 버튼이 겹치지 않게.
  * 제스처 줄(안드로이드 24 · 아이폰 34)은 내용이 그대로 비쳐도 되니 36px 이하면 높이 0. 탭바 · 창보다 아래 층 */
 body::after{content:"";position:fixed;left:0;right:0;bottom:0;z-index:20;height:clamp(0px,calc((env(safe-area-inset-bottom) - 36px) * 99),env(safe-area-inset-bottom));background:var(--bg);pointer-events:none}
+@media(max-width:480px){body:has(.gate-tk)::after{background:var(--surface)}} /* 로그인 화면은 바탕이 --surface */
 .app.hub{padding-bottom:calc(32px + env(safe-area-inset-bottom) + var(--ad-h,0px))}
 /* 안드로이드 앱의 광고 배너(adSync): 배너는 웹뷰 위에 얹히는 네이티브 뷰라 자리만 비움. 배너 뒤와 그 아래 시스템 내비게이션 자리를 한 면으로 */
 html.ad body::after{height:calc(var(--ad-h) + env(safe-area-inset-bottom));box-shadow:0 -1.5px 0 var(--line)}
@@ -437,9 +438,9 @@ html.ad body::after{height:calc(var(--ad-h) + env(safe-area-inset-bottom));box-s
 .tk-main{min-width:0;padding:var(--s4)}
 .tk-stub{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s1);padding:var(--s3) var(--s2);text-align:center}
 .tk-stub::before{content:"";position:absolute;left:-1px;top:var(--s3);bottom:var(--s3);border-left:2px dashed var(--line)}
-.tk::before,.tk::after{content:"";position:absolute;z-index:1;right:calc(var(--tk-stub) - var(--tk-notch) / 2);width:var(--tk-notch);height:var(--tk-notch);border-radius:50%;background:var(--bg);border:1.5px solid transparent;transform:rotate(-45deg);pointer-events:none}
-.tk::before{top:calc(-1.5px - var(--tk-notch) / 2);border-bottom-color:var(--line);border-left-color:var(--line)}
-.tk::after{bottom:calc(-1.5px - var(--tk-notch) / 2);border-top-color:var(--line);border-right-color:var(--line)}
+.tk::before,.tk::after{content:"";position:absolute;z-index:1;right:calc(var(--tk-stub) - var(--tk-notch) / 2);width:var(--tk-notch);height:var(--tk-notch);border-radius:50%;background:var(--bg);border:1px solid transparent;transform:rotate(-45deg);pointer-events:none}
+.tk::before{top:calc(-1px - var(--tk-notch) / 2);border-bottom-color:var(--line);border-left-color:var(--line)}
+.tk::after{bottom:calc(-1px - var(--tk-notch) / 2);border-top-color:var(--line);border-right-color:var(--line)}
 /* 꼬리의 도장 (인원, 초대), 시간, 상태 */
 .stamp{display:flex;flex-direction:column;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;border:2px solid var(--accent);color:var(--accent);font-size:var(--fs-13);font-weight:600;line-height:1.25;transform:rotate(-8deg)}
 .stamp b{font-size:var(--fs-20);font-weight:700}
@@ -839,7 +840,7 @@ a.btn{text-decoration:none}
 
 
 /* 바닥 창 안의 공통 줄 */
-.stepper{display:inline-flex;align-items:center;border:1.5px solid var(--line-strong);border-radius:var(--r-ctl);overflow:hidden;background:var(--surface)}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line-strong);border-radius:var(--r-ctl);overflow:hidden;background:var(--surface)}
 .stepper button{width:48px;height:48px;display:grid;place-items:center;font-size:var(--fs-20);font-weight:600;color:var(--ink);border-radius:0}
 .stepper output{min-width:44px;text-align:center;font-weight:700;font-size:var(--fs-17)}
 .units-ed{display:flex;flex-direction:column;gap:var(--s2)}
@@ -895,6 +896,8 @@ a.btn{text-decoration:none}
 .feed-topics .tchip{border:0;border-radius:24px;padding-inline:var(--s4);font-weight:600}
 .feed-topics .tchip[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
 .cir-row{align-items:center}
+.cir-row .tchip{border:0;border-radius:24px;padding-inline:var(--s4);font-weight:600}
+.cir-row .tchip.tool{width:44px;padding:0;justify-content:center}
 .cir-row .tchip b,.opt[data-mi-c] b,.opt[data-nf-c] b{font-weight:inherit;white-space:nowrap;max-width:min(52vw,200px);overflow:hidden;text-overflow:ellipsis}
 .ptopic{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;max-width:38%}
 .post-h > .ptopic:last-child{margin-right:var(--s2)}
@@ -935,6 +938,7 @@ a.btn{text-decoration:none}
 .post-h .who{flex:1;min-width:0;line-height:1.25}
 .post-h .who b{display:block;font-size:var(--fs-16);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .post-h .who small{display:block;margin-top:2px;font-size:var(--fs-13);color:var(--muted);font-weight:450}
+.post-h .who small:has(+ .kb){display:inline-block;vertical-align:middle}
 .post-h .more{margin-left:calc(-1 * var(--s2))}
 .car{position:relative;background:var(--chip);overflow:hidden}
 .car-track{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
@@ -1048,7 +1052,7 @@ a.btn{text-decoration:none}
 /* ───────── 시작 화면 (불러오는 중 · 로그인 · 처음 가입 · 앱 안 브라우저) ─────────
  * 한 화면(100dvh)에 맞춤: 위 그림(남는 높이만큼) · 아래 패널 */
 .app[hidden],.gate[hidden]{display:none}
-.gate{position:relative;max-width:480px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column;color:var(--ink);background:var(--bg);overflow-x:hidden;overflow-y:auto}
+.gate{--inset:clamp(20px,6vw,32px);position:relative;max-width:480px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column;color:var(--ink);background:var(--bg);overflow-x:hidden;overflow-y:auto}
 .gate-hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:calc(48px + env(safe-area-inset-top)) var(--s5) 40px}
 .gate-hero svg{width:84px;height:84px}
 .gate-hero h1{margin:var(--s4) 0 0;font-size:var(--fs-30);font-weight:700}
@@ -1097,13 +1101,15 @@ a.btn{text-decoration:none}
   .gf .body span{display:none}
 }
 @media(max-height:440px){.gate-feats,.gate-scene{display:none}.gate-tk{padding-top:calc(var(--s4) + env(safe-area-inset-top))}}
-@media(min-width:880px) and (min-height:600px){
+/* :has() 를 모르는 브라우저는 좁은 화면과 같은 한 단으로 둔다(그림이 로그인 버튼을 덮지 않게). */
+@media(min-width:880px) and (min-height:600px){@supports selector(:has(*)){
   .gate:has(.gate-tk):not([hidden]){--inset:clamp(36px,4vw,58px);display:grid;grid-template-columns:52% 48%;grid-template-rows:auto auto;align-content:center;max-width:1050px;width:92%;height:auto;min-height:min(680px,92vh);border-radius:32px;box-shadow:0 12px 60px rgba(35,23,73,.1);margin:clamp(24px,50vh - 340px,18vh) auto}
   .gate-scene{width:52%;height:100%;max-height:none;min-height:0;position:absolute;inset:0;object-position:33% 50%}
   .gate-tk{grid-area:1/2;align-self:end;padding-top:40px}
   .gate-tk h1{font-size:38px}
   .gate-tk + .gate-panel{grid-area:2/2;align-self:start;padding-bottom:40px}
-}
+  body:has(> .gate .gate-tk){display:flow-root} /* 카드의 위 여백이 body 밖으로 새어 늘 스크롤이 생기지 않게 */
+}}
 /* 아래: 로그인 버튼, 안내 */
 .gate-panel{flex:none;display:flex;flex-direction:column;gap:var(--s3);color:var(--ink);padding:var(--s4) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom))}
 .gate-wait{display:flex;align-items:center;justify-content:center;gap:var(--s3);min-height:48px;color:var(--muted);font-weight:500}
@@ -1160,6 +1166,7 @@ button.gate-note em .i{width:14px;height:14px;margin:0}
 .gate-form{display:flex;flex-direction:column;gap:var(--s3)}
 .gate-form .field{margin:0}
 @media (max-height:680px){.gate-hello .pav.xl{width:64px;height:64px;font-size:var(--fs-24)}.gate-hello h2{font-size:var(--fs-20);margin-top:var(--s3)}}
+@media (max-height:480px){.gate-hello .pav.xl{display:none}} /* 눕힌 폰: ‘시작하기’가 첫 화면에 보이게 */
 /* Google 버튼은 Google 안내대로의 색 */
 .gbtn{gap:var(--s3);background:var(--g-bg);color:var(--g-ink);border-color:var(--g-line)}
 .gbtn .g{width:20px;height:20px;flex:none}
@@ -1187,7 +1194,7 @@ button.acct .chev{color:var(--muted)}
 /* 프로필 창: 큰 얼굴 · 닉네임 · 사진 고르기(구글 사진 · 올린 사진 · 기본 그림 6개, 한 묶음의 고르기) + 사진 올리기 */
 .prof-face{display:flex;justify-content:center;padding:var(--s2) 0 var(--s4)}
 .av-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3);margin-top:var(--s2)}
-.av-o{position:relative;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1.5px solid var(--line-strong);overflow:hidden}
+.av-o{position:relative;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line-strong);overflow:hidden}
 .av-o img{width:calc(100% - 8px);height:calc(100% - 8px);border-radius:50%;object-fit:cover;display:block}
 .av-o[aria-checked="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .av-o[aria-checked="true"]::after{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid var(--accent);pointer-events:none}
@@ -1398,7 +1405,7 @@ body[data-ro~="info"] [data-action="edit-trip"],body[data-ro~="dues"] [data-acti
 .doc .pv-sec p{font-size:var(--fs-16);color:var(--muted);margin:0 0 var(--s3) 28px}
 
 /* 회원 탈퇴 */
-.chk{display:flex;align-items:flex-start;gap:var(--s3);min-height:52px;margin-top:var(--s4);padding:var(--s3);border-radius:var(--r-ctl);border:1.5px solid var(--line-strong);cursor:pointer;font-size:var(--fs-14);line-height:1.5;color:var(--ink)}
+.chk{display:flex;align-items:flex-start;gap:var(--s3);min-height:52px;margin-top:var(--s4);padding:var(--s3);border-radius:var(--r-ctl);border:1px solid var(--line-strong);cursor:pointer;font-size:var(--fs-14);line-height:1.5;color:var(--ink)}
 .chk input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--accent);font-size:var(--fs-16)}
 .chk.danger input{accent-color:var(--danger)}
 .start-btns{display:grid;gap:var(--s2);margin-top:var(--s3)}
@@ -1460,9 +1467,12 @@ body[data-ro~="info"] [data-action="edit-trip"],body[data-ro~="dues"] [data-acti
 .gc-n.wr > span:not(.kb){flex:1 1 6em;max-width:max-content}
 .post-h .who:last-child .gc-n.wr{margin-right:var(--s3)} /* 오른쪽에 점 세 개가 없으면 본문과 같은 줄에서 끝나게 */
 h3.gc-n{margin:0;padding-top:var(--s3)} /* 모아 보기: 날짜 띠 안의 모임 머리 */
-.mix-g + .mix-g{border-top:1.5px solid var(--line)} /* 같은 날 다른 모임 */
+.mix-g + .mix-g{border-top:1px solid var(--line)} /* 같은 날 다른 모임 */
 h3.gc-n + .day-add{border-top:0} /* 이름 바로 아래면 선 없이 (날짜 미정) */
 .post[data-action]{cursor:pointer} /* 모아 보기의 글: 카드 아무 데나 누르면 그 글로 */
+.post > .post-likes{margin:0;padding:var(--s1) var(--s4) 0} /* 하트 줄이 없는 카드 (모아 보기) */
+.post-likes b{font-weight:650;color:var(--ink);white-space:nowrap}
+.car + .post-text,.post > .post-likes + .post-text{padding-top:var(--s3)}
 .car + .post-likes{padding-top:var(--s3)} /* 사진 바로 아래 (하트 줄이 없는 카드) */
 .mod-note,.form-note{display:flex;gap:var(--s2);align-items:flex-start;margin:var(--s4) 2px 0;color:var(--muted);font-size:var(--fs-13);line-height:1.5}
 .mod-note .i,.form-note .i{width:16px;height:16px;margin-top:2px;flex:none}
@@ -1690,7 +1700,7 @@ h3.gc-n + .day-add{border-top:0} /* 이름 바로 아래면 선 없이 (날짜 �
 
 /* ───────── 친구: 맨 위 친구 버튼 · 받은 초대 · 친구의 모임 · 친구 창 · QR · 들어오는 방법 ───────── */
 /* 받은 초대, 친구의 모임: 제목도 띠 안 (띠끼리는 8, 모임 카드와는 16) */
-.hub-h{display:flex;align-items:center;gap:6px;min-height:52px;margin:var(--s4) calc(-1 * var(--s4)) 0;padding:var(--s2) var(--s4) 0;background:var(--surface);font-size:var(--fs-17);font-weight:700}
+.hub-h{display:flex;align-items:center;gap:6px;min-height:52px;margin:var(--s4) calc(-1 * var(--s4)) 0;padding:var(--s2) var(--s4) 0;background:var(--surface);font-size:18px;font-weight:750}
 .hub-h .sp{flex:1}
 .hub-h small{font-size:var(--fs-13);font-weight:500;color:var(--muted)}
 .hub-h .lnk{padding:0 var(--s1) 0 var(--s2)}
@@ -1936,11 +1946,11 @@ h3.gc-n + .day-add{border-top:0} /* 이름 바로 아래면 선 없이 (날짜 �
 .rt-whole{position:sticky;left:0;z-index:1;flex:none;display:flex;padding:0 var(--s2) 0 var(--s4);background:var(--surface);border-right:1px solid var(--line)}
 .rt-days::-webkit-scrollbar{display:none}
 .rt-days[hidden]{display:none}
-.rt-days button{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 var(--s3);border:1.5px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--surface);color:var(--ink);font-size:var(--fs-14);font-weight:600;white-space:nowrap}
+.rt-days button{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 var(--s3);border:1px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--surface);color:var(--ink);font-size:var(--fs-14);font-weight:600;white-space:nowrap}
 .rt-days button.today{border-color:var(--accent);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .rt-days button[aria-selected="true"]{box-shadow:none;background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .rt-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--pin,var(--accent))}
-.rt-dot.none{background:none;border:1.5px solid var(--line-strong)}
+.rt-dot.none{background:none;border:1px solid var(--line-strong)}
 .rt-days button[aria-selected="true"] .rt-dot:not(.none){box-shadow:0 0 0 2px var(--bg)}
 /* 전체 동선의 목록: 날마다 묶음 (제목 줄은 읽는 동안 위에 붙어 있음) */
 .rt-day{padding-bottom:var(--s3)}
@@ -1961,7 +1971,7 @@ h3.gc-n + .day-add{border-top:0} /* 이름 바로 아래면 선 없이 (날짜 �
 .plan-all{display:flex;justify-content:flex-end;margin:var(--s1) 0 calc(-1 * var(--s1))}
 .ov.mapov .sheet-f a.btn{flex:1;text-decoration:none}
 .pp-top{flex:none;display:flex;flex-direction:column;max-height:45%;padding:0 var(--s4) var(--s3)}
-.pp-q{display:flex;align-items:center;gap:var(--s2);flex:none;height:48px;padding:0 var(--s3);border:1.5px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--surface);transition:border-color .12s}
+.pp-q{display:flex;align-items:center;gap:var(--s2);flex:none;height:48px;padding:0 var(--s3);border:1px solid var(--line-strong);border-radius:var(--r-ctl);background:var(--surface);transition:border-color .12s}
 .pp-q:focus-within{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
 .pp-q .i{flex:none;width:20px;height:20px;color:var(--muted)}
 .pp-q input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;padding:0;font:inherit;font-size:var(--fs-16);color:var(--ink);-webkit-appearance:none;appearance:none}
@@ -1982,7 +1992,7 @@ h3.gc-n + .day-add{border-top:0} /* 이름 바로 아래면 선 없이 (날짜 �
   .ov.mapov .sheet:has(.pp-map)>*{grid-column:2;min-width:0}
   .ov.mapov .sheet:has(.pp-map)>.sheet-h{grid-row:1}.ov.mapov .sheet:has(.pp-map)>.pp-top{grid-row:2;max-height:none;min-height:0}.ov.mapov .sheet:has(.pp-map)>.pp-sel{grid-row:3}.ov.mapov .sheet:has(.pp-map)>.sheet-f{grid-row:4}
   .ov.mapov .sheet:has(.pp-map)>.sheet-grab{display:none}
-  .ov.mapov .sheet>.pp-map{grid-area:1/1/-1/2;min-height:0;border-block:0;border-right:1.5px solid var(--line)}
+  .ov.mapov .sheet>.pp-map{grid-area:1/1/-1/2;min-height:0;border-block:0;border-right:1px solid var(--line)}
   .ov.mapov .sheet>.pp-map.failed{align-self:start;border-right:0}
 }
 @media (max-height:480px) and (max-width:559px){
@@ -2058,7 +2068,8 @@ html,body{overflow-anchor:none}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 @media (forced-colors:active){ /* 고대비 모드: 바탕색이 사라져도 띠 · 고른 탭 · 막대가 보이게 */
   .card,.stats,.day,.held,.post,.topics,.composer,.fcard,.inv-card,.settle,.tbar-line,.ro-bar{border-block:1px solid CanvasText}
-  .tab[aria-current="page"]::after,.bar i,.unit-bar i{background:Highlight;forced-color-adjust:none}
+  .bar i,.unit-bar i{background:Highlight;forced-color-adjust:none}
+  .tab[aria-current="page"] .ic{outline:2px solid Highlight;outline-offset:-2px}
   .fab{border:1px solid ButtonText}
 }
 </style>
@@ -5533,7 +5544,7 @@ window.addEventListener('resize', () => { measureBars.on = 0; measureBars(); });
 function emptyBox(title, sub, btn, art = '') {
   return `<div class="empty">${art ? emptyArt(art) : icon('inbox')}<b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${btn || ''}</div>`;
 }
-/** 빈 화면 그림 (내 모임 hub · 일정 plan · 정산 money · 피드 feed): 장식이라 alt 없음, 라이트/다크 두 장 중 CSS 가 하나만 보임 */
+/** 빈 화면 그림 (일정 plan · 정산 money · 피드 feed, 내 모임은 HUB_ART): 장식이라 alt 없음, 라이트/다크 두 장 중 CSS 가 하나만 보임 */
 const emptyArt = k => `<span class="e-art" aria-hidden="true"><img class="e-l" src="img/empty/${k}.webp" alt="" width="180" height="133" loading="lazy" decoding="async"><img class="e-d" src="img/empty/${k}-dark.webp" alt="" width="180" height="133" loading="lazy" decoding="async"></span>`;
 function whoTag(name, label = '') {
   return `<span class="mt who">${icon('user', 'sm')}${esc(label)}${name ? esc(name) : '담당 미정'}</span>`;
@@ -14320,7 +14331,7 @@ function meetPost(r, g) {
   const ph = photosOf(r), p = ph[0], name = ((g.people || {})[r.uid] || {}).name || r.작성자 || '알 수 없음', at = `data-action="mix-post" data-trip="${esc(g.id)}" data-id="${esc(r.id)}"`;
   const u = p && PHOTO_URL.get(p.id), src = p && (u || p.t), gone = p && !u && PHOTO_GONE.has(p.id);
   const pic = p ? `<div class="car" style="aspect-ratio:${carRatio(p)}"><div class="car-track"><button class="slide${gone ? ' gone' : ''}" ${at} tabindex="-1" aria-label="${ph.length > 1 ? `사진 ${ph.length}장` : '사진'}, 글 보기"><img data-pid="${esc(p.id)}" data-g="${esc(g.id)}" class="${u ? 'ok' : ''}" ${src ? `src="${esc(src)}"` : ''} alt="" decoding="async">${gone ? goneHTML() : ''}</button></div>${ph.length > 1 ? `<span class="car-count">${ph.length}장</span>` : ''}</div>` : '';
-  const likes = likeLine(likeNames(r)), text = postText(r, ph), wide = wideNow(r, g);
+  const liked = likeNames(r), likes = liked.length ? `<div class="post-likes"><b>좋아요 ${liked.length}</b><span class="names">${esc(liked.slice(-3).reverse().join(', '))}${liked.length > 3 ? ` 외 ${liked.length - 3}명` : ''}</span></div>` : '', text = postText(r, ph), wide = wideNow(r, g);
   return `<article class="post" data-key="mxp-${esc(postKey(g, r))}" aria-label="${esc(name)}, ${esc(mixName(g))}, ${esc(postAgo(r.작성시각))}${wide ? ', 그룹 전체' : ''}" ${at}>
     <header class="post-h">${rowFace(r, name, '', r.uid, g)}<div class="who"><b>${esc(name)}</b><span class="gc-n${wide ? ' wr' : ''}">${icon(KINDS[kindOf(g)].icon, 'sm')}<span>${esc(mixName(g))}</span><time>${esc(postAgo(r.작성시각))}</time>${wide ? wideTag() : ''}</span></div></header>
     ${p ? pic + likes + text : text + likes}
@@ -17483,7 +17494,7 @@ const kkLineColor = c => {
 /** 지도의 선을 통째로. lines = [{ coords: [[lng, lat], …], color: 색 토큰 이름, dash }] · dash = 다음 날로 넘어가는 이동(얇은 점선).
  * 구글: 점선은 선을 투명하게 하고 짧은 기호를 되풀이(공식 예제 overlay-symbol-dashed) · MapLibre: 색은 데이터에서, 점선은 층 하나 더(line-dasharray) · 카카오: strokeStyle */
 function mvLines(mv, lines) {
-  const list = lines.map(l => ({ path: l.coords.map(([lng, lat]) => ({ lat, lng })), coords: l.coords, color: cssVar(l.color || '--accent') || '#1F4FD1', dash: !!l.dash }));
+  const list = lines.map(l => ({ path: l.coords.map(([lng, lat]) => ({ lat, lng })), coords: l.coords, color: cssVar(l.color || '--accent') || '#6840DF', dash: !!l.dash }));
   if (mv.kind === 'kakao') {
     mv.lines = list;
     if (mv.kk.lines) mv.kk.send('setLines', { list: list.map(l => ({ coords: l.path, color: kkLineColor(l.color), dash: l.dash })) });

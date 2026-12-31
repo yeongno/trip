@@ -45,7 +45,7 @@
     document.documentElement.dataset.dark = t.dark ? '1' : '';
     lines.forEach(l => { if (!l.color) l.ov.setOptions({ strokeColor: accent() }); }); // 색을 받은 선은 앱이 새 색으로 다시 보냄
   }
-  const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#1F4FD1';
+  const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#6840DF';
 
   /** 카카오 SDK 를 한 번만 (키는 앱이 init 으로 보냄. 도메인을 등록한 공개 키) */
   function loadSdk(key) {

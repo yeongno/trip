@@ -50,7 +50,14 @@ mkdirSync(SHOTS, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let step = 0;
 const ok = msg => console.log(`ok ${++step} - ${msg}`);
-function check(cond, msg, detail) { if (!cond) throw new Error(`확인 실패: ${msg}${detail !== undefined ? `\n  ${JSON.stringify(detail).slice(0, 900)}` : ''}`); ok(msg); }
+const SOFT = !!process.env.SMOKE_SOFT; // 개발 중에만: 확인이 떨어져도 멈추지 않고 끝까지 가서 떨어진 것을 한 번에 봄 (완료 기준은 늘 이 값 없이 전체 실행)
+const softFails = [];
+function check(cond, msg, detail) {
+  if (cond) return ok(msg);
+  const text = `확인 실패: ${msg}${detail !== undefined ? `\n  ${JSON.stringify(detail).slice(0, 900)}` : ''}`;
+  if (!SOFT) throw new Error(text);
+  softFails.push(msg); console.log(`not ok ${++step} - ${text}`);
+}
 
 /* 콘솔 오류 모으기. 일부러 거절당해 보는 구간(expectDenied)에서 SDK 가 찍는 권한 오류만 예외.
  * 트랜잭션의 겹침은 오류로 세지 않고 따로 셈(txRetries): 웹 SDK 의 트랜잭션은 읽은 문서가 그새 바뀌면 커밋(documents:commit)이 400 · 409 로 거절되고 SDK 가 스스로 다시 돌림
@@ -631,8 +638,9 @@ try {
   // 눕힌 폰: 로고 · 이름 · 소개가 겹치지 않고 로그인 버튼이 스크롤 없이 다 보임
   for (const [w, h] of [[640, 360], [844, 390], [932, 430]]) {
     await phone(L, w, h); await sleep(150);
-    const g = await L.evaluate(() => { const r = s => { const x = document.querySelector(`#gate ${s}`).getBoundingClientRect(); return [x.top, x.bottom]; }; return { h: innerHeight, y: document.querySelector('#gate').scrollTop + scrollY, seq: ['.gate-brand svg', '.gate-brand h1', '.gate-top p', '[data-action="login"]'].map(r) }; });
-    check(g.y === 0 && g.seq[0][0] >= 0 && g.seq.every((x, i) => !i || x[0] >= g.seq[i - 1][1]) && g.seq[3][1] <= g.h, `눕힌 폰 ${w}×${h}: 로고 · 이름 · 소개가 겹치지 않고 로그인 버튼이 첫 화면에 다 보임`, g);
+    const g = await L.evaluate(() => { const r = s => { const x = document.querySelector(`#gate ${s}`).getBoundingClientRect(); return [x.top, x.bottom, x.left, x.right]; }; return { h: innerHeight, y: document.querySelector('#gate').scrollTop + scrollY, seq: ['.gate-brand svg', '.gate-brand h1', '.gate-top p', '[data-action="login"]'].map(r) }; });
+    const [lg, nm, tg, bt] = g.seq; // 로고와 이름은 한 줄에 나란히, 소개와 로그인 버튼은 그 아래로
+    check(g.y === 0 && lg[0] >= 0 && nm[0] >= 0 && (nm[2] >= lg[3] || nm[0] >= lg[1]) && tg[0] >= Math.max(lg[1], nm[1]) - 1 && bt[0] >= tg[1] && bt[1] <= g.h, `눕힌 폰 ${w}×${h}: 로고 · 이름 · 소개가 겹치지 않고 로그인 버튼이 첫 화면에 다 보임`, g);
   }
   await phone(L); await sleep(150);
   await shots3(L, 'gate-login');
@@ -718,10 +726,10 @@ try {
   check(await A.evaluate(() => groupPushed === false && S.hub), 'A: 맨 위 ‘내 모임’ 버튼으로 첫 화면에 돌아감');
   await tap(A, '#view .hub-top [data-action="new-group"]');
   await sheetReady(A, '.ov.open .tpls');
-  const tpl = await A.evaluate(() => [...document.querySelectorAll('.ov.open .tpl')].map(b => ({ k: b.dataset.kind, t: b.querySelector('b').textContent, d: b.querySelector('.d').textContent, mods: b.querySelector('.mods').textContent, art: !!b.querySelector('.art svg') })));
+  const tpl = await A.evaluate(() => [...document.querySelectorAll('.ov.open .tpl')].map(b => ({ k: b.dataset.kind, t: b.querySelector('b').textContent, d: b.querySelector('.d').textContent, mods: b.querySelector('.mods').textContent, art: (b.querySelector('.art img.cover') || { getAttribute: () => '' }).getAttribute('src') === `img/cover-${b.dataset.kind}.webp` })));
   check(tpl.length === 3 && tpl[0].k === 'trip' && tpl[0].t === '여행' && tpl[1].k === 'meetup' && tpl[1].t === '간단 모임' && tpl[2].k === 'event' && tpl[2].t === '행사' && tpl.every(x => x.d && x.art)
     && ['공지', '투표', '참석', '일정', '피드', '더치페이', '공유함'].every(m => tpl[1].mods.includes(m)) && !tpl[1].mods.includes('예약') && !tpl[1].mods.includes('회비') && ['역할 분담', '참석', '더치페이'].every(m => tpl[2].mods.includes(m)),
-    '템플릿 고르기: 여행 / 간단 모임 / 행사 카드 — 한 줄 설명 · 그림 · 켜질 기능', tpl);
+    '템플릿 고르기: 여행 / 간단 모임 / 행사 카드 — 한 줄 설명 · 그 종류의 커버 그림 · 켜질 기능', tpl);
   await noSideScroll(A, '템플릿 고르기');
   await shots(A, 'picker');
   await shotsAt(A, 'picker', 360, 640);
@@ -1723,6 +1731,7 @@ if (failed) {
   console.error(`# ${guardSummary()}${realHits.length ? `\n  ${realHits.join('\n  ')}` : ''}`);
   process.exit(1);
 }
+if (softFails.length) { console.error(`# 계속 가기 모드: 떨어진 확인 ${softFails.length}개`); process.exit(1); }
 console.log(`# ${guardSummary()}`);
 if (txRetries.length) console.log(`# 겹쳐서 다시 돌린 트랜잭션 ${txRetries.length}번: ${txRetries.join(' · ')}`);
 console.log(`\n# 스모크 테스트 통과 (${step}개 확인) · 화면 캡처: tests/shots/`);
