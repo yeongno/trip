@@ -23,7 +23,7 @@
   const bucket = () => MODE === 'demo' ? 'demo' : myUid();
   const prefKey = id => `alerts-v1:${id}`;
   const defaults = () => ({mode:'all',enabled:[...all],groups:{},quiet:false,from:'22:00',to:'08:00',pause:0,
-    preview:false,device:'',lead:30,depart:120,day:'09:00',eve:1,read:{},notes:[]});
+    preview:true,device:'',lead:30,depart:120,day:'09:00',eve:1,read:{},notes:[]});
   const allowed = (p,k,gid) => {
     if (p.mode==='off' || !p.enabled.includes(k)) return false;
     const level = gid && Object.hasOwn(p.groups,gid) ? p.groups[gid] : '';
@@ -56,6 +56,9 @@
   function readSettings(id) {
     const p={...defaults(),...loadLS(prefKey(id),{})};
     if (!Array.isArray(p.enabled) || !p.groups || !p.read || !Array.isArray(p.notes)) return defaults();
+    // 0.1.14까지는 기기 알림을 한 번이라도 연결해야 내용 표시를 고를 수 있었다.
+    // 연결 전 자동 저장된 옛 기본값만 갱신하고, 끊었던 기기의 선택도 그대로 둔다.
+    if (!p.device && !p.since && !p.previewSet) p.preview=true;
     return p;
   }
   function bind() {
@@ -499,7 +502,7 @@
       ${!off || on ? section(
         canDevice()?toggle('device',on,'bell','기기 알림',state):row('data-set-alert="unsupported"','bell','기기 알림',state,'<span></span>'),
         denied&&native?cta('os','기기 설정 열기'):on?`<div class="al-actions">${cta('test','테스트 알림')}${delivery?cta('retry','다시 연결'):''}${native?cta('os','기기 설정'):''}</div>`:'',
-        on?toggle('preview',prefs.preview,'eye','알림 내용 표시','켜면 모임 프로필 사진과 알림 종류가 기기에 보여요. 끄면 둘 다 숨겨요.'):'',
+        canDevice()?toggle('preview',prefs.preview,prefs.preview?'eye':'eye-off','알림 내용 표시',prefs.preview?'알림에 모임 사진과 소식 종류를 표시해요.':'사진과 내용을 숨기고 새 알림이 있다는 것만 알려요.'):'',
         row('data-set-alert="pause"','clock',paused?'일시정지 해제':'1시간 쉬기',paused?`${local(prefs.pause).slice(-5)}까지 기기 알림을 쉬어요.`:'알림함에는 계속 쌓여요.',paused?'<span class="al-value">해제</span>':icon('chev','sm al-chev')),
         toggle('quiet',prefs.quiet,'moon','방해 금지 시간',prefs.quiet?`${prefs.from} ~ ${prefs.to} 기기 알림 끄기`:'매일 조용히 지낼 시간을 정해요.','gold'),
         prefs.quiet?`<div class="al-times">${clock('from','시작')}${clock('to','종료')}</div>`:''
@@ -565,7 +568,8 @@
         if(level==='base')delete prefs.groups[gid];
         else prefs.groups={...prefs.groups,[gid]:level};
       } else if(what==='pause') prefs.pause=prefs.pause>Date.now()?0:Date.now()+3600000;
-      else if(['preview','quiet'].includes(what))prefs[what]=!prefs[what];
+      else if(what==='preview') {prefs.preview=!prefs.preview;prefs.previewSet=true;}
+      else if(what==='quiet') prefs.quiet=!prefs.quiet;
       else return;
       changed();
     });

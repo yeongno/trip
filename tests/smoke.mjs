@@ -630,6 +630,10 @@ try {
     check((await list()).includes('14:30') && (await list()).includes('해변에서 만나요') && (await list()).includes('입국 서류') && !(await list()).includes('표시 금지'), '예정 알림은 담당·완료·보류를 구분하고 기본 30분 전 시각을 표시');
     await tap(P,'.al-center .sheet-h [data-al=settings]');
     await sheetReady(P,'[data-set-alert=quiet]');
+    const setting=key=>P.$eval('[data-set-alert="'+key+'"]',el=>el.getAttribute('aria-checked')==='true');
+    check(await setting('preview') && !await setting('device'),'내용 표시는 처음부터 켜지고 기기 알림은 허용 전까지 꺼짐');
+    await choose('preview');
+    check(!await setting('preview') && !await setting('device'),'권한 요청 전에 알림 사진과 내용을 숨길 수 있음');
     await choose('mode-main');
     check(await P.evaluate(()=>!TripAlerts.enabled('feed') && TripAlerts.enabled('notice') && TripAlerts.enabled('tasks')), '중요만 선택하면 공지와 내 마감 알림을 유지');
     await choose('quiet');
@@ -656,6 +660,18 @@ try {
     await P.evaluate(()=>[...document.querySelectorAll('.al-line')].find(e=>e.textContent.includes('해변에서 만나요')).click());
     await P.waitForFunction(()=>S.tab==='plan' && S.trip==='세부' && !overlays.length);
     ok('예정 알림에서 원래 모임 일정으로 이동');
+    await toHub(P);
+    const checkPreview=async saved=>{
+      if(saved)await P.evaluate(p=>saveLS('alerts-v1:demo',p),saved);
+      await P.reload();await onHub(P);
+      await P.evaluate(()=>TripAlerts.settings());await sheetReady(P,'[data-set-alert=preview]');
+      return setting('preview');
+    };
+    check(!await checkPreview(),'직접 끈 내용 표시는 새로고침 뒤에도 유지');
+    check(await checkPreview({preview:false,device:'',mode:'main'}),'이전 버전에서 알림 사용 전 자동 저장한 값은 새 기본값을 적용');
+    check(!await checkPreview({preview:false,device:'',since:1234}),'이전 버전에서 연결한 적이 있는 기기의 숨김 설정 유지');
+    await choose('preview');
+    check(await checkPreview(),'내용 표시를 다시 켠 선택도 유지');
     await ctx.close();
   }
   if (only('tabs')) {
