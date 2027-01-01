@@ -114,13 +114,13 @@
       const gid=g.id, title=groupNameOf(g), rows=sets.get(g.여행);
       if (MODE==='live') {
         if(FR.pending[gid] && canManage(g)) add('request','join'+FR.pending[gid],0,title,`참여 요청 ${FR.pending[gid]}개를 확인해 주세요`,{join:gid},g);
-        if (FB.seenLoaded && !FB.fresh.has(gid)) for(const mod of modulesOf(g)){
+        if (FB.seenLoaded && !FB.fresh.has(gid)) for(const mod of newsMods(g)){
           const at=g.activity?.[mod];
           if(!at || SELF_ACT.has(`${gid}|${mod}`) || !types[mod]) continue;
           const key=stamp(mod,gid,'change',at), read=at<=seenAt(gid,mod);
           if (read && !prefs.read[key] && !presented.has(key)) continue;
           if(!read) presented.add(key);
-          add(mod,'change',at,title,`${modLabel(mod,g)}에 새 소식이 있어요`,{tab:mod},g,read);
+          add(mod,'change',at,title,`${newsLabel(mod,g)}에 새 소식이 있어요`,{tab:mod},g,read);
         }
       }
       const reminder=(kind,tab,id,at,end,text,seg='')=>{
@@ -424,7 +424,7 @@
     if(t.join){openJoinMode(t.join);return;}
     if(t.seg) S.seg=t.seg;
     if(t.tab==='feed') FEED_MODE='posts';
-    openGroup(g.여행,{tab:t.tab});
+    openGroup(g.여행,{tab:t.tab==='feed' ? feedTabs(g)[0]||'home' : t.tab});
     if(!t.id) return;
     const id=t.seg && t.id.endsWith('-end')?t.id.slice(0,-4):t.id;
     if(t.tab==='prep') {

@@ -23,12 +23,12 @@ export async function groupModules(h) {
   await signedIn(U);
   await onHub(U);
 
-  /* ── 템플릿 고르기: 카드 셋 → 행사 ── */
+  /* ── 템플릿 고르기: 카드 넷 → 행사 ── */
   await tap(U, '#view [data-action="new-group"]');
   await sheetReady(U, '.ov.open .tpl[data-kind="event"]');
   const cards = await U.$$eval('.ov.open .tpl', els => els.map(e => ({ k: e.dataset.kind, art: (e.querySelector('.art img.cover') || { getAttribute: () => '' }).getAttribute('src') })));
-  check(cards.map(c => c.k).join() === 'trip,meetup,event' && cards.map(c => c.art).join() === 'img/cover-trip.webp,img/cover-meetup.webp,img/cover-event.webp', '새 모임: 템플릿 카드 셋(여행 · 간단 모임 · 행사), 카드마다 그 종류의 커버 그림', cards);
-  await noSideScroll(U, '템플릿 고르기(카드 셋)');
+  check(cards.map(c => c.k).join() === 'trip,meetup,event,daily' && cards.map(c => c.art).join() === 'img/cover-trip.webp,img/cover-meetup.webp,img/cover-event.webp,img/cover-daily.webp', '새 모임: 템플릿 카드 넷(여행 · 간단 모임 · 행사 · 일상), 카드마다 그 종류의 커버 그림', cards);
+  await noSideScroll(U, '템플릿 고르기(카드 넷)');
   await shots(U, 'picker3');
   await shotsAt(U, 'picker3', 360, 640);
   await tap(U, '.ov.open .tpl[data-kind="event"]');

@@ -17,6 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="alerts.css">
 <link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="daily.css">
 <link rel="preload" href="fonts/PretendardVariable-1.3.9.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:"Pretendard Variable";src:url("fonts/PretendardVariable-1.3.9.woff2") format("woff2");font-weight:45 920;font-style:normal;font-display:swap}
@@ -26,6 +27,9 @@
   --bg:#F6F6FA; --surface:#FFFFFF; --ink:#201E2C; --muted:#656376;
   --line:#E7E6EE; --line-strong:#878494; --chip:#F2F1F7;
   --accent:#6840DF; --accent-soft:#F0EBFF; --on-accent:#FFFFFF; --accent-on-ink:#CBB9FF;
+  /* 대화 그림의 인쇄색. 글자와 버튼 상태는 테마 색을 쓴다. */
+  --ch-navy:#322B56; --ch-violet:#7954E9; --ch-lilac:#C5B5FF;
+  --ch-sand:#FFD5AD; --ch-coral:#FF916C; --ch-sea:#41BFAF;
   --shadow-card:0 3px 12px rgba(40,29,81,.06); --heart:#ED3B5E;
   --control:#D6D3E1; --canvas:600px;
   --peach:#FFE3D7; --orange:#963F1B; --mint:#D8F4EC; --teal:#126452;
@@ -107,6 +111,17 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 a{color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* 같은 그림을 작은 보조 동작에는 윤곽선으로, 메뉴의 주인공일 때는 색 그림으로 쓴다.
+   <use> 아래 SVG에도 적용되도록 표시 모드를 상속한다. */
+.i-line{display:var(--line-mode,inline)}
+.i-art{display:var(--art-mode,none)}
+@media not (forced-colors:active){
+  :where(.hbtn:not(.paused),.tab .ic,.ico:not(.danger),.bub,.mode-g,.sh-ic,.ntc-ic,.gc-art,.jr-options,.jr-bridge,.jr-search,.tpl .art,.help-list,.al-glyph) .i,.tbar-line:not([role=alert])>.i{
+    --art-mode:inline;--line-mode:none;--art-ink:var(--ink)
+  }
+  .tab:not([aria-current]) .i,.mod-row.off .ico .i,.jr-options [aria-pressed=false] .i:first-child{filter:saturate(.8)}
+}
+.hbtn:not(.me-b)>.i{width:25px;height:25px}
 .i-surface{fill:var(--icon-paint,currentColor);fill-opacity:var(--icon-strength,.15)}
 .i-trim{stroke:var(--icon-trim,currentColor)}
 .gc-fav[aria-pressed="true"],.ab.like[aria-pressed="true"],.hub-tabs button[aria-selected="true"]{--icon-strength:1}
@@ -363,9 +378,9 @@ main{padding:0 var(--s4)}
   background:var(--bar);border-top:1px solid var(--bar-line);box-shadow:0 -4px 18px rgba(25,17,51,.06)}
 .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:62px;font-size:var(--fs-12);font-weight:550;color:var(--bar-muted);position:relative;border-radius:var(--r-ctl)}
 .tab .ic{display:grid;place-items:center;height:28px;width:44px;border-radius:16px}
-.tab .i{width:24px;height:24px;stroke-width:1.72;transition:transform .16s ease}
+.tab .i{width:25px;height:25px;stroke-width:1.72;transition:transform .16s ease}
 .tab[aria-current="page"]{color:var(--bar-ink);font-weight:760}
-.tab[aria-current="page"] .ic{background:color-mix(in srgb,var(--bar-mark) 12%,transparent)}
+.tab[aria-current="page"] .ic{background:color-mix(in srgb,var(--bar-mark) 16%,transparent)}
 .tab[aria-current="page"] .i{stroke-width:1.85;transform:translateY(-1px) scale(1.06)}
 .tab[data-tab="plan"]{--icon-paint:#58A2FF;--icon-trim:currentColor}
 .tab[data-tab="feed"]{--icon-paint:#FF6297}
@@ -1443,7 +1458,7 @@ button.acct .chev{color:var(--muted)}
 .art-grid .av-o{width:100%;min-height:52px;aspect-ratio:2.35;border-radius:var(--r-ctl)}
 .art-grid .av-o img{position:absolute;border-radius:var(--r-chip);aspect-ratio:auto}
 .art-grid .ck{right:var(--s2);bottom:var(--s2)}
-.art-grid.round{grid-template-columns:repeat(3,minmax(0,1fr));place-items:center;aspect-ratio:1.5}
+.art-grid.round{grid-template-columns:repeat(3,minmax(0,1fr));place-items:center}
 .art-grid.round .av-o{max-width:96px;aspect-ratio:1;border-radius:50%;overflow:visible}
 .art-grid.round .ck{right:4px;bottom:4px}
 .art-grid.round img{border-radius:50%}
@@ -1489,12 +1504,13 @@ button.acct .chev{color:var(--muted)}
 .gc-fav[aria-pressed="true"]{color:var(--warn);background:var(--warn-soft);border-radius:50%}
 .gc-fav[aria-pressed="true"] .i{fill:currentColor}
 /* 내 모임의 탭: [별] [여행] [간단 모임] [행사] (나누기 선택 .seg 그대로, 별 칸만 좁게) */
-.hub-tabs{grid-template-columns:48px 1fr 1.3fr 1fr;margin:var(--s3) 0 var(--s4);padding:0;gap:6px;background:none}
+.hub-tabs{grid-template-columns:44px 1fr 1.45fr 1fr 1fr;margin:var(--s3) 0 var(--s4);padding:0;gap:6px;background:none}
 .hub-tabs button{padding:0;white-space:nowrap;border:1px solid var(--line);border-radius:24px;background:var(--surface);color:var(--ink)}
 .hub-tabs button small{color:var(--muted)}
 .hub-tabs button[aria-selected="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 .hub-tabs button[aria-selected="true"] small{color:inherit}
-@media(max-width:359px){.hub-tabs{gap:4px;grid-template-columns:44px 1fr 1.5fr 1fr}.hub-tabs button{font-size:var(--fs-13);gap:3px}}
+@media(max-width:399px){.hub-tabs{gap:4px}.hub-tabs button{font-size:var(--fs-13);gap:3px}}
+@media(max-width:349px){.hub-tabs button small{display:none}}
 .hub-tabs button .i{width:20px;height:20px}
 .hub-tabs button[aria-selected="true"] .i{fill:currentColor}
 .hub-tabs + .gcard{margin-top:var(--s3)}
@@ -2301,92 +2317,478 @@ html,body{overflow-anchor:none}
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <!-- 로고 = 홈 화면 아이콘(icons/icon.svg, Higgsfield)을 64 격자로 줄인 것. 색은 아이콘과 같게 고정(자기 바탕이 있어 다크에서도 그대로) -->
+  <!-- 일상 기록용 그림. 한 번 정의하고 템플릿, 목록과 빈 화면에서 돌려 쓴다. -->
+  <!-- journal-art-start -->
+  <symbol id="journal-diary" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#eddefb"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-9 28 33)">
+      <rect x="7" y="7" width="41" height="53" rx="6" fill="#46338b"/>
+      <rect x="10" y="11" width="38" height="46.5" rx="4" fill="#fff2cb"/>
+      <path d="M15 55h28" stroke="#dfbb93" stroke-width="1.4"/>
+      <rect x="7" y="4.5" width="41" height="48.5" rx="5" fill="#835ee0"/>
+      <path d="M12 5h4v47h-4Z" fill="#6d47c4"/><path d="M17 6v45" stroke="#b29aee" stroke-width="1.7"/>
+      <path d="M26 4h10v14l-5-4-5 4Z" fill="#ffbb48"/>
+      <path d="M31 19q1.8 12.4 11 13.7Q33 34 31 45q-1.8-11-10-12.3Q29.3 31 31 19" fill="#fff2d3"/>
+      <path d="M40 14q.7 5 4 6-3.5 1-4 5-.7-4-4-5 3-1 4-6" fill="#fdd486"/>
+    </g><g transform="rotate(21 50 33)">
+      <rect x="45" y="10" width="10" height="39" rx="3" fill="#ef6245"/><path d="M46 17h4v32h-4Z" fill="#ff9569"/>
+      <path d="M45 18h10" stroke="#783d52" stroke-width="3"/><path d="m45 49 5 11 5-11Z" fill="#ffce8a"/>
+      <path d="m48 56 2 5 2-5Z" fill="#30294c"/>
+    </g></g>
+  </symbol>
+  <symbol id="journal-cinema" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#ffd7bd"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-6 30 32)">
+      <rect x="5" y="22" width="51" height="35" rx="5" fill="#272441"/>
+      <path d="M5 26q0-4 4-4h43q4 0 4 4v5H5Z" fill="#51486c"/>
+      <path d="m9 22 5 9h7l-5-9zm15 0 5 9h7l-5-9zm15 0 5 9h7l-5-9Z" fill="#fff7df"/>
+      <g transform="rotate(-12 5 22)">
+        <rect x="5" y="12" width="51" height="10" rx="2.5" fill="#ed654b"/>
+        <path d="m13 12-5 10h7l5-10zm15 0-5 10h7l5-10zm15 0-5 10h7l5-10Z" fill="#fff0ca"/>
+        <circle cx="8.3" cy="17" r="1.5" fill="#452f5c"/>
+      </g>
+      <path d="M12 38h8m-8 5h8m-8 5h8" stroke="#9188aa" stroke-width="2.4"/>
+      <path d="M27 36q0-1.2 1.4-.6l11.3 7q1.2.8 0 1.5l-11.3 6.9q-1.4.6-1.4-.8Z" fill="#ffd061"/>
+      <path d="M46 38h3m-3 5h3m-3 5h3" stroke="#9188aa" stroke-width="2.4"/>
+    </g><path d="M55 38q1 8.2 7.5 9.8Q56 49 55 57q-1.3-8-7.5-9.2Q54 46.2 55 38" fill="#fff9d8"/></g>
+  </symbol>
+  <symbol id="journal-kitchen" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#ffdfb8"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-39 27 36)">
+      <rect x="44" y="33" width="23" height="7" rx="3.5" fill="#333250"/>
+      <rect x="51" y="31.5" width="23" height="10" rx="5" fill="#c0443c"/>
+      <rect x="51" y="30" width="23" height="9" rx="4.5" fill="#fa7256"/>
+      <circle cx="69" cy="34.6" r="1.9" fill="#702e39"/>
+      <circle cx="27" cy="36" r="24" fill="#23243d"/><circle cx="28" cy="34.5" r="24" fill="#555779"/>
+      <circle cx="28" cy="34.5" r="21" fill="#313555"/>
+      <path d="M11 32q1-12 12-10c7-7 18 0 17 7 6 5 4 12-2 14-5 11-17 8-20 2q-12-5-7-13" fill="#e8af5c"/>
+      <path d="M11 31q1-12 12-10c7-7 18 0 17 7 6 5 4 12-2 14-5 10-17 7-20 1q-12-5-7-12" fill="#fff8df"/>
+      <circle cx="25.8" cy="34.6" r="9.2" fill="#f48614"/><circle cx="25.8" cy="33" r="8.4" fill="#ffb822"/>
+      <path d="M21 31q1-3 4-3" fill="none" stroke="#fff194" stroke-width="2.8"/>
+      <path d="m33 23-2 1m5 13 2 1m-18 3-2 2m10 2 3-1" stroke="#338958" stroke-width="2.3"/>
+    </g>
+    <path d="M6 7q12-1 13 8Q9 17 6 7" fill="#31a479"/><path d="M27 2q4 10-5 12-3-8 5-12" fill="#158269"/>
+    <circle cx="54" cy="50" r="6" fill="#e94437"/><path fill="#2a845c" d="m54 47-4-2 3-.5 1-3 1 3 3 .5Z"/></g>
+  </symbol>
+  <symbol id="journal-strength" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#beeee0"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-38 32 32)">
+      <rect x="1" y="27" width="62" height="10" rx="3" fill="#373458"/><path d="M22 29h20" stroke="#b9bada" stroke-width="3"/>
+      <g fill="#105561"><rect x="4" y="20" width="9" height="24" rx="3"/><rect x="51" y="20" width="9" height="24" rx="3"/></g>
+      <g fill="#147e78"><rect x="10" y="13" width="14" height="38" rx="5"/><rect x="40" y="13" width="14" height="38" rx="5"/></g>
+      <g fill="#20ad93"><rect x="10" y="13" width="10" height="38" rx="4"/><rect x="40" y="13" width="10" height="38" rx="4"/></g>
+      <path d="M13 18v15m30-15v15" stroke="#87ebc6" stroke-width="3"/>
+      <path d="M7 24v3m50-3v3" stroke="#25968c" stroke-width="2.4"/>
+      <path d="m26 37 3-10m2 10 3-10m2 10 3-10" stroke="#68668e" stroke-width="1.6"/>
+    </g>
+    <path fill="#f79920" d="m33 1-10 11h6l-3 8L39 8h-7Z"/><path d="m51 44 3 3m-7 2 2 5m7-15 4 1" stroke="#7355c7" stroke-width="3.5"/></g>
+  </symbol>
+  <symbol id="journal-art" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#ace4d5"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><rect x="8" y="10" width="48" height="44" rx="2" fill="#8d4537"/><rect x="11" y="13" width="42" height="38" fill="#fff9df"/><path fill="#5d8dce" d="M14 16h36v32H14z"/><circle cx="39" cy="24" r="6" fill="#fff0a1"/><path fill="#f88b60" d="m14 36 12-13 19 25H14Z"/><path fill="#1b6967" d="m20 48 21-16 9 8v8Z"/></g>
+  </symbol>
+  <symbol id="journal-vinyl" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#c9bcfc"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><circle cx="31" cy="33" r="24" fill="#2b2653"/><g fill="none" stroke="#56528b" stroke-width="2"><circle cx="31" cy="33" r="19"/><circle cx="31" cy="33" r="15"/></g><circle cx="31" cy="33" r="9" fill="#ff8054"/><circle cx="31" cy="33" r="3" fill="#fdf3cf"/><path fill="#fff3b3" d="M48 2q2 12 12 13-10 1-12 13-2-12-12-13Q46 14 48 2"/></g>
+  </symbol>
+  <symbol id="journal-book" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#b5dafa"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><path fill="#274372" d="M5 16h54v37H5z"/><path fill="#fff8df" d="M8 11q12-3 24 5 12-8 24-5v36q-13-2-24 5-11-7-24-5Z"/><path stroke="#c5ad87" stroke-width="2" d="M32 17v31M14 20l12 3m-12 5 12 3m-12 5 12 3M38 32l12-3m-12 10 12-3"/><path fill="#f56a51" d="M42 11l8-1v17l-4-3-4 3Z"/></g>
+  </symbol>
+  <symbol id="journal-bowl" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#ff916c"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><path fill="#fff9ee" d="M8 25h47v6q0 22-24 22T8 31Z"/><ellipse cx="31.5" cy="25" rx="23.5" ry="9" fill="#964333"/><ellipse cx="31.5" cy="25" rx="20.5" ry="6.5" fill="#ffbb4d"/><circle fill="#fffbde" cx="23" cy="24" r="7"/><circle cx="22" cy="24" r="4" fill="#ff8531"/><path d="M33 25 53 6M39 26 57 10" stroke="#472741" stroke-width="3"/><path fill="#275174" d="M8 31q23 10 47 0v4Q31 45 8 35Z"/></g>
+  </symbol>
+  <symbol id="journal-photo" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#f5c3cf"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-9 32 32)"><rect x="10" y="7" width="44" height="50" rx="2" fill="#fff7e5"/><path fill="#ef9a81" d="M14 11h36v34H14z"/><circle cx="24" cy="22" r="7" fill="#fff49e"/><path fill="#3d5588" d="M14 34q15-4 36-2v13H14Z"/><path fill="#216568" d="m26 45 24-20v20Z"/></g></g>
+  </symbol>
+  <symbol id="journal-note" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#c7e7f7"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><rect x="12" y="10" width="39" height="46" rx="5" fill="#fffcf2"/><path stroke="#5d64a0" stroke-width="3" d="M20 24h20M20 32h22M20 40h11M23 6v10m16-10v10"/><path fill="#fe8258" d="m38 44 16-21 6 4-16 21-10 5Z"/></g>
+  </symbol>
+  <symbol id="journal-toast" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#f7bb83"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-12 32 32)"><path fill="#a74b29" d="M11 27C-5 9 30 2 48 11q18 6 5 17v22q0 5-5 5H16q-5 0-5-5Z"/><path fill="#ffd578" d="M15 25C1 10 36 7 48 16q9 4 1 10v24H15Z"/><path fill="#fffae3" d="M21 23q4-10 16-3 11-1 9 11 4 14-10 13-8 7-16-3-6-13 1-18Z"/><circle cx="32" cy="32" r="8" fill="#f98829"/><path fill="none" stroke="#3b794d" stroke-width="2.5" d="m19 29 3 1m21-14 1 3m-17 22-2 4m15-7 3 1"/></g></g>
+  </symbol>
+  <symbol id="journal-cake" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#ebafc3"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><ellipse cx="32" cy="49" rx="28" ry="8" fill="#fff4d0"/><path fill="#a94d3e" d="M10 26 46 13l8 11v23l-44 3Z"/><path fill="#ffc471" d="M10 31 54 28v7l-44 2zm0 10 44-2v6l-44 3Z"/><path fill="#fff9e8" d="M10 25 45 11q9 4 10 13v5l-45 3Z"/><path fill="#e54355" d="M28 18q2-10 10-8 11 6 0 14-11 0-10-6Z"/><path fill="#427040" d="m34 13-4-8 7 3 7-2-4 7Z"/></g>
+  </symbol>
+  <symbol id="journal-pan" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#97cfc4"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-37 30 34)"><rect x="40" y="30" width="25" height="8" rx="4" fill="#30244b"/><circle cx="27" cy="34" r="23" fill="#30244b"/><circle cx="27" cy="34" r="19" fill="#66517a"/><circle cx="27" cy="34" r="17" fill="#e7a348"/><path fill="none" stroke="#fff4cf" stroke-width="6" d="M26 28q-11 0-5 9m10 7q11-4 3-10m5-9q-6-7-8 2"/><path stroke="#297454" stroke-width="3.5" d="m25 43 2 2m-9-19 2 3m8 3 1 3m10 1 2-2"/></g></g>
+  </symbol>
+  <symbol id="journal-salad" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#a6dcc0"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><circle cx="32" cy="32" r="27" fill="#fff8de"/><circle cx="32" cy="32" r="21" fill="#ffd584"/><path fill="#317661" d="M15 36q-5-18 11-15C25 8 50 12 44 30q17 9-1 16L27 50Z"/><path fill="#95c951" d="M18 36q2-14 15-5 4-9 11-6l-9 15-9 4Z"/><g fill="#ed6c52"><circle cx="22" cy="25" r="6"/><circle cx="41" cy="38" r="5"/></g><ellipse cx="26" cy="42" rx="11" ry="6" fill="#fffde4"/><circle cx="26" cy="42" r="4.5" fill="#ffb125"/></g>
+  </symbol>
+  <symbol id="journal-shoe" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#8bcfe3"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(12 32 32)"><path fill="#29334f" d="M6 46h53v5H6Z"/><path fill="#fbf6e6" d="M6 41V19h8q3 8 11 3l4-8h5q0 17 20 21 7 2 5 12H6Z"/><path fill="#5151a2" d="M6 24q10-2 17 11l-9 6H6ZM22 36l22-6 5 4-15 7H19Z"/><path fill="#fb674e" d="M33 15q4 12 9 14l-11 2-6-10Z"/><path stroke="#25274b" stroke-width="2" d="m30 23 6-3m-2 8 6-3"/></g><path stroke="#fff8db" stroke-width="3" d="M3 14h10M1 20h5M11 8h11"/></g>
+  </symbol>
+  <symbol id="journal-trail" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#a7d0ed"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><circle cx="42" cy="19" r="10" fill="#ffefa8"/><path fill="#215b61" d="m2 53 22-40 24 40Z"/><path fill="#fff4e6" d="m16 28 8-15 9 15-8-3-5 4Z"/><path fill="#439879" d="M14 53q24-26 40-25l9 25Z"/><path fill="#ffdda2" d="M44 53q-12-7 7-22-14 15 0 22Z"/></g>
+  </symbol>
+  <symbol id="journal-pop" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#f6bc89"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g fill="#fff7d8"><circle cx="17" cy="22" r="9"/><circle cx="26" cy="15" r="10"/><circle cx="37" cy="16" r="9"/><circle cx="47" cy="22" r="9"/></g><path fill="#da544b" d="M9 24h46l-6 33H15Z"/><path fill="#fff4d7" d="M17 24h6l3 33h-6zm12 0h6v33h-6zm12 0h6l-3 33h-6Z"/><path stroke="#ecb944" stroke-width="3" d="m16 19 3-2m10-7 3 2m11 6 4 1"/></g>
+  </symbol>
+  <symbol id="journal-night" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#38436b"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><path fill="#fff4b8" d="M31 7Q17 31 42 32C21 49 3 17 31 7Z"/><path fill="#f3a083" d="M4 56V39h13v17zm16 0V29h12v27zm16 0V36h6V22h12v34Z"/><path stroke="#ffefbc" stroke-width="3" d="M8 44v2m6-2v2m11-8v3m20-9h5m-5 6h5m-6-28h5m-2-2v5"/><path fill="#292441" d="M0 47q23-7 39 2 17 6 25-1v16H0Z"/></g>
+  </symbol>
+  <symbol id="journal-pass" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#dab9e9"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-16 32 32)"><path fill="#963d60" d="M7 18h51v33H7Z"/><path fill="#fff3d7" d="M5 14h52v11q-9 5 0 10v11H5V35q9-5 0-10Z"/><path stroke="#92415a" stroke-dasharray="3 4" stroke-width="2" d="M42 15v30"/><path fill="#eb6053" d="M25 39C5 24 21 16 25 25 32 15 45 26 25 39Z"/></g></g>
+  </symbol>
+  <symbol id="journal-cycle" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#e4cdf6"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g stroke="#3b386d" stroke-width="3.7" fill="none"><circle cx="14" cy="40" r="11.8"/><circle cx="50" cy="40" r="11.8"/></g>
+    <path stroke="#9774bf" d="M5 40a9 9 0 0 1 10-9m26 9a9 9 0 0 1 10-9" stroke-width="1.6" fill="none"/>
+    <path stroke="#da5557" stroke-width="4" d="M14 40 25 23h18L30 40H14m16 0L21 16m29 24L39 12h7" fill="none"/>
+    <path stroke="#322b56" stroke-width="4" d="M16 16h10m14-4h8q4 0 2 5" fill="none"/><circle cx="30" cy="40" r="4.3" fill="#f99b31"/><path d="m30 40 3 5h4" stroke="#3b386d" stroke-width="2.8" fill="none"/>
+    <path stroke="#fff5dc" stroke-width="3.5" d="M2 23h8M4 17h5"/></g>
+  </symbol>
+  <symbol id="journal-swim" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#9fe0f5"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><path d="M2 37c10-8 14 8 25-1s15 6 25 0l10-5v18Q31 65 2 51Z" fill="#2688d3"/>
+    <path stroke="#fffbeb" d="M3 45q8-5 15 0t15 0 15 0 13-2m-50 9q5 4 12 0m20 1q6 4 12 0" fill="none" stroke-width="3"/>
+    <g transform="rotate(-9 31 23)">
+     <path d="M2 21h59" stroke="#4e467e" stroke-width="7"/><path d="M25 21q7-7 14 0" fill="none" stroke="#302949" stroke-width="4"/>
+     <path d="M6 18q0-5 6-5h10q6 0 6 7-2 14-11 14Q5 34 6 18m30 2q0-7 6-7h10q6 0 6 5 1 16-11 16-9 0-11-14" fill="#353260" stroke="#fc8265" stroke-width="4"/>
+     <path d="m12 25 6-6m25 6 6-6" stroke="#aabffa" stroke-width="3.5"/>
+    </g></g>
+  </symbol>
+  <symbol id="journal-lotus" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#f0d5e6"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><ellipse cx="32" cy="53" rx="23" ry="4.5" fill="#d9aac9"/>
+    <path d="M32 50Q19 60 1 31q23-3 31 19 6-22 31-19Q47 60 32 50" fill="#26897f"/>
+    <path d="M32 48Q8 48 8 16q24 7 24 32 0-25 24-32 0 32-24 32" fill="#e75d81"/>
+    <path d="M32 4q24 22 0 44Q8 26 32 4" fill="#ff9a83"/>
+    <path d="M32 20q11 14 0 24-12-10 0-24" fill="#ffdd83"/><circle cx="10" cy="8" r="2.8" fill="#fffbde"/><path d="M52 1q1 6 6 7-5 1-6 6-1-5-6-6 5-1 6-7" fill="#fff9dc"/></g>
+  </symbol>
+  <symbol id="journal-mat" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#ffe2bf"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><path d="M6 42 25 31l36 13-18 14Z" fill="#297879"/><path d="M5 36 25 26l36 15v4L43 55 5 40Z" fill="#52c4a5"/>
+    <circle cx="37" cy="24" r="20" fill="#7954cb"/><circle cx="34.6" cy="21" r="16.8" fill="#a387f2"/>
+    <path d="M24 17q2-5 7-6" stroke="#e0c7ff" stroke-width="4.4" fill="none"/>
+    <path d="M21 23q18 7 32-6M24 31q17 5 30-6" stroke="#6845b0" stroke-width="1.6" fill="none"/>
+    <g transform="rotate(22 20 41)"><rect x="2" y="34" width="42" height="15" rx="6.5" fill="#149388"/><ellipse cx="40" cy="41.5" rx="6" ry="7.5" fill="#91efcc"/><ellipse cx="40" cy="41.5" rx="3.4" ry="4.4" fill="#166d75"/><path stroke="#53dbbd" stroke-width="3" d="M7 38h25"/></g></g>
+  </symbol>
+  <symbol id="journal-walk" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#c6ebd9"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><path fill="#54b481" d="M6 42q0-27 11-27t12 27ZM32 35Q32 5 44 5t12 30Z"/>
+    <path fill="none" stroke="#3b5161" stroke-width="3" d="M16 47V30m0 9-5-5m33 8V19m0 9 6-7"/>
+    <path fill="#268573" d="M2 45q35-14 60-3v16H2Z"/><path fill="#f7cb82" d="M22 58q27-12 10-16-12-3-4-7h5q-6 4 4 5 26 5 5 18Z"/>
+    <circle cx="16" cy="8.8" r="6" fill="#ffa535"/></g>
+  </symbol>
+  <symbol id="journal-lunch" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#9ed6e5"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-10 32 32)">
+      <rect x="4" y="11" width="56" height="47" rx="9" fill="#913f3b"/>
+      <rect x="4" y="8" width="56" height="46" rx="9" fill="#e76150"/>
+      <rect x="8" y="12" width="24" height="38" rx="6" fill="#fff4d8"/>
+      <circle cx="20" cy="29" r="5.2" fill="#df4854"/>
+      <path d="m13 19 2 1m8 19 2 1m-11-1-2 1m13-20-1-2" stroke="#b89b82" stroke-width="2"/>
+      <rect x="35" y="12" width="21" height="38" rx="5" fill="#8d4843"/>
+      <g fill="#ffcb59"><rect x="37" y="13.5" width="17" height="6" rx="2.7"/><rect x="37" y="21" width="17" height="6" rx="2.7"/></g>
+      <circle cx="41" cy="34" r="6.8" fill="#35875a"/><circle cx="48" cy="37" r="6.7" fill="#81b953"/><circle cx="42" cy="43" r="5.6" fill="#ff663d"/><circle cx="52" cy="30" r="4" fill="#ff9654"/>
+    </g></g>
+  </symbol>
+  <symbol id="journal-dinner" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#f7ca9b"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><path stroke="#fffae6" stroke-width="3.8" fill="none" d="M22 13q-3-3-.4-8m10 6q-3-4 0-8m10 9q-2-3 0-7"/>
+    <path d="M11 35H2q-3-9 5-10h50q8 0 5 10h-8" stroke="#363753" stroke-width="4" fill="none"/>
+    <path fill="#353858" d="M6 26h52l-2 17q-1 13-24 13T8 43Z"/>
+    <ellipse cx="32" cy="26" rx="26" ry="14" fill="#555b76"/><ellipse cx="32" cy="26" rx="22" ry="10.5" fill="#ea7142"/>
+    <path fill="#ffecd0" d="m14 24 8-4 5 5-9 4Zm14 3 10-4 4 6-9 4Zm9-7 6-2 5 4-7 2Z"/>
+    <path d="m16 42 1 3q2 4 10 4" fill="none" stroke="#797e98" stroke-width="3"/><g fill="#37904f"><ellipse cx="29" cy="20.5" rx="5" ry="2.4"/><ellipse cx="25" cy="31" rx="4.5" ry="2"/><circle cx="46" cy="28" r="3.5"/></g></g>
+  </symbol>
+  <symbol id="journal-snack" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#cfc0ef"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(12 32 32)"><circle cx="24" cy="26" r="21" fill="#955034"/><circle cx="24" cy="23" r="20" fill="#ec9947"/><circle cx="24" cy="23" r="9" fill="#af83a9"/><path d="M6 24q-2-16 16-20 18-1 22 16l-5 7-4-3-4-5q-7-11-14-1l-4 9Z" fill="#fff1cd"/><path d="m15 14 3-2m9-3 3 1m4 4 1 3M8 20l1-3" stroke="#e95b69" stroke-width="3.3"/></g><path d="M55 23c-6 9 0 14 6 13C63 50 52 61 37 58 11 52 19 16 42 18l4 4q4 3 9 1" fill="#ae6137"/><path d="M55 21q-6 10 6 14C61 52 37 64 25 49 12 33 28 10 44 16q5 9 11 5" fill="#ffc164"/><path fill="#63333b" d="m31 24 5-1 2 5-6 2zm14 7 5 3-3 5-6-3zm-16 8 4-3 3 6-6 2zm14 6 6-1 1 5-5 1Z"/></g>
+  </symbol>
+  <symbol id="journal-saturn" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#3e366e"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-26 32 32)"><circle cx="32" cy="32" r="20" fill="#ed845e"/><path fill="#ffbe67" d="M12 32a20 20 0 0 1 40 0z"/><path d="M19 18h26M14 25h25" stroke="#ffe19d" stroke-width="3"/><path d="M13 27Q-1 29 0 33q1 6 32 6t32-6q0-4-13-6" stroke="#b99efa" stroke-width="4.5" fill="none"/><path d="M22 45h19" stroke="#c35d51" stroke-width="2.7"/></g>
+    <path fill="#fff7c8" d="M10 3q1 6 7 8-6 1-7 7-1-6-8-7Q9 10 10 3Zm42 40q1 6 7 6-6 2-7 8-2-6-8-8 6 0 8-6Z"/><circle cx="15" cy="54" r="2.4" fill="#c3eafb"/></g>
+  </symbol>
+  <symbol id="journal-mystery" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#6c64a4"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(41 31 31)"><path stroke="#292345" stroke-width="9" d="M31 38v22"/><path stroke="#ef725c" stroke-width="11" d="M31 46v14"/>
+    <circle cx="31" cy="23" r="21" fill="#262444"/><circle cx="31" cy="23" r="17.3" fill="#bdd9e9"/><path d="M18 24q0-9 9-13" fill="none" stroke="#fff6dc" stroke-width="3.6"/></g>
+    <path d="M24 21q13-16 25 0-12 16-25 0" fill="#fff7de"/><circle cx="36.5" cy="21" r="6.4" fill="#1b796d"/><circle cx="36.5" cy="21" r="3.6" fill="#292345"/><circle cx="39" cy="19" r="1.7" fill="#fff"/></g>
+  </symbol>
+  <symbol id="journal-bolt" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#fa9671"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><path fill="#bd354f" d="m7 10 15 7L28 2l9 15 21-7-5 17 11 5-13 9 6 14-19-6-8 14-9-16L6 55l4-16L0 31l13-6Z"/>
+    <path fill="#46345a" d="m12 18 17 7 17-10-1 16 14 2-19 10H14q7-12-8-13l12-2Z"/>
+    <path fill="#ffca48" d="M34 4h15L34 28h10L16 60l10-24H14Z"/><path d="M36 8h7L29 30H20Z" fill="#fff3b4"/></g>
+  </symbol>
+  <symbol id="journal-motion" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#9fded5"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(-10 32 32)">
+    <rect x="5" y="12" width="52" height="40" rx="4" fill="#3d4373"/><path fill="#fff5db" d="M9 16h44v32H9Z"/>
+    <path d="M22 43q-10-4-7-17l1-7 8 5q4-2 8 0l7-4 1 11q1 12-18 12Z" fill="#fcac4e"/>
+    <path d="M21 31v1m11-1v1" stroke="#423056" stroke-width="3.6"/><path d="m24 36 2 2 3-2" stroke="#8b4644" stroke-width="1.8" fill="none"/></g><g transform="rotate(29 48 34)"><rect x="44" y="8" width="10" height="38" rx="3" fill="#e8585e"/><path fill="#ffcf82" d="m44 46 5 12 5-12Z"/><path d="M46 17v26" stroke="#ff9494" stroke-width="3"/><path fill="#493e78" d="m46 52 3 6 2-6Z"/></g></g>
+  </symbol>
+  <symbol id="journal-camera" viewBox="-7 -7 78 78">
+    <rect x="-7" y="-7" width="78" height="78" fill="#a9d2ea"/>
+    <g stroke-linejoin="round" stroke-linecap="round"><g fill="#2e3155"><rect x="6" y="26" width="38" height="25" rx="4"/><path d="m45 35 14-8q3-1 3 3v17q0 3-3 2l-14-7Z"/><circle cx="14" cy="17" r="10"/><circle cx="36" cy="15" r="12"/></g><circle cx="14" cy="17" r="6.6" fill="#7f79bd"/><circle cx="36" cy="15" r="8.2" fill="#9589d8"/><g fill="#343461"><circle cx="14" cy="17" r="2.8"/><circle cx="36" cy="15" r="3.5"/></g>
+    <rect x="10" y="31" width="30" height="15" rx="3" fill="#515080"/><circle cx="17" cy="38.5" r="4.3" fill="#ff765e"/><path d="M26 37h9m-9 4h6" stroke="#e3e1fd" stroke-width="2.1"/><path d="M17 56h15" stroke="#323359" stroke-width="5"/></g>
+  </symbol>
+  <!-- journal-art-end -->
+  <symbol id="i-template" viewBox="0 0 24 24">
+    <g class="i-line"><path d="M8 5h10a3 3 0 0 1 3 3v10q0 3-3 3H8q-3 0-3-3V8q0-3 3-3ZM5 16H3V5q0-3 3-3h10M9 10h8M9 14h3M9 17h7"/></g>
+    <g class="i-art" stroke="none"><g transform="rotate(-14 10 10)"><rect x="3" y="2" width="15.5" height="17" rx="2.2" fill="#fa875e"/><path d="M5.5 4h8" stroke="#ffe29a" stroke-width="1.1"/></g><rect x="6" y="5" width="15.8" height="17.5" rx="2.4" fill="#7656de"/><rect x="8.2" y="7.3" width="11.4" height="4.8" rx="1" fill="#ffeed7"/><rect x="8.2" y="14" width="4.1" height="6" rx="1" fill="#c1b1ff"/><path stroke="#fff" stroke-width="1.55" d="M14.9 15h4.2m-4.2 3.4h2.6"/></g>
+  </symbol>
   <symbol id="i-logo" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0A3BCD"/><path fill="#57AFF5" d="M30.3 19.3C30.8 19 31.2 18.7 31.7 18.4C33.5 17.2 35.7 16.8 37.9 17.1C42.9 17.8 46.8 22.5 46 27.7C45.6 30.6 43.8 33.1 41.2 34.5C41.1 34.6 40.8 34.8 40.7 34.8C41.1 37.2 40.4 39.7 38.9 41.6C37.4 43.7 35.1 45 32.6 45.4C30.1 45.7 27.6 45.1 25.6 43.6C23.6 42.1 22.2 39.8 21.9 37.3C21.8 36.7 21.8 36.2 21.8 35.6C18.7 33.3 17.5 29.3 18.6 25.6C19.3 23.2 20.9 21.2 23.1 20C25.3 18.9 27.9 18.6 30.3 19.3z"/><path fill="#F8D73B" d="M21.8 35.6C22.1 31.9 24.3 28.9 27.7 27.5C27.8 28 27.9 28.4 28.1 28.9C28.7 31 30 32.8 31.8 34C34.2 35.7 37.2 36.1 40 35.1C40.3 35 40.5 34.9 40.7 34.8C41.1 37.2 40.4 39.7 38.9 41.6C37.4 43.7 35.1 45 32.6 45.4C30.1 45.7 27.6 45.1 25.6 43.6C23.6 42.1 22.2 39.8 21.9 37.3C21.8 36.7 21.8 36.2 21.8 35.6z"/><path fill="#F8F8F8" d="M21.8 35.6C18.7 33.3 17.5 29.3 18.6 25.6C19.3 23.2 20.9 21.2 23.1 20C25.3 18.9 27.9 18.6 30.3 19.3C32.7 20.1 34.7 21.7 35.8 23.9C36.6 25.4 37 27 36.9 28.7C34.1 26.8 30.9 26.2 27.7 27.5C24.3 28.9 22.1 31.9 21.8 35.6z"/><path fill="#F8F8F8" d="M46 36C45.5 35.7 44.6 35.5 44.1 35.2C44 35.1 44 35.1 44 35C44 34.9 44 34.9 44 34.8C45.4 34 47 33.2 48.4 32.5C49.2 32.1 50 31.6 50.8 31.2C50.9 31.1 51 31 51.1 31.1C51.1 31.5 51 31.9 50.9 32.2L50.5 33.7C50.3 34.8 50 35.9 49.8 37C49.7 37.1 49.7 37.3 49.6 37.3C49.3 37.3 48.3 36.8 47.9 36.7L47.8 36.7C47.7 36.9 46.9 38.2 46.7 38.2C46.5 37.9 46.2 36.4 46 36z"/><path fill="#2E65CA" d="M47.3 36.4C47.5 36.5 47.7 36.6 47.9 36.7L47.8 36.7C47.6 36.6 47.5 36.6 47.3 36.4z"/><path fill="#0A3BCD" d="M50.1 32.1C50.1 32.1 50.1 32.1 50.1 32.1L48.2 34.6C47.9 35 47.1 35.9 46.9 36.3C46.8 36.5 46.8 37.4 46.7 37.7C46.6 37.1 46.4 36.4 46.3 35.8C46.6 35.4 47 35.1 47.4 34.7C48.3 33.8 49.2 32.9 50.1 32.1z"/><path fill="#2E65CA" d="M50.6 31.5L50.7 31.5C50.5 31.7 50.3 32 50.1 32.1C50.1 32.1 50.1 32.1 50.1 32.1C50.1 32 50.5 31.6 50.6 31.5z"/><path fill="#57AFF5" d="M50.6 31.5C50.7 31.4 50.7 31.3 50.8 31.3C50.8 31.4 50.7 31.5 50.7 31.5L50.6 31.5z"/><path fill="#F8F8F8" d="M19.6 18.7a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M16.7 22.1a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M24.6 15.5a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M16 23.4a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M23.2 16.1a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M14.8 36.6a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M15.3 24.8a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M39.6 45.5a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M40.7 44.8a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M26 15a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M18.4 42.9a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M43 42.9a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M14.8 26.2a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M15.3 38a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M22.9 46.3a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M21.9 16.9a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M31.7 14.2a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M14.1 29.2a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M17.5 20.9a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M15.8 39.4a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M14.4 27.7a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M25.6 47.4a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M18.5 19.7a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M35.6 47.3a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M16.6 40.7a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M14 32.2a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M37 46.8a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M14.3 35.2a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M20.7 17.7a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M31.3 48.1a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M14.1 33.7a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M30.3 14.2a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M21.7 45.6a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M41.9 43.9a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M28.9 14.4a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M20.5 44.8a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M38.2 46.2a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M24.2 46.9a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M34.2 47.7a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M14 30.7a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M27.4 14.7a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M28.4 48a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M32.7 48a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M29.9 48.1a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M44 41.8a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M27 47.8a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M17.5 41.8a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M19.3 43.9a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0M44.8 40.7a0.6 0.6 0 1 0 1.1 0a0.6 0.6 0 1 0 -1.1 0"/></symbol>
-  <symbol id="i-home" viewBox="0 0 24 24"><path class="i-surface" d="M3 10Q3 8.5 4.5 7.4L10 3.2q2-1.5 4 0l5.5 4.2Q21 8.5 21 10v7q0 4-4 4H7q-4 0-4-4Z"/><path d="M8 14.5q4 4.5 8 0"/><path class="i-spot" fill="currentColor" stroke="none" d="M7.78 11a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0ZM13.78 11a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0Z"/></symbol>
-  <symbol id="i-calendar" viewBox="0 0 24 24"><path class="i-surface" d="M6.7 4.5h10.600000000000001q4 0 4 4v8.600000000000001q0 4 -4 4h-10.600000000000001q-4 0 -4 -4v-8.600000000000001q0 -4 4 -4Z"/><path d="M3 10h18M7.8 2.5v4M16.2 2.5v4"/><path class="i-spot" fill="currentColor" stroke="none" d="M6.25 15.3a1.55 1.55 0 1 0 3.1 0a1.55 1.55 0 1 0 -3.1 0Z"/><path class="i-trim" d="m12 15.5 1.7 1.6 3.3-3.6"/></symbol>
-  <symbol id="i-ticket" viewBox="0 0 24 24"><g transform="rotate(-10 12 12)"><path class="i-surface" d="M5 4.5h14q2 0 2.5 2V10a2 2 0 0 0 0 4v3.5q-.5 2-2.5 2H5q-2 0-2.5-2V14a2 2 0 0 0 0-4V6.5q.5-2 2.5-2Z"/><path d="M15.2 5v2m0 4v2m0 4v2"/><path class="i-spot" fill="currentColor" stroke="none" d="M9 7.5l1.2 2.8 3 .3-2.3 2 .7 3-2.6-1.5-2.6 1.5.7-3-2.3-2 3-.3Z"/></g></symbol>
-  <symbol id="i-wallet" viewBox="0 0 24 24"><path class="i-surface" d="M2.8 7Q2.8 5 5 4.7L16 2.6q2-.4 2 1.7V7h.7q2.5 0 2.5 2.5v8.3Q21.2 21 18 21H6q-3.2 0-3.2-3.2Z"/><path d="M3 7h15M21 11h-5a3 3 0 0 0 0 6h5"/><path class="i-spot" fill="currentColor" stroke="none" d="M15.25 14a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0Z"/></symbol>
-  <symbol id="i-check-square" viewBox="0 0 24 24"><path class="i-surface" d="M7.5 4.5h9q3.5 0 3.5 3.5v10q0 3.5 -3.5 3.5h-9q-3.5 0 -3.5 -3.5v-10q0 -3.5 3.5 -3.5Z"/><path d="m8.5 13.5 2.6 2.6 4.9-5.1"/><path class="i-spot" fill="currentColor" stroke="none" d="M10.1 1.6h3.8q2.1 0 2.1 2.1v1.5q0 2.1 -2.1 2.1h-3.8q-2.1 0 -2.1 -2.1v-1.5q0 -2.1 2.1 -2.1Z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M3 10Q3 8.5 4.5 7.4L10 3.2q2-1.5 4 0l5.5 4.2Q21 8.5 21 10v7q0 4-4 4H7q-4 0-4-4Z"/><path d="M8 14.5q4 4.5 8 0"/><path class="i-spot" fill="currentColor" stroke="none" d="M7.78 11a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0ZM13.78 11a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0Z"/></g>
+    <g class="i-art" stroke="none"><path d="M16.8 3h3.4v8h-3.4z" fill="#fb875f"/><path d="M3.8 10 12 3.2 20.2 10v9a2.5 2.5 0 0 1-2.5 2.5H6.3A2.5 2.5 0 0 1 3.8 19Z" fill="#ffb75a"/><path d="M3.8 14.1V10L12 3.5 20.2 10v4L12 7z" fill="#e47b46"/><path d="m2 11 9-8q1-1 2 0l9 8" fill="none" stroke="#7450d8" stroke-width="3.2"/><path d="M9 21.5v-6a3 3 0 0 1 6 0v6" fill="#7652d0"/><circle cx="13.4" cy="17.4" r=".85" fill="#ffe6b6"/></g>
+  </symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M6.7 4.5h10.600000000000001q4 0 4 4v8.600000000000001q0 4 -4 4h-10.600000000000001q-4 0 -4 -4v-8.600000000000001q0 -4 4 -4Z"/><path d="M3 10h18M7.8 2.5v4M16.2 2.5v4"/><path class="i-spot" fill="currentColor" stroke="none" d="M6.25 15.3a1.55 1.55 0 1 0 3.1 0a1.55 1.55 0 1 0 -3.1 0Z"/><path class="i-trim" d="m12 15.5 1.7 1.6 3.3-3.6"/></g>
+    <g class="i-art" stroke="none"><rect x="2" y="4" width="20" height="18" rx="4" fill="#6f63ce"/><rect x="3.5" y="6" width="17" height="14" rx="2.5" fill="#fff4d9"/><path d="M2 8V7q0-4 4-4h12q4 0 4 4v1.8H2Z" fill="#f66b57"/><path stroke="var(--art-ink)" stroke-width="2.5" d="M7 2v3.3M17 2v3.3"/><path d="M7 12h.2m3 0h.2M7 16h.2" stroke="#a698d7" stroke-width="2.1"/><path d="m12 15 2.1 2.1 3.6-4.6" fill="none" stroke="#6944c3" stroke-width="2.1"/></g>
+  </symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24">
+    <g class="i-line"><g transform="rotate(-10 12 12)"><path class="i-surface" d="M5 4.5h14q2 0 2.5 2V10a2 2 0 0 0 0 4v3.5q-.5 2-2.5 2H5q-2 0-2.5-2V14a2 2 0 0 0 0-4V6.5q.5-2 2.5-2Z"/><path d="M15.2 5v2m0 4v2m0 4v2"/><path class="i-spot" fill="currentColor" stroke="none" d="M9 7.5l1.2 2.8 3 .3-2.3 2 .7 3-2.6-1.5-2.6 1.5.7-3-2.3-2 3-.3Z"/></g></g>
+    <g class="i-art" stroke="none"><g transform="rotate(-19 12 12)"><path fill="#f28a4b" d="M2 5q0-1.7 2-1.7h16q2 0 2 1.7v3q-3 2 0 4v3q0 2-2 2H4q-2 0-2-2v-3q3-2 0-4z"/></g><g transform="rotate(8 12 14)"><path fill="#7358de" d="M1.8 9q0-1.8 2-1.8h16.4q2 0 2 1.8v3.4q-3 2 0 4v3q0 2-2 2H3.8q-2 0-2-2v-3q3-2 0-4z"/><path d="M15.7 8v13" stroke="#c5b6ff" stroke-width="1.5" stroke-dasharray="1.3 2.5"/><path fill="#ffe398" d="m9.5 10 1.4 2.6 3 .4-2.2 2.1.5 3-2.7-1.4-2.7 1.4.6-3L5.2 13l3-.4Z"/></g></g>
+  </symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M2.8 7Q2.8 5 5 4.7L16 2.6q2-.4 2 1.7V7h.7q2.5 0 2.5 2.5v8.3Q21.2 21 18 21H6q-3.2 0-3.2-3.2Z"/><path d="M3 7h15M21 11h-5a3 3 0 0 0 0 6h5"/><path class="i-spot" fill="currentColor" stroke="none" d="M15.25 14a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0Z"/></g>
+    <g class="i-art" stroke="none"><path d="M2 9V8q0-3 2.4-3.4l11.9-2q3-.5 3 2V10Z" fill="#295263"/><g transform="rotate(-16 11 8)"><rect x="5" y="3" width="13" height="9" rx="1" fill="#6dd4ad"/><rect x="7" y="4.5" width="9" height="6" rx="1.4" fill="#239178"/></g><rect x="1.8" y="6.8" width="20" height="14.7" rx="3.3" fill="#108779"/><path d="M2 11V9q0-2.3 3-2.3h14q3 0 3 3V18H5q-3 0-3-3z" fill="#21b49d"/><rect x="13" y="11" width="10" height="6.7" rx="2.8" fill="#31365a"/><circle cx="16.6" cy="14.3" r="1.65" fill="#ffcb50"/></g>
+  </symbol>
+  <symbol id="i-check-square" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M7.5 4.5h9q3.5 0 3.5 3.5v10q0 3.5 -3.5 3.5h-9q-3.5 0 -3.5 -3.5v-10q0 -3.5 3.5 -3.5Z"/><path d="m8.5 13.5 2.6 2.6 4.9-5.1"/><path class="i-spot" fill="currentColor" stroke="none" d="M10.1 1.6h3.8q2.1 0 2.1 2.1v1.5q0 2.1 -2.1 2.1h-3.8q-2.1 0 -2.1 -2.1v-1.5q0 -2.1 2.1 -2.1Z"/></g>
+    <g class="i-art" stroke="none"><rect x="3" y="3.5" width="17.6" height="19" rx="3.1" fill="#15947f"/><rect x="5" y="5.3" width="13.6" height="15" rx="1.5" fill="#fff6df"/><rect x="8" y="1.4" width="7.6" height="5.2" rx="1.9" fill="#52528e"/><path d="M11 3.4h1.7" stroke="#d7cbff" stroke-width="1.25"/><path d="m8 12 2.7 2.5L15.4 9" stroke="#13907d" fill="none" stroke-width="2.3"/><path d="M8 17.5h7" stroke="#b4aacf" stroke-width="1.4"/></g>
+  </symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4.8v14.4M4.8 12h14.4"/></symbol>
   <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m15 2 4 4-4 4M3 11q0-5 5-5h11M9 22l-4-4 4-4m12-1q0 5-5 5H5"/><path class="i-spot" fill="currentColor" stroke="none" d="M10.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z"/></symbol>
-  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20.5 4v6H15M3.5 20v-6H9M20 9A8.3 8.3 0 0 0 4.8 7.5M4 15a8.3 8.3 0 0 0 15.2 1.5"/></symbol>
-  <symbol id="i-sliders" viewBox="0 0 24 24"><path class="i-surface" d="M12.3 6.8a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0ZM5.3 17.2a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0Z"/><path d="M2.5 6.8h9.8m6.5 0h2.7M2.5 17.2h2.8m6.4 0h9.8"/></symbol>
-  <symbol id="i-bed" viewBox="0 0 24 24"><path class="i-surface" d="M2 14h20v4H2zM5 14V8a3 3 0 0 1 6 0v6m0-5h7q4 0 4 4v1"/><path d="M2 4v16m20-4v4"/></symbol>
-  <symbol id="i-plane" viewBox="0 0 24 24"><path class="i-surface" d="M3 9.8 5.4 8l8.3 1 4.6-4.6Q21 2 21.8 5q.3 1.2-1.5 3L16 12.2l1 8.2-1.9 1.6-3.5-6.3-4.3 3.2-1 2.3L3 18l2.3-1 3.2-4.1Z"/></symbol>
-  <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2 12q2.5 2.6 5 0t5 0 5 0 5 0M2 17q2.5 2.6 5 0t5 0 5 0 5 0M6 7a6 6 0 0 1 11.8 1"/></symbol>
-  <symbol id="i-car" viewBox="0 0 24 24"><path class="i-surface" d="M2 14q0-2 2-3l2-5q.6-1.5 3-1.5h6q2.4 0 3 1.5l2 5q2 1 2 3v4H2Z"/><path d="M4 11h16M5 18v2.6M19 18v2.6M2 9l2.4 1M22 9l-2.4 1"/><path class="i-spot" fill="currentColor" stroke="none" d="M4.5 14.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0ZM16.5 14.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z"/></symbol>
-  <symbol id="i-train" viewBox="0 0 24 24"><path class="i-surface" d="M8 2h8q3 0 3 3v9.5q0 3 -3 3h-8q-3 0 -3 -3v-9.5q0 -3 3 -3Z"/><path d="M5 11h14M9 18l-3 4m9-4 3 4M8 20.5h8M10 5h4"/><path class="i-spot" fill="currentColor" stroke="none" d="M7.28 14.2a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0ZM14.28 14.2a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0Z"/></symbol>
-  <symbol id="i-bus" viewBox="0 0 24 24"><path class="i-surface" d="M7 3h10q3 0 3 3v9.5q0 3 -3 3h-10q-3 0 -3 -3v-9.5q0 -3 3 -3Z"/><path d="M4 6.8h16M4 12h16M7 19v2m10-2v2M2 8v3m20-3v3"/><path class="i-spot" fill="currentColor" stroke="none" d="M6.6 15.2a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0ZM14.6 15.2a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0Z"/></symbol>
-  <symbol id="i-ship" viewBox="0 0 24 24"><path class="i-surface" d="M2 13l10-4 10 4-3 6q-3 2-7 0-4 2-7 0Z"/><path d="M6 11V6h12v5M10 5V2.5h4V5m-2 4v6.5M2 21l3-2m14 0 3 2"/></symbol>
-  <symbol id="i-subway" viewBox="0 0 24 24"><path class="i-surface" d="M3 19V10a9 8 0 0 1 18 0v9ZM7 12V9q0-3 5-3t5 3v3Z"/><path d="M9 19l-3 3m9-3 3 3"/><path class="i-spot" fill="currentColor" stroke="none" d="M6.78 15.6a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0ZM14.78 15.6a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0Z"/></symbol>
-  <symbol id="i-taxi" viewBox="0 0 24 24"><path class="i-surface" d="M2 18v-4l2-2 2.5-6h11l2.5 6 2 2v4Z"/><path d="M9 6V3h6v3M4 12h16M5 18v2.5m14-2.5v2.5"/><path class="i-spot" fill="currentColor" stroke="none" d="M4.7 15a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0ZM16.7 15a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z"/></symbol>
-  <symbol id="i-route" viewBox="0 0 24 24"><path class="i-surface" d="M2.6 17.8a3.1 3.1 0 1 0 6.2 0a3.1 3.1 0 1 0 -6.2 0ZM15.200000000000001 6.2a3.1 3.1 0 1 0 6.2 0a3.1 3.1 0 1 0 -6.2 0Z"/><path d="M9 18h8q5 0 4-3t-4-3H7q-4 0-4-3t4-3h8"/></symbol>
-  <symbol id="i-food" viewBox="0 0 24 24"><path class="i-surface" d="M3 3v6a3.3 3.3 0 0 0 6.6 0V3M15 14q0-9 5-11v11Z"/><path d="M6.3 3v5m0 4v9M20 14v7"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 24 24"><path class="i-surface" d="M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z"/><path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6 6 6m12 12 1.4 1.4M4.6 19.4 6 18m12-12 1.4-1.4"/></symbol>
-  <symbol id="i-pin" viewBox="0 0 24 24"><path class="i-surface" d="M20.2 10c0 5.1-5.6 10-8.2 11.8C9.4 20 3.8 15.1 3.8 10a8.2 8.2 0 1 1 16.4 0Z"/><path d="M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z"/></symbol>
-  <symbol id="i-clock" viewBox="0 0 24 24"><path class="i-surface" d="M2.5999999999999996 12a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z"/><path d="M12 6.7v5.6l4 2.2"/><path class="i-spot" fill="currentColor" stroke="none" d="M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z"/></symbol>
-  <symbol id="i-user" viewBox="0 0 24 24"><path class="i-surface" d="M3 20.5v-1Q3 14 12 14t9 5.5v1ZM7.6 7.3a4.4 4.4 0 1 0 8.8 0a4.4 4.4 0 1 0 -8.8 0Z"/></symbol>
-  <symbol id="i-users" viewBox="0 0 24 24"><path class="i-surface" d="M2 20v-1.5Q2 14 9 14t7 4.5V20ZM5 7.4a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/><path d="M15.6 4.2a3.9 3.9 0 0 1 0 7.6M18 14q4 .9 4 5.5h-2"/></symbol>
-  <symbol id="i-trash" viewBox="0 0 24 24"><path class="i-surface" d="M5 6h14l-1 12q-.2 3-3 3H9q-2.8 0-3-3Z"/><path d="M3 6h18M9 5V2.5h6V5m-5 6v5m4-5v5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><g class="i-line"><path d="M20.5 4v6H15M3.5 20v-6H9M20 9A8.3 8.3 0 0 0 4.8 7.5M4 15a8.3 8.3 0 0 0 15.2 1.5"/></g><g class="i-art" stroke="none"><path d="M20 10.4A8.3 8.3 0 0 0 5 7.4" fill="none" stroke="#7656de" stroke-width="2.7"/><path d="M21.4 3.6v6.8h-6.8Z" fill="#7656de"/><path d="M4 13.6a8.3 8.3 0 0 0 15 3" fill="none" stroke="#21b49d" stroke-width="2.7"/><path d="M2.6 20.4v-6.8h6.8Z" fill="#21b49d"/></g></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M12.3 6.8a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0ZM5.3 17.2a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0Z"/><path d="M2.5 6.8h9.8m6.5 0h2.7M2.5 17.2h2.8m6.4 0h9.8"/></g>
+    <g class="i-art" stroke="none"><g transform="rotate(11 12 12)"><path d="M10 1h4l.85 2.5 2.2.95 2.4-1.2 2.45 3.1-1.55 2.1.55 2.2 2.1 1.5-.8 3.7-2.7.4-1.4 2 1 2.3-3.45 2.1-1.95-1.8H10l-2 1.8-3.4-2.1 1-2.3-1.4-2-2.7-.4-.8-3.7 2.1-1.5.55-2.2-1.55-2.1 2.45-3.1 2.4 1.2 2.2-.95Z" fill="#5684bd"/><circle cx="12" cy="12" r="8.5" fill="#77b5e1"/><circle cx="12" cy="12" r="5.3" fill="#354475"/><circle cx="12" cy="12" r="3.1" fill="#e0f4ff"/></g></g>
+  </symbol>
+  <symbol id="i-bed" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M2 14h20v4H2zM5 14V8a3 3 0 0 1 6 0v6m0-5h7q4 0 4 4v1"/><path d="M2 4v16m20-4v4"/></g><g class="i-art" stroke="none"><rect x="1.4" y="3.6" width="3.8" height="17.6" rx="1.7" fill="#5a46b4"/><rect x="18.8" y="11.4" width="3.8" height="9.8" rx="1.7" fill="#5a46b4"/><rect x="4" y="14" width="16" height="4.8" fill="#8068e0"/><rect x="6" y="8.4" width="6.6" height="5.2" rx="2.3" fill="#fff4d9"/><path d="M10 14.6v-1.2q0-3 3-3h4.6q3.4 0 3.4 3.4v.8Z" fill="#ff8a66"/></g></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M3 9.8 5.4 8l8.3 1 4.6-4.6Q21 2 21.8 5q.3 1.2-1.5 3L16 12.2l1 8.2-1.9 1.6-3.5-6.3-4.3 3.2-1 2.3L3 18l2.3-1 3.2-4.1Z"/></g>
+    <g class="i-art" stroke="none"><g transform="rotate(41 12 12)"><path fill="#4265cb" d="M10 7 1.8 13.4v2.8l8.2-3.4zm4 0 8.2 6.4v2.8L14 12.8z"/><path fill="#ed7652" d="m11 17-4 3v2l5-1 5 1v-2l-4-3z"/><path fill="#79b7f9" d="M9.5 6q0-5.5 2.5-5.5t2.5 5.5L14 17q-.6 4-2 4t-2-4z"/><path fill="#ccf0ff" d="M12 .5q2.5.1 2.5 5.5L14 17q-.6 4-2 4z"/><path d="M10.7 5q1.2-1 2.6 0" fill="none" stroke="#323767" stroke-width="1.6"/></g><path d="m4 16-2 2m5 1-2 2" stroke="#fc985a" stroke-width="1.7"/></g>
+  </symbol>
+  <symbol id="i-waves" viewBox="0 0 24 24"><g class="i-line"><path d="M2 12q2.5 2.6 5 0t5 0 5 0 5 0M2 17q2.5 2.6 5 0t5 0 5 0 5 0M6 7a6 6 0 0 1 11.8 1"/></g><g class="i-art" stroke="none"><circle cx="16.4" cy="7.2" r="4.8" fill="#ffc251"/><path d="M1.8 14q2.6 2.8 5.1 0t5.1 0 5.1 0 5.1 0" fill="none" stroke="#49aef0" stroke-width="3.1"/><path d="M1.8 19.6q2.6 2.8 5.1 0t5.1 0 5.1 0 5.1 0" fill="none" stroke="#2f7fd4" stroke-width="3.1"/></g></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M2 14q0-2 2-3l2-5q.6-1.5 3-1.5h6q2.4 0 3 1.5l2 5q2 1 2 3v4H2Z"/><path d="M4 11h16M5 18v2.6M19 18v2.6M2 9l2.4 1M22 9l-2.4 1"/><path class="i-spot" fill="currentColor" stroke="none" d="M4.5 14.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0ZM16.5 14.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z"/></g><g class="i-art" stroke="none"><rect x="3.4" y="16.6" width="4.2" height="5" rx="1.5" fill="#454a7a"/><rect x="16.4" y="16.6" width="4.2" height="5" rx="1.5" fill="#454a7a"/><path d="M4.4 11.4 6.5 5.4Q7.1 3.6 9.2 3.6h5.6q2.1 0 2.7 1.8l2.1 6Z" fill="#3d6dcc"/><path d="M7 10.6 8.3 6.6q.3-.9 1.3-.9h4.8q1 0 1.3.9l1.3 4Z" fill="#d3ecff"/><rect x="1.6" y="9.8" width="20.8" height="8.8" rx="3.2" fill="#5f90f2"/><circle cx="5.9" cy="14" r="1.8" fill="#ffd867"/><circle cx="18.1" cy="14" r="1.8" fill="#ffd867"/><path d="M10 14.4h4" stroke="#3359b5" stroke-width="1.7"/></g></symbol>
+  <symbol id="i-train" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M8 2h8q3 0 3 3v9.5q0 3 -3 3h-8q-3 0 -3 -3v-9.5q0 -3 3 -3Z"/><path d="M5 11h14M9 18l-3 4m9-4 3 4M8 20.5h8M10 5h4"/><path class="i-spot" fill="currentColor" stroke="none" d="M7.28 14.2a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0ZM14.28 14.2a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0Z"/></g><g class="i-art" stroke="none"><path d="M8.6 18 6 22.2m9.4-4.2 2.6 4.2" stroke="#6b7099" stroke-width="2.1"/><rect x="4.4" y="1.4" width="15.2" height="17.4" rx="4.2" fill="#ee5f58"/><rect x="6.8" y="4.4" width="10.4" height="6" rx="1.9" fill="#d3ecff"/><path d="M4.4 12.2h15.2v2h-15.2z" fill="#fff4d9"/><circle cx="8.4" cy="16.2" r="1.25" fill="#ffd867"/><circle cx="15.6" cy="16.2" r="1.25" fill="#ffd867"/></g></symbol>
+  <symbol id="i-bus" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M7 3h10q3 0 3 3v9.5q0 3 -3 3h-10q-3 0 -3 -3v-9.5q0 -3 3 -3Z"/><path d="M4 6.8h16M4 12h16M7 19v2m10-2v2M2 8v3m20-3v3"/><path class="i-spot" fill="currentColor" stroke="none" d="M6.6 15.2a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0ZM14.6 15.2a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0Z"/></g><g class="i-art" stroke="none"><rect x="5.4" y="18" width="3.6" height="4" rx="1.2" fill="#454a7a"/><rect x="15" y="18" width="3.6" height="4" rx="1.2" fill="#454a7a"/><path d="M2.1 8v3.4m19.8-3.4v3.4" stroke="#454a7a" stroke-width="2"/><rect x="3.4" y="2.2" width="17.2" height="17.4" rx="3.8" fill="#25b8a1"/><path d="M3.4 13.6h17.2v2.2q0 3.8-3.8 3.8H7.2q-3.8 0-3.8-3.8Z" fill="#118a7b"/><rect x="5.6" y="4.8" width="12.8" height="6.6" rx="1.7" fill="#dcf7f0"/><circle cx="7.4" cy="16.4" r="1.4" fill="#ffd867"/><circle cx="16.6" cy="16.4" r="1.4" fill="#ffd867"/></g></symbol>
+  <symbol id="i-ship" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M2 13l10-4 10 4-3 6q-3 2-7 0-4 2-7 0Z"/><path d="M6 11V6h12v5M10 5V2.5h4V5m-2 4v6.5M2 21l3-2m14 0 3 2"/></g><g class="i-art" stroke="none"><path d="M10 2.6h4l.6 5h-5.2Z" fill="#f66b57"/><rect x="5.8" y="7.2" width="12.4" height="6.6" rx="1.4" fill="#fff4d9"/><path d="M8.6 10.6h.1m3.2 0h.1m3.2 0h.1" stroke="#4371b8" stroke-width="2.1"/><path d="M1.8 13.2h20.4l-2.8 6.2q-.7 1.6-2.5 1.6H7.1q-1.8 0-2.5-1.6Z" fill="#4a5a9e"/><path d="M2.5 14.8h19l-.7 1.6H3.2Z" fill="#f66b57"/><path d="M1.6 21.8q2.6-1.9 5.2 0t5.2 0 5.2 0 5.2 0" fill="none" stroke="#49aef0" stroke-width="2.2"/></g></symbol>
+  <symbol id="i-subway" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M3 19V10a9 8 0 0 1 18 0v9ZM7 12V9q0-3 5-3t5 3v3Z"/><path d="M9 19l-3 3m9-3 3 3"/><path class="i-spot" fill="currentColor" stroke="none" d="M6.78 15.6a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0ZM14.78 15.6a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0Z"/></g><g class="i-art" stroke="none"><path d="M2.4 21.4V10.6a9.6 8.9 0 0 1 19.2 0v10.8Z" fill="#5a5f94"/><path d="M6 21.4v-9q0-5.2 6-5.2t6 5.2v9Z" fill="#9078ea"/><path d="M8 13.8v-1.4q0-3.2 4-3.2t4 3.2v1.4Z" fill="#ece5ff"/><circle cx="9" cy="17.4" r="1.35" fill="#ffd867"/><circle cx="15" cy="17.4" r="1.35" fill="#ffd867"/></g></symbol>
+  <symbol id="i-taxi" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M2 18v-4l2-2 2.5-6h11l2.5 6 2 2v4Z"/><path d="M9 6V3h6v3M4 12h16M5 18v2.5m14-2.5v2.5"/><path class="i-spot" fill="currentColor" stroke="none" d="M4.7 15a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0ZM16.7 15a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z"/></g><g class="i-art" stroke="none"><rect x="3.4" y="16.6" width="4.2" height="5" rx="1.5" fill="#454a7a"/><rect x="16.4" y="16.6" width="4.2" height="5" rx="1.5" fill="#454a7a"/><rect x="9.2" y="1.2" width="5.6" height="3.6" rx="1.2" fill="#454a7a"/><path d="M4.4 11.4 6.5 6Q7.1 4.2 9.2 4.2h5.6q2.1 0 2.7 1.8l2.1 5.4Z" fill="#e79a1a"/><path d="M7 10.6 8.3 7q.3-.9 1.3-.9h4.8q1 0 1.3.9l1.3 3.6Z" fill="#fff4d9"/><rect x="1.6" y="9.8" width="20.8" height="8.8" rx="3.2" fill="#ffc83d"/><path d="M8.6 14.2h6.8" stroke="#454a7a" stroke-width="2.4" stroke-dasharray="1.7 1.7" stroke-linecap="butt"/><circle cx="5.4" cy="14.2" r="1.5" fill="#fff4d9"/><circle cx="18.6" cy="14.2" r="1.5" fill="#fff4d9"/></g></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M2.6 17.8a3.1 3.1 0 1 0 6.2 0a3.1 3.1 0 1 0 -6.2 0ZM15.200000000000001 6.2a3.1 3.1 0 1 0 6.2 0a3.1 3.1 0 1 0 -6.2 0Z"/><path d="M9 18h8q5 0 4-3t-4-3H7q-4 0-4-3t4-3h8"/></g><g class="i-art" stroke="none"><path d="M8 18h9q4.4 0 3.6-3t-4.2-3H7.6q-4.2 0-4.2-3t4.2-3H14" fill="none" stroke="#b5a4f6" stroke-width="2.6"/><circle cx="5.6" cy="18" r="3.9" fill="#21b49d"/><circle cx="5.6" cy="18" r="1.5" fill="#fff"/><circle cx="18.3" cy="6" r="4.1" fill="#f66b57"/><circle cx="18.3" cy="6" r="1.6" fill="#fff"/></g></symbol>
+  <symbol id="i-food" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M3 3v6a3.3 3.3 0 0 0 6.6 0V3M15 14q0-9 5-11v11Z"/><path d="M6.3 3v5m0 4v9M20 14v7"/></g><g class="i-art" stroke="none"><circle cx="12.2" cy="12.6" r="6.6" fill="#f28a4b"/><circle cx="12.2" cy="12.6" r="4.8" fill="#fff4d9"/><circle cx="12.2" cy="12.6" r="2.4" fill="#ffc251"/><path d="M1.6 3v4q0 2 1.7 2T5 7V3M3.3 3v18" fill="none" stroke="#7656de" stroke-width="1.6"/><path d="M22.2 2.6Q19.6 5 19.8 12h2.4Z" fill="#9078ea"/><path d="M21.4 12v9" stroke="#7656de" stroke-width="1.7"/></g></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z"/><path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6 6 6m12 12 1.4 1.4M4.6 19.4 6 18m12-12 1.4-1.4"/></g><g class="i-art" stroke="none"><path d="M12 1.6v2.2M12 20.2v2.2M1.6 12h2.2M20.2 12h2.2M4.6 4.6l1.6 1.6m11.6 11.6 1.6 1.6M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" stroke="#f59a3c" stroke-width="2.3"/><circle cx="12" cy="12" r="5.8" fill="#ffc251"/><path d="M9 11.4q.4-2 2.4-2.6" fill="none" stroke="#fff0b8" stroke-width="1.5"/></g></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M20.2 10c0 5.1-5.6 10-8.2 11.8C9.4 20 3.8 15.1 3.8 10a8.2 8.2 0 1 1 16.4 0Z"/><path d="M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z"/></g>
+    <g class="i-art" stroke="none"><path fill="#e65854" d="M12 23C9.5 20.5 3 14 3 9.7a9 9 0 1 1 18 0Q21 14 12 23"/><circle cx="11.5" cy="9.5" r="7.3" fill="#ff835a"/><circle cx="12" cy="9.5" r="3.9" fill="#fff0d9"/><path d="M5.5 8Q6 5 8.5 4" fill="none" stroke="#ffc385" stroke-width="1.45"/></g>
+  </symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M2.5999999999999996 12a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z"/><path d="M12 6.7v5.6l4 2.2"/><path class="i-spot" fill="currentColor" stroke="none" d="M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z"/></g>
+    <g class="i-art" stroke="none"><circle cx="12" cy="12" r="10.6" fill="#4371b8"/><circle cx="12" cy="11.6" r="8.3" fill="#ddf4fa"/><path d="M12 6v6l3.6 2" stroke="#383269" stroke-width="2.1" fill="none"/><circle cx="12" cy="12" r="1.8" fill="#fd7853"/><path d="M6 12h.3M12 17.3v.4m5.3-5.7h.3" stroke="#659bce" stroke-width="1.6"/></g>
+  </symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M3 20.5v-1Q3 14 12 14t9 5.5v1ZM7.6 7.3a4.4 4.4 0 1 0 8.8 0a4.4 4.4 0 1 0 -8.8 0Z"/></g><g class="i-art" stroke="none"><path d="M3 19.4Q3 13 12 13t9 6.4q0 2.4-2.6 2.4H5.6Q3 21.8 3 19.4Z" fill="#7650df"/><path d="M8.4 13.4q3.6 4.2 7.2 0" fill="#bba0ff"/><circle cx="12" cy="7.6" r="4.9" fill="#ffba79"/><path d="M6.9 8q-.6-5.7 5.2-5.9 4.8.1 4.9 4.7-3.4 0-4.7-2Q9.7 8 6.9 8" fill="#493874"/></g></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M2 20v-1.5Q2 14 9 14t7 4.5V20ZM5 7.4a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/><path d="M15.6 4.2a3.9 3.9 0 0 1 0 7.6M18 14q4 .9 4 5.5h-2"/></g>
+    <g class="i-art" stroke="none"><circle cx="16.6" cy="7.7" r="4.2" fill="#f8916a"/><path d="M10 19a6.5 6.5 0 1 1 13 0q0 2-2 2H10Z" fill="#20aa96"/><path d="M1 19q0-6.6 7.7-6.6 7.3 0 7.3 6.6 0 2.6-2.7 2.6H3.8Q1 21.6 1 19Z" fill="#7650df"/><path d="M5 13q3.5 4.6 7 0" fill="#bba0ff"/><circle cx="8.4" cy="7.3" r="4.9" fill="#ffba79"/><path d="M3.3 7.7q-.6-5.6 5.2-5.9 4.8.1 4.9 4.7-3.4 0-4.7-2-2.6 3.2-5.4 3.2" fill="#493874"/></g>
+  </symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M5 6h14l-1 12q-.2 3-3 3H9q-2.8 0-3-3Z"/><path d="M3 6h18M9 5V2.5h6V5m-5 6v5m4-5v5"/></g><g class="i-art" stroke="none"><path d="M5 7.4h14l-1 12q-.2 2.8-3 2.8H9q-2.8 0-3-2.8Z" fill="#f49a92"/><rect x="2.8" y="4.8" width="18.4" height="3.4" rx="1.5" fill="#dc544f"/><rect x="9" y="1.8" width="6" height="4" rx="1.4" fill="#dc544f"/><path d="M10 11.6v6.4m4-6.4v6.4" stroke="#fff" stroke-width="1.7"/></g></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="m5.7 5.7 12.6 12.6M5.7 18.3 18.3 5.7"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m3.8 12.5 5.4 5.2L20.3 6.5"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9.2 5.6 6.2 6.4-6.2 6.4"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3.3 12h16.9m-6.6-6.5 6.7 6.5-6.7 6.5"/></symbol>
-  <symbol id="i-copy" viewBox="0 0 24 24"><path class="i-surface" d="M11 8h7q3 0 3 3v7q0 3 -3 3h-7q-3 0 -3 -3v-7q0 -3 3 -3Z"/><path d="M5 16q-2 0-2-3V6q0-3 3-3h7q3 0 3 2"/></symbol>
-  <symbol id="i-bag" viewBox="0 0 24 24"><path class="i-surface" d="M6.6 6h10.799999999999999q3.3 0 3.3 3.3v7.4q0 3.3 -3.3 3.3h-10.799999999999999q-3.3 0 -3.3 -3.3v-7.4q0 -3.3 3.3 -3.3Z"/><path d="M9 6V4q0-2 3-2t3 2v2M8 10v6m8-6v6M7 20v2m10-2v2"/></symbol>
-  <symbol id="i-dot" viewBox="0 0 24 24"><path class="i-spot" fill="currentColor" stroke="none" d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/></symbol>
-  <symbol id="i-note" viewBox="0 0 24 24"><path class="i-surface" d="M3 6q0-3 3-3h12q3 0 3 3v8l-7 7H6q-3 0-3-3Z"/><path d="M14 21v-5q0-2 2-2h5M8 8h8m-8 4h3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M11 8h7q3 0 3 3v7q0 3 -3 3h-7q-3 0 -3 -3v-7q0 -3 3 -3Z"/><path d="M5 16q-2 0-2-3V6q0-3 3-3h7q3 0 3 2"/></g><g class="i-art" stroke="none"><rect x="2.4" y="2.4" width="13.4" height="14" rx="3.2" fill="#c4b6f8"/><rect x="8" y="7.8" width="13.6" height="14" rx="3.2" fill="#7656de"/><path d="M11.6 13h6.4M11.6 16.8h4" stroke="#fff" stroke-width="1.7"/></g></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M6.6 6h10.799999999999999q3.3 0 3.3 3.3v7.4q0 3.3 -3.3 3.3h-10.799999999999999q-3.3 0 -3.3 -3.3v-7.4q0 -3.3 3.3 -3.3Z"/><path d="M9 6V4q0-2 3-2t3 2v2M8 10v6m8-6v6M7 20v2m10-2v2"/></g><g class="i-art" stroke="none"><path d="M8.4 10.6V6.4a3.6 3.6 0 0 1 7.2 0v4.2" fill="none" stroke="#454a7a" stroke-width="2"/><path d="M4.4 8h15.2l1.3 11.2q.3 2.7-2.4 2.7H5.5q-2.7 0-2.4-2.7Z" fill="#f77a68"/><path d="M4.4 8h15.2l.4 3.2H4Z" fill="#dc544f"/><path d="m12 13.2 1 2 2.2.3-1.6 1.6.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.6 2.2-.3Z" fill="#ffe398"/></g></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><g class="i-line"><path class="i-spot" fill="currentColor" stroke="none" d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/></g><g class="i-art" stroke="none"><circle cx="12" cy="12" r="6.4" fill="#c4b6f8"/><circle cx="12" cy="12" r="3" fill="#7656de"/></g></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M3 6q0-3 3-3h12q3 0 3 3v8l-7 7H6q-3 0-3-3Z"/><path d="M14 21v-5q0-2 2-2h5M8 8h8m-8 4h3"/></g>
+    <g class="i-art" stroke="none"><g transform="rotate(-7 12 12)"><path d="M3 5q0-2.6 2.6-2.6h12.8Q21 2.4 21 5v10l-7 7H5.6Q3 22 3 19.4Z" fill="#ffc251"/><path d="M14 22v-5q0-2 2-2h5Z" fill="#ef8748"/><path stroke="#985337" stroke-width="1.6" d="M7 8h10M7 11.7h8M7 15.4h3.5"/><path d="M8 2h8" stroke="#ee7763" stroke-width="2.8"/></g></g>
+  </symbol>
   <symbol id="i-clip" viewBox="0 0 24 24"><path d="M18.8 10.8 10.4 19a5.2 5.2 0 0 1-7.4-7.3l9-8.9a3.7 3.7 0 1 1 5.2 5.3L8.8 16.4a1.9 1.9 0 0 1-2.7-2.7l7.5-7.4"/></symbol>
-  <symbol id="i-file" viewBox="0 0 24 24"><path class="i-surface" d="M7 2.5h7l6 6V18q0 3.5-3.5 3.5h-9Q4 21.5 4 18V6q0-3.5 3-3.5Z"/><path d="M14 3v5.5h6M8.5 13H15m-6.5 4H13"/></symbol>
-  <symbol id="i-link" viewBox="0 0 24 24"><path d="m9.2 8.5 4.1-4a4.6 4.6 0 1 1 6.5 6.5l-4 4.1m-7.6-6.2-4 4a4.6 4.6 0 0 0 6.5 6.6l4.1-4M9 15l6-6"/></symbol>
-  <symbol id="i-share" viewBox="0 0 24 24"><path class="i-surface" d="M3 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM15 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM15 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z"/><path d="M8.5 10.5l7-4m-7 7 7 4"/></symbol>
-  <symbol id="i-logout" viewBox="0 0 24 24"><path class="i-surface" d="M11 3H6q-3 0-3 3v12q0 3 3 3h5"/><path d="M10 12h11m-5-5 5 5-5 5"/></symbol>
-  <symbol id="i-cloud" viewBox="0 0 24 24"><path class="i-surface" d="M7 18.5a5 5 0 1 1-.7-10A6.6 6.6 0 0 1 19 10a4.3 4.3 0 0 1-1 8.5Z"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path class="i-surface" d="M21 14A9.4 9.4 0 0 1 10 3a9.3 9.3 0 1 0 11 11Z"/><path class="i-spot" fill="currentColor" stroke="none" d="M17 1.7l1.2 3.1L21.4 6l-3.2 1.2-1.2 3.2-1.2-3.2L12.6 6l3.2-1.2Z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M7 2.5h7l6 6V18q0 3.5-3.5 3.5h-9Q4 21.5 4 18V6q0-3.5 3-3.5Z"/><path d="M14 3v5.5h6M8.5 13H15m-6.5 4H13"/></g><g class="i-art" stroke="none"><path d="M7 1.8h7.6l6.2 6.2v10.6q0 3.6-3.6 3.6H7q-3.6 0-3.6-3.6V5.4Q3.4 1.8 7 1.8Z" fill="#86bdf7"/><path d="m14.6 1.8 6.2 6.2h-4q-2.2 0-2.2-2.2Z" fill="#4371b8"/><path d="M8 12.8h8.2M8 16.8h5.2" stroke="#fff" stroke-width="1.8"/></g></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24">
+    <g class="i-line"><path d="m9.2 8.5 4.1-4a4.6 4.6 0 1 1 6.5 6.5l-4 4.1m-7.6-6.2-4 4a4.6 4.6 0 0 0 6.5 6.6l4.1-4M9 15l6-6"/></g>
+    <g class="i-art" stroke="none"><path d="m14.7 12.3 1.6-1.6q3.8-4-1.6-5.8-1.7-.2-3 1.3l-2 2" fill="none" stroke="#8d73e1" stroke-width="3.1" transform="translate(2 -1)"/><path d="m6.5 11.5-2 2a4.2 4.2 0 1 0 6 6l2-2" fill="none" stroke="#16a291" stroke-width="3.1"/><path d="m8.1 15.8 7.7-7.7" stroke="#6048bd" stroke-width="2.9"/></g>
+  </symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M3 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM15 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM15 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z"/><path d="M8.5 10.5l7-4m-7 7 7 4"/></g><g class="i-art" stroke="none"><path d="M7 11.4 17 6M7 12.6l10 5.4" stroke="#b5a4f6" stroke-width="2.3"/><circle cx="6" cy="12" r="3.8" fill="#7656de"/><circle cx="18" cy="5.4" r="3.6" fill="#f66b57"/><circle cx="18" cy="18.6" r="3.6" fill="#21b49d"/></g></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M11 3H6q-3 0-3 3v12q0 3 3 3h5"/><path d="M10 12h11m-5-5 5 5-5 5"/></g><g class="i-art" stroke="none"><path d="M2.8 5.2q0-2.8 2.8-2.8h6.6v19.2H5.6q-2.8 0-2.8-2.8Z" fill="#9078ea"/><circle cx="9.2" cy="12" r="1.2" fill="#fff4d9"/><path d="M14.6 12h4" stroke="#f66b57" stroke-width="3"/><path d="M17.2 7.2 22.4 12l-5.2 4.8Z" fill="#f66b57"/></g></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M7 18.5a5 5 0 1 1-.7-10A6.6 6.6 0 0 1 19 10a4.3 4.3 0 0 1-1 8.5Z"/></g><g class="i-art" stroke="none"><path d="M7 20.2a5.2 5.2 0 0 1-.8-10.3A6.8 6.8 0 0 1 19.3 11.4 4.4 4.4 0 0 1 18 20.2Z" fill="#5a93e6"/><path d="M7 18.6a5.2 5.2 0 0 1-.8-10.3A6.8 6.8 0 0 1 19.3 9.8 4.4 4.4 0 0 1 18 18.6Z" fill="#9ccdfc"/></g></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M21 14A9.4 9.4 0 0 1 10 3a9.3 9.3 0 1 0 11 11Z"/><path class="i-spot" fill="currentColor" stroke="none" d="M17 1.7l1.2 3.1L21.4 6l-3.2 1.2-1.2 3.2-1.2-3.2L12.6 6l3.2-1.2Z"/></g><g class="i-art" stroke="none"><path d="M21.2 14.2A9.5 9.5 0 0 1 9.8 2.8a9.4 9.4 0 1 0 11.4 11.4Z" fill="#ffc251"/><path d="M17 1.5l1.3 3.2L21.6 6l-3.3 1.3-1.3 3.3-1.3-3.3L12.4 6l3.3-1.3Z" fill="#9078ea"/></g></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path class="i-surface" d="M10 4.5q2-3.5 4 0l7.5 12.8q1.5 3-2 3h-15q-3.5 0-2-3Z"/><path d="M12 9v4"/><path class="i-spot" fill="currentColor" stroke="none" d="M10.75 16.5a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0Z"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path class="i-surface" d="M12 21C8 18.5 2 14 2 8.8A5.5 5.5 0 0 1 12 5.7a5.5 5.5 0 0 1 10 3.1C22 14 16 18.5 12 21Z"/></symbol>
   <symbol id="i-comment" viewBox="0 0 24 24"><path class="i-surface" d="M2.5 11q0-8 9.5-8t9.5 8q0 8-9.5 8h-2l-5 3v-5q-2.5-2-2.5-6Z"/><path class="i-spot" fill="currentColor" stroke="none" d="M6.78 11a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0ZM10.78 11a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0ZM14.78 11a1.22 1.22 0 1 0 2.44 0a1.22 1.22 0 1 0 -2.44 0Z"/></symbol>
   <symbol id="i-grip" viewBox="0 0 24 24"><path class="i-spot" fill="currentColor" stroke="none" d="M7.3 6a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0ZM13.3 6a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0ZM7.3 12a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0ZM13.3 12a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0ZM7.3 18a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0ZM13.3 18a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0Z"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path class="i-spot" fill="currentColor" stroke="none" d="M3.15 12a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0ZM10.15 12a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0ZM17.15 12a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0Z"/></symbol>
-  <symbol id="i-image" viewBox="0 0 24 24"><path class="i-surface" d="M6.6 3.3h10.8q4 0 4 4v9.399999999999999q0 4 -4 4h-10.8q-4 0 -4 -4v-9.399999999999999q0 -4 4 -4Z"/><path d="m3.4 16.6 5.2-5.4 7.9 8.8m-3.6-4.4 3-3 5 4.8"/><path class="i-spot" fill="currentColor" stroke="none" d="M13.4 8.4a2.1 2.1 0 1 0 4.2 0a2.1 2.1 0 1 0 -4.2 0Z"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M6.6 3.3h10.8q4 0 4 4v9.399999999999999q0 4 -4 4h-10.8q-4 0 -4 -4v-9.399999999999999q0 -4 4 -4Z"/><path d="m3.4 16.6 5.2-5.4 7.9 8.8m-3.6-4.4 3-3 5 4.8"/><path class="i-spot" fill="currentColor" stroke="none" d="M13.4 8.4a2.1 2.1 0 1 0 4.2 0a2.1 2.1 0 1 0 -4.2 0Z"/></g>
+    <g class="i-art" stroke="none"><g transform="rotate(-13 11 11)"><rect x="2" y="2.4" width="15.5" height="17.4" rx="2.3" fill="#f47172"/><path stroke="#ffb286" stroke-width="1.5" d="M4.6 7.8V5h9"/></g><g transform="rotate(7 14 14)"><rect x="5" y="5" width="17.5" height="17" rx="2.8" fill="#6252bd"/><path fill="#b7e6fd" d="M6.8 6.7h14v12h-14z"/><circle cx="16.8" cy="10" r="2.3" fill="#ffac36"/><path fill="#298f95" d="m6.8 15 4.2-4.2 7.7 8H6.8z"/><path fill="#413678" d="m12 18.8 6-6 2.8 3v3z"/><path stroke="#e8ddff" stroke-width="1.2" d="M10.5 20.3h6.6"/></g></g>
+  </symbol>
+  <symbol id="i-jr-movie" viewBox="0 0 24 24">
+    <g class="i-line"><g transform="rotate(-12 3 8)"><rect x="2.5" y="5" width="18" height="4" rx="1.1" fill="var(--ch-lilac)"/><path d="m7 5 2 4m4-4 2 4"/></g>
+    <path class="i-surface" d="M3 10h18v8.5q0 2.5-2.5 2.5h-13Q3 21 3 18.5Z"/><path fill="var(--ch-coral)" stroke="none" d="M10 12.5 15.8 15.5 10 18.5Z"/></g>
+    <g class="i-art" stroke="none"><path fill="#312d59" d="M2 9h20v9q0 3.5-3.5 3.5h-13Q2 21.5 2 18z"/><path fill="#686191" d="M2 9h20v3.8H2z"/><path fill="#fff4de" d="m4.5 9 2.2 3.8h3L7.5 9zm7 0 2.2 3.8h3L14.5 9z"/><g transform="rotate(-15 2 9)"><rect x="2" y="5" width="20" height="4.2" rx="1.1" fill="#fc7156"/><path fill="#fff6df" d="M5 5h3L6 9.2H3zm7 0h3l-2.2 4.2h-3zm7 0h2.7l-2 4.2h-3z"/></g><path d="M10 14v6l5.5-3z" fill="#ffd053"/></g>
+  </symbol>
+  <symbol id="i-jr-recipe" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M3 11h18v1q-.6 6-6 7l-.5 2h-5L9 19q-5.4-1-6-7Z"/><path d="M5 11a5 5 0 0 1 10 0m-1-2 7-6m-4 8 5-4"/>
+    <circle cx="10" cy="9" r="1.6" fill="var(--ch-coral)" stroke="none"/></g>
+    <g class="i-art" stroke="none"><path d="M17.3 9 21 3q1-1.4 2.4-.4 1 1.1 0 2.3L19 11z" fill="#ea6044"/><g transform="rotate(-15 11 14)"><ellipse cx="10.8" cy="14.4" rx="10.2" ry="8.5" fill="#33365c"/><ellipse cx="10.8" cy="13.4" rx="9.9" ry="8.2" fill="#596485"/><ellipse cx="10.8" cy="13.4" rx="8.6" ry="7" fill="#2a304d"/><path fill="#fff7dc" d="M4 13Q3 9.3 8 9q4-3 6.7 1c5 1 4 6 0 6.5-1.8 4-7 2.6-7.3.3Q3 16.6 4 13"/><circle cx="10.5" cy="13" r="3.3" fill="#ffad17"/><path d="m8.8 12.5.9-1" stroke="#fff19b" stroke-width="1.3"/></g><path d="M2 6q3 .4 3-4m3 2q2-3 5-2" fill="none" stroke="#22aa89" stroke-width="2"/></g>
+  </symbol>
+  <symbol id="i-jr-workout" viewBox="0 0 24 24">
+    <g class="i-line"><g transform="rotate(-36 12 12)"><path d="M1 10v4m22-4v4m-16-3.5h10m-10 3h10"/><rect class="i-surface" x="3" y="6" width="4" height="12" rx="1.4"/><rect class="i-surface" x="17" y="6" width="4" height="12" rx="1.4"/></g></g>
+    <g class="i-art" stroke="none"><g transform="rotate(-38 12 12)"><path d="M-1 12h26" stroke="#51497c" stroke-width="3.6"/><path d="M8.7 11h6.6" stroke="#a49cc9" stroke-width="1.45"/><rect x="1.5" y="7" width="3.6" height="10" rx="1.4" fill="#107972"/><rect x="18.9" y="7" width="3.6" height="10" rx="1.4" fill="#107972"/><rect x="4" y="5" width="4.9" height="14" rx="1.7" fill="#21b49d"/><rect x="15.1" y="5" width="4.9" height="14" rx="1.7" fill="#21b49d"/><path d="M5.7 7v6m11-6v6" stroke="#8af3cf" stroke-width="1.4"/></g><path fill="#ffac23" d="m12 1-3 4 2.2.1L10 8l4.8-4.6H12Z"/></g>
+  </symbol>
+  <symbol id="i-daily" viewBox="0 0 24 24">
+    <g class="i-line"><g stroke="none"><rect x="2" y="4" width="16" height="16" rx="3" transform="rotate(-10 10 12)" fill="var(--ch-coral)"/>
+    <rect x="6" y="4" width="16" height="18" rx="3" fill="var(--ch-violet)"/>
+    <path fill="var(--ch-lilac)" d="M9 4h1.5v18H9Z"/><path fill="var(--on-media)" d="M16 8q.5 4 4 4.5-3.5.5-4 4.5-.5-4-4-4.5Q15.5 12 16 8Z"/>
+    </g></g>
+    <g class="i-art" stroke="none"><g transform="rotate(-8 11 12)"><rect x="2" y="3" width="17.5" height="19" rx="3.5" fill="#4a34a4"/><rect x="3.5" y="2.2" width="16" height="18" rx="2.8" fill="#8361eb"/><path d="M6.5 2.3v17.8" stroke="#bda6ff" stroke-width="1.4"/><path fill="#ffd262" d="M10 2h4v6l-2-1.5L10 8z"/><path fill="#fff5e0" d="m12.8 8.5 1.3 2.8 2.6 1.4-2.6 1.2-1.3 3.1-1.3-3.1-2.6-1.2 2.6-1.4z"/></g><path fill="#ff8160" d="m15 17 5.3-9.6q.8-1.3 2.2-.6t.6 2.2L17.8 19 14 22z"/><path fill="#ffde93" d="m15 17 2.8 2-3.8 3z"/></g>
+  </symbol>
+  <symbol id="i-chat-members" viewBox="0 0 48 48">
+    <g stroke="none">
+      <path fill="var(--ch-navy)" d="M19 17C17 5 33 1 39 10c3 4 2 9 5 13 2 4-2 8-6 8H20Z"/>
+      <circle fill="var(--ch-navy)" cx="36" cy="8.5" r="5.5"/>
+      <path fill="var(--ch-sea)" d="M17 37c0-7 5-12 15-12s14 6 14 12q0 3-3 3H17Z"/>
+      <path fill="var(--ch-coral)" d="M28 21h7v5a3.5 3.5 0 0 1-7 0Z"/>
+      <path fill="var(--ch-sand)" d="M22 16q6-1 9-6 2 5 7 6c4-1 3 5-1 5-2 7-15 7-15-3Z"/>
+      <path stroke="var(--ch-navy)" stroke-width="1.6" d="M26 17v1m6-1v1m-5 3q2 2 4 0"/>
+      <path fill="var(--ch-violet)" d="M2 42c0-6 6-11 15-11s16 4 16 12q0 2-2 2H5q-3 0-3-3Z"/>
+      <path fill="var(--ch-lilac)" d="M9 45q0-6 3-7l-1 7Zm15 0-1-7q3 2 3 7Z"/>
+      <path fill="var(--ch-coral)" d="M13 27h8v6c-1 5-8 4-8 0Z"/>
+      <path fill="var(--ch-sand)" d="M7 22q0-10 9-10 10 0 10 11c0 14-15 13-17 5-5 0-6-7-2-6Z"/>
+      <path fill="var(--ch-navy)" d="M6 22c-4-8 4-14 10-12 6-3 12 1 12 6 0 4-7 4-11 1q-2 3-6 3l-1 5-2-3Z"/>
+      <path stroke="var(--ch-navy)" stroke-width="1.7" d="M15 23v1m7-1v1m-5 4q2 2 4-1"/>
+    </g>
+  </symbol>
+  <symbol id="i-chat-pair" viewBox="0 0 32 32">
+    <g stroke="none">
+      <path fill="var(--ch-coral)" d="M10 19c0-6 4-10 10-10s11 4 11 10q0 5-4 8l.5 3q0 1-1 .5l-5-2C15 29 10 25 10 19Z"/>
+      <path fill="var(--ch-violet)" d="M1 13C1 6 6 2 13 2s12 4 12 11-5 11-12 11l-6 3q-1.5.5-1.3-1l.6-4C3 20 1 17 1 13Z"/>
+      <path fill="var(--ch-navy)" opacity=".26" d="M10 19c0-6 4-10 10-10q2 0 4 .7C27 18 21 24 13 24l-1.3.6Q10 22 10 19Z"/>
+      <path stroke="var(--on-media)" stroke-width="3.2" d="M7.8 13h.1M13 13h.1m5.1 0h.1"/>
+    </g>
+  </symbol>
+  <symbol id="i-chat-invite" viewBox="0 0 48 48">
+    <g stroke="none">
+      <path fill="var(--ch-navy)" d="M3 21 21 6q3-2.5 6 0l18 15v17H3Z"/>
+      <rect x="9" y="9" width="30" height="27" rx="3.5" fill="var(--on-media)"/>
+      <path fill="var(--ch-coral)" d="M24 26c-2-1-7-4.5-7-8a4 4 0 0 1 7-2.5 4 4 0 0 1 7 2.5c0 3.5-5 7-7 8Z"/>
+      <path fill="var(--ch-lilac)" d="m3 21 21 12 21-12v17q0 5-5 5H8q-5 0-5-5Z"/>
+      <path fill="var(--ch-violet)" d="m4 41 17-12q3-2 6 0l17 12q-1 2-4 2H8q-3 0-4-2Z"/>
+      <path fill="var(--ch-sea)" d="M41 1q.6 5.5 6 6-5.4.7-6 6-.7-5.3-6-6 5.3-.5 6-6Z"/>
+    </g>
+  </symbol>
+  <symbol id="i-chat-new" viewBox="0 0 28 28">
+    <path fill="currentColor" stroke="none" d="M2 13Q2 2 14 2t12 11q0 11-12 11h-2l-5 2.5q-1.4.6-1.2-1.1l.6-4.1Q2 18 2 13Z"/>
+    <path d="M9.5 13h9M14 8.5v9" stroke="var(--on-accent)" stroke-width="2.5"/>
+  </symbol>
+  <symbol id="i-chat-album" viewBox="0 0 32 32">
+    <g stroke="none">
+      <rect x="3" y="3" width="23" height="22" rx="5" transform="rotate(-12 14 14)" fill="var(--ch-lilac)"/>
+      <rect x="6.5" y="7.5" width="24" height="22" rx="5" fill="var(--ch-violet)" stroke="var(--surface)" stroke-width="1.5"/>
+      <circle cx="23.6" cy="14" r="2.8" fill="var(--ch-sand)"/>
+      <path fill="var(--on-media)" d="m9.5 23 5-6.5q1.5-2 3 0l4.2 5.3 1.6-1.7q1-1 2 0l2.2 2.8v1.5q0 2-2.3 2H12q-2.5 0-2.5-2Z"/>
+      <path fill="var(--ch-lilac)" d="m18 26.4 5.3-6.3q1-1 2 0l2.2 2.8v1.5q0 2-2.3 2Z"/>
+    </g>
+  </symbol>
+  <symbol id="i-chat-send" viewBox="0 0 28 28">
+    <g stroke="none" fill="currentColor">
+      <path d="M2 11.8 24.3 2q2-.8 1.4 1.4l-7.4 21.4q-.6 1.7-1.8.2l-6.1-8.5-8.3-2.8Q.1 13 2 11.8Z"/>
+      <path opacity=".6" d="m10.4 16.5.2 7.4 4.2-3.7Z"/>
+      <path fill="var(--accent)" d="m8.6 15.8 13.9-10L11.9 18.5l-1.4-1.2Z"/>
+    </g>
+  </symbol>
   <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 5 3.5 10.5 9 16M4 10.5h9q7.5 0 7.5 8.5"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path class="i-surface" d="m3 10 17-7q2-.8 1.4 1.6L15 21q-.7 1.8-2-.2L9.5 14l-6.7-2Q1 11.4 3 10Z"/><path d="M9.5 14 21 3.3"/></symbol>
-  <symbol id="i-edit" viewBox="0 0 24 24"><path class="i-surface" d="M3 21l1-5.5L16 3.3q1.5-1.5 3 0L21 5q1 1.3-.5 2.7L8.6 20Z"/><path d="m14 5.5 4.6 4.6M4.5 15l4.5 4.5M14 21h7"/></symbol>
-  <symbol id="i-lock" viewBox="0 0 24 24"><path class="i-surface" d="M7 10h10q3 0 3 3v5.4q0 3 -3 3h-10q-3 0 -3 -3v-5.4q0 -3 3 -3Z"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 5v2"/><path class="i-spot" fill="currentColor" stroke="none" d="M10.45 15a1.55 1.55 0 1 0 3.1 0a1.55 1.55 0 1 0 -3.1 0Z"/></symbol>
-  <symbol id="i-eye" viewBox="0 0 24 24"><path class="i-surface" d="M1.8 12q4-7 10.2-7t10.2 7q-4 7-10.2 7T1.8 12Z"/><path d="M8.9 12a3.1 3.1 0 1 0 6.2 0a3.1 3.1 0 1 0 -6.2 0Z"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M3 21l1-5.5L16 3.3q1.5-1.5 3 0L21 5q1 1.3-.5 2.7L8.6 20Z"/><path d="m14 5.5 4.6 4.6M4.5 15l4.5 4.5M14 21h7"/></g><g class="i-art" stroke="none"><path d="M15.4 3.4q1.6-1.6 3.2 0l2 2q1.6 1.6 0 3.2L9.2 20 4 14.8Z" fill="#ffc83d"/><path d="m13.8 5 5.2 5.2 1.6-1.6q1.6-1.6 0-3.2l-2-2q-1.6-1.6-3.2 0Z" fill="#f66b57"/><path d="M4 14.8 9.2 20l-6.6 1.4Z" fill="#ffe7c4"/><path d="m3.1 19 1.9 1.9-2.4.5Z" fill="#4a3a78"/></g></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M7 10h10q3 0 3 3v5.4q0 3 -3 3h-10q-3 0 -3 -3v-5.4q0 -3 3 -3Z"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 5v2"/><path class="i-spot" fill="currentColor" stroke="none" d="M10.45 15a1.55 1.55 0 1 0 3.1 0a1.55 1.55 0 1 0 -3.1 0Z"/></g><g class="i-art" stroke="none"><path d="M7.4 11V7.4a4.6 4.6 0 0 1 9.2 0V11" fill="none" stroke="#8b93b5" stroke-width="2.7"/><rect x="3.6" y="9.8" width="16.8" height="12.2" rx="3.4" fill="#ffc83d"/><path d="M3.6 16.4h16.8v2.2q0 3.4-3.4 3.4H7q-3.4 0-3.4-3.4Z" fill="#f2a633"/><circle cx="12" cy="14.8" r="1.9" fill="#4a3a78"/><path d="M12 15v3.2" stroke="#4a3a78" stroke-width="1.8"/></g></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M1.8 12q4-7 10.2-7t10.2 7q-4 7-10.2 7T1.8 12Z"/><path d="M8.9 12a3.1 3.1 0 1 0 6.2 0a3.1 3.1 0 1 0 -6.2 0Z"/></g>
+    <g class="i-art" stroke="none"><path d="M.7 12q4-8 11.3-8t11.3 8q-4 8-11.3 8T.7 12" fill="#7152c9"/><path d="M3 12q3.8-6.1 9-6.1T21 12q-3.8 6-9 6T3 12" fill="#fff7e7"/><circle cx="12" cy="12" r="5.6" fill="#9684ef"/><circle cx="12" cy="12" r="3.5" fill="#352b55"/><circle cx="13.6" cy="10.3" r="1.45" fill="#fff"/></g>
+  </symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path class="i-surface" d="M6.5 4h1.7000000000000002q1.5 0 1.5 1.5v13q0 1.5 -1.5 1.5h-1.7000000000000002q-1.5 0 -1.5 -1.5v-13q0 -1.5 1.5 -1.5ZM15.8 4h1.7000000000000002q1.5 0 1.5 1.5v13q0 1.5 -1.5 1.5h-1.7000000000000002q-1.5 0 -1.5 -1.5v-13q0 -1.5 1.5 -1.5Z"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path class="i-surface" d="M6 5.5q0-3 3-1.6l11 6.5q2.4 1.6 0 3.2L9 20q-3 1.5-3-1.5Z"/></symbol>
-  <symbol id="i-ask" viewBox="0 0 24 24"><path class="i-surface" d="M2.5 11Q2.5 3 12 3t9.5 8q0 8-9.5 8l-5.5 2.6v-4Q2.5 16 2.5 11Z"/><path d="M9.6 8.9a2.5 2.5 0 1 1 4.4 1.9l-2 1.5"/><path class="i-spot" fill="currentColor" stroke="none" d="M10.9 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0Z"/></symbol>
-  <symbol id="i-compass" viewBox="0 0 24 24"><path class="i-surface" d="M2.5999999999999996 12a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z"/><path d="M15.9 8.1 14 14l-5.9 1.9L10 10Z"/><path class="i-spot" fill="currentColor" stroke="none" d="M10 10l5.9-1.9L14 14Z"/></symbol>
-  <symbol id="i-download" viewBox="0 0 24 24"><path class="i-surface" d="M3 15v3q0 3 3 3h12q3 0 3-3v-3"/><path d="M12 2.5v13m-5-5 5 5 5-5"/></symbol>
-  <symbol id="i-shield" viewBox="0 0 24 24"><path class="i-surface" d="M12 2.2Q7 5 4 5v6c0 5 3 8 8 10.8 5-2.8 8-5.8 8-10.8V5q-3 0-8-2.8Z"/><path d="m8.5 11.5 2.4 2.5 4.8-5"/></symbol>
+  <symbol id="i-ask" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M2.5 11Q2.5 3 12 3t9.5 8q0 8-9.5 8l-5.5 2.6v-4Q2.5 16 2.5 11Z"/><path d="M9.6 8.9a2.5 2.5 0 1 1 4.4 1.9l-2 1.5"/><path class="i-spot" fill="currentColor" stroke="none" d="M10.9 15a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0Z"/></g>
+    <g class="i-art" stroke="none"><path d="M2 12a9.8 9.8 0 0 1 19.6 0c0 6.3-5.6 10.9-11.8 9.7L4 23l.8-4.5A9 9 0 0 1 2 12" fill="#7353db"/><path d="M3.3 12a8.5 8.5 0 1 1 17 0A8.5 8.5 0 0 1 5 17Z" fill="#896af4"/><path d="M11.5 5.7q1 5.8 6.1 6.5-5.5 1.2-6.1 6.5-1.2-5.5-6.3-6.5 5.1-.7 6.3-6.5" fill="#fff6ed"/><path d="M19 .5q.8 3.5 4.5 4.4Q19.8 5.5 19 9q-1-3.5-4.5-4.1Q18 4 19 .5" fill="#ffb833"/></g>
+  </symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M2.5999999999999996 12a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z"/><path d="M15.9 8.1 14 14l-5.9 1.9L10 10Z"/><path class="i-spot" fill="currentColor" stroke="none" d="M10 10l5.9-1.9L14 14Z"/></g><g class="i-art" stroke="none"><circle cx="12" cy="12" r="10.6" fill="#4371b8"/><circle cx="12" cy="12" r="8.2" fill="#ddf4fa"/><path d="M17 7 13.9 13.9 10.1 10.1Z" fill="#f66b57"/><path d="m7 17 3.1-6.9 3.8 3.8Z" fill="#383269"/></g></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M3 15v3q0 3 3 3h12q3 0 3-3v-3"/><path d="M12 2.5v13m-5-5 5 5 5-5"/></g><g class="i-art" stroke="none"><path d="M12 2.2v8.6" stroke="#21b49d" stroke-width="3.2"/><path d="M6.8 8.6h10.4L12 14.4Z" fill="#21b49d"/><path d="M2.4 14h4.3l1.5 2.8h7.6l1.5-2.8h4.3v5q0 2.8-2.8 2.8H5.2q-2.8 0-2.8-2.8Z" fill="#4c7cc9"/></g></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M12 2.2Q7 5 4 5v6c0 5 3 8 8 10.8 5-2.8 8-5.8 8-10.8V5q-3 0-8-2.8Z"/><path d="m8.5 11.5 2.4 2.5 4.8-5"/></g>
+    <g class="i-art" stroke="none"><path fill="#38549a" d="M12 1.2Q17 4 21 4.5V11q-.4 7.6-9 12Q3.4 18.6 3 11V4.5Q7 4 12 1.2Z"/><path fill="#5a95ef" d="M12 3.3q4 2.2 7 2.6V11q-.3 6-7 9.6-6.7-3.6-7-9.6V6q3-.5 7-2.7"/><path fill="#4376d8" d="M12 3.3q4 2.2 7 2.6V11q-.3 6-7 9.6Z"/><path fill="none" d="m8.1 11.8 2.6 2.7 5.3-6" stroke="#fff8ca" stroke-width="2.4"/></g>
+  </symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path class="i-surface" d="M10.7 3.5q1.3-2.6 2.6 0l2.4 4.6 5.2.8q2 .4.6 2.1l-3.8 3.8.8 5q.4 2-1.7 1L12 18.4l-4.8 2.4q-2.1 1-1.7-1l.8-5L2.5 11q-1.4-1.7.6-2.1l5.2-.8Z"/></symbol>
-  <symbol id="i-archive" viewBox="0 0 24 24"><path class="i-surface" d="M4.1 3.6h15.8q1.6 0 1.6 1.6v1.7999999999999998q0 1.6 -1.6 1.6h-15.8q-1.6 0 -1.6 -1.6v-1.7999999999999998q0 -1.6 1.6 -1.6ZM4.5 9v9q0 2.5 3 2.5h9q3 0 3-2.5V9"/><path d="M9.5 13h5"/></symbol>
-  <symbol id="i-crown" viewBox="0 0 24 24"><path class="i-surface" d="M5 17 2.5 6.5 8 10l4-7 4 7 5.5-3.5L19 17Z"/><path d="M6 20.5h12"/><path class="i-spot" fill="currentColor" stroke="none" d="M10.4 12.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z"/></symbol>
-  <symbol id="i-grid" viewBox="0 0 24 24"><path class="i-surface" d="M5 3h3q2 0 2 2v3q0 2 -2 2h-3q-2 0 -2 -2v-3q0 -2 2 -2ZM13.9 6.5a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0ZM16 14h3q2 0 2 2v3q0 2 -2 2h-3q-2 0 -2 -2v-3q0 -2 2 -2ZM5 14h3q2 0 2 2v3q0 2 -2 2h-3q-2 0 -2 -2v-3q0 -2 2 -2Z"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M4.1 3.6h15.8q1.6 0 1.6 1.6v1.7999999999999998q0 1.6 -1.6 1.6h-15.8q-1.6 0 -1.6 -1.6v-1.7999999999999998q0 -1.6 1.6 -1.6ZM4.5 9v9q0 2.5 3 2.5h9q3 0 3-2.5V9"/><path d="M9.5 13h5"/></g>
+    <g class="i-art" stroke="none"><rect x="3" y="5.5" width="18" height="16" rx="2.4" fill="#567f9c"/><rect x="3" y="8" width="18" height="3" fill="#324a71"/><rect x="1.5" y="2.8" width="21" height="6.1" rx="1.8" fill="#82b9da"/><rect x="8" y="12.5" width="8" height="3.4" rx="1.2" fill="#ffdd87"/></g>
+  </symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M5 17 2.5 6.5 8 10l4-7 4 7 5.5-3.5L19 17Z"/><path d="M6 20.5h12"/><path class="i-spot" fill="currentColor" stroke="none" d="M10.4 12.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z"/></g><g class="i-art" stroke="none"><path d="M4.4 18 2 6.4l6 3.9 4-7.4 4 7.4 6-3.9L19.6 18Z" fill="#ffc83d"/><rect x="4.2" y="16.6" width="15.6" height="4.6" rx="1.5" fill="#f2a633"/><circle cx="12" cy="13" r="1.8" fill="#f66b57"/><circle cx="7.4" cy="13.8" r="1.05" fill="#7656de"/><circle cx="16.6" cy="13.8" r="1.05" fill="#7656de"/></g></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M5 3h3q2 0 2 2v3q0 2 -2 2h-3q-2 0 -2 -2v-3q0 -2 2 -2ZM13.9 6.5a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0ZM16 14h3q2 0 2 2v3q0 2 -2 2h-3q-2 0 -2 -2v-3q0 -2 2 -2ZM5 14h3q2 0 2 2v3q0 2 -2 2h-3q-2 0 -2 -2v-3q0 -2 2 -2Z"/></g>
+    <g class="i-art" stroke="none"><rect x="2" y="2" width="9" height="9" rx="2.9" fill="#7755de"/><circle cx="17.6" cy="6.5" r="4.5" fill="#f87156"/><path fill="#19a68d" d="M5 13.5q1.5-2 3 0l3 5.5q1.4 2.6-1.3 2.6H3.3Q.6 21.6 2 19Z"/><g transform="rotate(36 17.7 17.7)"><rect x="13.6" y="13.6" width="8.2" height="8.2" rx="2.4" fill="#f4a22c"/></g></g>
+  </symbol>
   <symbol id="i-user-x" viewBox="0 0 24 24"><path class="i-surface" d="M2 20q0-6 6.5-6 2 0 3.5 1M4.5 7.4a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/><path d="m15 13 6.5 6.5m0-6.5L15 19.5"/></symbol>
-  <symbol id="i-megaphone" viewBox="0 0 24 24"><path class="i-surface" d="M3 9h5l11-5v15L8 15H3Z"/><path d="M8 9v6M5 15l1.6 6h4L9 16m10-7q5 2.3 0 5"/></symbol>
-  <symbol id="i-vote" viewBox="0 0 24 24"><path class="i-surface" d="M4 13h16l2 7.5H2Z"/><path d="M6 13 3.5 8l11-6 4.6 8.6-4.5 2.4M9 17h6"/><path class="i-trim" d="m9 8.6 2.8 1.3L13.5 6"/></symbol>
-  <symbol id="i-user-check" viewBox="0 0 24 24"><path class="i-surface" d="M2 20q0-6 6.5-6 2 0 3.5 1M4.5 7.4a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/><path d="m13.3 17 2.8 2.7L22 13"/></symbol>
-  <symbol id="i-box" viewBox="0 0 24 24"><path class="i-surface" d="m12 2.4 9 4.7v10L12 22l-9-4.9v-10Z"/><path d="m3 7.1 9 4.8 9-4.8M12 12v10M7.5 5l9 4.6V13"/></symbol>
-  <symbol id="i-coins" viewBox="0 0 24 24"><path class="i-surface" d="M3 7a7 3.5 0 1 1 14 0v3M3 7v9c0 2 3 3.4 6 3.4M10.6 15.7a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0Z"/><path d="M3 7c0 2 3 3.5 7 3.5q2 0 3.2-.5M3 11.5q0 2.6 5 3.2M16.2 14v3.2"/></symbol>
-  <symbol id="i-gift" viewBox="0 0 24 24"><path class="i-surface" d="M3.9 8h16.2q1.4 0 1.4 1.4v1.7999999999999998q0 1.4 -1.4 1.4h-16.2q-1.4 0 -1.4 -1.4v-1.7999999999999998q0 -1.4 1.4 -1.4ZM4.3 12.7v6q0 2.3 2.3 2.3h10.8q2.3 0 2.3-2.3v-6"/><path d="M12 8v13M12 8Q4 8 6 3.6q3-3.3 6 4.4 3-7.7 6-4.4Q20 8 12 8Z"/></symbol>
+  <symbol id="i-megaphone" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M3 9h5l11-5v15L8 15H3Z"/><path d="M8 9v6M5 15l1.6 6h4L9 16m10-7q5 2.3 0 5"/></g>
+    <g class="i-art" stroke="none"><g transform="rotate(-13 11 12)"><path d="M5 14h4l1.4 6q.3 1.6-1.3 1.6H8q-1 0-1.4-1.2z" fill="#35315f"/><rect x="1" y="7.8" width="10" height="8.2" rx="2.8" fill="#7360d6"/><path fill="#ff845d" d="m7.4 7.8 9-4.4v17l-9-4.4z"/><ellipse cx="16.5" cy="12" rx="3.4" ry="8.8" fill="#f2684a"/><ellipse cx="16.7" cy="12" rx="1.8" ry="6.7" fill="#8a3045"/><path d="M4.7 8v7.6" stroke="#a897ff" stroke-width="1.7"/></g><path d="m20.5 4.6 1.2-1.5m-.2 5.5 1.5-.3" stroke="#ef9e17" stroke-width="1.7"/></g>
+  </symbol>
+  <symbol id="i-vote" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M4 13h16l2 7.5H2Z"/><path d="M6 13 3.5 8l11-6 4.6 8.6-4.5 2.4M9 17h6"/><path class="i-trim" d="m9 8.6 2.8 1.3L13.5 6"/></g>
+    <g class="i-art" stroke="none"><path d="M2 13.5 5 9h14l3 4.5v5q0 3-3 3H5q-3 0-3-3z" fill="#5941be"/><path fill="#9582ee" d="m2 13.5 3-5h14l3 5Z"/><path fill="#27234d" d="M5 12.5h14V11H5Z"/><path fill="#8edbcd" d="M7 12 4.7 6q-.4-1.3.8-1.7L14.8 1q1.3-.5 1.8.8l2.6 7.6L13 12Z"/><path fill="none" stroke="#09645c" stroke-width="2" d="m9 7.7 2.4 1.2 2.4-4.2"/><path stroke="#fff0c8" stroke-width="1.9" d="M9 17.5h6"/></g>
+  </symbol>
+  <symbol id="i-user-check" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M2 20q0-6 6.5-6 2 0 3.5 1M4.5 7.4a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/><path d="m13.3 17 2.8 2.7L22 13"/></g>
+    <g class="i-art" stroke="none"><path d="M1.3 18q.5-6 7.7-6t7.6 6v1q0 2-2 2H3.3q-2 0-2-2Z" fill="#775ce1"/><circle cx="9" cy="7" r="5" fill="#ffb57b"/><path fill="#433267" d="M3.8 7.2a5.2 5.2 0 0 1 10.4-.4Q10 6.5 9.5 4.6 8 6.7 3.8 7.2"/><circle fill="#119e89" cx="17.3" cy="16.8" r="6"/><path fill="none" d="m14.5 16.4 2.2 2.1 3.6-4" stroke="#fff" stroke-width="1.95"/></g>
+  </symbol>
+  <symbol id="i-box" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="m12 2.4 9 4.7v10L12 22l-9-4.9v-10Z"/><path d="m3 7.1 9 4.8 9-4.8M12 12v10M7.5 5l9 4.6V13"/></g>
+    <g class="i-art" stroke="none"><path fill="#975535" d="M1 9V6q0-3 3-3h5l3 3h8q2 0 2 2v11H1z"/><g transform="rotate(-9 13 10)"><rect x="5" y="4" width="12.4" height="11" rx="1.5" fill="#fff0d7"/><rect x="8" y="6" width="6.2" height="1.8" rx=".9" fill="#8f7be2"/></g><path d="M1 9h22l-1 9.2Q21.7 21 19 21H5q-2.7 0-3-2.8Z" fill="#ef9544"/><path d="M1 9h22l-1 7.4H2Z" fill="#ffbb54"/><path d="M8 13h8" stroke="#9f5327" stroke-width="2.2"/><path d="M9 13h6" stroke="#fff7de" stroke-width="1.3"/></g>
+  </symbol>
+  <symbol id="i-coins" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M3 7a7 3.5 0 1 1 14 0v3M3 7v9c0 2 3 3.4 6 3.4M10.6 15.7a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0Z"/><path d="M3 7c0 2 3 3.5 7 3.5q2 0 3.2-.5M3 11.5q0 2.6 5 3.2M16.2 14v3.2"/></g>
+    <g class="i-art" stroke="none"><path d="M1.4 6H15v11q0 3.6-6.8 3.6T1.4 17Z" fill="#dd7538"/><path d="M1.4 9c0 4 13.6 4 13.6 0v2c0 4-13.6 4-13.6 0Zm0 4c0 4 13.6 4 13.6 0v2c0 4-13.6 4-13.6 0Z" fill="#ffc241"/><ellipse cx="8.2" cy="6" rx="6.8" ry="3.2" fill="#ffce5b"/><ellipse cx="8.2" cy="6" rx="3.7" ry="1.4" fill="#e89333"/><circle cx="16" cy="15" r="7" fill="#168c87"/><circle cx="16.4" cy="14.5" r="6.2" fill="#3cc3a8"/><path d="m13 12.5 1.7 4.3 1.7-3.8 1.4 3.8 1.7-4.3" fill="none" stroke="#ffffdb" stroke-width="1.55"/></g>
+  </symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M3.9 8h16.2q1.4 0 1.4 1.4v1.7999999999999998q0 1.4 -1.4 1.4h-16.2q-1.4 0 -1.4 -1.4v-1.7999999999999998q0 -1.4 1.4 -1.4ZM4.3 12.7v6q0 2.3 2.3 2.3h10.8q2.3 0 2.3-2.3v-6"/><path d="M12 8v13M12 8Q4 8 6 3.6q3-3.3 6 4.4 3-7.7 6-4.4Q20 8 12 8Z"/></g>
+    <g class="i-art" stroke="none"><path fill="none" stroke="#e45873" stroke-width="2.7" d="M11.8 8C2 9 2 2.4 6.7 2.4c2.6 0 4.5 3 5.1 5.6C21 8.6 21.3 2.4 17 2.4q-3 0-5.2 5.6"/><rect x="3" y="10" width="18" height="12" rx="2.3" fill="#f48761"/><rect x="3" y="10" width="18" height="4" fill="#e45959"/><rect x="1.4" y="7" width="21.2" height="5.5" rx="1.9" fill="#ffaf63"/><path fill="#fff2ba" d="M10 7h4v15h-4z"/></g>
+  </symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><path class="i-surface" d="M2.4000000000000004 12a9.6 9.6 0 1 0 19.2 0a9.6 9.6 0 1 0 -19.2 0Z"/><path d="M9 9q.1-2.5 3-2.5 3 0 3 2.6 0 1.4-1.5 2.5T12 13.5"/><path class="i-spot" fill="currentColor" stroke="none" d="M10.7 17a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z"/></symbol>
-  <symbol id="i-map" viewBox="0 0 24 24"><path class="i-surface" d="M2.5 6 9 3l6 3 6.5-3v15L15 21l-6-3-6.5 3Z"/><path d="M9 3v15m6-12v15"/></symbol>
-  <symbol id="i-search" viewBox="0 0 24 24"><path class="i-surface" d="M2.8000000000000007 10.4a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z"/><path d="m16 16 5.3 5.3"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M2.5 6 9 3l6 3 6.5-3v15L15 21l-6-3-6.5 3Z"/><path d="M9 3v15m6-12v15"/></g><g class="i-art" stroke="none"><path d="M2.2 6 9 2.8v15.4L2.2 21.4Z" fill="#7ddcb9"/><path d="m9 2.8 6 3.2v15.4l-6-3.2Z" fill="#25b8a1"/><path d="m15 6 6.8-3.2v15.4L15 21.4Z" fill="#7ddcb9"/><path d="M4.6 16q2.4-4 5.6-2.4t4.4.8" fill="none" stroke="#fff4d9" stroke-width="1.5" stroke-dasharray="1.5 2.3"/><circle cx="17.6" cy="9.6" r="2.7" fill="#f66b57"/></g></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M2.8000000000000007 10.4a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z"/><path d="m16 16 5.3 5.3"/></g>
+    <g class="i-art" stroke="none"><path stroke="#584288" stroke-width="3" d="M15 15l6.5 6.5"/><path stroke="#9472ea" stroke-width="4.2" d="m17.8 17.8 3.5 3.5"/><circle cx="9.7" cy="9.7" r="8.5" fill="#524382"/><circle cx="9.7" cy="9.7" r="6.35" fill="#afe1f7"/><path d="M6.1 9q.5-2.8 3-3.2" fill="none" stroke="#fff" stroke-width="2"/></g>
+  </symbol>
   <symbol id="i-pin-on" viewBox="0 0 24 24"><path class="i-surface" d="M6.5 3h11L16 10l3 3v2H5v-2l3-3Z"/><path d="M12 15v7"/></symbol>
   <symbol id="i-out" viewBox="0 0 24 24"><path class="i-surface" d="M10 5H6q-3 0-3 3v10q0 3 3 3h10q3 0 3-3v-4"/><path d="M10 14 21 3m-7 0h7v7"/></symbol>
-  <symbol id="i-user-plus" viewBox="0 0 24 24"><path class="i-surface" d="M2 20q0-6 6.5-6 2 0 3.5 1M4.5 7.4a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/><path d="M18 12.5v8M14 16.5h8"/></symbol>
-  <symbol id="i-qr" viewBox="0 0 24 24"><path class="i-surface" d="M4.4 3h4q1.4 0 1.4 1.4v4q0 1.4 -1.4 1.4h-4q-1.4 0 -1.4 -1.4v-4q0 -1.4 1.4 -1.4ZM15.6 3h4q1.4 0 1.4 1.4v4q0 1.4 -1.4 1.4h-4q-1.4 0 -1.4 -1.4v-4q0 -1.4 1.4 -1.4ZM4.4 14.2h4q1.4 0 1.4 1.4v4q0 1.4 -1.4 1.4h-4q-1.4 0 -1.4 -1.4v-4q0 -1.4 1.4 -1.4Z"/><path d="M14 14h3v3h4v4m-7-3v3h3"/><path class="i-spot" fill="currentColor" stroke="none" d="M19.85 13.6a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0Z"/></symbol>
-  <symbol id="i-key" viewBox="0 0 24 24"><path class="i-surface" d="M10 10a6 6 0 1 0 4 4l7.5-7.5V3h-4Z"/><path d="M16 5l2.4 2.4M13 8l2.4 2.4"/><path class="i-spot" fill="currentColor" stroke="none" d="M5.6000000000000005 16.6a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0Z"/></symbol>
-  <symbol id="i-inbox" viewBox="0 0 24 24"><path class="i-surface" d="M2 13 5 4h14l3 9v5q0 2-2 2H4q-2 0-2-2Z"/><path d="M2 13h6q4 6 8 0h6"/></symbol>
+  <symbol id="i-user-plus" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M2 20q0-6 6.5-6 2 0 3.5 1M4.5 7.4a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/><path d="M18 12.5v8M14 16.5h8"/></g><g class="i-art" stroke="none"><g transform="translate(-2.4 1.2) scale(.9)"><path d="M3 19.4Q3 13 12 13t9 6.4q0 2.4-2.6 2.4H5.6Q3 21.8 3 19.4Z" fill="#7650df"/><path d="M8.4 13.4q3.6 4.2 7.2 0" fill="#bba0ff"/><circle cx="12" cy="7.6" r="4.9" fill="#ffba79"/><path d="M6.9 8q-.6-5.7 5.2-5.9 4.8.1 4.9 4.7-3.4 0-4.7-2Q9.7 8 6.9 8" fill="#493874"/></g><circle cx="18.4" cy="16.8" r="5.1" fill="#21b49d"/><path d="M18.4 14.2v5.2m-2.6-2.6H21" stroke="#fff" stroke-width="1.9"/></g></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M4.4 3h4q1.4 0 1.4 1.4v4q0 1.4 -1.4 1.4h-4q-1.4 0 -1.4 -1.4v-4q0 -1.4 1.4 -1.4ZM15.6 3h4q1.4 0 1.4 1.4v4q0 1.4 -1.4 1.4h-4q-1.4 0 -1.4 -1.4v-4q0 -1.4 1.4 -1.4ZM4.4 14.2h4q1.4 0 1.4 1.4v4q0 1.4 -1.4 1.4h-4q-1.4 0 -1.4 -1.4v-4q0 -1.4 1.4 -1.4Z"/><path d="M14 14h3v3h4v4m-7-3v3h3"/><path class="i-spot" fill="currentColor" stroke="none" d="M19.85 13.6a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0Z"/></g><g class="i-art" stroke="none"><rect x="2.4" y="2.4" width="8.4" height="8.4" rx="2.2" fill="#7656de"/><rect x="5" y="5" width="3.2" height="3.2" rx=".8" fill="#fff"/><rect x="13.2" y="2.4" width="8.4" height="8.4" rx="2.2" fill="#21b49d"/><rect x="15.8" y="5" width="3.2" height="3.2" rx=".8" fill="#fff"/><rect x="2.4" y="13.2" width="8.4" height="8.4" rx="2.2" fill="#f66b57"/><rect x="5" y="15.8" width="3.2" height="3.2" rx=".8" fill="#fff"/><path d="M13.4 13.4h3.4v3.4h-3.4zM18.2 18.2h3.4v3.4h-3.4zM18.6 13.4h3v3h-3zM13.4 18.6h3v3h-3z" fill="#f2a633"/></g></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M10 10a6 6 0 1 0 4 4l7.5-7.5V3h-4Z"/><path d="M16 5l2.4 2.4M13 8l2.4 2.4"/><path class="i-spot" fill="currentColor" stroke="none" d="M5.6000000000000005 16.6a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0Z"/></g><g class="i-art" stroke="none"><path d="M10.6 13.4 20 4" stroke="#eb9d1c" stroke-width="3.1"/><path d="m16.2 7.8 2.6 2.6M19 5l2.4 2.4" stroke="#eb9d1c" stroke-width="2.5"/><circle cx="7.4" cy="16.6" r="5.8" fill="#ffc83d"/><circle cx="6.2" cy="17.8" r="1.9" fill="#fff4d9"/></g></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M2 13 5 4h14l3 9v5q0 2-2 2H4q-2 0-2-2Z"/><path d="M2 13h6q4 6 8 0h6"/></g><g class="i-art" stroke="none"><path d="M2 13 5 4.2h14l3 8.8v5.8q0 2.8-2.8 2.8H4.8Q2 21.6 2 18.8Z" fill="#a898f2"/><rect x="6.8" y="6.4" width="10.4" height="7.6" rx="1.2" fill="#fff4d9"/><path d="M2 13h6.2q3.8 5.4 7.6 0H22v5.8q0 2.8-2.8 2.8H4.8Q2 21.6 2 18.8Z" fill="#6c50d6"/></g></symbol>
   <symbol id="i-eye-off" viewBox="0 0 24 24"><path class="i-surface" d="M4.6 8.6 2 12q4 7 10 7 2.7 0 4.5-1.2M9 5.4Q17 3.5 22 12l-2 2.8"/><path d="M3 3l18 18M9 9a4 4 0 0 0 6 6"/></symbol>
   <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 21V3m-7 7 7-7 7 7"/></symbol>
   <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 3v18m-7-7 7 7 7-7"/></symbol>
-  <symbol id="i-camera" viewBox="0 0 24 24"><path class="i-surface" d="M3 10a3 3 0 0 1 3-3h1l2-3.3h6L17 7h1a3 3 0 0 1 3 3v7q0 3.5-3 3.5H6q-3 0-3-3.5Z"/><path d="M8 13a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/><path class="i-spot" fill="currentColor" stroke="none" d="M16.799999999999997 10a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0Z"/></symbol>
-  <symbol id="i-bell" viewBox="0 0 24 24"><path class="i-surface" d="M5.1 10a6.9 6.9 0 0 1 13.8 0c0 4.3 2.1 4 2.1 6.1 0 1.6-2.5 1.9-9 1.9s-9-.3-9-1.9C3 14 5.1 14.3 5.1 10Z"/><path d="M9.3 20.6q2.7 2.5 5.4 0M12 1.7v1.5"/><path class="i-trim" d="M9 10q0-2 2-2.8"/></symbol>
-  <symbol id="i-invite" viewBox="0 0 24 24"><path class="i-surface" d="M5 5h14q3 0 3 3v8.5q0 3 -3 3h-14q-3 0 -3 -3v-8.5q0 -3 3 -3Z"/><path d="m2.7 7 7.4 5.4q1.9 1.4 3.8 0L21.3 7M3 18l5-5m13 5-5-5"/></symbol>
-  <symbol id="i-reminder" viewBox="0 0 24 24"><path class="i-surface" d="M3.5999999999999996 13a8.4 8.4 0 1 0 16.8 0a8.4 8.4 0 1 0 -16.8 0Z"/><path d="M12 9v4l3 1.6M3 6l3.5-3.5M21 6l-3.5-3.5M7 20l-1 1.5m11-1.5 1 1.5"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M3 10a3 3 0 0 1 3-3h1l2-3.3h6L17 7h1a3 3 0 0 1 3 3v7q0 3.5-3 3.5H6q-3 0-3-3.5Z"/><path d="M8 13a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/><path class="i-spot" fill="currentColor" stroke="none" d="M16.799999999999997 10a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0Z"/></g>
+    <g class="i-art" stroke="none"><rect x="1" y="6" width="22" height="15.5" rx="3.3" fill="#424475"/><path d="M1 11V9.4q0-3.4 3-3.4h4l1.7-3.2h6L17.4 6H20q3 0 3 3.4V11Z" fill="#a597ed"/><circle cx="12" cy="13" r="6.3" fill="#fff2cd"/><circle cx="12" cy="13" r="4.8" fill="#50468b"/><circle cx="13.5" cy="11.4" r="1.9" fill="#7cdbef"/><circle cx="5" cy="8.1" r="1.3" fill="#ff6551"/></g>
+  </symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M5.1 10a6.9 6.9 0 0 1 13.8 0c0 4.3 2.1 4 2.1 6.1 0 1.6-2.5 1.9-9 1.9s-9-.3-9-1.9C3 14 5.1 14.3 5.1 10Z"/><path d="M9.3 20.6q2.7 2.5 5.4 0M12 1.7v1.5"/><path class="i-trim" d="M9 10q0-2 2-2.8"/></g>
+    <g class="i-art" stroke="none"><g transform="rotate(9 12 12)"><circle cx="12" cy="19.4" r="3.2" fill="#e7773d"/><circle cx="12" cy="3.5" r="2.6" fill="#dd7839"/><path fill="#ee8a28" d="M4.9 10.3q0-7 7-7t7.2 7l.4 3.7q.1 1 1.5 2.2 2.4 3-1.7 3H4.7q-4.1 0-1.7-3Q4.5 15 4.5 14Z"/><path fill="#ffc54a" d="M4.9 10.5q0-7 7-7 5.5.1 5.5 7l1 5.6H3.2Q4.5 15 4.5 14Z"/><path d="M8 11q.1-3.3 2.4-4.1" fill="none" stroke="#ffefa9" stroke-width="1.9"/></g></g>
+  </symbol>
+  <symbol id="i-invite" viewBox="0 0 24 24">
+    <g class="i-line"><path class="i-surface" d="M5 5h14q3 0 3 3v8.5q0 3 -3 3h-14q-3 0 -3 -3v-8.5q0 -3 3 -3Z"/><path d="m2.7 7 7.4 5.4q1.9 1.4 3.8 0L21.3 7M3 18l5-5m13 5-5-5"/></g>
+    <g class="i-art" stroke="none"><path fill="#bc5262" d="m1.5 9 9-7q1.5-1.2 3 0l9 7v10q0 2-2 2h-17q-2 0-2-2Z"/><rect x="4.5" y="4.4" width="15" height="14" rx="1.7" fill="#fff0d2"/><path fill="#f77661" d="M12 13Q5.7 9 9.3 7q1.6-.8 2.7.9Q13.4 6 15 7q3.1 2.3-3 6Z"/><path d="m1.5 9 10.5 6L22.5 9v10q0 2.4-2.3 2.4H3.8q-2.3 0-2.3-2.4Z" fill="#ff996d"/><path d="m2 20.6 8.7-6.6q1.3-1.1 2.6 0l8.7 6.6q-.4.9-1.9.9H4q-1.6 0-2-.9Z" fill="#e96061"/></g>
+  </symbol>
+  <symbol id="i-reminder" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M3.5999999999999996 13a8.4 8.4 0 1 0 16.8 0a8.4 8.4 0 1 0 -16.8 0Z"/><path d="M12 9v4l3 1.6M3 6l3.5-3.5M21 6l-3.5-3.5M7 20l-1 1.5m11-1.5 1 1.5"/></g><g class="i-art" stroke="none"><path d="M2.6 6.2 6.2 2.8m15.2 3.4-3.6-3.4" stroke="#ffc251" stroke-width="3.2"/><path d="m6.8 20-1.4 1.8m11.8-1.8 1.4 1.8" stroke="#dc544f" stroke-width="2.1"/><circle cx="12" cy="13" r="8.8" fill="#f66b57"/><circle cx="12" cy="13" r="6.3" fill="#fff4d9"/><path d="M12 9.4V13l2.6 1.6" fill="none" stroke="#383269" stroke-width="2"/></g></symbol>
 </svg>
 
 <div class="gate" id="gate" hidden></div>
@@ -2400,7 +2802,7 @@ html,body{overflow-anchor:none}
       </div>
       <button class="sync" id="sync" data-action="sync-info" data-state="idle"><span class="pill"><span class="dot"></span><span id="sync-text">불러오는 중…</span></span></button>
       <button class="hbtn" id="fr-btn" data-action="friends" aria-label="친구"><svg class="i"><use href="#i-users"/></svg><span class="hb-badge" id="fr-badge" hidden></span></button>
-      <button class="hbtn" id="chat-btn" data-action="chat" aria-label="대화" hidden><svg class="i" aria-hidden="true"><use href="#i-comment"/></svg><span class="hb-badge" id="chat-badge" hidden></span></button>
+      <button class="hbtn" id="chat-btn" data-action="chat" aria-label="대화" hidden><svg class="i" aria-hidden="true"><use href="#i-chat-pair"/></svg><span class="hb-badge" id="chat-badge" hidden></span></button>
       <button class="hbtn" id="ai-btn" data-action="ai-open" aria-label="AI 도우미"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ask"/></svg></button>
       <button class="hbtn" id="alert-btn" data-action="alerts" aria-label="알림" hidden><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><span class="hb-badge" id="alert-count" hidden></span></button>
       <button class="hbtn" id="set-btn" data-action="settings" aria-label="설정"><svg class="i"><use href="#i-sliders"/></svg></button>
@@ -2418,6 +2820,7 @@ html,body{overflow-anchor:none}
 <div class="sr" id="dnd-live" aria-live="assertive"></div>
 <p class="sr" id="dnd-help">누르면 위로, 아래로 옮길 수 있어요. 스페이스로 들고 위아래 화살표로 옮긴 다음 스페이스로 놓아요.</p>
 
+<script src="daily.js"></script>
 <script>
 'use strict';
 /* ═══════════════════════════ 설정 ═══════════════════════════
@@ -2468,7 +2871,7 @@ const TIME_KEYS = ['시간', '출발시각', '도착시각'];
 const PLAN_CATS = ['이동', '투어', '숙소', '식사', '자유', '기타'];
 const COST_CATS = ['항공', '숙소', '투어', '교통', '식비', '쇼핑', '기타'];
 const MEET_COST_CATS = ['식비', '카페', '장소', '교통', '선물', '기타'];
-const CAT_ICON = { 이동: 'car', 투어: 'waves', 숙소: 'bed', 식사: 'food', 자유: 'sun', 기타: 'dot', 항공: 'plane', 교통: 'car', 식비: 'food', 쇼핑: 'bag', 카페: 'food', 장소: 'pin', 선물: 'bag' };
+const CAT_ICON = { 이동: 'car', 투어: 'waves', 숙소: 'bed', 식사: 'food', 자유: 'sun', 기타: 'dot', 항공: 'plane', 교통: 'car', 식비: 'food', 쇼핑: 'bag', 카페: 'food', 장소: 'pin', 선물: 'gift' };
 
 /* 교통수단: 표 이름은 예전 그대로 ‘항공’(규칙 · 예약탭 · 첨부 · data-seg 가 이 이름을 씀), 화면 이름만 LABEL 의 ‘교통’. 행의 수단에 따라 아이콘 · 칸 이름 · 비용 분류 · .ics 알림이 모두 이 표에서.
  * L: FIELDS.항공 과 다른 칸만 { 칸: [이름(비우면 그대로), 예시 글] } · hide: 이 수단에서 안 보이는 칸(값은 지우지 않음: 글자 칸은 값이 있으면 보임, syncMode)
@@ -2651,17 +3054,20 @@ const FIELDS = {
 const MEET = ['meetup', 'event']; // 여행이 아닌 모임 종류 (원만 · 멤버는 지금 함께하는 사람)
 // home: 이 기능이 켜졌는데 종류의 기본 홈 칸(KINDS[…].home)에 없을 때 더할 홈 칸 (종류마다 다르면 { 종류: 칸, '*': 기본 })
 const MODULES = {
-  notice: { label: '공지', icon: 'megaphone', tabs: ['공지'], kinds: ['trip', ...MEET], home: 'notice', desc: '꼭 봐야 할 알림, 누가 읽었는지 보여요', fab: g => (canManage(g) ? ['공지', '공지 쓰기'] : null), view: g => viewNotice(g) },
-  poll:  { label: '투표', icon: 'vote', tabs: ['투표'], kinds: ['trip', ...MEET], home: 'polls', desc: '날짜나 장소를 투표로 정해요', fab: () => ['투표', '투표 만들기'], view: g => viewPolls(g) },
+  movie: { label: '영화', icon: 'jr-movie', tabs: [], uses: ['피드', '댓글'], kinds: ['trip', ...MEET, 'daily'], desc: '볼 영화와 본 영화, 감상과 별점', fab: () => null, view: g => DailyJournal.home(g, 'movie') },
+  recipe: { label: '레시피', icon: 'jr-recipe', tabs: [], uses: ['피드', '댓글'], kinds: ['trip', ...MEET, 'daily'], desc: '끼니별 요리와 재료, 조리 순서', fab: () => null, view: g => DailyJournal.home(g, 'recipe') },
+  workout: { label: '운동', icon: 'jr-workout', tabs: [], uses: ['피드', '댓글'], kinds: ['trip', ...MEET, 'daily'], desc: '운동별 시간과 거리, 세트 기록', fab: () => null, view: g => DailyJournal.home(g, 'workout') },
+  notice: { label: '공지', icon: 'megaphone', tabs: ['공지'], kinds: ['trip', ...MEET, 'daily'], home: 'notice', desc: '꼭 봐야 할 알림, 누가 읽었는지 보여요', fab: g => (canManage(g) ? ['공지', '공지 쓰기'] : null), view: g => viewNotice(g) },
+  poll:  { label: '투표', icon: 'vote', tabs: ['투표'], kinds: ['trip', ...MEET, 'daily'], home: 'polls', desc: '날짜나 장소를 투표로 정해요', fab: () => ['투표', '투표 만들기'], view: g => viewPolls(g) },
   rsvp:  { label: '참석', icon: 'user-check', tabs: ['참석'], uses: ['일정'], kinds: MEET, home: 'next', desc: '누가 오는지 받아요', fab: () => null, view: g => viewRsvp(g) },
-  plan:  { label: '일정', icon: 'calendar', tabs: ['일정'], uses: ['숙소', '항공', '투어'], kinds: ['trip', ...MEET], home: { trip: 'plan', '*': 'next' }, desc: '날짜별 일정과 장소', fab: () => ['일정', '일정 추가'], view: g => viewPlan(g) },
+  plan:  { label: '일정', icon: 'calendar', tabs: ['일정'], uses: ['숙소', '항공', '투어'], kinds: ['trip', ...MEET, 'daily'], home: { trip: 'plan', '*': 'next' }, desc: '날짜별 일정과 장소', fab: () => ['일정', '일정 추가'], view: g => viewPlan(g) },
   book:  { label: '예약', icon: 'ticket', tabs: ['숙소', '항공', '투어'], kinds: ['trip'], home: 'todo', desc: '숙소, 교통, 투어 예약과 담당', fab: () => [S.seg, `${LABEL[S.seg]} 추가`], view: g => viewBook(g) },
-  feed:  { label: '피드', icon: 'image', tabs: ['피드', '댓글'], kinds: ['trip', ...MEET], home: 'post', desc: '사진과 이야기, 댓글', fab: () => ['피드', '글쓰기'], view: g => viewFeed(g) },
+  feed:  { label: '피드', icon: 'image', tabs: ['피드', '댓글'], kinds: ['trip', ...MEET, 'daily'], home: 'post', desc: '사진과 이야기, 댓글', fab: g => ['피드', isDaily(g) ? '기록 추가' : '글쓰기'], view: g => viewFeed(g) },
   money: { label: '정산', icon: 'wallet', tabs: ['비용'], uses: ['참석', '일정', '송금', '숙소', '항공', '투어'], kinds: ['trip', ...MEET], home: { trip: 'stats', '*': 'dutch' }, desc: '낸 돈을 모아 누가 누구에게 보낼지 계산', fab: () => ['비용', '비용 추가'], view: g => viewMoney(g),
     labels: { meetup: '더치페이', event: '더치페이' }, descs: { meetup: '낸 돈을 참석한 사람끼리 나눠요 (원)', event: '낸 돈을 참석한 사람끼리 나눠요 (원)' } },
-  prep:  { label: '준비', icon: 'check-square', tabs: ['준비'], kinds: ['trip', ...MEET], home: { event: 'roles', '*': 'todo' }, desc: '준비물과 할 일 체크리스트', fab: () => ['준비', '할 일 추가'], view: g => viewPrep(g),
-    labels: { meetup: '할 일', event: '역할 분담' }, descs: { meetup: '할 일과 담당 체크리스트', event: '할 일을 나눠 맡고 담당별로 챙겨요' } },
-  share: { label: '공유함', icon: 'box', tabs: ['공유'], kinds: ['trip', ...MEET], home: 'share', desc: '링크, 장소, 메모, 계좌를 모아 둬요', fab: () => ['공유', '공유하기'], view: g => viewShare(g) },
+  prep:  { label: '준비', icon: 'check-square', tabs: ['준비'], kinds: ['trip', ...MEET, 'daily'], home: { event: 'roles', '*': 'todo' }, desc: '준비물과 할 일 체크리스트', fab: () => ['준비', '할 일 추가'], view: g => viewPrep(g),
+    labels: { daily: '할 일', meetup: '할 일', event: '역할 분담' }, descs: { daily: '장보기와 할 일을 함께 체크해요', meetup: '할 일과 담당 체크리스트', event: '할 일을 나눠 맡고 담당별로 챙겨요' } },
+  share: { label: '공유함', icon: 'box', tabs: ['공유'], kinds: ['trip', ...MEET, 'daily'], home: 'share', desc: '링크, 장소, 메모, 계좌를 모아 둬요', fab: () => ['공유', '공유하기'], view: g => viewShare(g) },
   dues:  { label: '회비', icon: 'coins', tabs: ['회비'], kinds: MEET, home: 'dues', desc: '회비 입금과 지출 장부', fab: g => (canManage(g) ? ['회비', '기록하기'] : null), view: g => viewDues(g) },
 };
 // home: 종류의 기본 홈 칸 (켜진 기능의 칸만 그림 · 켜졌는데 여기 없는 기능의 칸은 homeParts 가 HOME_ORDER 자리에 더함)
@@ -2682,9 +3088,15 @@ const KINDS = {
     bar: ['plan', 'prep', 'money', 'feed'], home: ['next', 'mine', 'notice', 'roles', 'dutch', 'post'],
     desc: '생일 파티, MT, 집들이',
   },
+  daily: {
+    label: '일상', noun: '일상', newTitle: '새 일상 만들기', icon: 'daily',
+    modules: ['feed', 'share'], bar: ['feed', 'share'], home: [],
+    desc: '함께 본 영화, 소소한 하루, 유용한 정보',
+  },
 };
 const kindOf = g => (g && KINDS[g.kind] ? g.kind : 'trip');
-const isMeet = g => kindOf(g) !== 'trip'; // 간단 모임 · 행사
+const isDaily = g => kindOf(g) === 'daily';
+const isMeet = g => kindOf(g) !== 'trip'; // 간단 모임 · 행사 · 일상
 const gWord = g => (g ? KINDS[kindOf(g)].noun : '모임'); // 문장에 쓰는 말: ‘여행’ · ‘모임’
 /** 문장에서 이 모임을 부르는 말: ‘강릉 여행’ · ‘동창 모임’ (이름이 이미 그 말로 끝나면 두 번 붙이지 않음) */
 function gCall(g) { const w = gWord(g), n = String((g && g.이름) || '').trim(); return n ? n + gTail(n, w) : w; }
@@ -2707,12 +3119,19 @@ const tabOn = (g, tab) => tab === '여행' || modulesOf(g).some(k => MODULES[k].
 /** 섹션을 다시 그릴 조건: 그 섹션이 쓰는 표 (홈은 켜진 기능의 표 전부) */
 function sectionDeps(view, g) {
   if (view === 'hub') return ['여행', '일정'];
+  if (view === 'home' && isDaily(g)) return ['여행', '피드', '댓글']; // 피드 탭을 숨겨도 기록장은 유지
   const mods = view === 'home' ? modulesOf(g) : [view];
   // uses: 그 화면이 같이 읽는 다른 표 (더치페이는 참석 응답으로 나눌 사람을 정함 등)
   return [...new Set(['여행'].concat(...mods.filter(k => MODULES[k]).map(k => MODULES[k].tabs.concat(MODULES[k].uses || []))))];
 }
 /* 종류마다 다른 입력 칸 (없으면 FIELDS 그대로). 간단 모임·행사: 환율·통화·예약 칸 없음, 정산은 원만 */
 const KIND_FIELDS = {
+  daily: {
+    여행: [
+      { k: '이름', label: '일상 이름', type: 'text', req: true, ph: '예: 우리의 문화생활' },
+      { k: '메모', label: '소개', type: 'textarea', ph: '함께 본 영화와 가 보고 싶은 전시' },
+    ],
+  },
   meetup: {
     여행: [
       { k: '이름', label: '모임 이름', type: 'text', req: true, ph: '예: 3월 정기 모임' },
@@ -2752,6 +3171,8 @@ const KIND_FIELDS = {
   },
 };
 /* 행사: 간단 모임과 같고, 모임 정보에 끝나는 날(MT 처럼 며칠짜리)이 있음 */
+KIND_FIELDS.daily.일정 = KIND_FIELDS.meetup.일정;
+KIND_FIELDS.daily.준비 = KIND_FIELDS.meetup.준비;
 KIND_FIELDS.event = {
   ...KIND_FIELDS.meetup,
   여행: [
@@ -3153,6 +3574,7 @@ function dropCircle() {
 function openGroup(key, { push = true, tab = 'home', circle = '' } = {}) {
   if (!S.data.여행.some(t => t.여행 === key)) return;
   S.trip = key; S.hub = false; S.landed = true;
+  if (isDaily(curTrip()) || DailyJournal.isShelf(tab)) DailyJournal.reset('log', DailyJournal.isShelf(tab) ? tab : '');
   if (circle) S.circle = circle; else dropCircle();
   if (tab) S.tab = tab;
   savePrefs(); setSessOpen(key);
@@ -3374,7 +3796,7 @@ function canEdit(g, mod) {
   if (mod === 'notice' || mod === 'dues') return false;
   if (mod === 'rsvp') return true;
   if (isViewer(g)) return false;
-  return permOf(g, mod) !== 'admin';
+  return permOf(g, ['movie', 'recipe', 'workout'].includes(mod) ? 'feed' : mod) !== 'admin';
 }
 /** 표(tab) 단위: 참석 · 송금 표시는 사람마다 누르는 것이라 늘 (송금은 규칙이 당사자인지 봄) */
 const canEditTab = (g, tab) => ['참석', '송금'].includes(tab) || canEdit(g, TAB_MOD[tab] || 'info');
@@ -3469,7 +3891,7 @@ function entryURL() {
   const inf = inviteInfo(), q = new URLSearchParams({ join: j });
   if (inf.t) q.set('t', inf.t);
   if (inf.by) q.set('by', inf.by);
-  if (inf.k) q.set('k', inf.k === 'event' ? 'e' : 'm');
+  if (inf.k) q.set('k', { event: 'e', daily: 'd' }[inf.k] || 'm');
   if (inf.c) { q.set('c', inf.c); if (inf.cn) q.set('cn', inf.cn); }
   return `${location.origin}${location.pathname}?${q}`;
 }
@@ -4055,7 +4477,7 @@ const okCid = v => (typeof v === 'string' && /^[\w-]{20,64}$/.test(v) ? v : '');
 function inviteInfo() {
   let o = joinInfoMem;
   try { o = JSON.parse(sessionStorage.getItem(JOIN_INFO_KEY) || 'null') || o; } catch (e) { }
-  return { t: clip(o && o.t, 40), by: clip(o && o.by, 20), k: o && ['meetup', 'event'].includes(o.k) ? o.k : '', c: okCid(o && o.c), cn: clip(o && o.cn, 40), uid: uidRe.test((o && o.uid) || '') ? o.uid : '', in: !!(o && o.in) };
+  return { t: clip(o && o.t, 40), by: clip(o && o.by, 20), k: o && ['meetup', 'event', 'daily'].includes(o.k) ? o.k : '', c: okCid(o && o.c), cn: clip(o && o.cn, 40), uid: uidRe.test((o && o.uid) || '') ? o.uid : '', in: !!(o && o.in) };
 }
 function setPendingJoin(v, info = null) {
   joinMem = v; joinInfoMem = v ? info : null;
@@ -4069,7 +4491,7 @@ function grabJoin() {
   const q = new URLSearchParams(location.search);
   const j = q.get('join');
   if (j === null) return;
-  if (/^[\w-]{1,80}\.[\w-]{20,64}$/.test(j)) setPendingJoin(j, { t: clip(q.get('t'), 40), by: clip(q.get('by'), 20), k: { m: 'meetup', e: 'event' }[q.get('k')] || '', c: okCid(q.get('c')), cn: clip(q.get('cn'), 40) });
+  if (/^[\w-]{1,80}\.[\w-]{20,64}$/.test(j)) setPendingJoin(j, { t: clip(q.get('t'), 40), by: clip(q.get('by'), 20), k: { m: 'meetup', e: 'event', d: 'daily' }[q.get('k')] || '', c: okCid(q.get('c')), cn: clip(q.get('cn'), 40) });
   for (const k of ['join', 't', 'by', 'k', 'c', 'cn']) q.delete(k);
   try { history.replaceState(history.state, '', `${location.pathname}${qs(q)}${location.hash}`); } catch (e) { /* 주소를 못 바꿔도 동작에는 지장 없음 */ }
 }
@@ -4141,7 +4563,7 @@ function inviteURL(trip) {
   const t = clip(trip.이름, 40), by = clip(getMe(), 20);
   if (t) q.set('t', t);
   if (by) q.set('by', by);
-  if (isMeet(trip)) q.set('k', kindOf(trip) === 'event' ? 'e' : 'm');
+  if (isMeet(trip)) q.set('k', isDaily(trip) ? 'd' : kindOf(trip) === 'event' ? 'e' : 'm');
   if (trip.circle) { q.set('c', trip.circle); q.set('cn', clip(circleNameOf(trip), 40)); } // 그룹에 든 모임: 그룹 밖 사람은 참가 신청부터
   return `${location.origin}${location.pathname}?${q}`;
 }
@@ -4500,10 +4922,19 @@ function adoptSelfAct(gid, act) {
 /** 내 쓰기가 이 기기에 반영된 스냅샷(저장 대기 중)을 봤음 → 다음 서버 스냅샷의 값이 내 것 */
 function selfActLocal(gid) { for (const [key, v] of SELF_ACT) if (key.startsWith(`${gid}|`)) v.local = true; }
 /** 이 모임에서 내가 아직 안 본 기능들 (켜진 것만). 데모·처음 읽기 전에는 없음 */
+/** 새 소식을 볼 기능들. 기록장과 영화 · 레시피 · 운동의 기록은 피드에 쌓이므로 피드 메뉴를 꺼도 봄 */
+const newsMods = g => { const m = modulesOf(g); return m.includes('feed') || !(isDaily(g) || m.some(DailyJournal.isShelf)) ? m : m.concat('feed'); };
+const newsLabel = (m, g) => (m === 'feed' && !hasMod(g, 'feed') ? (isDaily(g) ? '기록장' : '기록') : modLabel(m, g));
+/** 지금 화면에서 본 것으로 칠 기능: 기록장을 보면 피드의 글도 본 것 */
+const seenMod = g => ((isDaily(g) && S.tab === 'home') || (DailyJournal.isShelf(S.tab) && !hasMod(g, 'feed')) ? 'feed' : S.tab);
+/** 피드의 글이 보이는 탭들: 피드 메뉴를 끄면 일상은 기록장, 그 밖은 켜 둔 영화 · 레시피 · 운동 */
+const feedTabs = g => (hasMod(g, 'feed') ? ['feed'] : isDaily(g) ? ['home'] : modulesOf(g).filter(DailyJournal.isShelf));
+/** 새 소식 점을 둘 탭들 */
+const newsTabs = g => newsOf(g).flatMap(m => (m !== 'feed' ? [m] : seenMod(g) === 'feed' ? [] : feedTabs(g)));
 function newsOf(g) {
   if (MODE !== 'live' || !g || !FB.seenLoaded || FB.fresh.has(g.id)) return [];
   const act = g.activity || {};
-  return modulesOf(g).filter(m => act[m] > seenAt(g.id, m) && !SELF_ACT.has(`${g.id}|${m}`) && (!window.TripAlerts || TripAlerts.enabled(m,g.id)));
+  return newsMods(g).filter(m => act[m] > seenAt(g.id, m) && !SELF_ACT.has(`${g.id}|${m}`) && (!window.TripAlerts || TripAlerts.enabled(m,g.id)));
 }
 /** 내용 쓰기에 붙일 요약 쓰기: 모임 문서 activity.<기능> + 내 seen (둘 다 서버 시각, 같은 batch) */
 function activityWrites(gid, mods, { force = false } = {}) {
@@ -5552,7 +5983,7 @@ function markRead(ids) {
 
 /* ═══════════════════════════ 그리기 ═══════════════════════════ */
 /** 하단 탭: 홈 + 켜진 기능 (MODULES 순서) */
-const navFor = g => [{ k: 'home', label: '홈', icon: 'home' }].concat(modulesOf(g).map(k => ({ k, label: modLabel(k, g), icon: MODULES[k].icon })));
+const navFor = g => [isDaily(g) ? { k: 'home', label: '기록장', icon: 'daily' } : { k: 'home', label: '홈', icon: 'home' }].concat(modulesOf(g).map(k => ({ k, label: modLabel(k, g), icon: MODULES[k].icon })));
 /* 섹션을 다시 그리는 조건은 sectionDeps(): 그 섹션이 쓰는 표 배열이 바뀌었을 때만 (받은 내용이 같으면 applyTrips·applyRows 가 배열을 그대로 둠) */
 let uiVer = 0;                       // 화면 상태(펼침·필터·내 이름 등)가 바뀌면 올림
 let lastView = { key: '', deps: [] };
@@ -5620,7 +6051,7 @@ function paint() {
   renderFrBadge();
   if (trip && !wait) fxMaybe(trip); // 여행의 환율: 자동이고 오래됐으면 한 번 받음 (실패하면 예전 값 그대로)
   // 새 소식: 지금 연 기능은 본 것으로 (탭바 점이 바로 사라짐)
-  if (trip && !wait && MODULES[S.tab] && markSeen(trip, S.tab)) renderTabbar();
+  if (trip && !wait && MODULES[seenMod(trip)] && markSeen(trip, seenMod(trip))) renderTabbar();
   if (!trip && !cid && !wait) frHubVisit(); // 내 모임에 들어올 때: 친구의 모임 · 승인 요청 수를 (30초 안에는 다시 읽지 않고) 받음
   else if (trip || cid) FR.onHub = false;
   crHubVisit(!trip && !cid && !wait); // 그룹의 기다리는 신청 수 · 내가 보낸 신청의 결과
@@ -5725,7 +6156,7 @@ function renderTabbar() {
   if (!g) { tabbarKey = ''; return; }
   const { shown, more } = barFor(g);
   const badge = tabBadges(g);
-  const news = new Set(newsOf(g).filter(m => m !== S.tab)); // 새 소식: 숫자 배지가 없는 탭에 작은 점
+  const news = new Set(newsTabs(g).filter(m => m !== S.tab)); // 새 소식: 숫자 배지가 없는 탭에 작은 점
   const inMore = more.find(n => n.k === S.tab);
   // 더보기 안의 기능을 보는 중이면 그 이름 옆에는 그 기능의 수만, 나머지는 점으로 (그 기능에 수가 있으면 점은 아이콘 왼쪽 위에 함께)
   const moreBadge = inMore ? badge[inMore.k] || 0 : sum(more.map(n => badge[n.k] || 0)), moreNews = more.some(n => news.has(n.k));
@@ -5754,7 +6185,7 @@ function barFor(g) {
 function openMoreTabs() {
   const g = curTrip(); if (!g) return;
   const { more } = barFor(g);
-  const badge = tabBadges(g), news = newsOf(g);
+  const badge = tabBadges(g), news = newsTabs(g);
   const ov = openOverlay(sheetShell('더보기', `${more.map(n => `<button class="set-row" data-k="${n.k}" aria-current="${S.tab === n.k}"><span class="ico">${icon(n.icon)}</span><span class="body"><span class="t">${esc(n.label)}${badge[n.k] ? ` <span class="count-dot">${badge[n.k]}</span>` : news.includes(n.k) ? ' <span class="kb new">새 소식</span>' : ''}</span><span class="d">${esc(modDesc(n.k, g))}</span></span>${icon('chev', 'chev')}</button>`).join('')}
     <button class="set-row" data-k="modules"><span class="ico">${icon('grid')}</span><span class="body"><span class="t">기능 켜고 끄기</span><span class="d">${canManage(g) ? '필요한 기능만 켜 둬요' : '주인과 관리자가 바꿔요'}</span></span>${icon('chev', 'chev')}</button>`), { label: '더보기' });
   ov.addEventListener('click', e => {
@@ -5826,7 +6257,7 @@ function checkBtn(r) {
 }
 
 /** 모임 사진은 모임 정보에 저장. 빈 커버는 종류별 그림, 빈 피드 사진은 현재 커버를 따라간다. */
-const GROUP_ART = { trip: '해안 도로', coast: '여름 바다', camp: '호숫가 캠핑', rail: '벚꽃 열차', meetup: '카페에서', event: '야외 공연' };
+const GROUP_ART = { trip: '해안 도로', coast: '여름 바다', camp: '호숫가 캠핑', rail: '벚꽃 열차', meetup: '카페에서', event: '야외 공연', daily: '노을 극장' };
 const ART_LIMIT = { coverPhoto: 96000, feedPhoto: 16000 };
 function validArt(v, field) {
   return typeof v === 'string' && v.length <= ART_LIMIT[field] &&
@@ -5874,6 +6305,7 @@ function nextFor(g) {
 const nextLine = n => `${esc(mdShort(n.date))}${n.time ? ` ${esc(n.time)}` : ''}${n.title ? ` ${esc(n.title)}` : ''}`;
 /** 카드의 날짜 줄: 굵은 D-day(또는 지금 상태) + 날짜. 태그를 지우고 읽어도 띄어쓰기로 나뉨 */
 function groupWhen(g) {
+  if (isDaily(g)) return '<span>기록장과 찜 목록</span>';
   if (isMeet(g) && !(pd(g.시작일) && groupEnd(g) >= TODAY)) { // 날짜가 없거나 지난 간단 모임·행사: 다음 일정으로
     const n = nextFor(g);
     if (n) { const dd = diffDays(TODAY, n.date); return `<b>${dd === 0 ? '오늘' : `D-${dd}`}</b> <span>${nextLine(n)}</span>`; }
@@ -5909,7 +6341,7 @@ function hubCard(g, arch, recent, tag, featured) {
   const kind = kindOf(g);
   const asks = MODE === 'live' ? (FR.pending[g.id] || 0) : 0; // 친구 공개 + 승인제: 기다리는 참여 요청 (주인·관리자)
   const news = newsOf(g); // 새 소식: 내가 아직 안 본 기능
-  const newsNames = news.slice(0, 3).map(m => modLabel(m, g)).join(', ') + (news.length > 3 ? ` 외 ${news.length - 3}개` : '');
+  const newsNames = news.slice(0, 3).map(m => newsLabel(m, g)).join(', ') + (news.length > 3 ? ` 외 ${news.length - 3}개` : '');
   const fav = isFav(g);
   const cir = g.circle && !curCircle() ? cCall(circleNameOf(g)) : ''; // 모임이 든 그룹 (그룹 화면 안에서는 머리에 이미 있음)
   const rec = g.circle && !!curCircle() && recState(recOf(g)) === 'on'; // 그룹 화면에서만
@@ -6033,7 +6465,7 @@ function openGroupCardMenu(key) {
 function openPicker({ circle = '' } = {}) {
   const card = kind => `<button class="tpl" data-kind="${kind}"><span class="art">${groupCover(kind)}</span>
       <span class="body"><b>${KINDS[kind].label}</b><span class="d">${esc(KINDS[kind].desc)}</span>
-      <span class="mods">${esc(KINDS[kind].modules.map(k => modLabel(k, { kind })).join(', '))}</span></span>${icon('chev', 'chev')}</button>`;
+      <span class="mods">${esc(kind === 'daily' ? '기록장, 영화, 레시피, 운동 등' : KINDS[kind].modules.map(k => modLabel(k, { kind })).join(', '))}</span></span>${icon('chev', 'chev')}</button>`;
   // 내 템플릿: 기본 템플릿 아래에 (처음 열 때 한 번 읽음)
   const mine = () => {
     const list = TPL.list;
@@ -6048,7 +6480,7 @@ function openPicker({ circle = '' } = {}) {
       <div class="set-group"><button class="set-row" data-new-circle><span class="ico">${icon('users')}</span><span class="body"><span class="t">그룹 만들기</span><span class="d">자주 만나는 사람을 묶어 둬요</span></span>${icon('chev', 'chev')}</button></div>` : circle && putCands().length ? `
       <div class="set-group"><button class="set-row" data-put-pick><span class="ico">${icon('calendar')}</span><span class="body"><span class="t">있던 모임 넣기</span><span class="d">이미 있는 모임을 이 그룹에 넣어요</span></span>${icon('chev', 'chev')}</button></div>` : ''}`, '', helpBtn('picker', '새 모임 만들기', [
     ['grid', '기능은 만든 뒤에도 설정에서 켜고 꺼요.'],
-    ['box', '<b>내 템플릿</b>모임 설정의 템플릿으로 저장에서 만든 틀이에요. 기능과 할 일, 일정 틀이 같이 들어가요.']])), { label: '새 모임 만들기' });
+    ['template', '<b>내 템플릿</b>모임 설정의 템플릿으로 저장에서 만든 틀이에요. 기능과 할 일, 일정 틀이 같이 들어가요.']])), { label: '새 모임 만들기' });
 
   const box = ov.querySelector('[data-mine]');
   loadTemplates().then(() => { if (box.isConnected) morphInner(box, mine()); });
@@ -6174,6 +6606,7 @@ function meetHero(trip) {
   return heroTicket(trip, { kicker, big, when: w ? rangeText(w.date, w.end) : '', place: w ? w.place : '', time: w ? w.time : '' });
 }
 function viewHome(trip) {
+  if (isDaily(trip)) return (putTurn(trip) ? homeMine(trip, true) : '') + DailyJournal.home(trip); // 일상의 홈은 기록장이라 ‘내 차례’에서는 참가 신청 줄만
   const kind = kindOf(trip);
   const news = newsOf(trip);
   // 새 소식이 있는 기능의 칸: 제목 앞에 점
@@ -6275,8 +6708,10 @@ function myTurn(trip) {
 const myTurnShown = trip => (homeParts(trip).includes('mine') ? myTurn(trip) : null);
 /** ‘지금 할 일’을 숨길지 정하는 수. 참가 신청 줄은 세지 않음 (넣기를 시작한 것만으로 새 여행의 할 일 칸이 사라지지 않게) */
 const turnCount = t => (t ? t.lines.filter(x => !x.put).length + t.todos.length : 0);
-function homeMine(trip) {
-  const t = myTurn(trip); if (!t.lines.length && !t.todos.length) return '';
+function homeMine(trip, putOnly = false) {
+  const t = myTurn(trip);
+  if (putOnly) { t.lines = t.lines.filter(x => x.put); t.todos = []; t.more = 0; }
+  if (!t.lines.length && !t.todos.length) return '';
   const n = turnCount(t) + t.lines.filter(x => x.put && !x.asked).length + Math.max(0, t.more); // 신청한 뒤에는 할 것이 없어 줄만 남고 세지 않음
   const line = x => (x.put ? `<div class="row" data-key="hm-put"><span class="ico">${icon(x.ic)}</span>
       <button class="body" data-action="put-join"><span class="t">${esc(x.t)}</span><span class="d">${esc(x.d)}</span></button><button class="ib" data-action="put-hide" aria-label="${esc(x.t)} 안내 닫기">${icon('x')}</button></div>` : `<button class="row" data-key="hm-${esc(x.k)}" ${x.a}><span class="ico">${icon(x.ic)}</span>
@@ -7526,22 +7961,29 @@ function openPrepAdd() {
 function uniqueGroupName(name, except = '') {
   return groupNames().includes(name) && name !== except ? '이미 있는 그룹 이름이에요. 다른 이름을 써 주세요.' : '';
 }
-function openGroupForm() {
+function openGroupForm({ name: initialName, items: initialItems } = {}) {
   const trip = curTrip(); if (!trip) return;
   const fWho = { k: '담당', label: '기본 담당 (선택)', type: 'member', hint: '항목마다 따로 정할 수도 있어요.' };
   const body = `<form data-form="group" novalidate autocomplete="off">
-      <label class="field"><span class="f-label">그룹 이름<i class="req">필수</i></span><input name="gname" maxlength="30" placeholder="예: 출발 전날 챙길 것" enterkeyhint="next" autocomplete="off"></label>
+      <label class="field"><span class="f-label">${initialItems ? '목록 이름' : '그룹 이름'}<i class="req">필수</i></span><input name="gname" maxlength="30" placeholder="${initialItems ? '예: 주말 장보기' : '예: 출발 전날 챙길 것'}" enterkeyhint="next" autocomplete="off"></label>
       <label class="field"><span class="f-label">항목</span><textarea name="items" autocomplete="off" rows="5" placeholder="${regionOf(trip) === '국내' ? '예: 충전기&#10;상비약' : '예: 환전&#10;여행자 보험'}"></textarea>${hintMark({ label: '항목', hint: '한 줄에 하나씩 적어요.' })}</label>
       ${fieldHTML(fWho, '', {})}<button type="submit" hidden></button></form>`;
-  const ov = openOverlay(sheetShell('새 그룹', body, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-save>만들기</button>`, formHelp('form-group', '새 그룹')), { label: '새 그룹' });
+  const title = initialItems ? '장보기 목록 만들기' : '새 그룹';
+  const ov = openOverlay(sheetShell(title, body, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-save>만들기</button>`, formHelp('form-group', title)), { label: title });
   const form = ov.querySelector('form');
   bindFormUI(form);
+  if (initialItems) {
+    form.gname.value = initialName;
+    form.items.value = initialItems.join('\n');
+  }
   form.gname.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); form.items.focus(); } });
   const save = () => {
     const name = cleanNick(form.gname.value).slice(0, 30);
-    if (!name) { markInvalid(form, 'gname', '그룹 이름을 입력해 주세요.'); return; }
+    if (!name) { markInvalid(form, 'gname', initialItems ? '목록 이름을 입력해 주세요.' : '그룹 이름을 입력해 주세요.'); return; }
     const dup = uniqueGroupName(name); if (dup) { markInvalid(form, 'gname', dup); return; }
-    const lines = form.items.value.split(/\n/).map(x => x.trim()).filter(Boolean).slice(0, 50);
+    const lines = form.items.value.split(/\n/).map(x => x.trim()).filter(Boolean);
+    if (initialItems && !lines.length) { markInvalid(form, 'items', '장볼 재료를 적어 주세요.'); return; }
+    if (lines.length > 50 || lines.some(s => s.length > 300)) { markInvalid(form, 'items', '항목은 50개까지, 한 줄에 300자까지 담을 수 있어요.'); return; }
     const who = form.querySelector('input[name="담당"]').value.trim();
     const mk = rec => normRow('준비', { 담당: '', 상태: '미완', 기한: '', 메모: '', ...rec, id: uid('준비'), 여행: S.trip, 그룹: name });
     const rows = [mk({ 할일: '', 담당: who })].concat(lines.map(t => mk({ 할일: t })));
@@ -7551,7 +7993,7 @@ function openGroupForm() {
       ops: rows.map(r => ({ action: 'create', sheet: '준비', id: r.id, record: r })), label: '그룹 만들기',
       apply: () => { S.data.준비 = S.data.준비.concat(rows); setClosedGroups(closedGroups().filter(g => g !== name)); },
       rollback: () => { S.data.준비 = S.data.준비.filter(r => !ids.has(r.id)); },
-      done: () => toast(`${name} 그룹을 만들었어요${lines.length ? ` (항목 ${lines.length}개)` : ''}.`),
+      done: () => toast(initialItems ? `${modLabel('prep', trip)}에 장보기 목록을 만들었어요.` : `${name} 그룹을 만들었어요${lines.length ? ` (항목 ${lines.length}개)` : ''}.`),
     });
   };
   ov.querySelector('[data-save]').addEventListener('click', save);
@@ -8562,7 +9004,8 @@ function openForm(sheet, id, preset) {
   if (!cur) { toast('항목을 찾을 수 없어요. 이미 지워졌을 수 있어요.', { type: 'error' }); return; }
   const ctx = sheet === '여행' ? (isNew ? { kind: (preset && preset.kind) || 'trip' } : cur) : curTrip();
   const kind = kindOf(ctx), word = KINDS[kind].noun;
-  const tpl = sheet === '여행' && isNew && preset && preset.tpl ? (TPL.list || []).find(t => t.id === preset.tpl) || null : null; // 내 템플릿으로 만들기
+  const dailyForm = sheet === '여행' && kind === 'daily' && isNew;
+  let tpl = sheet === '여행' && isNew && preset && preset.tpl ? (TPL.list || []).find(t => t.id === preset.tpl) || null : null; // 내 템플릿으로 만들기
   // 권한: 고칠 수 없으면 새로 만들기는 알림만, 있는 행은 읽기만으로 엶 (보기 전용 · 기능이 관리자만)
   const roG = sheet === '여행' ? (isNew ? null : cur) : curTrip();
   const ro = MODE === 'live' && !!roG && !(sheet === '여행' ? canEdit(roG, 'info') : canEditTab(roG, sheet));
@@ -8574,7 +9017,7 @@ function openForm(sheet, id, preset) {
   // keep: 새로 만들 때는 없고, 값이 있는 행을 고칠 때만 (여행의 인원 · 계정 없는 사람 · 예전 정산 단위)
   const fields = fieldsFor(sheet, ctx).filter(f => (!f.old || num(cur[f.k]) !== 0) && (!f.keep || (!isNew && String(cur[f.k] ?? '').trim() !== '' && cur[f.k] !== 0)) && (!f.noNew || !isNew) && (!link || !BK_LOCK.includes(f.k)));
   const title = sheet === '여행' ? (isNew ? KINDS[kind].newTitle || `새 ${word}` : `${word} 정보`) : ro ? LABEL[sheet] : FORM_TITLE[sheet] ? FORM_TITLE[sheet][isNew ? 0 : 1] : `${LABEL[sheet]} ${isNew ? '추가' : '수정'}`;
-  const note = tpl ? `<p class="form-note">${icon('grid', 'sm')}<span><b>${esc(tpl.name)}</b> 템플릿으로 만들어요. 기능 ${tpl.modules.length}개${tplCount(tpl) ? `, ${esc(tplCount(tpl))}` : ''}</span></p>`
+  const note = tpl && !dailyForm ? `<p class="form-note">${icon('grid', 'sm')}<span><b>${esc(tpl.name)}</b> 템플릿으로 만들어요. 기능 ${tpl.modules.length}개${tplCount(tpl) ? `, ${esc(tplCount(tpl))}` : ''}</span></p>`
     : sheet === '비용' && isNew && window.AI && typeof AI.receipt === 'function' && AI.isReady() ? `<div class="form-acts"><button type="button" class="mapb" data-receipt><span>${icon('camera', 'sm')}영수증 사진으로 채우기</span></button></div>`
     : link ? bkLockHTML(cur, link)
     : sheet === '일정' && !isNew ? `<div class="form-acts">${pd(cur.날짜) && !isHeld(cur) ? `<button type="button" class="mapb" data-ics-one><span>${icon('calendar', 'sm')}캘린더에 넣기</span></button>` : ''}${String(cur.장소 || '').trim() ? mapOneHTML(String(cur.장소).trim(), placeApp(cur), 'in-form') : ''}</div>`
@@ -8586,14 +9029,14 @@ function openForm(sheet, id, preset) {
     + fieldHTML(f, f.type === 'repeat' ? seriesRule(cur) || '' : shown[f.k] ?? '', shown) // 반복: 시리즈의 규칙 (어느 회차를 열어도)
     + (f.type === 'textarea' ? `<div class="maps memo-links" data-memo-links="${esc(f.k)}">${linksIn(cur[f.k]).map(linkBtn).join('')}</div>` : '') // 메모에 적은 주소: 눌러서 열기
     + (att && f.k === '메모' ? attFieldHTML(att) : '') + (f.half === 2 ? '</div>' : '')).join('');
-  const cf = sheet === '여행' && isNew ? circleForm(preset && preset.circle) : null; // 새 모임을 내 그룹 안에 (그룹이 있을 때만)
-  const inner = `${cf ? cfNoteHTML(cf) : ''}${note}${fieldsHTML}${att && !fields.some(f => f.k === '메모') ? attFieldHTML(att) : ''}${cf ? cfBodyHTML(cf) : ''}`;
+  const cf = sheet === '여행' && isNew ? circleForm(preset && preset.circle, kind) : null; // 새 모임을 내 그룹 안에 (그룹이 있을 때만)
+  const inner = `${dailyForm ? DailyJournal.setup() : ''}${cf ? cfNoteHTML(cf) : ''}${note}${fieldsHTML}${att && !fields.some(f => f.k === '메모') ? attFieldHTML(att) : ''}${cf ? cfBodyHTML(cf) : ''}`;
   const body = `<form data-form="edit" novalidate autocomplete="off">${ro ? `<fieldset class="ro-f" disabled><p class="mem-note">${icon('lock')}<span>${esc(denyMsg(roG, sheet === '여행' ? 'info' : TAB_MOD[sheet]))}</span></p>${inner}</fieldset>` : inner}<button type="submit" hidden></button></form>`;
   const wholeTrip = MODE === 'live' && sheet === '여행'; // 로그인 모드에서 모임을 지우면 안의 내용까지 모두 지움 (주인만)
   const canDel = !isNew && (!wholeTrip || isOwner(cur)) && (!ro || roMine);
   // 이 표의 행을 만들 때 붙는 값: 쓴 사람 · 쓴 시각 (규칙이 uid 를 확인)
   const stamp = () => (AUTHORED.includes(sheet) || sheet === '공지' ? { 작성자: getMe(), 작성시각: isoLocal(), ...(MODE === 'live' ? { uid: myUid() } : {}) } : {});
-  const foot = `${canDel ? `<button class="btn danger" data-del aria-label="삭제">${icon('trash')}</button>` : ''}${ro ? '<button class="btn primary" data-close>닫기</button>' : `<button class="btn primary" data-save>${isNew ? '추가하기' : '저장'}</button>`}`;
+  const foot = `${canDel ? `<button class="btn danger" data-del aria-label="삭제">${icon('trash')}</button>` : ''}${ro ? '<button class="btn primary" data-close>닫기</button>' : `<button class="btn primary" data-save>${isNew ? sheet === '여행' && kind === 'daily' ? '일상 만들기' : '추가하기' : '저장'}</button>`}`;
   const anyHint = fields.some(f => f.hint || f.type === 'split') || sheet === '공유' || !!cf;
   const send = !isNew && cur.종류 !== '계좌' ? shareBtn(sheet, id) : '';
   const ov = openOverlay(sheetShell(title, body, foot, send + (anyHint ? formHelp(`form-${sheet}`, title, sheet === '공유' ? [['users', '공유함은 이 모임 사람 모두가 볼 수 있어요.']] : cf ? () => cfHelp(cf) : []) : '')), { label: title, onClose: slip => {
@@ -8612,6 +9055,7 @@ function openForm(sheet, id, preset) {
       back: () => { box.scrollTop = y; $$('.opts.line', form).forEach(b => midScroll(b, b.querySelector('[aria-pressed="true"]'))); if (att && att.paint) att.paint(); if (cf) cf.ui.live(true); } });
   } });
   const form = ov.querySelector('form');
+  const kit = dailyForm ? DailyJournal.bindSetup(form, tpl) : null;
   const uid0 = myUid(), g0 = (isNew && sheet === '여행') || S.hub ? '' : S.trip, tab0 = S.tab; // 다시 열 때 돌아갈 모임 (새 모임 만들기는 어디서든)
   if (ro) $$('[placeholder]', form).forEach(el => el.removeAttribute('placeholder')); // 읽기만: 빈 칸의 예시 글이 값처럼 보이지 않게
   bindFormUI(form, { follow: isNew, dayFixed: !!(preset && preset.날짜) });
@@ -8647,8 +9091,10 @@ function openForm(sheet, id, preset) {
     if (isNew) {
       if (sheet === '여행') {
         let key = rec.이름.trim();
-        Object.assign(rec, { kind, modules: tpl ? tpl.modules.slice() : KINDS[kind].modules.slice() });
-        if (tpl && tpl.bar.length) rec.bar = tpl.bar.slice();
+        if (kit) tpl = kit.template;
+        Object.assign(rec, { kind, modules: kit ? kit.modules : tpl ? tpl.modules.slice() : KINDS[kind].modules.slice() });
+        const bar = kit ? kit.bar : tpl?.bar;
+        if (bar?.length) rec.bar = bar.slice();
         if (MODE === 'live') { // 로그인 모드: 모임 문서 id 가 곧 키. 그룹 안에 만들다 실패하면 같은 id 로 다시 (모임이 둘 생기지 않게)
           const born = (cf && cf.born) || { ...ownerFields(), id: uid('여행') };
           if (cf) cf.born = born;
@@ -8660,7 +9106,7 @@ function openForm(sheet, id, preset) {
         closeOverlay();
         if (tpl) createFromTemplate(rec, tpl); else createRow('여행', rec);
         openGroup(key);
-        const aiDraft = !tpl && canDraft();
+        const aiDraft = !tpl && !isDaily(rec) && canDraft();
         toast(`${gCall(rec)}을 만들었어요.${tpl && tplCount(tpl) ? ` 템플릿의 ${tplCount(tpl)}도 넣었어요.` : ''}${cf && cfMates(cf).length ? ' 고른 사람은 초대하지 않았어요.' : ''}`,
           aiDraft ? { ms: 9000, action: { label: 'AI로 초안 채우기', fn: () => AI.draft() } } : { ms: 3500 });
         return;
@@ -8730,10 +9176,10 @@ function openForm(sheet, id, preset) {
  * 새 모임 폼의 끝에 ‘그룹’ 구역(내 그룹이 하나라도 있을 때만, FIELDS 의 칸이 아님). 그룹을 고르면 먼저 그려 두지 않고 창을 연 채 서버의 답을 기다림:
  * 규칙이 거절할 수 있어서(그새 지워짐 · 빠짐) 적은 것을 그대로 두고, ‘그룹 없이 만들기’는 사람이 고름.
  * cf = { from 그룹 화면에서 열었으면 그 그룹, cid 고른 그룹, mates 그룹마다 고른 함께할 사람 { 그룹 id: [uid…] }, scope 공개 범위(off · friends · circle), how 친구만 공개일 때 들어오는 방법, busy 답을 기다림, err 실패한 까닭(createInCircle), sent 보낸 것의 답을 못 받음, born 폼마다 한 번 정한 id · 주인 칸 · 초대 코드, ui } */
-function circleForm(from = '') {
+function circleForm(from = '', kind) {
   if (MODE !== 'live' || !CR.list.length) return null;
   const cid = circleById(from) ? from : '';
-  return { from: cid, cid, mates: {}, scope: 'circle', how: 'approval', busy: false, err: '', sent: false, born: null, ui: null };
+  return { from: cid, cid, kind, mates: {}, scope: kind === 'daily' ? 'off' : 'circle', how: 'approval', busy: false, err: '', sent: false, born: null, ui: null };
 }
 /** 고른 들어오는 방법 (친구만 공개가 아니면 off) · 숨은 칸에 적는 글 */
 const cfMode = cf => (cf.scope === 'friends' ? cf.how : 'off');
@@ -8801,7 +9247,7 @@ function bindCircleForm(ov, form, cf, save) {
     } else say.innerHTML = '';
     locked.forEach(x => { x.disabled = on; });
     btn.disabled = on;
-    btn.innerHTML = on ? '<span class="spin"></span>만드는 중…' : '추가하기';
+    btn.innerHTML = on ? '<span class="spin"></span>만드는 중…' : cf.kind === 'daily' ? '일상 만들기' : '추가하기';
     if (on) btn.setAttribute('aria-busy', 'true'); else btn.removeAttribute('aria-busy');
   };
   const edited = () => { if (cf.err && !cf.busy && formSig(form) !== errSig) { tell(''); update(); } }; // 칸을 고치면 까닭을 거둠
@@ -8876,7 +9322,7 @@ async function saveInCircle(ov, form, cf, rec, tpl) {
   const open = () => { closeDown(0, true); openGroup(rec.id, { circle: circleById(back) ? back : '' }); };
   const here = () => !S.hub && S.trip === rec.id;
   const act = bad ? { label: '초대하기', fn: () => { if (here()) { openInvite(); return; } open(); setTimeout(openInvite, 340); } } : !shown ? { label: '다시 하기', fn: () => openJoinMode(rec.id) }
-    : !here() ? { label: '열기', fn: open } : !tpl && canDraft() ? { label: 'AI로 초안 채우기', fn: () => AI.draft() } : null;
+    : !here() ? { label: '열기', fn: open } : !tpl && !isDaily(rec) && canDraft() ? { label: 'AI로 초안 채우기', fn: () => AI.draft() } : null;
   // 누구에게 왜 못 보냈는지는 적지 않음 (받지 않기로 한 사람일 수도 있음)
   const miss = bad && !shown ? ' 초대는 보내지 못했고, 공개 범위는 비공개예요.' : bad ? (sent.length ? ` ${mates.length}명 중 ${bad}명에게는 초대를 보내지 못했어요.` : ' 초대는 보내지 못했어요.') : shown ? '' : ' 공개 범위는 바꾸지 못해서 비공개예요.', wait = shown === 'late' ? ' 공개 범위는 아직 바꾸는 중이에요. 모임 설정에서 확인해 주세요.' : '';
   toast(`${gCall(rec)}을 ${sent.length && !bad ? `만들고 ${sent.length}명에게 초대를 보냈어요.` : '만들었어요.'}${tpl && tplCount(tpl) ? ` 템플릿의 ${tplCount(tpl)}도 넣었어요.` : ''}${miss}${wait}`, { ms: act || wait ? 9000 : 3500, action: act });
@@ -9603,7 +10049,7 @@ function photoSlot(job) {
 // (IntersectionObserver 는 페이지를 막 열었을 때 첫 알림이 안 오는 경우가 있어서 쓰지 않음)
 let pendingCars = [], carTick = 0;
 function hydratePhotos(root) {
-  pendingCars = $$('.car, .alb-c', root).filter(c => c.querySelector('img[data-pid]:not(.ok)'));
+  pendingCars = $$('.car, .alb-c, .jr-thumb', root).filter(c => c.querySelector('img[data-pid]:not(.ok)'));
   checkCars();
 }
 function checkCars() {
@@ -9756,7 +10202,7 @@ async function compressImage(file) {
 
 /* ── 그리기 ── */
 function composeLabel(trip, empty) {
-  return DRAFTS.has(trip.여행) ? '쓰던 글 이어 쓰기' : empty ? '첫 글 쓰기' : '사진이나 이야기 남기기';
+  return DRAFTS.has(trip.여행) ? '쓰던 글 이어 쓰기' : isDaily(trip) ? '일상 기록하기' : empty ? '첫 글 쓰기' : '사진이나 이야기 남기기';
 }
 function viewFeed(trip) {
   const me = getMe();
@@ -9889,7 +10335,8 @@ function postHTML(r) {
   const cms = commentsOf(r.id);
   const wide = wideNow(r, curTrip());
   const own = isMine(r) || canModerate() || (wide && isCircleRun(circleById(r.폭)));
-  const textHTML = postText(r, ph);
+  const textHTML = (isDaily(curTrip()) || DailyJournal.kind(r) ? DailyJournal.postHead(r) : '') + postText(r, ph)
+    + (DailyJournal.kind(r) ? `<button class="btn text jr-read-more" data-jr="detail" data-id="${esc(r.id)}">${r.기록종류 === 'recipe' ? '레시피 보기' : '기록 보기'}${icon('chev', 'sm')}</button>` : '');
   const act = `<div class="post-act">
       <button class="ab like" data-action="like" data-id="${esc(r.id)}" aria-pressed="${liked}" aria-label="좋아요${likes.length ? ` ${likes.length}개` : ''}${wide ? ', 그룹 전체가 보는 글' : ''}">${icon('heart')}${likes.length || ''}</button>
       <button class="ab" data-action="comments" data-id="${esc(r.id)}" aria-label="댓글 ${cms.length}개">${icon('comment')}${cms.length || ''}</button>
@@ -9922,7 +10369,7 @@ function upHTML(u) {
 function renderUp(u) {
   const el = document.getElementById(`up-${u.id}`);
   if (el && UP.has(u.id)) morphNode(el, (MORPH_TPL.innerHTML = upHTML(u), MORPH_TPL.content.firstElementChild));
-  else if (S.tab === 'feed' && curTrip()) render();
+  else if ((S.tab === 'feed' && curTrip()) || (u.journal && (S.tab === 'home' || DailyJournal.isShelf(S.tab)) && S.trip === u.trip)) render();
   renderSync();
 }
 function restoreCarousels(root) {
@@ -10244,12 +10691,17 @@ async function needMe() {
 
 /* ── 글쓰기 · 수정 ── */
 /** from: 그룹 [피드]의 ‘글쓰기’에서 온 것. 어느 모임에 쓰는지 창 안에 보임 */
-async function openCompose(editId, { from = false } = {}) {
+async function openCompose(editId, { from = false, mode, source, complete = false, shelf = S.tab } = {}) {
   const post = editId ? S.data.피드.find(r => r.id === editId) : null;
   if (editId && !post) return;
   const me = await needMe(); if (!me) return;
   const trip = curTrip();
   const draft = post ? null : DRAFTS.get(trip.여행);
+  const daily = isDaily(trip) || !!DailyJournal.kind(post || draft?.journal || source) || (!draft && DailyJournal.isShelf(shelf));
+  const entry = daily && DailyJournal.seed(post, draft, { mode, source, complete, shelf });
+  const journalType = daily && DailyJournal.config(entry);
+  const initialPhotos = post ? photosOf(post) : [];
+  const capacity = FEED_MAX_PHOTOS - initialPhotos.length;
   // { key, file, status: busy|ok, id, url, blob, w, h, t }. 닫을 때 푼 사진 주소는 새로 만들고, 준비가 덜 된 사진은 처음부터 다시
   const items = draft ? draft.items.map(it => ({ ...it, tried: false, url: it.blob ? URL.createObjectURL(it.blob) : '' })) : [];
   let sent = false, drop = false;
@@ -10258,32 +10710,39 @@ async function openCompose(editId, { from = false } = {}) {
   const here = () => groupById(trip.id), postNow = () => S.data.피드.find(r => r.id === editId), editOpen = () => !!post && wideNow(postNow(), here());
   const wideHTML = () => (post ? (editOpen() ? wideNoteHTML(denied || wideLeft(postNow(), here())) : '') : widePickHTML(here(), wide, lost));
   const wasOpen = editOpen(); let wideShown = wideHTML();
-  const topics = topicList(trip);
-  const sel = feedFilter(topics);
+  const topics = daily ? DailyJournal.tagsFor(trip, entry, source && postTopic(source)) : topicList(trip);
+  const sel = daily && (journalType || S.tab !== 'feed') ? [] : feedFilter(topics);
   // 토픽: 수정이면 그 글의 토픽, 새 글이면 필터로 토픽 하나만 보고 있을 때만 미리 선택 (마지막에 쓴 토픽은 기억하지 않음)
-  let topic = post ? postTopic(post) : sel.length === 1 ? sel[0] : '';
+  let topic = post ? postTopic(post) : source ? postTopic(source) : sel.length === 1 ? sel[0] : '';
   const newTopics = draft ? draft.newTopics.filter(t => !topics.includes(t)) : [];
   if (draft) topic = topics.concat(newTopics).includes(draft.topic) ? draft.topic : '';
   const topicHTML = () => `${topics.concat(newTopics).map(t => `<button type="button" class="opt" data-topic="${esc(t)}" aria-pressed="${t === topic}">${esc(t)}</button>`).join('')}
-      <button type="button" class="opt" data-topic-new aria-expanded="false">${icon('plus', 'sm')}새 토픽</button>`;
-  const body = `<div class="cmp-who">${myFace()}${from ? `<div>${esc(me)}<span class="gc-n">${icon(KINDS[kindOf(trip)].icon, 'sm')}<span>${esc(mixName(trip))}</span></span></div>` : `<span>${esc(me)}</span>`}</div>
-    <label class="field cmp-text"><span class="sr">내용</span><textarea name="text" autocomplete="off" rows="4" maxlength="2000" placeholder="어떤 순간이었나요?">${esc(post ? post.본문 : draft ? draft.text : '')}</textarea></label>${wideShown}
-    <div class="field" role="group" aria-label="토픽"><span class="f-label">토픽 <i class="req">선택</i></span>
+      <button type="button" class="opt" data-topic-new aria-expanded="false">${icon('plus', 'sm')}${daily ? '직접 입력' : '새 토픽'}</button>`;
+  const body = `<div class="cmp-who"${daily && !from ? ' hidden' : ''}>${myFace()}${from ? `<div>${esc(me)}<span class="gc-n">${icon(KINDS[kindOf(trip)].icon, 'sm')}<span>${esc(mixName(trip))}</span></span></div>` : `<span>${esc(me)}</span>`}</div>
+    ${daily ? DailyJournal.fields(entry) : ''}
+    <label class="field cmp-text"><span class="sr">내용</span><textarea name="text" autocomplete="off" rows="${daily ? 3 : 4}" maxlength="2000" placeholder="어떤 순간이었나요?">${esc(post ? post.본문 : draft ? draft.text : '')}</textarea></label>${wideShown}
+    <div class="field" role="group" aria-label="토픽"><span class="f-label">${daily ? journalType?.topic || '주제' : '토픽'} <i class="req">선택</i></span>
       <div class="opts" data-topics>${topicHTML()}</div>
       <div class="tnew" data-tnew hidden><input name="topic" autocomplete="off" maxlength="20" placeholder="예: 맛집" aria-label="새 토픽 이름" enterkeyhint="done"><button type="button" class="btn ghost" data-topic-add>추가</button></div></div>
-    ${post
+    ${daily ? DailyJournal.extras(entry) : ''}
+    ${daily && initialPhotos.length ? `<p class="cmp-note">기존 사진 ${initialPhotos.length}장을 유지해요.</p>` : ''}
+    ${post && !daily
       ? (photosOf(post).length ? `<p class="cmp-note">${icon('image')}사진 ${photosOf(post).length}장은 그대로 두고 글만 고쳐요.</p>` : '')
-      : `<div class="cmp-photos" data-photos></div><p class="cmp-note">${icon('image')}사진은 ${FEED_MAX_PHOTOS}장까지 올릴 수 있어요</p>`}`;
-  const ov = openOverlay(sheetShell(post ? '글 수정' : '새 글', body,
+      : capacity ? `<div class="cmp-photos" data-photos></div><p class="cmp-note">${icon('image')}사진은 ${capacity}장까지 ${post ? '더 ' : ''}올릴 수 있어요</p>` : ''}`;
+  const heading = daily ? complete ? '기록 남기기' : `${journalType?.name || '일상'} ${post ? '수정' : '추가'}` : post ? '글 수정' : '새 글';
+  const ov = openOverlay(sheetShell(heading, body,
     `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-ok>${post ? '저장' : '올리기'}</button>`),
-    { label: post ? '글 수정' : '새 글', onClose: () => {
+    { label: heading, cls: daily ? 'jr-editor' : '', onClose: () => {
       liveViews.delete(drawWide);
       if (!post) DRAFTS.delete(trip.여행);
       if (!sent) {
         const left = items.splice(0); // 비워 두면 남은 사진은 준비하지 않음
         left.forEach(it => it.url && URL.revokeObjectURL(it.url));
-        if (!post && !drop && (ta.value.trim() || left.length) && S.data.여행.some(t => t.여행 === trip.여행)) DRAFTS.set(trip.여행, { text: ta.value, topic, newTopics, items: left });
+        const journal = readEntry?.(false);
+        if (!post && !drop && (ta.value.trim() || left.length || journal?.제목 || journal?.링크 || journal?.장소 || DailyJournal.hasProps(journal)) && S.data.여행.some(t => t.여행 === trip.여행))
+          DRAFTS.set(trip.여행, { text: ta.value, topic, newTopics, items: left, journal });
       }
+      if (daily && !post && !sent && S.trip === trip.여행 && (S.tab === 'home' || DailyJournal.isShelf(S.tab))) render();
       if (!post && S.trip === trip.여행 && S.tab === 'feed') {
         const label = $('#view [data-write]');
         if (label) label.textContent = composeLabel(trip, false);
@@ -10292,6 +10751,7 @@ async function openCompose(editId, { from = false } = {}) {
       }
     } });
   const ta = ov.querySelector('textarea');
+  const readEntry = daily ? DailyJournal.bind(ov, entry) : null;
   ov.addEventListener('click', e => { if (e.target.closest('button[data-close]')) drop = true; }, true); // 취소와 X 만 버림. 뒤로 · Esc · 가림막 · 끌어내리기는 남김
   const okBtn = ov.querySelector('[data-ok]');
   /** 보는 사람 칸과 아래 버튼만 맞춤: 적던 글자 · 초점 · 토픽 · 사진은 그대로. mine: 내가 눌러서 (그 밖의 바뀜은 다시 읽어 주지 않음) */
@@ -10315,8 +10775,12 @@ async function openCompose(editId, { from = false } = {}) {
       if (out && !looked) { looked = true; lookOver(post.폭).then(gone => { if (gone && ov.isConnected) drawWide(); }); } // 지워진 그룹이면 막지 않음 (닫힌 글이라 고칠 수 있음)
       okBtn.disabled = saving || (editOpen() && denied) || out;
       const t = saving ? '<span class="spin"></span>저장 중…' : '저장'; if (okBtn.innerHTML !== t) okBtn.innerHTML = t;
-    } else { const t = lost ? '모임에만 올리기' : wide ? '그룹에 올리기' : '올리기'; if (okBtn.textContent !== t) okBtn.textContent = t; }
+    } else { const t = wide && !lost ? '그룹에 올리기' : daily ? (ov.querySelector('[data-x-mode=wish][aria-pressed=true]') ? journalType?.base === '운동' ? '계획 저장' : '찜하기' : '기록 남기기') : lost ? '모임에만 올리기' : '올리기'; if (okBtn.textContent !== t) okBtn.textContent = t; }
   };
+  if (daily && !post) {
+    drawWide();
+    ov.addEventListener('click', e => { if (e.target.closest('[data-x-mode]')) drawWide(true); });
+  }
   if (MODE === 'live' && (!post || wasOpen)) {
     liveViews.add(drawWide);
     if (post) drawWide();
@@ -10338,7 +10802,7 @@ async function openCompose(editId, { from = false } = {}) {
     if (!grid) return;
     grid.innerHTML = items.map(it => `<div class="cmp-ph">${it.url ? `<img src="${esc(it.url)}" alt="">` : ''}${it.status === 'busy' ? '<span class="spin" role="img" aria-label="사진을 준비하는 중"></span>' : ''}
         <button type="button" class="rm" data-rm="${it.key}" aria-label="이 사진 빼기"><span>${icon('x')}</span></button></div>`).join('')
-      + (items.length < FEED_MAX_PHOTOS ? `<label class="cmp-add">${icon('plus')}<span>사진 추가</span><small>${items.length}/${FEED_MAX_PHOTOS}</small><input type="file" name="photos" accept="image/*" multiple aria-label="사진 추가"></label>` : '');
+      + (items.length < capacity ? `<label class="cmp-add">${icon('plus')}<span>사진 추가</span><small>${items.length}/${capacity}</small><input type="file" name="photos" accept="image/*" multiple aria-label="사진 추가"></label>` : '');
     okBtn.disabled = items.some(it => it.status === 'busy');
   };
   let working = false;
@@ -10366,11 +10830,11 @@ async function openCompose(editId, { from = false } = {}) {
     for (const f of Array.from(files || [])) {
       if (/^video\//.test(f.type)) { video++; continue; }
       if (f.type && !isImage(f)) { other++; continue; }
-      if (items.length >= FEED_MAX_PHOTOS) { over++; continue; }
+      if (items.length >= capacity) { over++; continue; }
       items.push({ key: Math.random().toString(36).slice(2), file: holdFile(f), status: 'busy' });
     }
     if (video) toast('동영상은 아직 올릴 수 없어요. 사진만 담았어요.');
-    else if (over) toast(`사진은 ${FEED_MAX_PHOTOS}장까지 올릴 수 있어요.`);
+    else if (over) toast(`사진은 ${capacity}장까지 ${post ? '더 ' : ''}올릴 수 있어요.`);
     else if (other) toast('사진 파일만 올릴 수 있어요.');
     paint(); work();
   };
@@ -10396,26 +10860,41 @@ async function openCompose(editId, { from = false } = {}) {
     if (rm) { const i = items.findIndex(x => x.key === rm.dataset.rm); if (i >= 0) { const [it] = items.splice(i, 1); if (it.url) URL.revokeObjectURL(it.url); paint(); } return; }
   });
   okBtn.addEventListener('click', () => {
+    if (saving || (post && UP.has(post.id))) return;
+    const journal = readEntry?.();
+    if (daily && !journal) return;
+    if (daily && !tnew.hidden && tin.value.trim()) addTopic();
+    if (daily && !topic) topic = journalType?.base || '일상';
     const text = ta.value.trim();
-    if (topic && !topics.includes(topic)) saveTopicList(trip, topics.concat(topic)); // 새 토픽은 여행의 토픽 목록에도 추가
+    if (!daily && topic && !topics.includes(topic)) saveTopicList(trip, topics.concat(topic)); // 새 토픽은 여행의 토픽 목록에도 추가
+    let revise = null;
     if (post) {
       const changes = {};
+      if (journal) {
+        for (const [k, v] of Object.entries(journal)) if (v !== post[k]) changes[k] = v;
+        if (Object.keys(changes).length) changes.수정됨 = '예';
+      }
       if (text !== String(post.본문 || '').trim()) {
-        if (!text && !photosOf(post).length) { ta.focus(); toast('내용을 입력해 주세요.'); return; }
+        if (!daily && !text && !photosOf(post).length) { ta.focus(); toast('내용을 입력해 주세요.'); return; }
         changes.본문 = text; changes.수정됨 = '예';
       }
       if (topic !== postTopic(post)) changes.토픽 = topic;
-      if (saving) return;
-      if (editOpen() && Object.keys(changes).length) { saveWide(changes); return; }
-      closeOverlay();
-      if (Object.keys(changes).length) updateRow('피드', post.id, changes, { undo: { msg: '글을 고쳤어요.' } });
-      return;
+      if (items.length) revise = changes;
+      else {
+        if (editOpen() && Object.keys(changes).length) { saveWide(changes); return; }
+        closeOverlay();
+        if (Object.keys(changes).length) {
+          if (daily && journal.보관 !== post.보관) DailyJournal.saved(journal);
+          updateRow('피드', post.id, changes, { undo: { msg: daily ? '일상을 수정했어요.' : '글을 고쳤어요.' } });
+        }
+        return;
+      }
     }
     if (items.some(it => it.status === 'busy')) { toast('사진을 준비하는 중이에요. 잠시만요.'); return; }
-    if (!text && !items.length) { ta.focus(); toast('글이나 사진을 넣어 주세요.'); return; }
+    if (!daily && !text && !items.length) { ta.focus(); toast('글이나 사진을 넣어 주세요.'); return; }
     sent = true;
     const u = {
-      id: uid('피드'), trip: S.trip, author: getMe() || me, text, topic, created: isoLocal(), done: 0, status: 'uploading', stage: 'photos', error: '',
+      id: post ? post.id : uid('피드'), journal, revise, trip: S.trip, author: getMe() || me, text, topic, created: isoLocal(), done: 0, status: 'uploading', stage: 'photos', error: '',
       photos: items.map(it => ({ id: it.id, w: it.w, h: it.h, t: it.t, blob: it.blob, done: false })),
       ...(wide && !lost ? { wide } : {}),
     };
@@ -10424,7 +10903,8 @@ async function openCompose(editId, { from = false } = {}) {
     closeOverlay();
     const f = feedFilter(topicList(curTrip()));
     if (f.length && !f.includes(topic)) { const all = loadLS('feedTopics', {}); all[S.trip] = []; saveLS('feedTopics', all); } // 내 새 글이 안 보이는 필터면 전체로
-    if (S.tab !== 'feed') setTab('feed'); else { render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (daily && (S.tab === 'home' || DailyJournal.isShelf(S.tab))) DailyJournal.saved(journal);
+    else if (S.tab !== 'feed') setTab('feed'); else { render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     runUpload(u);
   });
 }
@@ -10565,9 +11045,25 @@ async function runUpload(u) {
     if (wide && myUid() !== me) return;
     if (wide && !no) throw WIDE_NO;
     const ids = u.photos.map(p => p.id);
+    const added = u.photos.map(p => ({ id: p.id, w: p.w, h: p.h, t: p.t, b: p.blob ? p.blob.size : 0 }));
+    if (u.revise) {
+      // 찜에 사진을 덧붙여도 같은 글이다. 원본 사진과 댓글을 유지하고, 새 사진만 실패 시 정리한다.
+      const post = S.data.피드.find(p => p.id === u.id && p.여행 === u.trip);
+      if (!post || !isMine(post)) throw new Error('원래 일상이 있는 기록장에서 다시 시도해 주세요.');
+      let keep = [];
+      if (post.사진정보) keep = JSON.parse(post.사진정보);
+      if (!Array.isArray(keep) || keep.length + added.length > FEED_MAX_PHOTOS) throw new Error('기존 사진 수를 확인해 주세요.');
+      UP.delete(u.id);
+      const changes = { ...u.revise, 사진정보: JSON.stringify(keep.concat(added)), 수정됨: '예' };
+      const retry = () => { upStop(u, '', '사진을 저장하지 못했어요.', true); return false; };
+      const ok = await updateRow('피드', u.id, changes, { fail: retry });
+      if (!ok && !UP.has(u.id)) retry();
+      return;
+    }
     const record = normRow('피드', {
       id: u.id, 여행: u.trip, 작성자: u.author, 본문: u.text, 좋아요: '', 작성시각: u.created, 수정시각: '', 토픽: u.topic || '',
-      사진정보: u.photos.length ? JSON.stringify(u.photos.map(p => ({ id: p.id, w: p.w, h: p.h, t: p.t, b: p.blob ? p.blob.size : 0 }))) : '', // b: 사진 크기(바이트) — 앨범의 사용량. 이 모양을 바꾸지 말 것: 규칙이 사진정보 글자에서 사진 id 를 찾아 그룹 멤버에게 사진을 열어 줌
+      ...u.journal,
+      사진정보: added.length ? JSON.stringify(added) : '', // b: 사진 크기(바이트) — 앨범의 사용량. 이 모양을 바꾸지 말 것: 규칙이 사진정보 글자에서 사진 id 를 찾아 그룹 멤버에게 사진을 열어 줌
       ...(live ? { uid: myUid(), 좋아요uids: [] } : {}),
       ...(wide ? { 폭: wide, 폭번: no } : {}), // 모임만이면 칸 자체를 안 넣음
     });
@@ -10581,8 +11077,8 @@ async function runUpload(u) {
       rollback: e => { drop(); if (wide) { wideFail(u, e); return true; } dropPhotoDocs(u.trip, ids); }, // 글이 거절되면 올려 둔 사진도 정리 (그룹 전체 글은 실패 카드가 들고 있음)
       ...(wide ? { after: ok => { if (ok) toast('그룹 전체에 올렸어요.'); } } : {}),
     });
-    if (!wide) toast('피드에 올렸어요.');
-    else if (!went && !UP.has(u.id)) upStop(u, '', denyMsg(groupById(u.trip), 'feed'), true); // 막 권한이 없어짐 (알림은 commit 이)
+    if (!wide && went) toast(u.journal ? u.journal.보관 === '찜' ? '찜 목록에 담았어요.' : '기록장에 남겼어요.' : '피드에 올렸어요.');
+    else if (wide && !went && !UP.has(u.id)) upStop(u, '', denyMsg(groupById(u.trip), 'feed'), true); // 막 권한이 없어짐 (알림은 commit 이)
   } catch (e) {
     if (e === WIDE_NO) { if (myUid() === me) upStop(u, 'wide', ''); return; }
     u.status = 'error'; u.error = fbMsg(e);
@@ -10966,7 +11462,7 @@ function openPostMenu(id) {
   const n = photosOf(post).length, c = commentsOf(id).length;
   const wide = wideNow(post, curTrip()), left = wide && isMine(post) && wideLeft(post, curTrip()); // left: 그룹을 나간 글쓴이는 열린 글의 본문을 못 고침 (규칙)
   const ov = openOverlay(sheetShell('글 메뉴', `
-    ${isMine(post) && !left ? `<button class="set-row" data-act="edit"><span class="ico">${icon('edit')}</span><span class="body"><span class="t">글 수정</span><span class="d">글과 토픽을 고쳐요</span></span>${icon('chev', 'chev')}</button>` : ''}
+    ${isMine(post) && !left ? `<button class="set-row" data-act="edit"><span class="ico">${icon('edit')}</span><span class="body"><span class="t">${isDaily(curTrip()) ? '일상 수정' : '글 수정'}</span><span class="d">${isDaily(curTrip()) ? '기록을 고치거나 사진을 추가해요' : '글과 토픽을 고쳐요'}</span></span>${icon('chev', 'chev')}</button>` : ''}
     ${wide ? `<button class="set-row" data-act="narrow"><span class="ico">${icon('lock')}</span><span class="body"><span class="t">모임만으로 바꾸기</span><span class="d">그룹에서는 더 보이지 않아요</span></span></button>
     ` : ''}${wide && !isMine(post) && !canModerate() ? '' : `<button class="set-row" data-act="del"><span class="ico danger">${icon('trash')}</span><span class="body"><span class="t danger">글 삭제</span><span class="d">${[n ? `사진 ${n}장` : '', c ? `댓글 ${c}개` : ''].filter(Boolean).join(', ') || ''}${n || c ? '도 함께 지워져요' : '되돌릴 수 없어요'}</span></span></button>`}${left ? `
     <p class="mem-note" data-key="post-left">${icon('lock')}<span>그룹에 들어 있지 않아서 글을 고칠 수 없어요. 모임만으로 바꾸면 고칠 수 있어요.</span></p>` : ''}`), { label: '글 메뉴' });
@@ -11012,24 +11508,26 @@ async function deletePost(id) {
 }
 
 /* ── 댓글 ── */
-function openComments(postId) {
+function openComments(postId, detail = false) {
   const getPost = () => S.data.피드.find(r => r.id === postId);
   const p0 = getPost(); if (!p0) return;
+  if (DailyJournal.kind(p0)) detail = true;
   const me0 = getMe();
   const listHTML = () => {
     const p = getPost();
     if (!p) return `<p class="cm-empty">이 글이 지워졌어요.</p>`;
-    const cap = p.본문 ? `<div class="cm cap">${rowFace(p, p.작성자, 'sm')}<div class="b"><div class="n">${esc(p.작성자)}<small>${esc(postAgo(p.작성시각))}</small></div><div class="x">${linkify(p.본문)}</div></div></div>` : '';
+    const cap = detail ? DailyJournal.detail(p) : p.본문 || (isDaily(curTrip()) && p.제목) ? `<div class="cm cap">${rowFace(p, p.작성자, 'sm')}<div class="b"><div class="n">${esc(p.작성자)}<small>${esc(postAgo(p.작성시각))}</small></div><div class="x">${linkify(isDaily(curTrip()) ? [p.제목, p.본문].filter(Boolean).join('\n') : p.본문)}</div></div></div>` : '';
     const cms = commentsOf(postId);
     return cap + (cms.length ? cms.map(c => `<div class="cm">${rowFace(c, c.작성자, 'sm')}<div class="b"><div class="n">${esc(c.작성자)}<small>${esc(postAgo(c.작성시각))}</small></div><div class="x">${linkify(c.내용)}</div></div>
         ${isMine(c) || canModerate() ? `<button class="del" data-del="${esc(c.id)}" aria-label="${isMine(c) ? '내 댓글' : '댓글'} 삭제">${icon('trash')}</button>` : ''}</div>`).join('')
       : `<p class="cm-empty">아직 댓글이 없어요.</p>`);
   };
-  const title = () => { const n = commentsOf(postId).length; return `댓글${n ? ` ${n}` : ''}`; };
-  const update = () => { const box = ov.querySelector('.cm-list'); if (box) { box.innerHTML = listHTML(); ov.querySelector('.sheet-h h3').textContent = title(); } };
+  const title = () => { if (detail) { const r = getPost(); return r?.보관 === '찜' ? r.기록종류 === 'workout' ? '운동 계획' : '찜한 항목' : {recipe:'레시피', movie:'영화 기록', workout:'운동 기록'}[DailyJournal.kind(r)] || '일상 기록'; } const n = commentsOf(postId).length; return `댓글${n ? ` ${n}` : ''}`; };
+  const update = () => { const box = ov.querySelector('.cm-list'); if (box) { if (detail) morphInner(box, listHTML()); else box.innerHTML = listHTML(); ov.querySelector('.sheet-h h3').textContent = title(); } };
   const ov = openOverlay(sheetShell(title(), `<div class="cm-list">${listHTML()}</div>`,
     `<form class="cm-form" autocomplete="off"><textarea name="comment" autocomplete="off" rows="1" maxlength="1000" placeholder="${!canEdit(curTrip(), 'feed') ? esc(denyMsg(curTrip(), 'feed')) : me0 ? `${esc(me0)}${josa(me0, '으로', '로')} 댓글 달기` : '댓글 달기'}" aria-label="댓글 입력" enterkeyhint="send"${canEdit(curTrip(), 'feed') ? '' : ' disabled'}></textarea><button class="cm-send" type="submit" aria-label="댓글 보내기" disabled>${icon('send')}</button></form>`, shareBtn('피드', postId)),
-    { label: '댓글', onClose: () => liveViews.delete(update) });
+    { label: detail ? title() : '댓글', cls: detail ? 'jr-read' : '', onClose: () => liveViews.delete(update) });
+  if (detail) { DailyJournal.bindDetail(ov, getPost); photosOf(p0).forEach(p => ensurePhoto(p.id)); }
   liveViews.add(update);
   const form = ov.querySelector('.cm-form'), ta = form.querySelector('textarea'), send = form.querySelector('.cm-send');
   const sb = ov.querySelector('.sheet-b');
@@ -11051,7 +11549,7 @@ function openComments(postId) {
     const ok = await confirmDialog({ title: '댓글을 지울까요?', message: isMine(c) ? '지운 바로 뒤에는 되돌릴 수 있어요.' : '남의 댓글은 지우면 되돌릴 수 없어요.', ok: '삭제', danger: true });
     if (ok) deleteRow('댓글', d.dataset.del, { undo: { msg: '댓글을 지웠어요.' } });
   });
-  setTimeout(() => { sb.scrollTop = sb.scrollHeight; }, 60);
+  if (!detail) setTimeout(() => { sb.scrollTop = sb.scrollHeight; }, 60);
 }
 
 /* ── 사진 크게 보기 ── */
@@ -11100,7 +11598,7 @@ function openSettings() {
   const lbl = (t, key, rows) => `<p class="lbl">${t}${helpBtn(key, t, rows)}</p>`;
   const nickHelp = ['user', `<b>닉네임</b>글, 댓글, 할 일 담당에 쓰는 이름이에요. ${NICK_NOTE}`];
   const profHelp = ['user', '<b>프로필</b>맨 위 줄을 누르면 닉네임과 사진을 바꿔요.'];
-  const tplHelp = ['box', '<b>내 템플릿</b>저장한 템플릿의 이름을 바꾸거나 지워요.'];
+  const tplHelp = ['template', '<b>내 템플릿</b>저장한 템플릿의 이름을 바꾸거나 지워요.'];
   const themeOpt = t => `<button type="button" class="opt" aria-pressed="${S.theme === t[0]}" data-theme-set="${t[0]}">${t[1]}</button>`;
   const nickForm = `<form class="nick-form" data-nick autocomplete="off"><label class="sr" for="nick-in">내 닉네임</label>
         <input id="nick-in" name="nick" value="${esc(getMe())}" maxlength="20" placeholder="내 닉네임 (예: 지민)" autocomplete="nickname" enterkeyhint="done">
@@ -11112,7 +11610,7 @@ function openSettings() {
         ['logout', '<b>로그아웃</b>이 기기에서만 로그아웃해요.'],
         ['user-x', '<b>회원 탈퇴</b>계정과 내 데이터를 지워요. 누르면 무엇이 지워지는지 먼저 보여 줘요.']])}
       <button type="button" class="acct" data-act="profile" aria-label="프로필: ${esc(getMe() || '이름 없음')}, ${esc(u.email || 'Google 계정')}">${myFace('lg')}<span class="body"><span class="t">${esc(getMe() || u.displayName || '이름 없음')}</span><span class="d">${esc(u.email || 'Google 계정')}</span></span>${icon('chev', 'chev')}</button>
-      <div class="set-rows">${row('templates', 'box', '내 템플릿', '')}
+      <div class="set-rows">${row('templates', 'template', '내 템플릿', '')}
       ${row('export', 'download', '내 데이터 내보내기', '', false)}
       ${row('logout', 'logout', '로그아웃', '', false)}
       ${row('delete-account', 'user-x', '회원 탈퇴', '', true, true)}</div></div>
@@ -11121,7 +11619,7 @@ function openSettings() {
       ${nickForm}
       ${sub('화면 테마')}
       ${theme}
-      <div class="set-rows">${row('templates', 'box', '내 템플릿', '')}</div></div>`;
+      <div class="set-rows">${row('templates', 'template', '내 템플릿', '')}</div></div>`;
   const tripNow = () => groupById(trip.id) || trip;
   /** 공개 범위 줄: 이 창에서 그룹에서 빼면 바뀜 (circleUp). 그룹에 든 모임은 그룹 내 공개까지 고름 */
   const visRow = () => {
@@ -11136,20 +11634,20 @@ function openSettings() {
     tripGroup = `<div class="set-group">${lbl(esc(KINDS[kind].label), 'set-trip', () => [
         money && ['users', '<b>정산 팀</b>함께 내는 사람을 한 몫으로 묶어요. 송금도 팀끼리 해요.'],
         ['clock', '<b>최근 변경</b>누가 무엇을 바꿨는지 봐요.'],
-        ['box', `<b>템플릿으로 저장</b>기능과 할 일, 일정 틀을 다음 ${word}에 다시 써요. 날짜와 사람, 돈은 넣지 않아요.`],
+        ['template', `<b>템플릿으로 저장</b>기능과 할 일, 일정 틀을 다음 ${word}에 다시 써요. 날짜와 사람, 돈은 넣지 않아요.`],
         live && canInvite(trip) && ['link', '<b>친구 초대</b>링크를 보내거나 친구 목록에서 골라 초대해요.'],
         live && ['lock', '<b>권한</b>새로 들어오는 사람과 기능마다 누가 고칠 수 있는지 정해요. 주인과 관리자가 바꿔요.'],
         live && ['eye', tripNow().circle ? `<b>공개 범위</b>이 ${word}이 있다는 것을 누구에게 보일지 정해요.` : `<b>친구에게 보이기</b>내 친구가 친구의 모임에서 이 ${word}을 보고 들어오게 해요.`]])}
       ${row('trip', KINDS[kind].icon, `${trip.이름}${String(trip.이름).endsWith(word) ? '' : ` ${word}`} 정보`, regionLine(trip)).replace('class="set-row"', 'class="set-row set-name"')}
       ${canEdit(trip, 'info') ? row('group-art', 'image', hasMod(trip, 'feed') ? '커버와 피드 사진' : '커버 사진', '') : ''}
-      ${live ? (canInvite(trip) ? row('invite', 'link', '친구 초대', '') : '')
+      ${live ? (canInvite(trip) ? row('invite', 'invite', '친구 초대', '') : '')
         + row('members', 'users', `함께하는 사람 ${(trip.memberUids || []).length}명`, names.join(', '))
-        + row('perms', 'lock', '권한', permSummary(trip))
+        + row('perms', 'shield', '권한', permSummary(trip))
         + visNow : ''}
       ${row('modules', 'grid', '기능 켜고 끄기', `${modulesOf(trip).length}개 켜짐`)}
-      ${money ? row('teams', 'users', '정산 팀', (() => { const tm = teamUnits(trip); return tm ? `${tm.units.map(u => u.name).join(', ')} (${tm.mode === '사람' ? '사람마다 한 몫' : '팀마다 한 몫'})` : parseUnits(trip.정산단위).length ? '팀으로 바꿀 수 있어요' : ''; })()) : ''}
+      ${money ? row('teams', 'wallet', '정산 팀', (() => { const tm = teamUnits(trip); return tm ? `${tm.units.map(u => u.name).join(', ')} (${tm.mode === '사람' ? '사람마다 한 몫' : '팀마다 한 몫'})` : parseUnits(trip.정산단위).length ? '팀으로 바꿀 수 있어요' : ''; })()) : ''}
       ${row('history', 'clock', '최근 변경', '')}
-      ${row('save-tpl', 'box', '템플릿으로 저장', '')}</div>`;
+      ${row('save-tpl', 'template', '템플릿으로 저장', '')}</div>`;
   }
   /** 넣는 중인 모임의 그룹 구역: 관리자는 넣기 창으로, 그 그룹에 없는 멤버는 참가 신청 창으로 */
   const puttingSet = t => {
@@ -11263,7 +11761,7 @@ function openModules() {
     const t = get();
     if (!t) return TRIP_GONE();
     const on = modulesOf(t), can = canManage(t);
-    return `<div>${kindModules(kindOf(t)).map(k => {
+    return `${can && isDaily(t) ? `<button type="button" class="set-row" data-load-menus><span class="ico">${icon('template')}</span><span class="body"><span class="t">템플릿에서 메뉴 불러오기</span><span class="d">영화, 요리, 운동 또는 내 일상 템플릿</span></span>${icon('chev')}</button>` : ''}<div>${kindModules(kindOf(t)).map(k => {
         const isOn = on.includes(k), last = isOn && on.length === 1;
         return `<div class="mod-row${isOn ? '' : ' off'}" data-key="mod-${k}"><span class="ico">${icon(MODULES[k].icon)}</span>
           <span class="body"><span class="t">${esc(modLabel(k, t))}</span><span class="d">${esc(last ? '기능은 하나 이상 켜 둬야 해요' : modDesc(k, t))}</span></span>
@@ -11279,8 +11777,9 @@ function openModules() {
   const update = () => morphInner(box, html());
   liveViews.add(update);
   ov.addEventListener('click', e => {
-    const b = e.target.closest('[data-mod]'); if (!b || b.disabled) return;
     const t = get(); if (!t || !canManage(t)) return;
+    if (isDaily(t) && e.target.closest('[data-load-menus]')) return DailyJournal.pickMenus(t);
+    const b = e.target.closest('[data-mod]'); if (!b || b.disabled) return;
     const k = b.dataset.mod, on = modulesOf(t);
     const turnOn = !on.includes(k);
     const next = turnOn ? kindModules(kindOf(t)).filter(x => on.includes(x) || x === k) : on.filter(x => x !== k);
@@ -11495,10 +11994,11 @@ function openMembers() {
 /* ── 권한 (모임 설정 · 주인 · 관리자가 고치고 멤버는 보기만) ──
  * 새로 들어오는 사람(joinRole) · 기능마다 모두 | 관리자만(perms) · 초대 링크 보기(perms.invite) · 초대 링크 기한(inviteExp) · 내보낸 사람(banned) 풀기.
  * 바꿀 때마다 바로 저장(칸 하나씩), 거절되면 되돌림. 보기 전용 멤버는 함께하는 사람의 사람 메뉴에서 */
+const hasPermRow = (g, k) => hasMod(g, k) || (k === 'feed' && (isDaily(g) || modulesOf(g).some(DailyJournal.isShelf)));
 const PERM_ROWS = ['plan', 'book', 'money', 'prep', 'feed', 'share', 'poll'];
 /** 설정의 권한 줄 요약 */
 function permSummary(g) {
-  const adm = PERM_ROWS.filter(k => hasMod(g, k) && permOf(g, k) === 'admin').length + (permOf(g, 'info') === 'admin' ? 1 : 0);
+  const adm = PERM_ROWS.filter(k => hasPermRow(g, k) && permOf(g, k) === 'admin').length + (permOf(g, 'info') === 'admin' ? 1 : 0);
   const v = (g.viewers || []).filter(u => (g.memberUids || []).includes(u)).length;
   const parts = [g.joinRole === 'viewer' && '새로 오면 보기만', adm && `관리자만 고치는 것 ${adm}개`, permOf(g, 'invite') === 'admin' && '초대는 관리자만', v && `보기만 ${v}명`].filter(Boolean);
   return parts.length ? parts.join(', ') : '모두 함께 고쳐요';
@@ -11533,7 +12033,7 @@ function openPerms(gid) {
       <div class="pm-row" data-key="pm-join"><span class="ico">${icon('user-plus')}</span><span class="body"><span class="t">처음 역할</span></span>${two('data-jr', 'join', jr, can, '새로 들어오는 사람', ['member', '함께 고치기'], ['viewer', '보기만'])}</div>
       <p class="fr-lbl">고칠 수 있는 사람</p>
       ${row('info', KINDS[kindOf(t)].icon, `${w} 정보`)}
-      ${PERM_ROWS.filter(k => hasMod(t, k)).map(k => row(k, MODULES[k].icon, modLabel(k, t))).join('')}
+      ${PERM_ROWS.filter(k => hasPermRow(t, k)).map(k => row(k, MODULES[k].icon, k === 'feed' && (isDaily(t) || modulesOf(t).some(DailyJournal.isShelf)) ? hasMod(t, 'feed') ? '기록과 피드' : '기록' : modLabel(k, t))).join('')}
       <p class="fr-lbl">초대 링크</p>
       ${row('invite', 'link', '링크 보기')}
       <div class="pm-row" data-key="pm-exp"><span class="ico">${icon('clock')}</span><span class="body"><span class="t">기한</span>${exp ? `<span class="d">${esc(exp)}</span>` : ''}</span>${inviteExpOpts(t, can)}</div>
@@ -14167,7 +14667,7 @@ async function loadCards(c, { force = false, part = 'list' } = {}) {
   else if (part !== 'past' && !a.err && a.pastOpen && !a.past && a.list.length) loadCards(c, { part: 'past' }); // 처음부터 다시 읽음 · 읽는 동안 ‘지난 모임’을 펼침
 }
 /** 날짜 글: 적힌 날이 지났어도 다음 일정이 있으면 그날 (첫날이 지난 정기 모임) */
-const cardWhen = r => (r.nextDate >= TODAY && (r.end || r.date) < TODAY ? `다음 일정 ${md(r.nextDate)}` : r.date ? rangeText(r.date, r.end) : '날짜 미정');
+const cardWhen = r => r.kind === 'daily' ? '기록장과 찜 목록' : (r.nextDate >= TODAY && (r.end || r.date) < TODAY ? `다음 일정 ${md(r.nextDate)}` : r.date ? rangeText(r.date, r.end) : '날짜 미정');
 const cardShown = list => (list || []).filter(r => !isJoined(r.gid)); // groupById 가 아니라: 서버가 아직 안 받은 가입까지 든 것으로 치면 거절될 때 깜박임
 /** 카드 하나가 지금 어떤 것인지 (줄과 창이 같이 봄): sent 참여 요청을 보냄(마감이나 인원이 차도 온 요청은 수락될 수 있음) · old 지난 모임 · on · over · full · off (recState) */
 const cardState = r => (askedMeet(r.gid) ? 'sent' : r.last < TODAY ? 'old' : recState(r));
@@ -14490,7 +14990,7 @@ function widePickHTML(g, wide, lost) {
   const n = c ? c.memberUids.length : 0, name = c ? esc(cCall(c.name)) : '';
   const say = wide && c ? `${n > 1 ? `${name} 멤버 ${n}명이` : `지금은 ${name}에 나만 있어요. 나중에 들어온 사람도`} 글과 사진, 좋아요 누른 사람을 볼 수 있어요. 댓글은 모임 멤버만 봐요.${g.circleOpen ? '' : '<br>모임 이름은 보이지 않고 비공개 모임이라고 나와요.'}` : '';
   return `<div class="field" role="group" aria-label="보는 사람" data-key="cmp-wide"><span class="f-label">보는 사람${helpBtn('post-wide', '보는 사람', [['lock', `모임만은 이 ${gWord(g)}의 멤버만 봐요. 그룹장도 이 ${gWord(g)}에 들지 않았으면 볼 수 없어요.`], ['users', '그룹 전체는 나중에 그룹에 들어온 사람도 봐요. 토픽도 함께 전해져요.'], ['heart', '모임에 들지 않은 사람은 보기만 하고, 좋아요와 댓글은 남길 수 없어요.'], ['edit', '올린 뒤에는 모임만으로 바꿀 수 있어요. 모임만으로 올린 글을 그룹 전체로 바꿀 수는 없어요.'], ['alert', '모임만으로 바꿔도 이미 본 사람의 기기에 남은 것은 지우지 못해요.']])}</span>${lost ? '<p class="f-hint" role="alert">이제 그룹 전체로는 올릴 수 없어요.</p>'
-    : `<div class="opts two"><button type="button" class="opt" data-width="meet" aria-pressed="${!wide}">${icon('lock')}모임만</button><button type="button" class="opt" data-width="circle" aria-pressed="${!!wide}" aria-describedby="cmpWide">${icon('users')}그룹 전체</button></div><p class="f-hint" id="cmpWide" role="status">${say}</p>`}</div>`;
+    : `<div class="opts two"><button type="button" class="opt" data-width="meet" aria-pressed="${!wide}">${isDaily(g) ? '일상 멤버만' : icon('lock') + '모임만'}</button><button type="button" class="opt" data-width="circle" aria-pressed="${!!wide}" aria-describedby="cmpWide">${isDaily(g) ? '' : icon('users')}그룹 전체</button></div><p class="f-hint" id="cmpWide" role="status">${say}</p>`}</div>`;
 }
 /** 열린 글을 고치는 창의 한 줄. out: 그룹에 없어서 저장할 수 없음 */
 const wideNoteHTML = out => `<p class="cmp-note" data-key="cmp-wide"${out ? ' role="alert"' : ''}>${icon('users')}${out ? '그룹에 들어 있지 않아서 저장할 수 없어요. 모임만으로 바꾸면 고칠 수 있어요.' : '그룹 전체가 보는 글이에요. 고친 글도 그룹에 보여요.'}</p>`;
@@ -14935,7 +15435,7 @@ function meetPost(r, g) {
   const ph = photosOf(r), p = ph[0], name = ((g.people || {})[r.uid] || {}).name || r.작성자 || '알 수 없음', at = `data-action="mix-post" data-trip="${esc(g.id)}" data-id="${esc(r.id)}"`;
   const u = p && PHOTO_URL.get(p.id), src = p && (u || p.t), gone = p && !u && PHOTO_GONE.has(p.id);
   const pic = p ? `<div class="car" style="aspect-ratio:${carRatio(p)}"><div class="car-track"><button class="slide${gone ? ' gone' : ''}" ${at} tabindex="-1" aria-label="${ph.length > 1 ? `사진 ${ph.length}장` : '사진'}, 글 보기"><img data-pid="${esc(p.id)}" data-g="${esc(g.id)}" class="${u ? 'ok' : ''}" ${src ? `src="${esc(src)}"` : ''} alt="" decoding="async">${gone ? goneHTML() : ''}</button></div>${ph.length > 1 ? `<span class="car-count">${ph.length}장</span>` : ''}</div>` : '';
-  const liked = likeNames(r), likes = liked.length ? `<div class="post-likes"><b>좋아요 ${liked.length}</b><span class="names">${esc(liked.slice(-3).reverse().join(', '))}${liked.length > 3 ? ` 외 ${liked.length - 3}명` : ''}</span></div>` : '', text = postText(r, ph), wide = wideNow(r, g);
+  const liked = likeNames(r), likes = liked.length ? `<div class="post-likes"><b>좋아요 ${liked.length}</b><span class="names">${esc(liked.slice(-3).reverse().join(', '))}${liked.length > 3 ? ` 외 ${liked.length - 3}명` : ''}</span></div>` : '', text = (isDaily(g) || DailyJournal.kind(r) ? DailyJournal.postHead(r) : '') + postText(r, ph), wide = wideNow(r, g);
   return `<article class="post" data-key="mxp-${esc(postKey(g, r))}" aria-label="${esc(name)}, ${esc(mixName(g))}, ${esc(postAgo(r.작성시각))}${wide ? ', 그룹 전체' : ''}" ${at}>
     <header class="post-h">${rowFace(r, name, '', r.uid, g)}<div class="who"><b>${esc(name)}</b><span class="gc-n${wide ? ' wr' : ''}">${icon(KINDS[kindOf(g)].icon, 'sm')}<span>${esc(mixName(g))}</span><time>${esc(postAgo(r.작성시각))}</time>${wide ? wideTag() : ''}</span></div>${shareBtn('피드', r.id, g.id)}</header>
     ${p ? pic + likes + text : text + likes}
@@ -15106,7 +15606,14 @@ async function wideGet(cid, k) {
  *  들지 않은 모임이면 사진의 열쇠가 `모임/사진`: 남의 사진 id 를 적어 둔 글이 다른 모임의 같은 id 사진을 못 읽은 것으로 만들거나 바꿔 보이지 않게 */
 function wideRec(d, k) {
   const far = !isJoined(k.gid), ph = photosOf(d).map(p => ({ ...p, id: far ? `${k.gid}/${p.id}` : p.id, t: /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(p.t) ? p.t : '' }));
-  return { ...normRow('피드', { id: k.post, 여행: k.gid, uid: d.uid, 작성자: d.작성자, 본문: d.본문, 작성시각: new Date(k.at).toISOString(), 폭: d.폭, 폭번: d.폭번, 사진정보: ph.length ? JSON.stringify(ph) : '' }), 좋아요수: Array.isArray(d.좋아요) ? new Set(d.좋아요).size : 0 };
+  // 일상을 그룹 전체로 올린 경우만 기록에 표시할 항목을 받는다. 연결한 찜과 댓글은 일상 멤버만 본다.
+  const entry = ['기록', '찜'].includes(d.보관) && d.제목
+    ? { 제목: d.제목, 보관: d.보관, 기록일: d.기록일, 별점: d.별점, 장소: d.장소, 링크: d.링크 } : {};
+  if (entry.제목 && ['movie', 'recipe', 'workout'].includes(d.기록종류)) {
+    entry.기록종류 = d.기록종류;
+    for (const field of { movie: ['감독','상영분'], recipe: ['몇인분','조리분','재료','조리법'], workout: ['운동분','거리km','세트수','반복수','중량kg'] }[d.기록종류]) entry[field] = d[field] || '';
+  }
+  return { ...normRow('피드', { id: k.post, 여행: k.gid, uid: d.uid, 작성자: d.작성자, 본문: d.본문, ...entry, 작성시각: new Date(k.at).toISOString(), 폭: d.폭, 폭번: d.폭번, 사진정보: ph.length ? JSON.stringify(ph) : '' }), 좋아요수: Array.isArray(d.좋아요) ? new Set(d.좋아요).size : 0 };
 }
 /** 열리지 않는 표지: 이번 실행 동안 다시 묻지 않고, 기다리지 않고 하나씩 지워 봄. 그룹장과 글쓴이는 산 표지도 지울 수 있어서(급히 읽기를 닫은 때 다 지워 버림) 해 보지 않음 */
 function wideDead(cid, k) {
@@ -15131,7 +15638,7 @@ function widePost(r, c) {
   const [ic, from] = g ? [KINDS[kindOf(g)].icon, mixName(g)] : rec ? [KINDS[rec.kind].icon, rec.name] : s ? ['lock', '비공개 모임'] : ['users', '그룹의 다른 모임'], at = `data-trip="${esc(r.여행)}" data-id="${esc(r.id)}"`;
   const u = p && PHOTO_URL.get(p.id), src = p && (u || p.t), gone = p && !u && PHOTO_GONE.has(p.id), st = rec ? cardState(rec) : '';
   const pic = p ? `<div class="car" style="aspect-ratio:${carRatio(p)}"><div class="car-track"><button class="slide${gone ? ' gone' : ''}" data-action="wide-photo" ${at} aria-label="${ph.length > 1 ? `사진 ${ph.length}장` : '사진'} 크게 보기"><img data-pid="${esc(p.id)}" data-g="${esc(r.여행)}" class="${u ? 'ok' : ''}" ${src ? `src="${esc(src)}"` : ''} alt="" decoding="async">${gone ? goneHTML() : ''}</button></div>${ph.length > 1 ? `<span class="car-count">${ph.length}장</span>` : ''}</div>` : '';
-  const likes = r.좋아요수 ? `<div class="post-likes"><b>좋아요 ${r.좋아요수}</b></div>` : '', text = postText(r, ph), say = { on: '모집 중인 모임 보기', sent: '보낸 참여 요청 보기' }[st];
+  const likes = r.좋아요수 ? `<div class="post-likes"><b>좋아요 ${r.좋아요수}</b></div>` : '', text = (r.제목 && ['찜', '기록'].includes(r.보관) ? DailyJournal.postHead(r) : '') + postText(r, ph), say = { on: '모집 중인 모임 보기', sent: '보낸 참여 요청 보기' }[st];
   const down = isMine(r) || isCircleRun(c) || (g && canManage(g));
   return `<article class="post" data-key="mxp-${esc(postKey({ id: r.여행 }, r))}" tabindex="-1" aria-label="${esc(who.name)}, ${esc(from)}, ${when}, 그룹 전체">
     <header class="post-h">${personFace(who)}<div class="who"><b>${esc(who.name)}</b><span class="gc-n wr">${icon(ic, 'sm')}<span>${esc(from)}</span><time>${when}</time>${wideTag()}</span></div>${shareBtn('피드', r.id, r.여행)}${down ? `<button class="more" data-action="wide-menu" ${at} aria-label="${esc(who.name)}의 글 메뉴">${icon('more')}</button>` : ''}</header>
@@ -17213,7 +17720,7 @@ async function raiseAsk(gid, cid) {
 }
 /** 넣을 모임 고르기 (그룹 화면에서 시작했을 때) */
 /** 모임을 고르는 줄의 날짜: 내 모임 카드와 같은 날 */
-function groupDay(g) { const n = isMeet(g) && !(pd(g.시작일) && groupEnd(g) >= TODAY) ? nextFor(g) : null; return n ? rangeText(n.date) : pd(g.시작일) ? rangeText(g.시작일, g.종료일) : '날짜 미정'; }
+function groupDay(g) { if (isDaily(g)) return '일상'; const n = isMeet(g) && !(pd(g.시작일) && groupEnd(g) >= TODAY) ? nextFor(g) : null; return n ? rangeText(n.date) : pd(g.시작일) ? rangeText(g.시작일, g.종료일) : '날짜 미정'; }
 function openPutPicker(cid) {
   if (!circleById(cid)) return;
   const html = () => {
@@ -17434,7 +17941,7 @@ const HIST_MAX = 30;
 const idTime = id => { const m = /^[a-z]+-([0-9a-z]{8})[0-9a-z]{0,4}$/.exec(String(id)); const t = m ? parseInt(m[1], 36) : 0; return t > 1.5e12 && t < 4e12 ? t : 0; };
 function rowTitle(tab, r) {
   if (tab === '정산팀') { const g = groupById(r.id); const tm = g && teamUnits(g); return tm ? `${tm.units.map(u => u.name).join(', ')} (${tm.mode === '사람' ? '사람마다 한 몫' : '팀마다 한 몫'})` : '팀 없음 (모두 한 사람씩)'; }
-  if (tab === '피드') return clip(r.본문, 40) || (photosOf(r).length ? `사진 ${photosOf(r).length}장` : '글');
+  if (tab === '피드') return clip(r.제목 || r.본문, 40) || (photosOf(r).length ? `사진 ${photosOf(r).length}장` : '글');
   if (tab === '댓글') return clip(r.내용, 40) || '댓글';
   if (tab === '참석') { const ev = S.data.일정.find(x => x.id === r.일정id); return `${r.답 || '응답'}${ev ? `, ${clip(ev.제목, 24)}` : ''}${r.메모 ? ` (${clip(r.메모, 20)})` : ''}`; }
   if (tab === '송금') return `${r.보낸쪽}${josa(String(r.보낸쪽 || ''), '이', '가')} ${r.받는쪽}에게 ${money(num(r.금액), r.통화)}, ${r.표시 === '받음' ? '받았어요' : '보냈어요'}`;
@@ -17566,7 +18073,8 @@ async function openSaveTemplate() {
   const body = `<p class="confirm-msg"><b>${esc(g.이름 || gWord(g))}</b>의 틀을 내 템플릿으로 저장해요.</p>
     <label class="field"><span class="f-label">템플릿 이름<i class="req">필수</i></span><input name="tname" autocomplete="off" maxlength="40" value="${esc(clip(g.이름 || gWord(g), 40))}" enterkeyhint="done"></label>
     <p class="tpl-sum">${esc([KINDS[kindOf(g)].label, ...full.modules.map(m => modLabel(m, g))].join(', '))}</p>
-    ${has ? `<label class="chk"><input type="checkbox" name="content" checked><span>시작 내용도 넣기 (${esc(tplCount(full))})</span></label>` : ''}`;
+    ${isDaily(g) ? '<p class="jr-origin">기록과 찜, 사진, 멤버는 복사하지 않아요.</p>' : ''}
+    ${has ? `<label class="chk"><input type="checkbox" name="content"${isDaily(g) ? '' : ' checked'}><span>시작 내용도 넣기 (${esc(tplCount(full))})</span></label>` : ''}`;
   const ov = openOverlay(sheetShell('템플릿으로 저장', body, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-ok>저장</button>`, helpBtn('save-tpl', '템플릿으로 저장', [
     ['eye-off', '내 템플릿은 나에게만 보여요. 새 모임 만들기에서 골라 써요.'],
     ['lock', '날짜, 멤버, 담당, 비용, 회비, 글, 사진은 저장하지 않아요.'],
@@ -19967,7 +20475,7 @@ document.addEventListener('click', e => {
     case 'prep-filter': prepFilter = d.filter; render(); window.scrollTo(0, 0); break;
     case 'grp-toggle': { const c = closedGroups(); setClosedGroups(c.includes(d.group) ? c.filter(g => g !== d.group) : c.concat(d.group)); render(); break; }
     case 'grp-menu': openGroupMenu(d.group); break;
-    case 'compose': openCompose(); break;
+    case 'compose': DailyJournal.compose(d.mode); break;
     case 'topic-all': setFeedFilter([]); break;
     case 'topic': { const t = d.topic; const sel = feedFilter(topicList(curTrip())); setFeedFilter(sel.includes(t) ? sel.filter(x => x !== t) : sel.concat(t)); break; }
     case 'topic-only': setFeedFilter([d.topic]); window.scrollTo({ top: 0, behavior: 'smooth' }); break;
@@ -20105,7 +20613,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (MODE === 'live') flushSeen(); return; }
   if (MODE === 'live' && FB.user) { giftArrived(FR.gifts); crBack(); }
   const t = curTrip();
-  if (t && MODULES[S.tab] && markSeen(t, S.tab)) renderTabbar();
+  if (t && MODULES[seenMod(t)] && markSeen(t, seenMod(t))) renderTabbar();
 });
 // 계정 사진을 못 불러오면 지워서 아래에 있는 이름 첫 글자가 보이게 (error 는 버블링이 안 돼서 capture 로 받음)
 document.addEventListener('error', e => {

@@ -18,6 +18,7 @@ test('모임 새 소식 묶음을 중복 없이 전달',()=>{
 });
 test('모임 사진은 프로필, 커버, 기본 그림 순으로 선택하고 업로드한 사진은 전송하지 않음',()=>{
   assert.equal(portrait({kind:'meetup'}),'meetup');
+  assert.equal(portrait({kind:'daily'}),'daily');
   assert.equal(portrait({coverPhoto:'rail',feedPhoto:'camp'}),'camp');
   assert.equal(portrait({feedPhoto:'../',coverPhoto:'rail'}),'rail');
   const g={feedPhoto:'data:image/jpeg;base64,YWJj',coverPhoto:'rail'};

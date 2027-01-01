@@ -138,8 +138,8 @@ export async function placeFlow(h) {
   /* ══════════ 1. 여는 곳: 일정 줄 · 숙소 · 투어 카드 ══════════ */
   await goTab(N, 'plan');
   await N.waitForSelector('#view .tl-w[data-pid="pl-kr"] .tl-maps [data-action="place"]');
-  const at = await N.evaluate(() => ({ kr: [...document.querySelectorAll('#view .tl-w[data-pid="pl-kr"] .tl-maps > *')].map(x => x.textContent.trim()), none: !!document.querySelector('#view .tl-w[data-pid="pl-none"] [data-action="place"]'), rec: document.querySelector('#view .tl-w[data-pid="pl-kr"] [data-action="place"]').getAttribute('aria-label') }));
-  check(at.kr.length === 2 && at.kr[1] === '사진과 후기' && at.rec === '달빛 전망대 사진과 후기' && !at.none, '일정 줄: 지도 앱 버튼 옆 ‘사진과 후기’ · 장소가 없는 일정에는 없음', at);
+  const at = await N.evaluate(() => ({ kr: [...document.querySelectorAll('#view .tl-w[data-pid="pl-kr"] .tl-maps > *')].map(x => x.textContent.trim()), share: !!document.querySelector('#view .tl-w[data-pid="pl-kr"] .tl-maps > [data-action="share-item"]'), none: !!document.querySelector('#view .tl-w[data-pid="pl-none"] [data-action="place"]'), rec: document.querySelector('#view .tl-w[data-pid="pl-kr"] [data-action="place"]').getAttribute('aria-label') }));
+  check(at.kr.length === 3 && at.kr[1] === '사진과 후기' && at.share && at.rec === '달빛 전망대 사진과 후기' && !at.none, '일정 줄: 지도 앱 버튼 옆 ‘사진과 후기’ · 그 옆 공유 · 장소가 없는 일정에는 없음', at);
   await N.setViewport({ width: 360, height: 640, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   check(await N.evaluate(() => [...document.querySelectorAll('#view .tl-maps')].every(m => new Set([...m.children].map(c => Math.round(c.getBoundingClientRect().top))).size === 1)) && await N.evaluate(() => { const g = document.querySelector('#view .tl-w[data-pid="pl-kr"] .tl-grip').getBoundingClientRect(); return !!document.elementFromPoint(g.left + 22, g.bottom - 4).closest('.tl-grip'); }), '360px: 지도 앱 버튼과 ‘사진과 후기’가 한 줄 · 순서 손잡이를 가리지 않음');
   await noSideScroll(N, '일정(사진과 후기 버튼)');

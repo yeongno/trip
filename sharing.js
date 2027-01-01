@@ -36,8 +36,8 @@
     const date = d => pd(d) ? `${d.slice(0, 4)}년 ${md(d)}` : '';
     let title = r[TITLE_KEY[tab]], detail = '', summary = '';
     if (kind === 'feed') {
-      title = r.본문 || (ph.length ? `사진 ${ph.length}장` : label);
-      detail = [ph.length ? `사진 ${ph.length}장` : '', postAgo(r.작성시각)].filter(Boolean).join(' · ');
+      title = r.제목 || r.본문 || (ph.length ? `사진 ${ph.length}장` : label);
+      detail = [r.보관, r.토픽, date(r.기록일), ...DailyJournal.measurements(r), r.장소, ph.length ? `사진 ${ph.length}장` : '', postAgo(r.작성시각)].filter(Boolean).join(' · ');
       summary = r.본문;
     } else if (kind === 'plan') {
       detail = [isHeld(r) ? '보류' : date(r.날짜) || '날짜 미정', r.시간, r.장소].filter(Boolean).join(' · ');
@@ -55,7 +55,7 @@
       detail = kind === 'share' ? r.종류 : kind === 'poll' ? (pollOpenNow(r) ? '진행 중' : '마감됨') : r.본문;
       summary = title;
     }
-    return { ...ref, title: compact(title, 110) || label, detail: compact(detail || group?.이름, 100), thumb,
+    return { ...ref, ...(kind === 'feed' && r.보관 && r.제목 ? { journal: DailyJournal.kind(r) || 'home' } : {}), title: compact(title, 110) || label, detail: compact(detail || group?.이름, 100), thumb,
       summary: compact(summary, 180), group: compact(group?.이름, 60) };
   }
   // 기기의 이전 사본으로는 접근 권한을 확인할 수 없다. 그룹 전체 글도 서버의 글 한 건 읽기 규칙을 따른다.
@@ -111,12 +111,20 @@
   }
 
   // 모임을 바꾸기 전에 다른 창에서 작성하던 내용을 버리지 않는다.
+  function jumpTab(item) {
+    const g = groupById(item.gid);
+    if (item.journal && g) {
+      if (DailyJournal.isShelf(item.journal) && hasMod(g, item.journal)) return item.journal;
+      if (isDaily(g)) return 'home';
+    }
+    return item.tab ? TAB_MOD[item.tab] : 'plan';
+  }
   function canJump(item) {
-    const g = groupById(item.gid), tab = item.tab ? TAB_MOD[item.tab] : 'plan';
-    return g && hasMod(g, tab) && !overlays.some(o => o.el.querySelector('[data-form="edit"],[data-compose],textarea:not(.ch-form textarea)'));
+    const g = groupById(item.gid), tab = jumpTab(item);
+    return g && (tab === 'home' || hasMod(g, tab)) && !overlays.some(o => o.el.querySelector('[data-form="edit"],[data-compose],textarea:not(.ch-form textarea)'));
   }
   async function jump(item) {
-    const { gid, id, tab: sheet, kind } = item, tab = sheet ? TAB_MOD[sheet] : 'plan';
+    const { gid, id, tab: sheet, kind } = item, tab = jumpTab(item);
     if (!canJump(item)) return;
     closeDown();
     GO = null;
@@ -133,6 +141,7 @@
     if (kind === 'notice') { openNotice(id); return; }
     if (kind === 'poll') { openPoll(id); return; }
     if (kind === 'todo' || tab === 'book') { openForm(sheet, id); return; }
+    if (kind === 'feed' && item.journal) { openComments(id, true); return; }
     if (kind === 'feed' && !document.getElementById('post-' + id)) setFeedFilter([]);
     if (kind === 'plan' && isHeld(row) && !heldOpen()) $('#view [data-action="held-toggle"]')?.click();
     requestAnimationFrame(() => {
@@ -157,14 +166,14 @@
     if ((direct || !tab) && canJump(item)) { jump(item); return; }
     const post = kind === 'feed', ph = post ? photosOf(r) : [];
     const thumb = ph.length ? `<button type="button" data-photo class="pass-photo" aria-label="사진 ${ph.length}장 크게 보기">${item.thumb ? `<img src="${esc(item.thumb)}" alt="">` : icon('image')}<span>${icon('image', 'sm')}사진 ${ph.length}장</span></button>` : '';
-    const title = post ? r.작성자 : r[TITLE_KEY[tab]] || item.title;
+    const title = post ? item.journal ? r.제목 : r.작성자 : r[TITLE_KEY[tab]] || item.title;
     const detail = kind === 'notice' ? '' : item.detail;
-    const extra = post || kind === 'notice' ? r.본문 : kind === 'share' ? [r.주소, safeLink(r.링크), r.메모].filter(Boolean).join('\n') : tab ? r.메모 : '';
-    const go = canJump(item) ? `<button class="btn primary" data-jump>${kind === 'feed' ? '피드에서 보기' : kind === 'poll' ? '투표 열기' : !tab || kind === 'plan' ? '일정에서 보기' : '모임에서 보기'}${icon('chev','sm')}</button>` : '';
+    const extra = post && r.보관 ? [r.본문, safeLink(r.링크)].filter(Boolean).join('\n') : post || kind === 'notice' ? r.본문 : kind === 'share' ? [r.주소, safeLink(r.링크), r.메모].filter(Boolean).join('\n') : tab ? r.메모 : '';
+    const go = canJump(item) ? `<button class="btn primary" data-jump>${item.journal ? '기록 열기' : kind === 'feed' ? '피드에서 보기' : kind === 'poll' ? '투표 열기' : !tab || kind === 'plan' ? '일정에서 보기' : '모임에서 보기'}${icon('chev','sm')}</button>` : '';
     const titleLabel = `공유한 ${label}`;
     const ov = openOverlay(sheetShell(titleLabel, `<article class="pass-original">
       ${thumb}<h4>${esc(title || label)}</h4>${detail ? `<p>${esc(detail)}</p>` : ''}
-      ${extra ? `<div>${linkify(String(extra))}</div>` : ''}</article>`,
+      ${post ? DailyJournal.cooking(r) : ''}${extra ? `<div>${linkify(String(extra))}</div>` : ''}</article>`,
       `<button type="button" class="btn ghost" data-action="share-item" data-pass="${item.key}">${icon('send', 'sm')}공유</button>${go}`),
     { label: titleLabel, cls: 'pass-view-ov' });
     ov.querySelector('[data-jump]')?.addEventListener('click', () => jump(item));

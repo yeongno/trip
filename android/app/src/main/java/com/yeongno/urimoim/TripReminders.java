@@ -53,7 +53,7 @@ public final class TripReminders extends BroadcastReceiver {
     private static Bitmap portrait(Context c,String art) {
         if(art==null || art.isEmpty()) return null;
         try {
-            if(art.matches("trip|meetup|event|coast|camp|rail")) {
+            if(art.matches("trip|meetup|event|daily|coast|camp|rail")) {
                 try(java.io.InputStream in=c.getAssets().open("public/icons/profiles/"+art+".png")) {
                     return BitmapFactory.decodeStream(in);
                 }

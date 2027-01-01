@@ -12,7 +12,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 describe('스크립트 문법', () => {
   // Safari 16.4(iOS 16.4) 아래는 뒤돌아보기를 몰라서, 하나만 있어도 그 파일의 스크립트 전체가 돌지 않음. new RegExp 로 만들어도 그 줄에서 멈춤
-  const files = ['index.html', 'ai.js', 'alerts.js', 'alert-art.js', 'chat.js', 'sharing.js', 'sw.js', ...readdirSync(new URL('../mapsite/', import.meta.url)).filter(f => /\.(js|html)$/.test(f)).map(f => `mapsite/${f}`)];
+  const files = ['index.html', 'ai.js', 'alerts.js', 'alert-art.js', 'chat.js', 'daily.js', 'sharing.js', 'sw.js', ...readdirSync(new URL('../mapsite/', import.meta.url)).filter(f => /\.(js|html)$/.test(f)).map(f => `mapsite/${f}`)];
   for (const f of files) test(`${f}: 뒤돌아보기 정규식이 없음`, () => {
     const bad = read(f).split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => l.includes('(?<=') || l.includes('(?<!')).map(([n, l]) => `${f}:${n} ${l.trim().slice(0, 120)}`);
     assert.deepEqual(bad, []);
@@ -179,6 +179,12 @@ describe('글의 폭', () => {
     assert.deepEqual(JSON.parse(x.사진정보).map(p => p.t), [ok, '', '', '', '', '']);
     assert.deepEqual(JSON.parse(x.사진정보).map(p => p.id), t.map((s, i) => `g/p${i}`), '사진의 열쇠에 모임이 붙음: 다른 모임의 같은 id 와 섞이지 않게');
     assert.deepEqual(JSON.parse(wideRec({ 사진정보: '[{"id":"p"}]' }, { ...k, gid: 'mine' }).사진정보).map(p => p.id), ['p'], '내가 든 모임의 것은 그대로');
+    const journal = wideRec({ 제목: '금요일 저녁', 보관: '기록', 장소: '미술관', 별점: '4', 이은찜: '원글', 댓글: '감상' }, k);
+    assert.deepEqual([journal.제목, journal.장소, journal.별점], ['금요일 저녁', '미술관', '4']);
+    assert.ok(!('이은찜' in journal) && !('댓글' in journal));
+    const meal = wideRec({ 제목: '브런치', 보관: '기록', 기록종류: 'recipe', 재료: '달걀', 조리분: '5', 거리km: '비공개', 이은찜: '원글' }, k);
+    assert.deepEqual([meal.기록종류, meal.재료, meal.조리분], ['recipe', '달걀', '5']);
+    assert.ok(!('거리km' in meal) && !('이은찜' in meal));
     assert.equal(wideRec({ 본문: '글' }, k).사진정보, ''); assert.equal(wideRec({ 본문: '글' }, k).좋아요수, 0);
   });
   test('wideNow: 지워진 것을 확인한 그룹이면 닫힌 글', () => { over.set('c1', true); assert.equal(wideNow(r('c1', 2), g('c1', 2)), false); assert.equal(wideNow(r('c2', 2), g('c2', 2)), true); over.clear(); assert.equal(wideNow(r('c1', 2), g('c1', 2)), true); });

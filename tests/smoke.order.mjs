@@ -68,6 +68,11 @@ export async function orderFlow(h) {
   /** 마우스로 들어서 옮기기 (놓지 않음) */
   async function lift(p, id, to, part = 'top') {
     await place(p);
+    // 작은 화면에서는 아래쪽 손잡이가 탭바 밑에 있음: 보일 만큼만 올림
+    await p.evaluate((sel, id) => { const r = document.querySelector(`${sel} > .tl-w[data-pid="${id}"] .tl-grip`).getBoundingClientRect(), over = r.y + r.height / 2 - (document.querySelector('#tabbar').getBoundingClientRect().top - 60); if (over > 0) window.scrollBy(0, over); }, L, `ord-${id}`);
+    await sleep(80);
+    // 앞의 끌기가 남긴 알림이 아래쪽 손잡이를 덮고 있으면 사라질 때까지
+    await p.waitForFunction((sel, id) => { const r = document.querySelector(`${sel} > .tl-w[data-pid="${id}"] .tl-grip`).getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!(e && e.closest('.tl-grip')); }, {}, L, `ord-${id}`);
     const a = await pt(p, id), b = await pt(p, to, part);
     await p.mouse.move(a.x, a.y);
     await p.mouse.down();

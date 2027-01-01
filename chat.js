@@ -54,15 +54,17 @@
     return { name: p.name, photo: p.photo, st: p.st, wait: p.st === 'wait' };
   }
   function info(k) {
-    if (k[0] === 'g') { const g = groupById(idOf(k)); return { name: g.이름 || gWord(g), kind: KINDS[kindOf(g)].label, face: `<span class="ch-art">${groupArt(g)}</span>` }; }
-    if (k[0] === 'c') return { name: circleById(idOf(k)).name, kind: '그룹', face: `<span class="ch-art ch-circle">${icon('users')}</span>` };
+    if (k[0] === 'g') { const g = groupById(idOf(k)); return { name: g.이름 || gWord(g), kind: KINDS[kindOf(g)].label, size: g.memberUids?.length, face: `<span class="ch-art">${groupArt(g, true)}</span>` }; }
+    if (k[0] === 'c') { const c = circleById(idOf(k)); return { name: c.name, kind: '그룹', size: c.memberUids?.length, face: `<span class="ch-art ch-circle">${icon('chat-pair')}</span>` }; }
     if (k[0] === 'r') {
       const x = idx.get(k);
-      return { name: x.name, kind: `초대방 ${x.members.length}명`, face: `<span class="ch-art ch-private">${icon('comment')}${icon('lock')}</span>` };
+      return { name: x.name, kind: `초대방 ${x.members.length}명`, face: `<span class="ch-art ch-private">${icon('chat-members')}</span>` };
     }
     const p = who(k, idOf(k));
     return { name: p.name, kind: '친구', face: faceHTML(p.wait ? '?' : p.name, p.photo) };
   }
+  // 대화에 참여할 수 있는 계정만 센다. 정산을 위해 이름만 적은 사람은 제외한다.
+  const roomKind = t => esc(t.kind) + (t.size ? `<span class="ch-size">${t.size}명</span>` : '');
   /** 쓸 수 없는 까닭 (쓸 수 있으면 '') */
   const stopOf = k => (k[0] === 'g' && isViewer(groupById(idOf(k))) ? '보기 전용은 읽기만 할 수 있어요' : k[0] === 'd' && FR.friends && !isFriend(idOf(k)) ? '친구가 아니라서 보낼 수 없어요' : '');
   /** 남의 글도 지울 수 있는지: 모임의 주인 · 관리자, 그룹의 운영진 */
@@ -240,7 +242,7 @@
     if (s !== r.sig) { r.sig = s; drawHead(r); drawFoot(r); draw(r); }
     readSoon(r);
   }
-  const sigRoom = r => JSON.stringify([info(r.key).name, idx.get(r.key)?.meta, stopOf(r.key), runs(r.key), CR.blocks, [...new Set([...r.msgs.values()].map(m => m.uid))].map(u => { const p = who(r.key, u); return [p.name, p.photo]; })]);
+  const sigRoom = r => JSON.stringify([info(r.key), idx.get(r.key)?.meta, stopOf(r.key), runs(r.key), CR.blocks, [...new Set([...r.msgs.values()].map(m => m.uid))].map(u => { const p = who(r.key, u); return [p.name, p.photo]; })]);
   function shut(r) {
     r.pics.length = 0;
     const i = overlays.findIndex(o => o.el === r.ov);
@@ -254,17 +256,30 @@
   const timeText = t => new Date(t).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
   const listVisible = () => !!listWin && (!room || listWin.over === room);
   const searchText = s => s.toLowerCase().replace(/\s/g, '');
-  const searchBox = label => `<label class="ch-search">${icon('search')}<input type="search" autocomplete="off" aria-label="${label}" placeholder="${label}"></label>`;
+  const searchBox = label => `<label class="ch-search">${icon('search')}<input type="search" name="chatSearch" autocomplete="off" aria-label="${label}" placeholder="${label}"></label>`;
+  // 검색 결과가 줄어도 손가락 밑에서 필터와 검색칸이 움직이지 않도록 처음 높이를 유지한다.
+  function refineList(ov, update) {
+    if (!ov.style.getPropertyValue('--ch-list-h') && !ov.classList.contains('ch-kb'))
+      ov.style.setProperty('--ch-list-h', `${ov.querySelector('.sheet').offsetHeight}px`);
+    update();
+    ov.querySelector('.sheet-b').scrollTop = 0;
+  }
   function listHTML() {
     const off = '<p class="cm-empty" role="status">인터넷에 연결되면 대화를 볼 수 있어요</p>';
     if (!idxReady) return !navigator.onLine ? off : idxErr ? `<p class="cm-empty" role="status">${idxErr}</p>` : '<div class="wait-box sm" role="status"><span class="spin"></span>대화를 불러오는 중…</div>';
     const q = searchText(listWin.search.value), current = listWin.over?.key, keys = new Set([...idx.keys(), ...drafts.keys()]);
     if (current) for (const k of opened) keys.add(k);
     const recent = k => idx.get(k)?.at || idx.get(k)?.born || 0;
-    const rows = [...keys].filter(k => known(k) && (recent(k) || (current && opened.has(k)) || drafts.has(k)) && searchText(info(k).name).includes(q))
+    const rows = [...keys].filter(k => known(k) && (recent(k) || (current && opened.has(k)) || drafts.has(k))
+      && (listWin.filter === 'unread' ? unread(k) : listWin.filter === 'draft' ? drafts.has(k) : true)
+      && (!q || searchText(info(k).name).includes(q)))
       .sort((a, b) => Number(b === current) - Number(a === current) || recent(b) - recent(a));
-    const pending = [...keys].filter(k => invited(k) && searchText(idx.get(k).name).includes(q)).sort((a, b) => recent(b) - recent(a));
-    if (!rows.length && !pending.length) return q ? '<p class="cm-empty" role="status">이름이 맞는 대화방이 없어요.</p>' : idxServer ? '<p class="cm-empty" role="status">아직 대화가 없어요</p>' : off;
+    const pending = listWin.filter === 'all' ? [...keys].filter(k => invited(k) && searchText(idx.get(k).name).includes(q)).sort((a, b) => recent(b) - recent(a)) : [];
+    if (!rows.length && !pending.length) {
+      if (!idxServer && !q && listWin.filter === 'all') return off;
+      const blank = { all: '아직 대화가 없어요', unread: '안 읽은 대화가 없어요', draft: '쓰던 글이 없어요' };
+      return `<div class="ch-blank" role="status">${icon('chat-pair')}${q ? '이름이 맞는 대화방이 없어요.' : blank[listWin.filter]}</div>`;
+    }
     const invites = pending.length ? `<p class="fr-lbl" data-key="invites">받은 초대 ${pending.length}</p>` + pending.map(k => {
       const x = idx.get(k), p = who(k, x.invite);
       return `<button class="pick-row ch-invite" data-invite="${esc(k)}" data-key="inv-${esc(k)}">${personFace(p)}<span class="t"><span class="nm">${esc(x.name)}</span><small>${p.wait ? '초대한 사람 확인 중' : esc(p.name) + '님의 초대'}</small></span><span class="ch-inspect">초대 보기 ${icon('chev', 'sm')}</span></button>`;
@@ -274,7 +289,7 @@
       const mute = window.TripAlerts?.muted?.(k);
       const badge = !un ? '' : n ? `<span class="count-dot">${n > 99 ? '99+' : n}</span><span class="sr">개 안 읽음</span>` : '<span class="ch-dot"></span><span class="sr">안 읽음</span>';
       const side = k === current ? '<b class="ch-now">현재 방</b>' : recent(k) ? `<time>${esc(whenText(recent(k)))}</time>` : '';
-      return `<button class="pick-row ch-room" data-room="${esc(k)}" data-key="${esc(k)}"${k === current ? ' aria-current="true"' : ''}>${t.face}<span class="t"><span class="nm">${esc(t.name)}</span><small>${esc(t.kind)}${drafts.has(k) ? '<b class="ch-draft">쓰던 글</b>' : ''}${mute ? '<span class="ch-mute">알림 꺼짐</span>' : ''}</small></span><span class="ch-side">${side}<span class="ch-un">${badge}</span></span></button>`;
+      return `<button class="pick-row ch-room${un ? ' unread' : ''}" data-room="${esc(k)}" data-key="${esc(k)}"${k === current ? ' aria-current="true"' : ''}>${t.face}<span class="t"><span class="nm">${esc(t.name)}</span><small>${roomKind(t)}${drafts.has(k) ? `<b class="ch-draft">${icon('edit')}쓰던 글</b>` : ''}${mute ? `<span class="ch-mute" title="알림 꺼짐">${icon('moon')}<span class="sr">알림 꺼짐</span></span>` : ''}</small></span><span class="ch-side">${side}<span class="ch-un">${badge}</span></span></button>`;
     }).join('');
   }
   function paintList() { const h = listHTML(); if (listWin.html !== h) { listWin.html = h; morphInner(listWin.box, h); } }
@@ -290,18 +305,26 @@
     if (!on || listVisible()) return;
     $('#toasts [data-key="chat-invite"]')?.remove();
     const title = room ? '대화방 전환' : '대화';
-    const ov = openOverlay(sheetShell(title, `${searchBox('대화방 이름 검색')}<div data-chat-list></div>`,
-      `<button class="btn ghost" data-new>${icon('users', 'sm')}대화 상대 찾기</button><button class="btn primary" data-create>${icon('plus', 'sm')}새 대화방</button>`),
+    const filters = [['all', '전체'], ['unread', '안 읽음'], ['draft', '쓰던 글']];
+    const ov = openOverlay(sheetShell(title, `<div class="ch-tools">${searchBox('대화방 이름 검색')}
+      <div class="ch-filters" role="group" aria-label="대화 필터">${filters.map(([k, label]) => `<button type="button" data-filter="${k}" aria-pressed="${k === 'all'}">${label}</button>`).join('')}</div></div><div data-chat-list></div>`,
+      '<button class="btn ghost" data-new>대화 상대 찾기</button><button class="btn primary" data-create>새 대화방</button>'),
     { label: title, cls: room ? 'chat-switch-ov' : 'chat-list-ov', onClose: () => { w.unfit(); clearTimeout(w.t); if (listWin === w) listWin = w.prev; } });
-    const w = { prev: listWin, over: room, ov, box: ov.querySelector('[data-chat-list]'), search: ov.querySelector('input'), t: 0, html: null };
+    const w = { prev: listWin, over: room, ov, box: ov.querySelector('[data-chat-list]'), search: ov.querySelector('input'), filter: 'all', t: 0, html: null };
     listWin = w;
     w.unfit = fitPicker(ov);
     counts.forEach(c => { if (c.again === Infinity) c.again = 0; }); // 그새 지워진 글이 있을 수 있어서 열 때마다 한 번 다시 셈
     drawList();
     loadFriends({ maxAge: 60000 }).then(sync); loadBlocks();
-    w.search.addEventListener('input', () => { if (listWin === w) { paintList(); w.box.parentElement.scrollTop = 0; } });
+    const refine = () => { if (listWin === w) refineList(ov, paintList); };
+    w.search.addEventListener('input', refine);
     ov.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.filter) {
+        w.filter = b.dataset.filter;
+        for (const tab of ov.querySelectorAll('[data-filter]')) tab.setAttribute('aria-pressed', String(tab === b));
+        refine();
+      }
       if (b.dataset.room) openRoom(b.dataset.room);
       if (b.dataset.invite) showInvite(b.dataset.invite);
       if (b.hasAttribute('data-new')) openPick();
@@ -310,15 +333,27 @@
   }
   /** 새 대화: 모임 · 그룹 · 친구 고르기 */
   function openPick() {
-    const line = k => { const t = info(k); return `<button class="pick-row ch-room" data-room="${esc(k)}" data-key="${esc(k)}">${t.face}<span class="t"><span class="nm">${esc(t.name)}</span></span>${icon('chev', 'chev')}</button>`; };
-    const html = () => {
-      const m = hubModel(), sec = (h, keys) => (keys.length ? `<p class="fr-lbl" data-key="l-${h}">${h}</p>${keys.map(line).join('')}` : '');
+    const ov = openOverlay(sheetShell('대화 상대 찾기', `<div class="ch-tools">${searchBox('모임, 그룹, 친구 이름 검색')}</div><div data-chat-pick></div>`),
+      { label: '대화 상대 찾기', cls: 'chat-pick-ov', onClose: () => { unfit(); liveViews.delete(update); } });
+    const unfit = fitPicker(ov), box = ov.querySelector('[data-chat-pick]'), search = ov.querySelector('input');
+    const update = () => {
+      if (!box.isConnected) return;
+      const q = searchText(search.value), m = hubModel();
+      const line = k => {
+        const t = info(k);
+        if (q && !searchText(t.name).includes(q)) return '';
+        return `<button class="pick-row ch-room" data-room="${esc(k)}" data-key="${esc(k)}">${t.face}<span class="t"><span class="nm">${esc(t.name)}</span></span>${icon('chev', 'chev')}</button>`;
+      };
+      const sec = (h, keys) => {
+        const rows = keys.map(line).join('');
+        return rows ? `<p class="fr-lbl" data-key="l-${h}">${h}</p>${rows}` : '';
+      };
       const gs = m.list.concat(m.archive).map(g => `g_${g.id}`).filter(known), cs = CR.list.map(c => `c_${c.id}`), fs = (FR.friends || []).map(f => `d_${f.uid}`).filter(known);
-      return sec('모임', gs) + sec('그룹', cs) + sec('친구', fs) || (FR.friends ? '<p class="cm-empty" role="status">모임을 만들거나 친구를 추가하면 대화할 수 있어요.</p>' : '<div class="wait-box sm" role="status"><span class="spin"></span>불러오는 중…</div>');
+      const empty = q ? '이름이 맞는 대화 상대가 없어요.' : '모임을 만들거나 친구를 추가하면 대화할 수 있어요.';
+      morphInner(box, sec('모임', gs) + sec('그룹', cs) + sec('친구', fs) || (FR.friends ? `<p class="cm-empty" role="status">${empty}</p>` : '<div class="wait-box sm" role="status"><span class="spin"></span>불러오는 중…</div>'));
     };
-    const ov = openOverlay(sheetShell('대화 상대 찾기', `<div data-chat-pick>${html()}</div>`), { label: '대화 상대 찾기', onClose: () => liveViews.delete(update) });
-    const box = ov.querySelector('[data-chat-pick]'), update = () => { if (box.isConnected) morphInner(box, html()); };
-    liveViews.add(update);
+    search.addEventListener('input', () => refineList(ov, update));
+    update(); liveViews.add(update);
     loadFriends({ maxAge: 30000 }).then(update);
     ov.addEventListener('click', e => { const b = e.target.closest('[data-room]'); if (!b) return; const k = b.dataset.room; closeOverlay(); openRoom(k); });
   }
@@ -346,7 +381,7 @@
        <div class="pass-actions"><button type="button" data-copy>${icon('link')}링크 복사</button>
        <button type="button" data-external>${icon('share')}${typeof navigator.share === 'function' ? '다른 앱' : '메시지 복사'}</button>
        <button type="button" class="btn primary" data-send disabled>보내기</button></div>
-     </div>`, 'pass-ov', `<button class="ch-start" data-make>${icon('plus', 'sm')}새 방</button>`);
+    </div>`, 'pass-ov', `<button class="ch-start" data-make>${icon('chat-new')}새 방</button>`);
     const get = s => ov.querySelector(s), send = get('[data-send]'), search = get('[type=search]'), note = get('.pass-note input');
     const box = get('.pass-targets'), body = get('.sheet-b'), make = get('[data-make]');
     let keys = [], busy = false, loaded = false;
@@ -490,7 +525,7 @@
   function showInvite(k) {
     if (!invited(k)) return;
     const x = idx.get(k), ov = panel('대화방 초대',
-      `<div class="tk ch-ticket"><div class="tk-main"><b>${esc(x.name)}</b><div data-host></div></div><div class="tk-stub"><span class="stamp">${icon('comment')}초대</span></div></div>
+      `<div class="tk ch-ticket"><div class="tk-main"><b>${esc(x.name)}</b><div data-host></div></div><div class="tk-stub"><span class="stamp">${icon('chat-invite')}초대</span></div></div>
        <p class="ch-note">참여하면 이 방의 이전 메시지와 사진도 볼 수 있어요.</p>`,
       '<button class="btn ghost" data-answer="decline">거절</button><button class="btn primary" data-answer="accept">참여하기</button>', 'chat-invite-ov');
     let busy = false;
@@ -523,7 +558,7 @@
   function showMembers(k) {
     if (!known(k)) return;
     const ov = panel('대화 참여자', '<div data-members></div>',
-      `<button class="btn ghost" data-close>닫기</button><button class="btn primary" data-more>${icon('user-plus', 'sm')}초대하기</button>`, 'chat-members-ov');
+      '<button class="btn ghost" data-close>닫기</button><button class="btn primary" data-more>초대하기</button>', 'chat-members-ov');
     const update = () => {
       if (!known(k)) return;
       const { members, waiting } = idx.get(k);
@@ -701,14 +736,17 @@
       read0: -1, mark: '', far: false, bottom: true, unseen: 0, readT: 0, readAt: 0, back: 0, re: (draft && draft.re) || '', pics: (draft && draft.pics) || [], sig: '', press: 0, say: 0 };
     const ov = r.ov = openOverlay(`<div class="sheet-grab"><span></span></div>
       <div class="sheet-h chat-h"><button class="ib ch-back" data-c="list" aria-label="대화 목록">${icon('chev')}<span class="ch-dot" hidden></span></button>
-        <h3><button class="ch-switch" data-c="switch" aria-haspopup="dialog"><span></span>${icon('chev')}</button></h3>
-        <button class="ch-start" data-c="create" aria-label="새 대화방 만들기" aria-haspopup="dialog">${icon('plus', 'sm')}새 방</button>
+        <div class="ch-caption">
+          ${key[0] === 'r' ? '<button class="ch-members" data-c="members" aria-haspopup="dialog"><span class="ch-portrait"></span><span class="ch-context"></span></button>'
+            : '<span class="ch-portrait" aria-hidden="true"></span><span class="ch-context"></span>'}
+          <h3><button class="ch-switch" data-c="switch" aria-haspopup="dialog"><span></span>${icon('chev')}</button></h3>
+        </div>
+        <button class="ch-start" data-c="create" title="새 대화방 만들기" aria-label="새 대화방 만들기" aria-haspopup="dialog">${icon('chat-new')}<span>새 방</span></button>
         <button class="ib" data-c="menu" aria-label="대화 메뉴" aria-haspopup="dialog">${icon('more')}</button><button class="x" data-c="close" aria-label="닫기">${icon('x')}</button></div>
-      ${key[0] === 'r' ? '<button class="ch-members" data-c="members" aria-haspopup="dialog"></button>' : ''}
       <div class="ch-mid"><div class="ch-log" role="log" aria-live="off" aria-label="메시지" tabindex="0"><div class="ch-top" role="status"></div><div class="ch-rows"></div></div>
-        <button type="button" class="btn primary ch-pill" data-c="down" hidden>${icon('arrow-down', 'sm')}새 메시지</button><p class="sr" data-say aria-live="polite"></p></div>
+        <button type="button" class="ch-pill" data-c="down" aria-label="맨 아래로" hidden>${icon('arrow-down')}<span></span></button><p class="sr" data-say aria-live="polite"></p></div>
       <div class="chat-foot"><div class="ch-reply" hidden></div><div class="ch-pics" role="group" aria-label="보낼 사진" hidden></div>
-        <form class="ch-form" autocomplete="off"><label class="ch-add"><input type="file" accept="image/*" multiple aria-label="사진 고르기">${icon('image')}</label><textarea name="m" rows="1" maxlength="${MAX}" placeholder="메시지 보내기" aria-label="메시지 보내기" aria-describedby="ch-left" ${coarse() || stop ? '' : 'autofocus'}></textarea><button class="cm-send" type="submit" aria-label="보내기" disabled>${icon('send')}</button></form>
+        <form class="ch-form" autocomplete="off"><label class="ch-add"><input type="file" accept="image/*" multiple aria-label="사진 고르기">${icon('chat-album')}</label><textarea name="m" rows="1" maxlength="${MAX}" placeholder="메시지 보내기" aria-label="메시지 보내기" aria-describedby="ch-left" ${coarse() || stop ? '' : 'autofocus'}></textarea><button class="cm-send" type="submit" aria-label="보내기" disabled>${icon('chat-send')}</button></form>
         <p class="ch-left" id="ch-left" hidden></p><p class="ch-no" hidden></p></div>`, { label: `${t.name} 대화`, cls: 'chat-ov', onClose: () => leave(r) });
     r.log = ov.querySelector('.ch-log'); r.rows = ov.querySelector('.ch-rows'); r.top = ov.querySelector('.ch-top'); r.pill = ov.querySelector('.ch-pill'); r.form = ov.querySelector('.ch-form'); r.ta = r.form.m;
     r.ta.value = (draft && draft.text) || '';
@@ -733,6 +771,7 @@
     if (r.off) r.off();
     r.off = null;
     for (const t of [r.timer, r.readT, r.press, r.say]) clearTimeout(t);
+    r.stopTouch?.();
     if (r.ro) r.ro.disconnect();
     r.passObserver?.disconnect();
     if (window.visualViewport) { visualViewport.removeEventListener('resize', fit); visualViewport.removeEventListener('scroll', fit); }
@@ -762,6 +801,7 @@
     r.ta.style.height = 'auto';
     r.ta.style.height = `${Math.min(Math.max(r.ta.scrollHeight + 2, 48), 132)}px`;
     const n = r.ta.value.length, left = r.ov.querySelector('.ch-left');
+    r.top.classList.toggle('writing', !!n || !!r.pics.length);
     r.form.querySelector('.cm-send').disabled = !(r.ta.value.trim() || r.pics.length) || r.pics.some(x => x.busy);
     left.hidden = n < LEFT_FROM;
     left.textContent = n < LEFT_FROM ? '' : `${MAX - n}자 남았어요`;
@@ -770,15 +810,19 @@
     r.step = step;
   }
   function drawHead(r) {
-    const n = info(r.key).name;
+    const t = info(r.key), n = t.name;
     const b = r.ov.querySelector('.ch-switch');
     b.querySelector('span').textContent = n;
     b.title = `${n} 대화방 전환`;
     b.setAttribute('aria-label', `${n}, 다른 대화방으로 전환`);
+    const art = r.ov.querySelector('.ch-portrait'), sub = r.ov.querySelector('.ch-context');
+    morphInner(art, t.face);
     if (r.key[0] === 'r') {
-      const { members, waiting } = idx.get(r.key);
-      morphInner(r.ov.querySelector('.ch-members'), `${icon('lock', 'sm')}<span>참여자 ${members.length}명</span>${waiting.length ? `<span>수락 대기 ${waiting.length}명</span>` : ''}${icon('chev', 'sm')}`);
-    }
+      const { members, waiting } = idx.get(r.key), show = r.ov.querySelector('.ch-members');
+      show.title = '참여자 보기';
+      show.setAttribute('aria-label', `참여자 ${members.length}명 보기${waiting.length ? `, 수락 대기 ${waiting.length}명` : ''}`);
+      morphInner(sub, `<span>참여자 ${members.length}명</span>${waiting.length ? `<span class="ch-wait"><span>수락 </span>대기 ${waiting.length}명</span>` : ''}`);
+    } else morphInner(sub, r.key[0] === 'd' ? '1:1 대화' : roomKind(t));
     r.sig = sigRoom(r);
   }
   function drawFoot(r) {
@@ -788,12 +832,29 @@
     r.ov.querySelector('.ch-pics').hidden = !!stop || !r.pics.length;
     const q = !stop && r.re ? quote(r, r.re) : null;
     rep.hidden = !q;
-    morphInner(rep, q ? `<span class="ch-q"><b>${q.name ? `${esc(q.name)}에게 답장` : '답장'}</b><span>${esc(q.text)}</span></span><button type="button" class="ib" data-c="unreply" aria-label="답장 취소">${icon('x')}</button>` : '');
+    morphInner(rep, q ? `${icon('reply')}<span class="ch-q"><b>${q.name ? `${esc(q.name)}에게 답장` : '답장'}</b><span>${esc(q.text)}</span></span><button type="button" class="ib" data-c="unreply" aria-label="답장 취소">${icon('x')}</button>` : '');
+  }
+
+  // 읽던 곳에서는 아래로 가는 단추만 보이고, 그동안 새로 온 글이 있으면 수까지 보여 준다.
+  function drawJump(r) {
+    const { log, pill, unseen } = r;
+    const hidden = r.bottom || (!unseen && log.scrollHeight - log.scrollTop - log.clientHeight < 120);
+    if (pill.hidden !== hidden) pill.hidden = hidden;
+    if (hidden || r.jumpCount === unseen) return;
+    r.jumpCount = unseen;
+    const label = unseen ? `새 메시지 ${unseen}개` : '';
+    pill.classList.toggle('news', !!unseen);
+    pill.querySelector('span').textContent = label;
+    pill.setAttribute('aria-label', label ? `${label}, 맨 아래로` : '맨 아래로');
   }
 
   function bindRoom(r) {
     const { ov, log, form, ta } = r;
-    r.ro = new ResizeObserver(() => { if (room === r && r.placed && r.bottom) log.scrollTop = log.scrollHeight; });
+    r.ro = new ResizeObserver(() => {
+      if (room !== r || !r.placed) return;
+      if (r.bottom) log.scrollTop = log.scrollHeight;
+      else drawJump(r);
+    });
     r.ro.observe(log);
     if (window.visualViewport) { visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); }
     window.addEventListener('resize', fit);
@@ -802,7 +863,8 @@
       const was = r.bottom;
       r.bottom = atBottom(r);
       if (was !== r.bottom) drawBadge();
-      if (r.bottom) { r.unseen = 0; r.pill.hidden = true; readSoon(r); }
+      if (r.bottom) { r.unseen = 0; readSoon(r); }
+      drawJump(r);
       if (log.scrollTop < 240) older(r);
     }, { passive: true });
     ta.addEventListener('input', () => { grow(r); keepDraft(r); });
@@ -828,6 +890,11 @@
         case 'create': pickMembers(); break;
         case 'members': showMembers(r.key); break;
         case 'invite': pickMembers(r.key); break;
+        case 'greet':
+          if (!ta.value && !r.pics.length && !stopOf(r.key)) {
+            ta.value = b.textContent; grow(r); keepDraft(r); ta.focus();
+          }
+          break;
         case 'menu': roomMenu(r); break;
         case 'down': r.bottom = true; r.unseen = 0; r.pill.hidden = true; log.scrollTop = log.scrollHeight; readSoon(r); break;
         case 'unreply': setReply(r, ''); ta.focus(); break;
@@ -840,6 +907,7 @@
         case 'unpic': r.pics.splice(0, r.pics.length, ...r.pics.filter(x => x.key !== b.dataset.pk)); keepDraft(r); drawPics(r); r.form.querySelector('input[type=file]').focus({ preventScroll: true }); break;
         case 'older': r.err = false; older(r); break;
         case 'msg': if (m) msgMenu(r, m); break;
+        case 'reply': if (m) replyTo(r, m); break;
         case 'peek': if (m) { r.peek.add(m.mid); draw(r); const v = r.els.get(m.k); if (v) { v.el.tabIndex = -1; focusOn(v.el); } } break; // 이 글 하나만. 창을 닫으면 다시 가려짐
         case 'goto': if (m) goTo(r, m.re); break;
         case 'again': if (m && m.item) { m.item.state = 'wait'; m.item.tries = 0; draw(r); pump(r.key); } break;
@@ -852,23 +920,62 @@
     let last = ''; // 마지막으로 누른 것의 종류: 오른쪽 누르기에 종류를 적지 않는 브라우저가 있음
     const typeOf = e => e.pointerType || last || 'mouse';
     const hit = e => { const el = e.target.closest('.ch-bub'); return el && !(typeOf(e) === 'mouse' && e.target.closest('a')) ? find(r, el.closest('[data-mid]').dataset.k) : null; }; // 마우스로 누른 링크는 브라우저 메뉴
-    let x0 = 0, y0 = 0;
+    let touch = null;
     const stop = () => { clearTimeout(r.press); r.press = 0; };
-    log.addEventListener('pointerdown', e => {
+    const reset = () => {
       stop();
+      if (touch?.moving) {
+        touch.line.classList.remove('swiping', 'armed');
+        touch.line.style.removeProperty('--ch-dx');
+      }
+      touch = null;
+    };
+    log.addEventListener('pointerdown', e => {
+      reset();
       last = e.pointerType;
       if (e.pointerType === 'mouse' || !e.isPrimary) return;
       const m = hit(e); if (!m) return;
-      x0 = e.clientX; y0 = e.clientY;
-      r.press = setTimeout(() => { r.press = 0; if (room !== r) return; eat = true; msgMenu(r, m); }, 480);
+      touch = { id: e.pointerId, x: e.clientX, y: e.clientY, line: e.target.closest('.ch-line'), key: m.k };
+      r.press = setTimeout(() => { reset(); if (room !== r) return; eat = true; msgMenu(r, m); }, 480);
     });
-    log.addEventListener('pointermove', e => { if (r.press && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); });
-    for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, function up() { if (r.gone) { window.removeEventListener(ev, up); return; } stop(); if (eat) setTimeout(() => { eat = false; }, 120); });
+    // 수직 스크롤과 확대는 브라우저에 맡긴다. 옆으로 밀고 놓았을 때만 답장을 건다.
+    log.addEventListener('pointermove', e => {
+      if (!touch || touch.id !== e.pointerId) return;
+      const dx = e.clientX - touch.x, dy = e.clientY - touch.y;
+      if (!touch.moving) {
+        if (Math.hypot(dx, dy) <= 10) return;
+        stop();
+        if (dx <= Math.abs(dy) * 1.5 || !touch.line.querySelector('.ch-quick')) { reset(); return; }
+        touch.moving = true;
+        touch.line.classList.add('swiping');
+      }
+      touch.ready = dx >= 56;
+      touch.line.classList.toggle('armed', touch.ready);
+      touch.line.style.setProperty('--ch-dx', `${Math.max(0, Math.min(dx, 72))}px`);
+    }, { passive: true });
+    const finish = e => {
+      if (touch && touch.id !== e.pointerId) return;
+      const swipe = touch;
+      reset();
+      if (swipe?.moving && e.type === 'pointerup') {
+        eat = true; // 손을 뗄 때 사진이나 링크까지 열리지 않게
+        if (swipe.ready && swipe.line.isConnected) replyTo(r, find(r, swipe.key));
+      }
+      if (eat) setTimeout(() => { eat = false; }, 120);
+    };
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+    r.stopTouch = () => {
+      reset();
+      eat = false;
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+    };
     log.addEventListener('contextmenu', e => {
       const m = hit(e); if (!m) return;
       if (typeOf(e) === 'mouse' && String(getSelection())) return; // 글자를 고른 채면 브라우저 메뉴
       e.preventDefault();
-      stop();
+      reset();
       msgMenu(r, m); // 길게 누르기가 이미 열었으면 아무 일도 없음
     });
   }
@@ -921,7 +1028,7 @@
     if (r.key[0] !== 'd') { const g = r.key[0] === 'g' ? (groupById(idOf(r.key)) || {}).people || {} : {}; need([...new Set([...now.values()].map(m => m.uid))].filter(u => !g[u])); }
     if (!r.placed) { if (server || !r.wait || r.late || !navigator.onLine) settle(r); return; }
     const came = [...now.values()].filter(m => !before.has(m.mid) && m.uid !== me && !blocked(m.uid) && m.at > newest);
-    if (came.length && !r.bottom) { r.unseen += came.length; if (r.pill.hidden) tell(r, '새 메시지'); r.pill.hidden = false; }
+    if (came.length && !r.bottom) { if (!r.unseen) tell(r, '새 메시지'); r.unseen += came.length; drawJump(r); }
     if (first && came.length && r.more && r.read0 > 0 && sorted(r)[0].at > r.read0 && (r.mark ? !r.msgs.has(r.mark) : r.bottom)) { // 그새 40개 넘게 옴: 읽은 곳까지 더 읽고 자리를 다시 잡음
       r.placed = r.settling = false;
       settle(r); return;
@@ -963,6 +1070,7 @@
     const line = r.mark && r.els.get('mark');
     r.log.scrollTop = line ? line.el.offsetTop - 12 : r.log.scrollHeight;
     r.bottom = atBottom(r);
+    drawJump(r);
   }
   /** 옛 글 40개 더. 보던 자리는 그대로 */
   async function older(r, first = false) {
@@ -986,10 +1094,13 @@
   }
   function emptyRoom(k) {
     const x = idx.get(k);
-    if (k[0] !== 'r' || !x?.members || x.members.length > 1) return '아직 메시지가 없어요';
+    if (k[0] !== 'r' || !x?.members || x.members.length > 1) {
+      const starters = stopOf(k) ? '' : `<div class="ch-starters"><button data-c="greet">안녕하세요</button><button data-c="greet">어디서 만날까요?</button></div>`;
+      return `<div class="ch-greeting"><div class="ch-postcard" aria-hidden="true">${info(k).face}${icon('chat-pair')}</div><b>아직 메시지가 없어요</b>${starters}</div>`;
+    }
     return x.waiting.length
-      ? `<div class="ch-greeting">${icon('invite')}<b>초대 수락을 기다리고 있어요</b><span>먼저 남긴 메시지도 참여하면 볼 수 있어요.</span></div>`
-      : `<div class="ch-greeting">${icon('comment')}<b>대화할 사람을 초대해 보세요</b><button class="sbtn" data-c="invite">${icon('user-plus')}초대하기</button></div>`;
+      ? `<div class="ch-greeting">${icon('chat-invite')}<b>초대 수락을 기다리고 있어요</b><span>먼저 남긴 메시지도 참여하면 볼 수 있어요.</span></div>`
+      : `<div class="ch-greeting">${icon('chat-members')}<b>대화할 사람을 초대해 보세요</b><button class="sbtn" data-c="invite">초대하기</button></div>`;
   }
   function drawTop(r) {
     const h = !r.placed ? '<span class="spin"></span><span class="sr">불러오는 중</span>' : r.loading ? '<span class="spin"></span><span class="sr">지난 메시지를 불러오는 중</span>'
@@ -997,10 +1108,11 @@
       : (r.more || !r.server) && !navigator.onLine ? `인터넷에 연결되면 ${r.msgs.size ? '지난 ' : ''}메시지를 볼 수 있어요`
       : !r.server ? '<span class="spin"></span><span class="sr">불러오는 중</span>'
       : r.server && !r.msgs.size && !waiting(r.key).length ? emptyRoom(r.key) : '';
-    if (r.topH === h) return;
+    const none = !(r.placed ? r.msgs : r.els).size; // 글이 있으면(자리를 다시 잡는 동안에는 그려 둔 글이 있으면) 위쪽 칸은 제 높이만
+    if (r.topH === h && r.none === none) return;
     const keep = r.placed && !r.bottom, was = keep ? r.rows.offsetTop : 0, had = r.top.contains(document.activeElement);
-    r.topH = h; r.top.innerHTML = h;
-    r.top.classList.toggle('none', !r.msgs.size);
+    if (r.topH !== h) { r.topH = h; r.top.innerHTML = h; }
+    r.none = none; r.top.classList.toggle('none', none);
     if (keep) r.log.scrollTop += r.rows.offsetTop - was; // 보던 글이 밀리지 않게
     if (had && isTop(r)) focusOn(r.log); // 누른 ‘다시 시도’가 없어짐
   }
@@ -1080,12 +1192,13 @@
     const mine = m.uid === me, at = `data-mid="${esc(m.mid)}" data-k="${esc(m.k)}"`;
     if (!mine && blocked(m.uid) && !r.peek.has(m.mid)) return `<div class="ch-m ch-cut" ${at}><p>차단한 사람의 메시지</p><button type="button" class="btn text" data-c="peek" aria-label="이 메시지 보기">보기</button></div>`;
     const p = who(r.key, m.uid), q = m.re ? quote(r, m.re) : null;
-    const re = q ? `<button type="button" class="ch-re" data-c="goto">${q.name ? `<b>${esc(q.name)}</b>` : ''}<span>${esc(q.text)}</span></button>` : '';
+    const re = q ? `<button type="button" class="ch-re" data-c="goto">${q.name ? `<b>${icon('reply')}${esc(q.name)}</b>` : ''}<span>${esc(q.text)}</span></button>` : '';
+    const quick = !m.pending && !stopOf(r.key) && !blocked(m.uid) ? `<button type="button" class="ib ch-quick" data-c="reply" aria-label="답장" title="답장">${icon('reply')}</button>` : '';
     const bad = m.st === 'fail' ? `<div class="ch-bad" role="alert"><span>${icon('alert', 'sm')}보내지 못했어요</span><button type="button" class="btn text" data-c="again">다시 보내기</button><button type="button" class="btn danger" data-c="toss">지우기</button></div>` : '';
     const side = m.st === 'wait' ? `<span class="ch-t">${navigator.onLine ? '보내는 중' : '연결되면 보내요'}</span>` : m.st !== 'fail' && last ? `<time class="ch-t">${esc(timeText(m.at))}</time>` : '';
     return `<div class="ch-m${mine ? ' mine' : ''}${first ? ' first' : ''}${m.st ? ` ${m.st}` : ''}" ${at}>${mine ? '' : first ? faceHTML(p.wait ? '?' : p.name, p.photo) : '<span class="ch-face"></span>'}
       <div class="ch-b">${first && !mine ? `<b class="ch-n">${esc(p.name)}</b>` : `<span class="sr">${mine ? '나' : esc(p.name)}</span>`}
-        <div class="ch-line"><div class="ch-bub${m.pic ? ' pic' : ''}">${re}${m.pic ? picHTML(m) : ''}${messageBody(r, m)}</div>${side}${m.item ? '' : `<button type="button" class="ib ch-more" data-c="msg" aria-label="메시지 메뉴" aria-haspopup="dialog">${icon('more')}</button>`}</div>${bad}</div></div>`;
+        <div class="ch-line"><div class="ch-bub${m.pic ? ' pic' : ''}">${re}${m.pic ? picHTML(m) : ''}${messageBody(r, m)}</div>${side}${quick}${m.item ? '' : `<button type="button" class="ib ch-more" data-c="msg" aria-label="메시지 메뉴" aria-haspopup="dialog">${icon('more')}</button>`}</div>${bad}</div></div>`;
   }
   function rowsOf(r) {
     const list = shown(r), out = [];
@@ -1415,6 +1528,11 @@
   /** 부르는 말: 이름을 모르거나 탈퇴한 사람에게는 ‘님’을 붙이지 않음 */
   const call = (k, uid) => { const p = who(k, uid); return p.st === 'ok' ? `${p.name}님` : p.st === 'gone' ? p.name : '이 사람'; };
   function setReply(r, mid) { r.re = mid; keepDraft(r); drawFoot(r); }
+  function replyTo(r, m) {
+    if (!m || m.pending || room !== r || !isTop(r) || stopOf(r.key) || blocked(m.uid)) return;
+    setReply(r, m.mid);
+    r.ta.focus();
+  }
   async function msgMenu(r, m) {
     if (m.item || m.pending || !isTop(r)) return;
     const mine = m.uid === me, no = blocked(m.uid); if (no && !r.peek.has(m.mid)) return;
@@ -1463,6 +1581,7 @@
   }
   const HELP_ROWS = [
     ['comment', '위쪽 방 이름을 눌러 다른 방으로 옮겨도 앱을 열어 둔 동안은 쓰던 글이 방마다 남아요.'],
+    ['reply', '말풍선을 오른쪽으로 밀거나 메시지 메뉴에서 답장을 눌러요. 답장 안의 인용문을 누르면 원래 글로 돌아가요.'],
     ['user-plus', '새 방을 누르면 친구와 그룹, 모임 멤버를 함께 골라 초대할 수 있어요.'],
     ['crown', `초대방에서는 방장이 사람을 더 초대할 수 있어요. 방장과 초대 중인 사람을 포함해 최대 ${ROOM_MAX}명이에요.`],
     ['users', '새로 들어온 멤버도 이전 메시지와 사진을 볼 수 있어요.'],
@@ -1474,7 +1593,7 @@
   async function roomMenu(r) {
     const k = r.key, al = window.TripAlerts, can = !!(al && al.muted && al.mute), off = can && al.muted(k);
     const custom = k[0] === 'r', x = idx.get(k);
-    const people = custom ? menuRow('members', 'users', `참여자 ${x.members.length}명`) +
+    const people = custom ? menuRow('members', 'chat-members', `참여자 ${x.members.length}명`) +
       (hostOf(k) && x.members.length + x.waiting.length < ROOM_MAX ? menuRow('invite', 'user-plus', '이 방에 초대하기') : '') : '';
     const c = await pickMenu(info(k).name, people +
       (can ? menuRow('mute', off ? 'bell' : 'moon', off ? '이 방 알림 켜기' : '이 방 알림 끄기') : '') +

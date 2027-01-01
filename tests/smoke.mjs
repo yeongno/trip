@@ -35,6 +35,7 @@ import { placeFlow } from './smoke.place.mjs';
 import { adsFlow } from './smoke.ads.mjs';
 import { heicFlow } from './smoke.heic.mjs';
 import { chatFlow } from './smoke.chat.mjs';
+import { dailyFlow } from './smoke.daily.mjs';
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/';
 const SHOTS = join(dirname(fileURLToPath(import.meta.url)), 'shots');
@@ -475,7 +476,7 @@ async function openCard(page, key) {
   await toHub(page);
   await showCard(page, key);
   await tap(page, `#view [data-action="open-group"][data-trip="${key}"]`);
-  await page.waitForFunction(k => !S.hub && S.trip === k && !!document.querySelector('#view .hero'), {}, key);
+  await page.waitForFunction(k => !S.hub && S.trip === k && !!document.querySelector('#view .hero, #view .jr-hero'), {}, key);
 }
 const hubOrder = page => page.evaluate(() => ({
   list: [...document.querySelectorAll('#view .gcard:not(.arch) .gc-t b')].map(b => b.textContent),
@@ -603,7 +604,7 @@ guardBrowser(browser);
 let failed = null;
 try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
-  // SMOKE_ONLY=groups | friends | circles | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region | transport | place | ads | heic | chat: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
+  // SMOKE_ONLY=daily | groups | friends | circles | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region | transport | place | ads | heic | chat: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = (process.env.SMOKE_ONLY || '').split(',').filter(Boolean), only = k => !ONLY.length || ONLY.includes(k); // 쉼표로 여러 개, main = 이 파일의 앞부분만
   if (only('alerts')) {
     const ctx = await browser.createBrowserContext(), P = await open(ctx, `${BASE}?demo`, 'alerts');
@@ -872,9 +873,9 @@ try {
   await tap(A, '#view .hub-top [data-action="new-group"]');
   await sheetReady(A, '.ov.open .tpls');
   const tpl = await A.evaluate(() => [...document.querySelectorAll('.ov.open .tpl')].map(b => ({ k: b.dataset.kind, t: b.querySelector('b').textContent, d: b.querySelector('.d').textContent, mods: b.querySelector('.mods').textContent, art: (b.querySelector('.art img.cover') || { getAttribute: () => '' }).getAttribute('src') === `img/cover-${b.dataset.kind}.webp` })));
-  check(tpl.length === 3 && tpl[0].k === 'trip' && tpl[0].t === '여행' && tpl[1].k === 'meetup' && tpl[1].t === '간단 모임' && tpl[2].k === 'event' && tpl[2].t === '행사' && tpl.every(x => x.d && x.art)
+  check(tpl.length === 4 && tpl[0].k === 'trip' && tpl[0].t === '여행' && tpl[1].k === 'meetup' && tpl[1].t === '간단 모임' && tpl[2].k === 'event' && tpl[2].t === '행사' && tpl[3].k === 'daily' && tpl[3].t === '일상' && tpl.every(x => x.d && x.art)
     && ['공지', '투표', '참석', '일정', '피드', '더치페이', '공유함'].every(m => tpl[1].mods.includes(m)) && !tpl[1].mods.includes('예약') && !tpl[1].mods.includes('회비') && ['역할 분담', '참석', '더치페이'].every(m => tpl[2].mods.includes(m)),
-    '템플릿 고르기: 여행 / 간단 모임 / 행사 카드 — 한 줄 설명 · 그 종류의 커버 그림 · 켜질 기능', tpl);
+    '템플릿 고르기: 여행 / 간단 모임 / 행사 / 일상 카드 — 한 줄 설명 · 그 종류의 커버 그림 · 켜질 기능', tpl);
   await noSideScroll(A, '템플릿 고르기');
   await shots(A, 'picker');
   await shotsAt(A, 'picker', 360, 640);
@@ -1301,7 +1302,7 @@ try {
   await onHub(D);
   const dh = await hubOrder(D);
   const dHubTabs = await D.$$eval('#view .hub-tabs [role="tab"]', els => els.map(e => `${e.dataset.hub}:${e.getAttribute('aria-selected')}`));
-  check(dh.list.join('|') === '세부' && dHubTabs.join() === 'fav:false,trip:true,meetup:false,event:false' && !(await D.$('#view .gcard .kb.k-trip')) && await D.evaluate(() => document.querySelector('#back').hidden && document.querySelector('#ai-btn').hidden && document.querySelector('#tabbar').hidden),
+  check(dh.list.join('|') === '세부' && dHubTabs.join() === 'fav:false,trip:true,meetup:false,event:false,daily:false' && !(await D.$('#view .gcard .kb.k-trip')) && await D.evaluate(() => document.querySelector('#back').hidden && document.querySelector('#ai-btn').hidden && document.querySelector('#tabbar').hidden),
     '데모(테스트 예시): 모임이 둘(세부 여행 + 간단 모임)이라 ‘내 모임’에서 시작, 맨 앞 모임의 종류(여행) 탭, 종류 탭 카드에는 종류 태그 없음 (AI · 탭바는 모임 안에서만)', { dh, dHubTabs });
   check(await D.evaluate(() => MODE === 'demo' && DEV_DEMO && !EMU && !!FIREBASE_CONFIG.projectId && document.querySelector('#gate').hidden && !document.querySelector('#app').hidden && !document.querySelector('#xbar')) && (await text(D, '#sync-text')) === '데모 모드',
     '?demo(localhost 개발용): 실제 설정이 있어도 로그인 없이 넣어 둔 테스트 예시가 바로 보임 (둘러보기 띠 없음, 연결 상태는 ‘데모 모드’)');
@@ -1830,6 +1831,7 @@ try {
   const quietDenied = async fn => { expectDenied++; try { return await fn(); } finally { await sleep(400); expectDenied--; } };
   const helpers = { browser, BASE, open, check, ok, tap, sheetReady, text, topText, helpText, signedIn, synced, hasToast, viewHas, goTab, closeSheets, onHub, toHub, openCard, showCard, showFcard,
     shots, shotsAt, noSideScroll, restGet, restList, fields, ymdOff, mkGroup, sleep, denied: deniedAs, quietDenied, authUser, SHOTS, join, png, mapServed, stubLogin, fits };
+  if (only('daily')) await dailyFlow(helpers);
   if (only('groups')) await groupModules(helpers);
   /* ══════════════════ 3단계: 친구 (tests/smoke.friends.mjs) ══════════════════ */
   if (only('friends')) await friendsFlow(helpers);

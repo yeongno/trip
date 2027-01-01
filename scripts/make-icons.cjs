@@ -24,7 +24,7 @@ async function build(){
 `);
   await png('icons/badge.png',svg('<path fill="white" fill-rule="evenodd" d="'+mono+'"/>','0 0 24 24'),96);
   // 원형 피드와 동일한 초점으로 기본 그림을 잘라 둔다.
-  for(const [name,focus] of Object.entries({trip:.7,meetup:.56,event:.5,camp:.89,coast:.81,rail:.81})){
+  for(const [name,focus] of Object.entries({trip:.7,meetup:.56,event:.5,daily:.5,camp:.89,coast:.81,rail:.81})){
     const image=sharp(file('img/cover-'+name+'.webp'));
     const {width,height}=await image.metadata(),side=Math.min(width,height);
     const square=image.extract({left:Math.round((width-side)*focus),top:Math.floor((height-side)/2),width:side,height:side});
@@ -52,7 +52,7 @@ async function notices(html){
   };
   for(const [name,[sym,color]] of Object.entries(kinds)) {
     const [paper,low,ink,paint]=palette[color];
-    const source=html.split('<symbol id="i-'+sym+'" viewBox="0 0 24 24">')[1]?.split('</symbol>')[0];
+    const source=html.split('<symbol id="i-'+sym+'" viewBox="0 0 24 24">')[1]?.split('</symbol>')[0].split('<g class="i-art"')[0]; // 선 그림만
     if(!source)throw Error('missing '+sym);
     const drawing=source.replaceAll('class="i-surface"','fill="'+paint+'"').replaceAll('currentColor',ink);
     const tilt=['invite','calendar','wallet','image','gift','note'].includes(sym)?-8:0;

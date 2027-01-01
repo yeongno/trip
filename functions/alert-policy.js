@@ -1,7 +1,7 @@
 // 이벤트와 기기 설정만 비교한다. 행, 연락처, 사진, 모임 이름은 메시지에 싣지 않는다.
 import {createHash} from 'node:crypto';
 // 기기에 이미 있는 축소판을 찾는 값만 푸시에 싣는다. 가입 전 초대에는 업로드한 사진을 쓰지 않는다.
-const samples=new Set(['trip','meetup','event','coast','rail','camp']);
+const samples=new Set(['trip','meetup','event','daily','coast','rail','camp']);
 export function portrait(group, member=true) {
   if(!group) return '';
   for(const [key,limit] of [['feedPhoto',16000],['coverPhoto',96000]]) {

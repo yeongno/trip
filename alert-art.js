@@ -1,7 +1,7 @@
 /* 알림용 프로필. 창과 서비스 워커에서 같은 그림을 쓴다. */
 globalThis.TripPortrait=(()=>{
   'use strict';
-  const samples=['trip','coast','camp','rail','meetup','event'];
+  const samples=['trip','coast','camp','rail','meetup','event','daily'];
   const kinds=['invite','friend','chat','request','notice','poll','rsvp','plan','book','prep','money','dues','feed','share','gift','dates','events','bookings','tasks','deadline'];
   const url=async blob=>new Promise((resolve,reject)=>{
     const f=new FileReader();

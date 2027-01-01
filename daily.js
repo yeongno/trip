@@ -1,0 +1,483 @@
+/* 일상. 기록과 찜 모두 원래의 피드 글 한 건이다. 사진·댓글·좋아요·공유 범위도 같은 글을 따른다. */
+const DailyJournal = (() => {
+  'use strict';
+  const topics = ['영화', '전시', '공연', '책', '맛집', '일상', '정보'];
+  // 한 기능은 같은 피드 글을 주제별로 모아 보는 창이다. 메뉴를 꺼도 기록은 유지된다.
+  const shelves = {
+    movie: { name: '영화', heading: '우리 영화관', art: '영화', topic: '장르', item: '영화 제목', base: '영화',
+      tags: ['드라마', '로맨스', '코미디', '액션', '스릴러', 'SF', '애니메이션', '다큐멘터리'],
+      modes: ['본 영화', '볼 영화'], add: '영화 추가', search: '제목, 감독, 관람처',
+      hint: '보고 싶은 영화와 관람평을 한곳에 모아요.', sample: '예: 여름의 끝',
+      props: ['감독', '상영분'] },
+    recipe: { name: '요리', heading: '우리 레시피', art: '요리', topic: '식사', item: '요리 이름', base: '요리',
+      tags: ['아침', '점심', '저녁', '브런치', '간식', '술안주', '야식', '디저트'],
+      modes: ['레시피', '찜'], add: '레시피 추가', search: '요리 이름, 재료',
+      hint: '끼니별로 정리하고 재료와 조리 순서를 체크해요.', sample: '예: 명란 오일 파스타',
+      props: ['몇인분', '조리분', '재료', '조리법'] },
+    workout: { name: '운동', heading: '우리 운동 일지', art: '운동', topic: '운동 종류', item: '운동 이름', base: '운동',
+      tags: ['러닝', '걷기', '근력', '사이클', '수영', '요가', '필라테스', '등산'],
+      modes: ['운동 기록', '계획'], add: '운동 추가', search: '운동 이름, 장소',
+      hint: '운동한 시간과 거리를 달마다 모아 봐요.', sample: '예: 한강 저녁 러닝',
+      props: ['운동분', '거리km', '세트수', '반복수', '중량kg'] },
+  };
+  const isShelf = k => typeof k === 'string' && Object.hasOwn(shelves, k);
+  const kind = r => isShelf(r?.기록종류) ? r.기록종류 : '';
+  const fits = (r, k) => kind(r) ? kind(r) === k : postTopic(r) === shelves[k].base;
+  const dataOf = (r, k = kind(r)) => Object.fromEntries((shelves[k]?.props || []).map(p => [p, r[p] || '']));
+  const presets = {
+    plain: ['feed', 'share'], movie: ['movie', 'poll', 'feed', 'share'],
+    recipe: ['recipe', 'prep', 'feed', 'share'], workout: ['workout', 'plan', 'feed'],
+  };
+  const setup = () => `<section class="jr-setup">
+    <div class="jr-setup-h"><b>일상 템플릿</b><div data-kit-templates></div></div>
+    <div class="jr-kits" role="group" aria-label="일상 템플릿">${Object.keys(presets).map(k =>
+      `<button type="button" data-kit="${k}">${print(shelves[k]?.art || '일상')}${shelves[k]?.name || '기본'}</button>`).join('')}</div>
+    <p class="jr-hint" data-kit-hint aria-live="polite"></p>
+    <div class="jr-kit-summary"><span data-kit-summary></span><button type="button" data-kit-edit aria-expanded="false">메뉴 편집</button></div>
+    <div class="jr-options" data-kit-items hidden>${kindModules('daily').map(k =>
+      `<button type="button" data-kit-mod="${k}">${icon(MODULES[k].icon)}${esc(modLabel(k, {kind:'daily'}))}${icon('check')}</button>`).join('')}</div>
+    <input type="hidden" data-kit-value>
+  </section>`;
+  function bindSetup(form, initial) {
+    const box = form.querySelector('.jr-setup'), items = box.querySelector('[data-kit-items]');
+    const name = form.querySelector('[name="이름"]'), memo = form.querySelector('[name="메모"]');
+    let preset = initial ? '' : 'plain', template = initial, mods = (template?.modules || presets.plain).slice();
+    const draw = () => {
+      for (const b of box.querySelectorAll('[data-kit]')) b.setAttribute('aria-pressed', String(preset === b.dataset.kit));
+      for (const b of items.querySelectorAll('button')) {
+        const on = mods.includes(b.dataset.kitMod);
+        b.setAttribute('aria-pressed', String(on));
+        b.disabled = on && mods.length === 1;
+      }
+      if (name) name.placeholder = {movie:'예: 금요일 영화관', recipe:'예: 우리 집 식탁', workout:'예: 둘이서 한강 러닝'}[preset] || '예: 우리의 문화생활';
+      if (memo) memo.placeholder = {movie:'둘이 본 영화와 다음에 볼 작품', recipe:'자주 먹는 메뉴와 요리 팁', workout:'같이 운동한 날과 다음 목표'}[preset] || '함께 본 영화와 가 보고 싶은 전시';
+      const choice = box.querySelector('select');
+      if (choice) choice.value = template?.id || '';
+      box.querySelector('[data-kit-hint]').textContent = template
+        ? [template.name, name && tplCount(template)].filter(Boolean).join(' · ')
+        : shelves[preset]?.hint || '오늘의 이야기와 다음에 함께할 일을 담아요.';
+      box.querySelector('[data-kit-summary]').textContent = ['기록장', ...mods.map(k => modLabel(k, {kind:'daily'}))].join(' · ');
+      box.querySelector('[data-kit-value]').value = JSON.stringify([template?.id || '', mods]);
+    };
+    const myTemplates = list => {
+      const saved = list.filter(t => t.kind === 'daily');
+      if (!saved.length) return;
+      box.querySelector('[data-kit-templates]').innerHTML = `<label class="jr-mine">내 템플릿 ${icon('chev', 'sm')}<select aria-label="내 일상 템플릿">${option('', '내 템플릿', '')}${saved.map(t => option(t.id, t.name, template?.id)).join('')}</select></label>`;
+      box.querySelector('select').addEventListener('change', e => {
+        template = saved.find(t => t.id === e.target.value) || null;
+        preset = template ? '' : 'plain';
+        mods = (template?.modules || presets.plain).slice(); draw();
+      });
+    };
+    draw();
+    if (TPL.list) myTemplates(TPL.list);
+    else loadTemplates().then(list => { if (box.isConnected) myTemplates(list); });
+    box.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.disabled) return;
+      if ('kitEdit' in b.dataset) {
+        items.hidden = !items.hidden;
+        b.setAttribute('aria-expanded', String(!items.hidden));
+        b.textContent = items.hidden ? '메뉴 편집' : '편집 완료';
+      } else if (b.dataset.kit) {
+        template = null; preset = b.dataset.kit; mods = presets[preset].slice();
+      } else if (b.dataset.kitMod) {
+        const key = b.dataset.kitMod, on = mods.includes(key);
+        mods = kindModules('daily').filter(k => k === key ? !on : mods.includes(k));
+      }
+      draw();
+    });
+    return {
+      get modules() { return mods.slice(); },
+      get template() { return template; },
+      get bar() { return (template?.bar.length ? template.bar : mods).filter(k => mods.includes(k)).slice(0, 4); },
+    };
+  }
+
+  // 이미 함께 쓰는 일상에는 메뉴 구성만 적용한다. 내 템플릿의 할 일과 일정도 가져오지 않는다.
+  function pickMenus(g) {
+    const current = buildTemplate(g, '현재 메뉴', false);
+    const foot = '<button type="button" class="btn ghost" data-close>취소</button><button type="button" class="btn primary" data-kit-apply>메뉴 적용</button>';
+    const ov = openOverlay(sheetShell('일상 메뉴 불러오기', setup() + '<p class="jr-origin">모든 멤버의 메뉴가 바뀌어요. 기존 기록은 남고 템플릿의 일정이나 할 일은 가져오지 않아요.</p>', foot), { label: '일상 메뉴 불러오기' });
+    const kit = bindSetup(ov, current);
+    ov.querySelector('[data-kit-apply]').addEventListener('click', () => {
+      const t = groupById(g.id);
+      if (!t || !canManage(t) || !isDaily(t)) { closeOverlay(); return; }
+      const changes = { modules: kit.modules, bar: kit.bar };
+      closeOverlay();
+      if (MODE === 'live') fbTrack(FB.F.updateDoc(tripRef(t.id), changes), { label: '일상 메뉴를 저장' });
+      else updateRow('여행', t.id, changes);
+    });
+  }
+  const wish = r => r?.보관 === '찜';
+  const stars = r => /^[1-5]$/.test(r?.별점) ? Number(r.별점) : 0;
+  const validDay = v => !!pd(v) && ymd(pd(v)) === v;
+  const day = r => !wish(r) && validDay(r.기록일) ? r.기록일 : ymd(new Date(timeOf(r.작성시각)));
+  const monthText = v => `${v.slice(0, 4)}년 ${Number(v.slice(5))}월`;
+  const norm = s => s.normalize('NFC').toLowerCase().replace(/\s/g, '');
+  const title = r => r.제목 || clip(r.본문, 55) || '사진 기록';
+  const state = { key: '', mode: 'log', text: '', topic: '', month: '' };
+  function reset(mode = 'log', shelf = isShelf(S.tab) ? S.tab : '') {
+    Object.assign(state, { key: S.trip, shelf, mode, text: '', topic: '', month: '' });
+  }
+
+  // 일상 템플릿과 사진이 없는 기록은 index.html의 그림을 함께 쓴다.
+  const covers = { 영화:'cinema', 요리:'kitchen', 운동:'strength', 일상:'diary', 전시:'art', 공연:'vinyl', 책:'book', 맛집:'bowl', 정보:'note' };
+  const artMap = {
+    movie: { 드라마:'night', 로맨스:'pass', 코미디:'pop', 액션:'bolt', 스릴러:'mystery', SF:'saturn', 애니메이션:'motion', 다큐멘터리:'camera' },
+    recipe: { 아침:'salad', 점심:'lunch', 저녁:'dinner', 브런치:'toast', 간식:'snack', 술안주:'pan', 야식:'bowl', 디저트:'cake' },
+    workout: { 러닝:'shoe', 걷기:'walk', 근력:'strength', 사이클:'cycle', 수영:'swim', 요가:'lotus', 필라테스:'mat', 등산:'trail' },
+  };
+  const tile = name => `<svg class="jr-print" aria-hidden="true" viewBox="0 0 78 78"><use href="#journal-${name}"/></svg>`;
+  const print = topic => tile(Object.hasOwn(covers, topic) ? covers[topic] : 'note');
+  function artwork(r, topic) {
+    const k = kind(r), map = artMap[k];
+    if (map && Object.hasOwn(map, topic)) return tile(map[topic]);
+    if (!k && topic === '일상') return tile('photo');
+    return print(shelves[k]?.art || topic);
+  }
+  function thumb(p) {
+    return p && (PHOTO_URL.get(p.id) || (/^data:image\/(jpeg|webp|png);base64,/.test(p.t) ? p.t : ''));
+  }
+  const photo = p => `<img data-pid="${esc(p.id)}" class="${PHOTO_URL.has(p.id) ? 'ok' : ''}" src="${esc(thumb(p))}" alt="" decoding="async" loading="lazy">`;
+  function rating(r) {
+    return !wish(r) && stars(r) ? `<span class="jr-rate" aria-label="별점 ${stars(r)}점">${icon('star')}${stars(r)}<span class="sr">점</span></span>` : '';
+  }
+  function row(r, count) {
+    const p = photosOf(r)[0], tp = postTopic(r) || '일상', d = day(r);
+    const sub = [...measurements(r), r.장소, r.재료?.split('\n').join(', '), r.제목 && clip(r.본문, 110) || linkLabel(safeLink(r.링크))].filter(Boolean).join(' · ');
+    return `<button class="jr-row" data-key="jr-${esc(r.id)}" data-jr="detail" data-id="${esc(r.id)}">
+      <span class="jr-thumb">${thumb(p) ? photo(p) : artwork(r, tp)}</span>
+      <span class="jr-copy"><span class="jr-over"><span>${esc(tp)}</span>${rating(r)}<time datetime="${d}">${md(d, false)}</time></span>
+      <b>${esc(title(r))}</b>${sub ? `<span class="jr-sub">${esc(sub)}</span>` : ''}
+      <span class="jr-by">${esc(r.작성자 || '멤버')}${count ? `<span>댓글 ${count}</span>` : ''}</span></span></button>`;
+  }
+  const active = (s, choices) => choices.includes(s) ? s : '';
+  const option = (v, t, chosen) => `<option value="${esc(v)}"${chosen === v ? ' selected' : ''}>${esc(t)}</option>`;
+  function select(key, label, choices, text = v => v) {
+    const value = state[key];
+    return `<label data-key="choices-${key}-${esc(JSON.stringify([choices,value]))}" class="jr-pick${value ? ' active' : ''}"><span>${esc(value ? text(value) : label)}</span>${icon('chev')}<select aria-label="${label}" data-jr-filter="${key}">${option('', label, value)}${choices.map(v => option(v, text(v), value)).join('')}</select></label>`;
+  }
+  function matching(items) {
+    const q = norm(state.text);
+    return items.filter(r => (!state.topic || (postTopic(r) || '일상') === state.topic)
+      && (!state.month || day(r).startsWith(state.month))
+      && (!q || norm([r.제목, r.본문, r.장소, r.링크, r.작성자, postTopic(r), shelves[kind(r)]?.name, ...Object.values(dataOf(r)), day(r)].join(' ')).includes(q)));
+  }
+  const canUse = (g, mod) => !!g && hasMod(g, mod) && canEdit(g, mod);
+  const candidates = items => [...new Set(items.map(r => clip(title(r), 40)))].slice(0, 20);
+  function results(items) {
+    const list = matching(items);
+    if (!list.length) return '<div class="jr-none" role="status"><b>맞는 항목이 없어요</b><button class="btn text" data-jr="reset">검색 조건 지우기</button></div>';
+    const counts = new Map();
+    for (const c of rowsOf('댓글')) counts.set(c.글id, (counts.get(c.글id) || 0) + 1);
+    const months = new Map();
+    for (const r of list) {
+      const m = day(r).slice(0, 7);
+      if (!months.has(m)) months.set(m, []);
+      months.get(m).push(r);
+    }
+    const films = state.shelf === 'movie' && state.mode === 'wish' && canUse(curTrip(), 'poll') ? candidates(list) : [];
+    const poll = films.length > 1 ? `<button class="btn ghost jr-bridge" data-jr="poll">${icon('vote', 'sm')}찜한 영화 ${films.length}편으로 투표 만들기</button>` : '';
+    return poll + [...months.keys()].sort().reverse().map(m => {
+      const rows = months.get(m).sort((a, b) => day(b).localeCompare(day(a)));
+      return `<section class="jr-month" data-key="month-${m}"><h3>${monthText(m)}<small>${rows.length}개</small></h3>${rows.map(r => row(r, counts.get(r.id))).join('')}</section>`;
+    }).join('');
+  }
+  function measurements(r) {
+    const unit = (n, s) => n ? n + s : '';
+    switch (kind(r)) {
+      case 'movie': return [unit(r.감독, ' 감독'), unit(r.상영분, '분')];
+      case 'recipe': return [unit(r.몇인분, '인분'), unit(r.조리분, '분')];
+      case 'workout': return [unit(r.운동분, '분'), unit(r.거리km, ' km'), unit(r.중량kg, ' kg'), [unit(r.세트수, '세트'), unit(r.반복수, '회')].filter(Boolean).join(' × ')];
+      default: return [];
+    }
+  }
+  const sumOf = (rows, key) => Math.round(rows.reduce((n, r) => n + (Number(r[key]) || 0), 0) * 100) / 100;
+  function shelfHeader(k, logs, wants) {
+    const cfg = shelves[k], month = state.month || ymd(new Date()).slice(0, 7);
+    const recent = logs.filter(r => day(r).startsWith(month));
+    const rated = logs.filter(stars);
+    const quick = k === 'recipe' ? logs.filter(r => +r.조리분 > 0 && +r.조리분 <= 20).length : 0;
+    const stats = k === 'movie'
+      ? [`${logs.length}편 관람`, rated.length && `평균 ${(sumOf(rated, '별점') / rated.length).toFixed(1)}점`, `찜 ${wants.length}편`]
+      : k === 'recipe'
+        ? [`레시피 ${logs.length}개`, `찜 ${wants.length}개`, quick && `20분 이내 ${quick}개`]
+        : [`${state.month ? monthText(month) : '이번 달'} ${recent.length}회`, `${sumOf(recent, '운동분')}분`, `${sumOf(recent, '거리km')} km`];
+    return `<header data-key="jr-${k}" class="jr-shelf js-${k}">${print(cfg.art)}<div>
+      <h2>${cfg.heading}</h2><p>${logs.length || wants.length ? stats.filter(Boolean).map(esc).join(' · ') : cfg.hint}</p></div></header>`;
+  }
+  const filterBar = (cfg, cats) => {
+    const order = [...new Set([...cfg.tags.filter(v => cats.includes(v)), ...cats])];
+    return `<div class="jr-chips" role="group" aria-label="${cfg.topic} 필터" data-key="jr-chips">${['', ...order].map(tag =>
+      `<button data-jr="topic" data-jr-tag="${esc(tag)}" aria-pressed="${tag === state.topic}">${esc(tag || '전체')}</button>`).join('')}</div>`;
+  };
+  function entries(k) {
+    const posts = feedPosts().filter(r => !k || fits(r, k)), logs = posts.filter(r => !wish(r));
+    // 다른 멤버가 쓴 찜은 원문을 덮어쓰지 않는다. 연결된 기록을 지우면 찜에 다시 나타난다.
+    const done = new Set(logs.map(r => r.이은찜).filter(Boolean));
+    return { logs, wants: posts.filter(r => wish(r) && !done.has(r.id)) };
+  }
+  function home(g, k = '') {
+    if (state.key !== S.trip || state.shelf !== k) reset('log', k);
+    const cfg = shelves[k], { logs, wants } = entries(k), later = state.mode === 'wish';
+    const items = later ? wants : logs, can = canEdit(g, 'feed'), draft = DRAFTS.has(g.여행);
+    const months = [...new Set(items.map(r => day(r).slice(0, 7)))].sort().reverse();
+    const cats = [...new Set(items.map(r => postTopic(r) || '일상'))];
+    state.month = active(state.month, months); state.topic = active(state.topic, cats);
+    const names = cfg?.modes || ['기록', '찜'];
+    const addLabel = later ? k === 'workout' ? '계획 추가' : '찜하기' : cfg?.add || '기록 추가';
+    const add = can ? `<button class="btn primary sm" data-action="compose" data-mode="${state.mode}">${draft ? '이어 쓰기' : addLabel}</button>` : '';
+    const toggle = (key, text, n) => `<button data-jr="${key}" aria-pressed="${state.mode === key}">${text}<span>${n}</span></button>`;
+    const features = modulesOf(g).filter(isShelf);
+    const focus = k || (features.length === 1 ? features[0] : '');
+    const prompt = focus ? { movie: later ? '다음에 같이 볼 영화를 찜해 두세요.' : '함께 본 첫 영화에 별점을 남겨 보세요.',
+      recipe: later ? '다음에 만들어 볼 요리를 담아 두세요.' : '자주 만드는 요리를 재료와 함께 적어 보세요.',
+      workout: later ? '다음에 할 운동과 목표를 적어 두세요.' : '산책부터 시작해도 좋아요. 오늘 얼마나 걸었나요?' }[focus]
+      : later ? '보고 싶은 영화나 가 보고 싶은 곳을 담아 두세요.' : '함께 본 영화, 오늘의 사진이나 유용한 링크를 남겨 보세요.';
+    const samples = focus === 'recipe' ? ['브런치', '저녁', '간식'] : focus === 'movie' ? ['코미디', '영화', '로맨스'] : focus === 'workout' ? ['러닝', '근력', '걷기'] : later ? ['전시', '책', '맛집'] : ['일상', '영화', '공연'];
+    const empty = `<div class="jr-none jr-first">${cfg ? '' : `<div class="jr-collage">${samples.map(topic => artwork({기록종류: focus}, topic)).join('')}</div>`}
+       <b>${later ? k === 'workout' ? '아직 운동 계획이 없어요' : '찜한 항목이 없어요' : '아직 기록이 없어요'}</b>
+       <p>${can ? prompt : '멤버들이 남긴 글이 여기에 모여요.'}</p>${add}</div>`;
+    const uploads = [...UP.values()].filter(u => u.trip === S.trip && (!cfg || kind(u.journal) === k)).map(upHTML).join('');
+    const cover = cfg ? shelfHeader(k, logs, wants) : `<section class="jr-hero" data-key="jr-cover">
+      <div class="jr-scene">${groupArt(g)}${canEdit(g, 'info') ? `<button class="hero-camera" data-action="group-art" aria-label="표지 바꾸기">${icon('camera')}</button>` : ''}</div>
+      <div class="jr-stub"><span>${esc(g.circle && circleNameOf(g) || '일상')}</span><h2>${esc(g.이름)}</h2>${heroPeople(g)}</div>
+      </section>${g.메모 ? `<p data-key="jr-memo" class="jr-memo">${linkify(g.메모)}</p>` : ''}`;
+    const search = cfg?.search || (later ? '찜 검색' : '기록 검색');
+    return `${cover}<div class="jr-nav" data-key="jr-nav"><div role="group" aria-label="기록장 보기">${toggle('log', names[0], logs.length)}${toggle('wish', names[1], wants.length)}</div>${items.length ? add : ''}</div>
+      ${uploads}${items.length ? `<div class="jr-tools" data-key="jr-tools-${k}"><label class="jr-search">${icon('search')}<input type="search" autocomplete="off" maxlength="100" data-jr-filter="text" aria-label="${cfg ? search + ' 검색' : '제목, 장소, 내용 검색'}" placeholder="${search}" value="${esc(state.text)}"></label>
+        ${cfg ? '' : select('topic', '주제', cats)}${select('month', '연월', months, monthText)}</div>
+        ${cfg && cats.length ? filterBar(cfg, cats) : ''}
+        <div data-key="jr-list" class="jr-list">${results(items)}</div>` : uploads ? '' : empty}`;
+  }
+
+  // 검색 중 한글 조합과 커서는 유지하고, 선택지 목록이 달라진 select만 새로 만든다.
+  function filter(e) {
+    const key = e.target.dataset?.jrFilter;
+    if (!['text','topic','month'].includes(key) || !e.target.closest('#view .jr-tools')) return;
+    if (state[key] === e.target.value) return;
+    state[key] = e.target.value;
+    render();
+  }
+  document.addEventListener('input', filter);
+  document.addEventListener('change', filter);
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#view [data-jr]');
+    if (!b || !curTrip()) return;
+    const k = b.dataset.jr;
+    if (k === 'detail') { openComments(b.dataset.id, true); return; }
+    if (!isDaily(curTrip()) && !isShelf(S.tab)) return;
+    if (k === 'poll') {
+      if (S.tab !== 'movie' || !canUse(curTrip(), 'poll')) return;
+      const choices = candidates(matching(entries('movie').wants));
+      if (choices.length >= 2) openPollForm({ kind: '선택', 질문: '다음에 어떤 영화를 볼까요?', 선택지: choices });
+      return;
+    }
+    if (k === 'topic') {
+      state.topic = state.topic === b.dataset.jrTag ? '' : b.dataset.jrTag;
+      render(); return;
+    }
+    if (k !== 'reset' && k === state.mode) return;
+    reset(k === 'reset' ? state.mode : k);
+    render();
+    const field = $('#view .jr-search input');
+    if (field) { field.value = ''; if (k === 'reset') field.focus(); }
+  });
+
+  function postHead(r) {
+    const url = safeLink(r.링크);
+    const meta = [wish(r) ? '찜' : '', !wish(r) && validDay(r.기록일) ? rangeText(r.기록일) : '', ...measurements(r), r.장소].filter(Boolean);
+    return `<div class="jr-head"><b>${esc(title(r))}</b>
+      <div>${meta.length ? `<span>${esc(meta.join(' · '))}</span>` : ''}${rating(r)}</div>
+      ${url ? linkBtn(url) : ''}</div>`;
+  }
+  function detail(r) {
+    const ph = photosOf(r), id = esc(r.id), own = isMine(r);
+    const can = canEdit(curTrip(), 'feed');
+    const edit = can && own && !(wideNow(r, curTrip()) && wideLeft(r, curTrip()));
+    const counterpart = wish(r) ? rowsOf('피드').find(p => !wish(p) && p.이은찜 === r.id)
+      : r.이은찜 && rowsOf('피드').find(p => p.id === r.이은찜 && wish(p));
+    const shopping = kind(r) === 'recipe' && lines(r.재료).length && canUse(curTrip(), 'prep')
+      ? `<button class="btn ghost jr-bridge" data-x-shop>${icon('check-square', 'sm')}체크 안 한 재료로 장보기 목록 만들기</button>` : '';
+    const plan = kind(r) === 'workout' && wish(r) && !counterpart && canUse(curTrip(), 'plan')
+      ? `<button class="btn ghost jr-bridge" data-x-plan>${icon('calendar', 'sm')}운동 일정 잡기</button>` : '';
+    const action = counterpart ? `<button class="btn ghost sm" data-x-go="${esc(counterpart.id)}">${wish(r) ? '이어 쓴 기록 보기' : '원래 찜 보기'}</button>`
+      : wish(r) && (edit || (!own && can)) ? '<button class="btn primary sm" data-x-finish>기록 남기기</button>' : '';
+    return `<article class="jr-detail" data-key="read-${id}">
+       <div class="jr-author">${rowFace(r, r.작성자, 'sm')}<span>${esc(r.작성자)} · ${esc(postTopic(r) || '일상')}</span>${wideNow(r, curTrip()) ? wideTag() : ''}</div>
+       ${postHead(r)}
+       ${ph.length ? `<div class="jr-pics">${ph.map((p, i) => `<button data-x-img="${i}" aria-label="사진 ${i + 1} 크게 보기">${thumb(p) ? photo(p) : icon('image')}</button>`).join('')}</div>` : ''}
+       ${cooking(r)}${shopping}${plan}${r.본문 ? `<p>${linkify(r.본문)}</p>` : ''}
+       <div class="jr-acts"><button class="ab like" data-x-like aria-pressed="${likedByMe(r)}" aria-label="좋아요 ${likeNames(r).length}개">${icon('heart')}${likeNames(r).length || ''}</button>
+         ${edit ? '<button class="btn text sm" data-x-edit>수정</button>' : ''}
+         ${own || canModerate() || (wideNow(r, curTrip()) && isCircleRun(circleById(r.폭))) ? `<button class="ib" data-x-menu aria-label="기록 메뉴">${icon('more')}</button>` : ''}${action}</div>
+       </article><h4 class="jr-replies">댓글 ${commentsOf(r.id).length}</h4>`;
+  }
+  function bindDetail(ov, get) {
+    ov.addEventListener('click', e => {
+      const b = e.target.closest('.jr-detail button'), r = get();
+      if (!b || !r) return;
+      const d = b.dataset;
+      if ('xImg' in d) return openLightbox(r.id, Number(d.xImg));
+      if ('xLike' in d) return toggleLike(r.id);
+      if ('xShop' in d && kind(r) === 'recipe' && canUse(curTrip(), 'prep')) {
+        const boxes = ov.querySelectorAll('.jr-steps:first-of-type input');
+        const items = lines(r.재료).filter((_, i) => !boxes[i]?.checked);
+        if (!items.length) return toast('이미 재료를 모두 확인했어요.');
+        const base = cleanNick(`장보기 · ${title(r)}`).slice(0, 16);
+        let name = base;
+        for (let i = 2; groupNames().includes(name); ++i) name = `${base} ${i}`;
+        return openGroupForm({ name, items });
+      }
+      if ('xPlan' in d && kind(r) === 'workout' && canUse(curTrip(), 'plan')) {
+        return openForm('일정', null, { 제목: title(r), 장소: r.장소 || '', 메모: measurements(r).filter(Boolean).join(' · ') });
+      }
+      if ('xGo' in d) { closeOverlay(); setTimeout(() => openComments(d.xGo, true), 330); return; }
+      if ('xMenu' in d) return openPostMenu(r.id);
+      if (!canEdit(curTrip(), 'feed')) return;
+      if ('xEdit' in d && isMine(r)) return openCompose(r.id);
+      if (!('xFinish' in d) || !wish(r)) return;
+      if (isMine(r)) return openCompose(r.id, { complete: true });
+      if (DRAFTS.has(S.trip)) return toast('쓰던 기록을 먼저 마무리해 주세요.');
+      openCompose('', { source: r });
+    });
+  }
+
+  const lines = s => String(s || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  function cooking(r) {
+    if (kind(r) !== 'recipe') return '';
+    const part = (key, name) => {
+      const list = lines(r[key]);
+      if (!list.length) return '';
+      return `<section class="jr-steps"><h4>${name} <small>${list.length}</small></h4>${list.map((line, i) =>
+        `<label data-key="${key}-${i}-${esc(line)}"><input type="checkbox"><span>${key === '조리법' ? `<b>${i + 1}</b>` : ''}${esc(line)}</span></label>`).join('')}</section>`;
+    };
+    return part('재료', '재료') + part('조리법', '만드는 순서');
+  }
+  // 숫자 항목은 단위를 분리해 저장해야 합계와 검색에 쓸 수 있다.
+  const limits = { 상영분: 1440, 몇인분: 999, 조리분: 9999, 운동분: 1440, 거리km: 9999, 세트수: 999, 반복수: 9999, 중량kg: 9999 };
+  const decimal = k => ['거리km', '중량kg', '몇인분'].includes(k);
+  function specialFields(r) {
+    const input = (k, name, ph) => `<label class="field"><span class="f-label">${name}</span><input name="${k}" autocomplete="off" value="${esc(r[k])}" placeholder="${ph}" ${limits[k] ? `inputmode="${decimal(k) ? 'decimal' : 'numeric'}" maxlength="8"` : 'maxlength="100"'}></label>`;
+    const area = (k, name, ph) => `<label class="field jr-instructions"><span class="f-label">${name}<i class="req">한 줄에 하나씩</i></span><textarea name="${k}" rows="3" maxlength="3000" placeholder="${ph}">${esc(r[k])}</textarea></label>`;
+    const pair = (...fields) => `<div class="jr-values">${fields.join('')}</div>`;
+    switch (kind(r)) {
+      case 'movie': return pair(input('감독', '감독', '감독 이름'), input('상영분', '상영 시간(분)', '120'));
+      case 'recipe': return pair(input('몇인분', '분량(인분)', '2'), input('조리분', '조리 시간(분)', '20'))
+        + area('재료', '재료', '달걀 2개&#10;식빵 2장&#10;버터 1큰술')
+        + area('조리법', '만드는 순서', '달걀을 풀어 빵을 적셔요.&#10;버터를 녹이고 양면을 노릇하게 구워요.');
+      case 'workout': return pair(input('운동분', '운동 시간(분)', '30'), input('거리km', '거리(km)', '5.2'))
+        + pair(input('세트수', '세트', '3'), input('반복수', '횟수', '12'), input('중량kg', '무게(kg)', '20'));
+      default: return '';
+    }
+  }
+  function compose(mode) {
+    const g = curTrip(), choices = modulesOf(g).filter(isShelf);
+    if (!isDaily(g) || isShelf(S.tab) || !choices.length || DRAFTS.has(g.여행)) return openCompose('', { mode });
+    const name = mode === 'wish' ? '어떤 찜을 추가할까요?' : '무엇을 기록할까요?';
+    const html = [''].concat(choices).map(k => `<button class="set-row jr-choice" data-jr-write="${k}">
+      ${print(shelves[k]?.art || '일상')}<span class="body"><span class="t">${k ? MODULES[k].label : '일상'}</span>
+      <span class="d">${k ? MODULES[k].desc : '사진, 이야기, 정보 공유'}</span></span>${icon('chev')}</button>`).join('');
+    const ov = openOverlay(sheetShell(name, html, ''), {label:name});
+    ov.addEventListener('click', e => {
+      const b = e.target.closest('[data-jr-write]');
+      if (!b) return;
+      closeOverlay();
+      openCompose('', { mode, shelf: b.dataset.jrWrite });
+    });
+  }
+  function tagsFor(g, r, extra) {
+    const k = kind(r);
+    const defaults = k ? shelves[k].tags : topics;
+    const own = k ? feedPosts().filter(p => kind(p) === k).map(postTopic) : topicList(g);
+    return [...new Set([...defaults, ...own.filter(Boolean).slice(0, 30), postTopic(r), extra].filter(Boolean))];
+  }
+
+  function fields(r = {}) {
+    const cfg = shelves[kind(r)];
+    const opt = (k, label) => `<button type="button" data-x-mode="${k}" aria-pressed="${k === (wish(r) ? 'wish' : 'log')}">${label}</button>`;
+    return `<div class="jr-mode" role="group" aria-label="저장할 곳">${opt('log', cfg?.modes[0] || '기록') + opt('wish', cfg?.modes[1] || '찜')}</div>
+      ${r.이은찜 ? '<p class="jr-origin">상대가 찜한 글에 내 기록을 연결해요. 원래 글과 댓글은 그대로 남아요.</p>' : ''}
+      <label class="field"><span class="f-label">${cfg?.item || '제목'}<i class="req">필수</i></span><input name="xtitle" autocomplete="off" maxlength="100" value="${esc(r.제목)}" placeholder="${cfg?.sample || '작품 이름이나 짧은 제목'}"></label>`;
+  }
+  function extras(r = {}) {
+    const rate = stars(r), k = kind(r);
+    return `${specialFields(r)}<div data-x-log${wish(r) ? ' hidden' : ''}>
+      <label class="field"><span class="f-label">날짜</span><input type="date" name="xdate" value="${esc(r.기록일 ?? ymd(r.작성시각 ? new Date(timeOf(r.작성시각)) : new Date()))}"></label>
+      <div class="jr-stars"${k === 'workout' ? ' hidden' : ''} role="group" aria-label="별점"><span class="f-label">별점</span>${[1,2,3,4,5].map(n =>
+        `<button type="button" data-x-rate="${n}" aria-label="${n}점" aria-pressed="${rate === n}" class="${n <= rate ? 'on' : ''}">${icon('star')}</button>`).join('')}</div>
+      </div>
+      <label class="field"><span class="f-label">${k === 'movie' ? '관람처' : '장소'}</span><input name="xplace" autocomplete="off" maxlength="120" value="${esc(r.장소)}" placeholder="${k === 'movie' ? '영화관, 넷플릭스 등' : k === 'workout' ? '공원, 체육관 등' : k === 'recipe' ? '우리 집, 캠핑장 등' : '영화관, 동네, 전시관 등'}"></label>
+      <label class="field"><span class="f-label">링크</span><input name="xlink" type="url" inputmode="url" maxlength="2000" autocomplete="off" value="${esc(r.링크)}" placeholder="https://"></label>`;
+  }
+
+  function bind(ov, initial) {
+    const get = name => ov.querySelector(`[name="${name}"]`);
+    let later = wish(initial), rate = stars(initial);
+    const sync = () => {
+      ov.querySelector('[data-x-log]').hidden = later;
+      for (const b of ov.querySelectorAll('[data-x-mode]')) b.setAttribute('aria-pressed', String((b.dataset.xMode === 'wish') === later));
+      for (const b of ov.querySelectorAll('[data-x-rate]')) {
+        b.setAttribute('aria-pressed', String(Number(b.dataset.xRate) === rate));
+        b.classList.toggle('on', Number(b.dataset.xRate) <= rate);
+      }
+      get('text').placeholder = { movie: later ? '기대되는 점이나 예고편 메모' : '한 줄 감상이나 기억에 남은 장면', recipe: '맛있게 만드는 팁이나 메모', workout: later ? '운동 목표' : '오늘의 컨디션과 메모' }[kind(initial)] || (later ? '어떤 점이 끌렸나요?' : '함께 나누고 싶은 이야기나 감상');
+      if (!initial.이은찜) return;
+      ov.querySelector('[data-x-mode="wish"]').disabled = true;
+    };
+    sync();
+    ov.addEventListener('click', e => {
+      const b = e.target.closest('[data-x-mode],[data-x-rate]');
+      if (!b) return;
+      if (b.dataset.xMode) {
+        if (later && b.dataset.xMode === 'log' && !get('xdate').value) get('xdate').value = ymd(new Date());
+        later = b.dataset.xMode === 'wish';
+      }
+      else rate = rate === Number(b.dataset.xRate) ? 0 : Number(b.dataset.xRate);
+      sync();
+    });
+    return (validate = true) => {
+      const name = get('xtitle').value.trim(), date = get('xdate').value, url = get('xlink').value.trim();
+      const fail = (key, msg) => { get(key).focus(); toast(msg); return null; };
+      if (validate) {
+        if (!name) return fail('xtitle', '기록을 찾을 수 있도록 제목을 적어 주세요.');
+        if (!later && date && !validDay(date)) return fail('xdate', '날짜를 확인해 주세요.');
+        if (url && !safeLink(url)) return fail('xlink', 'http:// 또는 https://로 시작하는 주소를 적어 주세요.');
+      }
+      const k = kind(initial), values = {};
+      for (const p of shelves[k]?.props || []) {
+        const v = get(p).value.trim();
+        if (validate && v && limits[p]) {
+          const format = decimal(p) ? /^\d+(?:\.\d{1,2})?$/ : /^\d+$/;
+          if (!format.test(v) || +v <= 0 || +v > limits[p]) return fail(p, `0보다 크고 ${limits[p]} 이하인 ${decimal(p) ? '수(소수점 두 자리까지)' : '정수'}를 입력해 주세요.`);
+        }
+        values[p] = v;
+      }
+      return { ...(k ? { 기록종류: k, ...values } : {}), 제목: name, 보관: later ? '찜' : '기록', 기록일: later && validate ? '' : date, 별점: rate && !(later && validate) ? String(rate) : '',
+        장소: get('xplace').value.trim(), 링크: url, ...(initial.이은찜 ? { 이은찜: initial.이은찜 } : {}) };
+    };
+  }
+  function seed(post, draft, {mode, source, complete, shelf}) {
+    const k = isShelf(shelf) ? shelf : '';
+    if (post) return { ...post, ...(k && !kind(post) && fits(post, k) ? { 기록종류: k } : {}), ...(complete ? { 보관: '기록', 기록일: ymd(new Date()) } : {}) };
+    if (draft?.journal) return draft.journal;
+    if (source) return { 보관: '기록', 제목: title(source), 장소: source.장소, 링크: source.링크, 이은찜: source.id,
+      기록종류: kind(source) || k, ...dataOf(source) };
+    return { 보관: mode === 'wish' ? '찜' : '기록', ...(k ? { 기록종류: k } : {}) };
+  }
+  const hasProps = r => Object.values(dataOf(r)).some(Boolean);
+  const saved = entry => {
+    if (!entry || (S.tab !== 'home' && !isShelf(S.tab))) return;
+    const k = kind(entry);
+    if (isShelf(S.tab) && k !== S.tab) {
+      setTab(k && hasMod(curTrip(), k) ? k : isDaily(curTrip()) ? 'home' : hasMod(curTrip(), 'feed') ? 'feed' : 'home');
+    }
+    reset(wish(entry) ? 'wish' : 'log');
+    const field = $('#view .jr-search input');
+    if (field) field.value = '';
+    render();
+  };
+  return { setup, bindSetup, pickMenus, home, postHead, detail, bindDetail, fields, extras, bind, seed, reset, saved,
+    compose, kind, isShelf, fits, hasProps, tagsFor, measurements, cooking, config: r => shelves[kind(r)] };
+})();

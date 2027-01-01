@@ -61,9 +61,9 @@ export async function hubFlow(h) {
 
   /* ══════════ 탭: 처음은 맨 앞 모임(생일 파티)의 종류 · 이름은 KINDS 에서 · 종류 탭 카드에는 태그 없음 ══════════ */
   let tabs = await tabsOf(H);
-  check(tabs.map(t => t.k).join() === 'fav,trip,meetup,event' && tabs.find(t => t.sel).k === 'event'
-    && tabs[0].aria === '즐겨찾기' && tabs[0].star && !tabs[0].label && tabs.slice(1).map(t => `${t.label}${t.n}`).join() === '여행3,간단 모임2,행사1',
-    '내 모임 탭: [별] [여행] [간단 모임] [행사] (별은 아이콘만 · aria-label 즐겨찾기, 종류 이름은 KINDS 에서 · 개수), 기억이 없고 즐겨찾기도 없으면 맨 앞 모임(생일 파티)의 종류', tabs);
+  check(tabs.map(t => t.k).join() === 'fav,trip,meetup,event,daily' && tabs.find(t => t.sel).k === 'event'
+    && tabs[0].aria === '즐겨찾기' && tabs[0].star && !tabs[0].label && tabs.slice(1).map(t => `${t.label}${t.n}`).join() === '여행3,간단 모임2,행사1,일상0',
+    '내 모임 탭: [별] [여행] [간단 모임] [행사] [일상] (별은 아이콘만 · aria-label 즐겨찾기, 종류 이름은 KINDS 에서 · 개수), 기억이 없고 즐겨찾기도 없으면 맨 앞 모임(생일 파티)의 종류', tabs);
   check(await H.evaluate(() => { const ts = document.querySelector('#view .hub-tabs'); return ts.getAttribute('role') === 'tablist' && ts.classList.contains('seg'); }), '탭은 나누기 선택(.seg) 부품 그대로, role=tablist · tab · aria-selected');
   let cards = await cardsOf(H);
   check(names(cards) === '생일 파티' && cards.every(c => !c.tag && !c.fav), '행사 탭: 행사만, 종류 탭 카드에는 종류 태그 없음 · 별은 꺼짐', cards);
@@ -199,7 +199,7 @@ export async function hubFlow(h) {
   await editArt();
   await H.waitForFunction(() => [...document.querySelectorAll('.art-grid img')].every(i => i.naturalWidth));
   await noSideScroll(H, '모임 커버 선택');
-  check((await H.$$('.art-grid img')).length === 6, '커버 기본 그림 여섯 장 로드');
+  check(await H.$$eval('.art-grid img', items => items.length === 7 && items.some(i => i.getAttribute('src') === 'img/cover-daily.webp') && items.every(i => i.complete && i.naturalWidth)), '일상을 포함한 커버 기본 그림 일곱 장 로드');
   await artTap('[data-pick="camp"]');
   await artTap('[data-art="feedPhoto"]');
   await noSideScroll(H, '모임별 피드 사진 선택');

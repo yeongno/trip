@@ -302,7 +302,7 @@ service cloud.firestore {
           return tid.matches('[A-Za-z0-9_-]{1,40}')
             && d.keys().hasOnly(['name', 'kind', 'modules', 'bar', 'prep', 'plans', 'at']) && d.keys().hasAll(['name', 'kind', 'modules', 'at'])
             && d.name is string && d.name.size() >= 1 && d.name.size() <= 40
-            && d.kind in ['trip', 'meetup', 'event']
+            && d.kind in ['trip', 'meetup', 'event', 'daily']
             && d.modules is list && d.modules.size() >= 1 && d.modules.size() <= 12
             && validBar(d)
             && (!('prep' in d) || (d.prep is list && d.prep.size() <= 100))
@@ -322,7 +322,7 @@ service cloud.firestore {
           return d.keys().hasOnly(['name', 'kind', 'date', 'next', 'memberCount', 'mode', 'pv', 'at', 'circle'])
             && d.keys().hasAll(['name', 'kind', 'mode', 'memberCount', 'at'])
             && d.name is string && d.name.size() <= 80
-            && d.kind in ['trip', 'meetup', 'event']
+            && d.kind in ['trip', 'meetup', 'event', 'daily']
             && d.get('date', '') is string && d.get('date', '').matches('([0-9]{4}-[0-9]{2}-[0-9]{2})?')
             && validNext(d)
             && d.memberCount is int && d.memberCount >= 1 && d.memberCount <= 30
@@ -397,7 +397,7 @@ service cloud.firestore {
       }
       // 모임 커버와 피드 사진: 빈 값(종류별 기본 그림 · 커버 따라가기), 기본 그림 키 또는 잘라서 줄인 사진만
       function validArt(v, maxLen) {
-        return v is string && (v in ['', 'trip', 'meetup', 'event', 'coast', 'camp', 'rail']
+        return v is string && (v in ['', 'trip', 'meetup', 'event', 'daily', 'coast', 'camp', 'rail']
           || (v.size() <= maxLen && v.matches('data:image/(webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}')));
       }
       function artOk(d) {
@@ -677,7 +677,7 @@ service cloud.firestore {
         return d.owner == u
           && d.memberUids == [u]
           && adminsOf(d) == []
-          && d.kind in ['trip', 'meetup', 'event']
+          && d.kind in ['trip', 'meetup', 'event', 'daily']
           && ps.keys().hasOnly([u])
           && (!(u in ps) || personOk(ps[u]))
           && d.get('pn', {}).keys().hasOnly([u])

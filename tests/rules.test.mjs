@@ -185,9 +185,10 @@ describe('groups: 읽기', () => {
 
 describe('groups: 만들기', () => {
   const base = { 이름: '새 모임', kind: 'meetup', modules: ['plan', 'feed', 'money', 'prep'], owner: 'carol', admins: [], memberUids: ['carol'], inviteCode: CODE2, people: {} };
-  test('자기가 주인이고 혼자인 모임을 만든다 (여행 · 간단 모임)', async () => {
+  test('자기가 주인이고 혼자인 모임을 만든다 (여행 · 간단 모임 · 일상)', async () => {
     await assertSucceeds(setDoc(group(db('carol'), 'g-new'), base));
     await assertSucceeds(setDoc(group(db('carol'), 'g-trip'), { ...base, kind: 'trip', modules: MODS }));
+    await assertSucceeds(setDoc(group(db('carol'), 'g-daily'), { ...base, kind: 'daily', modules: ['feed', 'share'], coverPhoto: 'daily' }));
     const { admins, modules, ...bare } = base; // admins · modules 가 없어도 됨 (기본값)
     await assertSucceeds(setDoc(group(db('carol'), 'g-bare'), bare));
   });
@@ -3046,9 +3047,9 @@ describe('그룹 (circles)', () => {
     const outOfG = who => seed(async d => { await updateDoc(group(d), { memberUids: arrayRemove(who), viewers: arrayRemove(who) }); });
 
     describe('만들기', () => {
-      test('그룹의 멤버면 누구나, 세 종류 모두 (보통 멤버 · 모임 밖의 멤버 · 운영진)', async () => {
+      test('그룹의 멤버면 누구나, 네 종류 모두 (보통 멤버 · 모임 밖의 멤버 · 운영진)', async () => {
         for (const who of ['bob', 'erin', 'dave', 'alice']) await assertSucceeds(make(who));
-        for (const kind of ['trip', 'meetup', 'event']) await assertSucceeds(make('bob', { ...INC, kind }, `k-${kind}`));
+        for (const kind of ['trip', 'meetup', 'event', 'daily']) await assertSucceeds(make('bob', { ...INC, kind }, `k-${kind}`));
         same((({ circle, circleNo, circleName }) => ({ circle, circleNo, circleName }))(await readG('n-bob')), INC, '그룹 칸');
         // 답을 못 받아 똑같은 것을 한 번 더 보내도 됨 (이미 있으면 바뀐 칸이 없는 고치기)
         await assertSucceeds(make('bob'));

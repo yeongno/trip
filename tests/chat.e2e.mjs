@@ -353,6 +353,11 @@ await stage('room', '대화방 전환, 친구와 그룹 및 모임 멤버를 골
   await A.waitForFunction(() => TripChat.viewing().startsWith('r_'), { timeout: 40000 });
   const key = await A.evaluate(() => TripChat.viewing()), path = 'chatRooms/' + key.slice(2);
   await shot(A, 'waiting');
+  check(await A.$eval(`${top} [data-c=members]`, e => e.querySelector('use')?.getAttribute('href') === '#i-chat-members'
+    && e.getAttribute('aria-label').includes('참여자 1명')) && (await topText(A)).includes('수락 대기 2명'), '초대방 상단의 참여자 그림과 수락 대기 인원');
+  await viewport(A, 360, 640, 'light'); await shot(A, 'waiting-360');
+  check(await A.$eval(`${top} .ch-wait`, e => e.clientWidth >= e.scrollWidth && e.innerText.includes('2명')), '작은 화면에서도 대기 인원까지 보임');
+  await viewport(A, 430, 830, 'light');
   await badgeIs(B, '1'); await badgeIs(C, '1');
   check((await index(b, key)).invite.stringValue === a && (await index(c, key)).invite.stringValue === a, '초대만 받은 사람은 색인에 초대가 있고 방의 멤버는 아님');
   await tap(A, `${top} [data-c=switch]`); await sheetReady(A, `${sw} [data-room="${ck}"]`);
@@ -377,7 +382,7 @@ await stage('room', '대화방 전환, 친구와 그룹 및 모임 멤버를 골
   await shot(A, 'chat');
   // 초대받을 기기에서 대화를 끈 뒤 재시작해 알림을 연다. 기기의 이전 색인에는 방이 없다.
   await closeSheets(C); await C.evaluate(() => TripChat.drop());
-  await tap(A, `${top} [data-c=members]`); await tap(A, '.chat-members-ov.open [data-more]');
+  await A.tap(`${top} [data-c=members] .ch-context`); await tap(A, '.chat-members-ov.open [data-more]');
   await tap(A, `${maker} [data-source=g]`); await tap(A, `${maker} [data-person="${c}"]`);
   await tap(A, `${maker} [data-submit]`); await until('다시 초대', async () => (await index(c, key))?.invite?.stringValue === a);
   await closeSheets(A); await enter(A, key);

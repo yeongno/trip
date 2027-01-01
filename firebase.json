@@ -52,6 +52,10 @@
           "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
         },
         {
+          "source": "/daily.@(js|css)",
+          "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        },
+        {
           "source": "/chat.js",
           "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
         },

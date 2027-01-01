@@ -101,6 +101,8 @@ export async function chatFlow(h) {
   /* ══════════ 처음 보내기: 대화 규칙 · 글의 모양 · 실시간 ══════════ */
   await openCard(A, gid); await tap(A, '#chat-btn'); await inRoom(A);
   check((await topText(A)).includes('아직 메시지가 없어요') && await A.$eval(`${top} h3`, e => e.textContent) === '산책 모임', '모임 안의 대화 버튼은 그 모임의 방을 바로 엶 (빈 방의 한 줄)');
+  await tap(A, `${top} .ch-starters button`);
+  check(await A.$eval(`${top} textarea`, e => e.value === '안녕하세요' && document.activeElement === e) && !(await chats(G)).length, '첫 인사를 고르면 전송 전에 입력칸에서 고칠 수 있음');
   await openCard(B, gid); await tap(B, '#chat-btn'); await inRoom(B);
   await send(A, '안녕하세요');
   await sheetReady(A, '.ov.open [data-ok]');
@@ -148,6 +150,9 @@ export async function chatFlow(h) {
   });
   check(!calm.count && !calm.dom, '목록을 열어 둔 동안 다시 세거나 다시 그리지 않음', calm);
   await noSideScroll(B, '대화 목록'); await shotsAt(B, 'chat-list', 360, 640);
+  const filterRooms = async f => { await tap(B, `.ov.chat-list-ov [data-filter="${f}"]`); return listRows(B); };
+  check(!await B.$('.chat-list-ov [data-new] svg') && (await filterRooms('draft')).length === 0 && (await filterRooms('unread'))[0]?.[0] === key, '대화 상대 찾기는 글자만, 안 읽은 방과 쓰던 글을 따로 거름');
+  await filterRooms('all');
   await tap(B, `.ov.chat-list-ov [data-room="${key}"]`); await inRoom(B); await sees(B, '셋');
   check((await log(B)).slice(-4).join('|') === '[줄]|하나|둘|셋' && (await topText(B)).includes('여기까지 읽었어요'), '안 읽은 첫 글 위에 ‘여기까지 읽었어요’', await log(B));
   await B.waitForFunction(() => document.querySelector('#chat-badge').hidden);
@@ -161,6 +166,20 @@ export async function chatFlow(h) {
 
   /* ══════════ 답장 · 복사 · 지우기 ══════════ */
   await openCard(B, gid); await tap(B, '#chat-btn'); await inRoom(B); await sees(B, '하나');
+  const swipeReply = async (dx, dy) => {
+    const pt = await B.evaluate(() => {
+      const b = [...document.querySelectorAll('.ch-x')].find(x => x.textContent === '하나').getBoundingClientRect();
+      return { x: b.left + 4, y: b.top + 8 };
+    });
+    await B.touchscreen.touchStart(pt.x, pt.y);
+    for (let i = 1; i <= 4; i++) await B.touchscreen.touchMove(pt.x + dx * i / 4, pt.y + dy * i / 4);
+    await B.touchscreen.touchEnd(); await sleep(180);
+    return B.$eval(`${top} .ch-reply`, e => e.hidden ? '' : e.textContent.trim());
+  };
+  check(!await swipeReply(28, 0) && !await swipeReply(12, -38), '짧게 밀거나 위로 스크롤할 때는 답장이 열리지 않음');
+  await type(B, '먼저 쓴 글');
+  check(await swipeReply(72, 2) === `${an}에게 답장하나` && await B.$eval(`${top} textarea`, e => e.value === '먼저 쓴 글' && document.activeElement === e), '오른쪽으로 밀어 답장해도 쓰던 글은 유지');
+  await tap(B, `${top} [data-c="unreply"]`); await type(B, '');
   check((await menu(B, '하나')).join() === '답장,복사,신고,차단' && (await menu(B, '좋아요')).join() === '답장,복사,지우기', '글 메뉴: 남의 글에는 신고와 차단, 내 글에는 지우기');
   await menu(B, '하나', '답장');
   check((await B.$eval(`${top} .ch-reply`, e => e.textContent.trim())) === `${an}에게 답장하나`, '답장: 입력 줄 위에 답하는 글의 한 줄', await B.$eval(`${top} .ch-reply`, e => e.textContent.trim()));
@@ -205,6 +224,10 @@ export async function chatFlow(h) {
   /* ══════════ 쓰다 만 글 · 글자 수 ══════════ */
   await type(B, '쓰다 만 글이에요'); await closeSheets(B); await tap(B, '#chat-btn'); await inRoom(B);
   check(await B.$eval(`${top} textarea`, e => e.value) === '쓰다 만 글이에요' && !(await B.evaluate(() => JSON.stringify(localStorage))).includes('쓰다 만 글이에요'), '쓰다 만 글은 창을 닫았다 열어도 그대로, 기기 저장소에는 없음');
+  await tap(B, `${top} [data-c=switch]`); await sheetReady(B, '.chat-switch-ov.open [data-filter=draft]');
+  await tap(B, '.chat-switch-ov.open [data-filter=draft]');
+  check(await B.$eval('.chat-switch-ov.open [data-room]', e => e.dataset.room) === key && !(await topText(B)).includes('쓰다 만 글이에요'), '쓰던 글이 있는 방을 찾을 때 초안 내용은 목록에 표시하지 않음');
+  await tap(B, '.chat-switch-ov.open [data-room]'); await inRoom(B);
   check(await B.evaluate(() => { const l = document.querySelector('.ov.chat-ov .ch-left'); return !l.hasAttribute('role') && document.querySelector('.ov.chat-ov textarea').getAttribute('aria-describedby') === l.id; }), '남은 글자 수는 칠 때마다 읽지 않음');
   await type(B, '가'.repeat(899)); const l1 = await B.$eval(`${top} .ch-left`, e => e.hidden); await type(B, '가'.repeat(905));
   check(l1 && await B.$eval(`${top} .ch-left`, e => e.textContent) === '95자 남았어요' && await B.$eval(`${top} [data-say]`, e => e.textContent) === '100자 남았어요', '남은 글자 수는 900자부터, 화면 낭독기에는 100 · 50 · 10자에서만');
@@ -274,7 +297,7 @@ export async function chatFlow(h) {
 
   /* ══════════ 보기 전용 ══════════ */
   await openCard(C, gid); await tap(C, '#chat-btn'); await inRoom(C); await sees(C, '둘');
-  check(await C.evaluate(() => document.querySelector('.ov.chat-ov .ch-form').hidden && !document.querySelector('.ov.chat-ov .ch-no').hidden) && (await topText(C)).includes('보기 전용은 읽기만 할 수 있어요') && (await menu(C, '둘')).join() === '복사,신고,차단', '보기 전용: 읽기만, 답장도 없음');
+  check(await C.evaluate(() => document.querySelector('.ov.chat-ov .ch-form').hidden && !document.querySelector('.ov.chat-ov .ch-no').hidden && !document.querySelector('.ov.chat-ov .ch-quick')) && (await topText(C)).includes('보기 전용은 읽기만 할 수 있어요') && (await menu(C, '둘')).join() === '복사,신고,차단', '보기 전용: 읽기만, 답장도 없음');
   await shotsAt(C, 'chat-viewer', 360, 640);
   await patch(G, { viewers: [] }); await C.waitForFunction(() => !document.querySelector('.ov.chat-ov .ch-form').hidden);
   check(true, '보기 전용이 풀리면 열린 창에서 바로 쓸 수 있음');
@@ -391,6 +414,8 @@ export async function chatFlow(h) {
   const pick = await topText(B);
   check(pick.includes('산책 모임') && pick.includes('걷는 사람들') && pick.indexOf('모임') < pick.indexOf('그룹'), '새 대화: 모임, 그룹, 친구에서 고름', pick);
   await noSideScroll(B, '새 대화'); await shotsAt(B, 'chat-new', 360, 640);
+  await B.type('.chat-pick-ov.open [type=search]', '걷는사람');
+  check(await B.$$eval('[data-chat-pick] [data-room]', rows => rows.map(b => b.dataset.room).join()) === ck, '대화 상대 찾기는 띄어쓰기를 빼도 그룹 이름 검색 가능');
   await tap(B, `.ov.open [data-chat-pick] [data-room="${ck}"]`); await inRoom(B); await sees(B, '그룹에서 인사');
   check((await menu(B, '그룹에서 인사')).includes('지우기'), '그룹장은 그룹 방의 남의 글을 지울 수 있음');
   await say(B, '그룹장의 답');
@@ -528,8 +553,9 @@ export async function chatFlow(h) {
   const f1 = await A.evaluate(() => { FB.F = window.__F3; document.querySelector('.ov.chat-ov .ch-top [data-c="older"]').click(); return document.activeElement === document.querySelector('.ov.chat-ov .ch-log'); });
   await A.waitForFunction(() => document.querySelectorAll('.ov.chat-ov .ch-m').length > 80);
   check(f1 && await A.evaluate(() => document.activeElement === document.querySelector('.ov.chat-ov .ch-log')), '지난 메시지의 ‘다시 시도’를 누르면 초점은 글 목록에');
+  check(await A.$eval(`${top} .ch-pill`, e => !e.hidden && e.getAttribute('aria-label') === '맨 아래로'), '지난 글을 보는 중에는 맨 아래로 가는 단추를 표시');
   await B.evaluate(k => TripChat.openKey(k), ck); await inRoom(B); await say(B, '방금 온 글');
-  await A.waitForFunction(() => { const b = document.querySelector('.ov.chat-ov .ch-pill'); return b && !b.hidden; });
+  await A.waitForFunction(() => { const b = document.querySelector('.ov.chat-ov .ch-pill'); return b && !b.hidden && b.textContent.includes('새 메시지 1개'); });
   const mid = await A.evaluate(() => { const l = document.querySelector('.ov.chat-ov .ch-log'); return { far: l.scrollHeight - l.scrollTop - l.clientHeight > 200, v: TripChat.viewing() }; });
   check(mid.far && mid.v === '' && await A.$eval(`${top} [data-say]`, e => e.textContent) === '새 메시지', '위를 보고 있을 때 온 글은 ‘새 메시지’ 알약만', mid);
   await shotsAt(A, 'chat-pill', 390, 844);
@@ -698,6 +724,9 @@ export async function chatFlow(h) {
   await A.setViewport({ width: 1280, height: 860, deviceScaleFactor: 1, isMobile: false, hasTouch: false }); // 폰 흉내를 끄면 페이지를 다시 읽음
   await signedIn(A); await A.waitForFunction(k => TripChat.openKey(k), {}, key); await inRoom(A); await sees(A, '둘');
   check(await A.evaluate(() => document.activeElement === document.querySelector('.ov.chat-ov textarea')), '마우스 기기: 방을 열면 입력 줄에 초점');
+  await A.hover(`${top} .ch-m:last-child .ch-bub`); await A.click(`${top} .ch-m:last-child .ch-quick`);
+  check(await A.$eval(`${top} .ch-reply`, e => !e.hidden) && await A.$eval(`${top} textarea`, e => document.activeElement === e), '말풍선 옆에서 바로 답장하면 입력칸에 초점');
+  await tap(A, `${top} [data-c="unreply"]`);
   await A.evaluate(() => [...document.querySelectorAll('.ch-m.mine .ch-bub')].pop().dispatchEvent(new PointerEvent('contextmenu', { bubbles: true, cancelable: true, pointerType: 'mouse' })));
   await sheetReady(A, '.ov.open:not(.chat-ov) [data-m]'); check(true, '마우스 오른쪽 누르기로도 메뉴');
   await A.keyboard.press('Escape'); await sleep(400);
