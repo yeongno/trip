@@ -592,7 +592,7 @@
     return `${heading('시각이 정해진 일정')}${section(options('lead','일정 시작과 투표 마감',opts),options('depart','교통 출발과 투어',opts))}
       ${heading('날짜만 있는 일정')}${section(options('eve','모임 시작일',[[0,'당일'],[1,'하루 전'],[2,'이틀 전'],[7,'일주일 전']]),clock('day','하루 알림 시각'))}
       <p class="al-hint">모임 시작, 숙소 체크인, 시간 없는 예약, 내 할 일 마감일에는 하루 알림 시각을 사용해요. 보류 일정과 완료한 할 일은 제외해요.</p>
-      <p class="al-hint">기기에 표시된 현지 시각을 기준으로 해요. 모임을 열어 변경된 일정을 받아 주세요. ${native?'가까운 알림 64개까지 예약하며 절전 모드에서는 조금 늦을 수 있어요.':'웹에서는 이 페이지를 열어 둔 동안 미리 알림을 받을 수 있어요.'}</p>`;
+      <p class="al-hint">기기에 표시된 현지 시각을 기준으로 해요. 모임을 열어 변경된 일정을 받아 주세요. ${native?'가까운 알림 64개까지 예약하며 절전 모드에서는 조금 늦을 수 있어요.':IS_IOS?'':'웹에서는 이 페이지를 열어 둔 동안 미리 알림을 받을 수 있어요.'}</p>`;
   }
   const panels={base:['알림 설정',settingsView],kinds:['알림 종류',kindsView],groups:['모임별 알림',groupsView],times:['미리 알림 시간',timesView]};
   function draw() {
@@ -616,7 +616,7 @@
       if (what==='retry') {void reconnect();return;}
       if (what==='device') {void toggleDevice();return;}
       if (what==='os') {native.settings().catch(()=>toast('기기 설정에서 알림을 확인해 주세요.'));return;}
-      if (what==='unsupported') {toast('이 브라우저에서는 알림함을 이용해 주세요.');return;}
+      if (what==='unsupported') {toast(IS_IOS?'아이폰 앱은 아직 기기 알림이 없어요. 알림함에서 확인해 주세요.':'이 브라우저에서는 알림함을 이용해 주세요.');return;}
       if (what.startsWith('type-')) {
         const t=what.slice(5), next=new Set(prefs.mode==='off'?[]:prefs.enabled);
         if(next.has(t)) next.delete(t);else next.add(t);

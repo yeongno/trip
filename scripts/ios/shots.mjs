@@ -43,7 +43,7 @@ await sleep(14000); shot('02-login');
 check(alive(), '진짜 앱: 열고 16초 뒤에도 꺼지지 않음');
 sim('ui', dev.udid, 'appearance', 'dark'); await sleep(1500); shot('03-login-dark');
 sim('ui', dev.udid, 'appearance', 'light');
-end(); sim('terminate', dev.udid, ID); sim('uninstall', dev.udid, ID);
+end(); await sleep(1000); sim('uninstall', dev.udid, ID); // 켠 명령을 끝내면 앱도 같이 꺼짐
 
 /* ── 2) 예시 데이터판 ── */
 const DEMO = join(OUT, '..', 'build', 'Demo.app');
@@ -87,7 +87,7 @@ end = open('app-demo.log');
 try {
   const ready = await run(`for (let i = 0; i < 100 && !(typeof S === 'object' && S.data && S.data.여행.length); i++) await new Promise(r => setTimeout(r, 200));
     const cs = getComputedStyle(document.body), d = document.createElement('div'); d.style.cssText = 'position:fixed;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; document.body.append(d); const p = getComputedStyle(d);
-    return { origin: location.origin, ios: IS_IOS, site: SITE, invite: inviteURL({ id: 'x', inviteCode: 'y', 이름: '확인' }).split('?')[0], groups: S.data.여행.length, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, top: p.paddingTop, bottom: p.paddingBottom, font: cs.fontFamily.slice(0, 60), ua: navigator.userAgent };`, 60000);
+    return { origin: location.origin, ios: IS_IOS, site: SITE, invite: inviteURL({ id: 'x', inviteCode: 'y', 이름: '확인' }).split('?')[0], groups: S.data.여행.length, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, top: p.paddingTop, bottom: p.paddingBottom, secure: isSecureContext, subtle: !!(crypto && crypto.subtle), locks: !!navigator.locks, share: !!navigator.share, shareFile: !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.ics', { type: 'text/calendar' })] })), notif: typeof Notification, font: cs.fontFamily.slice(0, 60), ua: navigator.userAgent };`, 60000);
   report.metrics = ready; console.log(JSON.stringify(ready, null, 1));
   check(ready.ios && ready.groups > 0, '예시 데이터판: 아이폰 앱으로 알아보고 모임을 읽음');
   check(ready.invite === 'https://localhost/', '초대 링크가 capacitor:// 가 아니라 https 주소', ready.invite);
@@ -102,6 +102,9 @@ try {
   sim('ui', dev.udid, 'appearance', 'dark'); await sleep(1500); shot('20-hub-dark');
   await step('21-home-dark', `${trip} openGroup(t.여행)`);
   sim('ui', dev.udid, 'appearance', 'light');
+  await step('22-app-dark-only', `goHub(); S.theme = 'dark'; applyTheme()`); // 기기는 밝게, 앱만 어둡게: 시계 글자가 흰색이어야 함
+  await step('23-settings', `S.theme = 'auto'; applyTheme(); document.querySelector('[data-action="settings"]').click()`);
+  await step('24-meetup', `closeOverlay(true); await new Promise(r => setTimeout(r, 700)); const t = S.data.여행.find(x => kindOf(x) === 'meetup'); openGroup(t.여행)`);
   check(alive(), '예시 데이터판: 끝까지 꺼지지 않음');
 } catch (e) { check(false, '예시 데이터판', e.message); try { shot('99-fail'); } catch (x) { /* 없음 */ } }
 end(); srv.close(); srv.closeAllConnections();

@@ -44,3 +44,9 @@
 /functions/.secret.local
 /functions/.env*
 /functions/*.log
+# 공개 저장소: Apple 서명 열쇠와 설치 파일은 어디에 있어도 올리지 않음
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.ipa
