@@ -105,7 +105,9 @@
 .jr-author .pav{flex:none}
 .jr-head{overflow-wrap:anywhere;margin-top:var(--s3)}
 .jr-head>b{font-size:var(--fs-20);font-weight:730;letter-spacing:-.025em;line-height:1.4}
-.jr-head>div{color:var(--muted);font-size:var(--fs-14);flex-wrap:wrap;margin-top:var(--s1)}
+.jr-head>div:not(.jr-from){color:var(--muted);font-size:var(--fs-14);flex-wrap:wrap;gap:var(--s1) var(--s3);margin-top:var(--s1)}
+.jr-head>.jr-from{display:block}
+.jr-head>.lnk-b{margin-left:calc(-1*var(--s2))}
 .jr-head .mapb{margin-top:var(--s2);max-width:100%;min-height:44px}
 .jr-pics{display:flex;overflow:auto;gap:var(--s2);margin-top:var(--s3);padding:var(--s1)}
 .jr-pics button{flex:0 0 45%;aspect-ratio:1;background:var(--chip);border-radius:var(--r-ctl);overflow:hidden}
@@ -113,6 +115,10 @@
 .jr-pics img{display:block;object-fit:cover;width:100%;height:100%}
 .jr-thumb .gone-t,.jr-pics .gone-t{display:none}
 .jr-detail>p{white-space:pre-wrap;line-height:1.6;margin-top:var(--s4)}
+.jr-detail>h4{margin:var(--s5) 0 0;font-size:var(--fs-17);font-weight:750;letter-spacing:-.025em}
+.jr-detail .jr-guide~h4{margin-top:var(--s6);font-size:var(--fs-20)}
+.jr-detail>h4+p{margin-top:var(--s1)}
+.jr-detail .jr-head>b{font-size:var(--fs-24);font-weight:780;letter-spacing:-.035em;line-height:1.35}
 .jr-acts{margin:var(--s3) 0;gap:var(--s1);flex-wrap:wrap}
 .jr-acts .btn{white-space:normal}
 .jr-acts .ab{min-width:44px;min-height:44px;display:flex;gap:var(--s1);align-items:center;justify-content:center}
@@ -124,7 +130,7 @@
 
 /* 새 일상에서 고르는 메뉴와 내 템플릿 */
 .jr-setup{margin:0 0 var(--s4)}
-.jr-setup-h,.jr-kit-summary,.jr-mine,.jr-options button,.jr-shelf,.jr-steps label,.jr-chips{display:flex;align-items:center}
+.jr-setup-h,.jr-kit-summary,.jr-mine,.jr-options button,.jr-shelf,.jr-chips{display:flex;align-items:center}
 .jr-setup-h,.jr-kit-summary{justify-content:space-between;gap:var(--s2)}
 .jr-setup-h{min-height:44px}
 .jr-setup-h>b{letter-spacing:-.025em;font-size:var(--fs-17)}
@@ -165,17 +171,79 @@
 .jr-values .f-label{font-size:var(--fs-14)}
 .jr-values .field input{min-width:0;padding-inline:var(--s3)}
 .jr-editor .jr-instructions textarea{min-height:92px}
-.jr-steps{margin-top:var(--s4);border-radius:var(--r-ctl);background:var(--chip);padding:var(--s3) var(--s4) var(--s2)}
-.jr-steps h4{margin:0 0 var(--s1);font-size:var(--fs-16)}
-.jr-steps small{color:var(--muted);font-size:var(--fs-13)}
-.jr-steps label{cursor:pointer;gap:var(--s3);min-height:46px;padding:var(--s2) 0;line-height:1.55;font-size:var(--fs-15)}
-.jr-steps label+label{border-top:1px solid var(--line)}
-.jr-steps label b{flex:none;min-width:1.2em;color:var(--accent);font-variant-numeric:tabular-nums}
-.jr-steps label span{min-width:0;overflow-wrap:anywhere}
-.jr-steps input{appearance:auto;flex:none;width:20px;height:20px;font-size:var(--fs-16);accent-color:var(--accent)}
-.jr-steps input:checked~span{color:var(--muted);text-decoration:line-through}
+/* 재료와 순서(DailyJournal.guide · hero). 상세, 공유한 글, 챗봇 카드가 같이 쓴다. 놓인 곳의 글자 규칙에 덮이지 않게 두 겹으로 적는다 */
+.jr-guide.jr-guide{white-space:normal;overflow-wrap:anywhere;color:var(--ink);line-height:1.6;font-size:var(--fs-16)}
+.jr-guide :is(ul,ol){list-style:none;margin:0;padding:0}
+.jr-guide section{margin-top:var(--s6)}
+.jr-guide section h4{margin:0 0 var(--s1);font-size:var(--fs-20);font-weight:750;letter-spacing:-.025em;color:var(--ink)}
+.jr-guide h4 small{margin-left:2px;color:var(--muted);font-size:var(--fs-14);font-weight:600;font-variant-numeric:tabular-nums}
+.jr-guide.jr-photo,.jr-guide .jr-photo{display:block;position:relative;aspect-ratio:4/3;border-radius:var(--r-ctl);background:var(--chip);overflow:hidden}
+.jr-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.jr-photo img:not([src]){visibility:hidden}
+.jr-guide.jr-photo small{position:absolute;right:var(--s2);bottom:var(--s2);max-width:calc(100% - var(--s4));padding:3px var(--s2);border-radius:var(--r-chip);background:var(--media-scrim);color:var(--on-media);font-size:var(--fs-12);font-weight:600;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jr-ings .jr-ing{display:flex;align-items:center;gap:var(--s3);min-height:46px;padding:var(--s2) 0;line-height:1.45;position:relative}
+.jr-ings label{cursor:pointer}
+.jr-ings .jr-ing>span{flex:1;min-width:0}
+.jr-ings .jr-ing>b{flex:none;max-width:55%;text-align:right;font-weight:720;font-variant-numeric:tabular-nums}
+.jr-ings .jr-ing span b{font-weight:720}
+.jr-ings .jr-ing small{color:var(--muted);font-size:var(--fs-14)}
+.jr-ings li+li .jr-ing::before{content:"";position:absolute;top:0;right:0;left:40px;height:1px;background:var(--line)}
+.jr-ings .jr-sub-h{margin-top:var(--s3);color:var(--accent);font-size:var(--fs-14);font-weight:700}
+.jr-ings .jr-sub-h+li .jr-ing::before{display:none}
+.jr-ings input{appearance:none;flex:none;display:grid;place-items:center;width:24px;height:24px;margin:0 2px;border:1.5px solid var(--line-strong);border-radius:50%;font-size:var(--fs-16);cursor:pointer;transition:background-color .15s,border-color .15s}
+.jr-ings input::after{content:"";width:11px;height:6px;margin-top:-3px;border:solid var(--on-accent);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg);opacity:0}
+.jr-ings input:checked{background:var(--accent);border-color:var(--accent)}
+.jr-ings input:checked::after{opacity:1}
+.jr-ings input:checked~*{color:var(--muted);font-weight:450}
+.jr-flow ol{padding-top:var(--s3)}
+.jr-flow li{position:relative;display:grid;grid-template-columns:var(--lead) minmax(0,1fr);column-gap:var(--s3);padding-bottom:var(--s5)}
+.jr-flow li:last-child{padding-bottom:0}
+.jr-flow li:not(:last-child)::before{content:"";position:absolute;left:calc(var(--lead) / 2);top:34px;bottom:var(--s1);width:1px;background:var(--control)}
+.jr-flow li>i{display:grid;place-items:center;width:var(--lead);height:var(--lead);border-radius:50%;background:var(--accent-soft);color:var(--accent);font-style:normal;font-size:var(--fs-14);font-weight:750;line-height:1;font-variant-numeric:tabular-nums;transition:background-color .15s,color .15s}
+.jr-flow li>i .i{display:none;width:17px;height:17px;--icon-strength:1}
+.jr-flow li>div{min-width:0;padding-top:1px}
+.jr-flow li>div>b{display:block;margin-bottom:var(--s1);font-size:var(--fs-17);font-weight:750;letter-spacing:-.025em;line-height:1.5}
+.jr-guide .jr-flow p{margin:0;color:inherit;font-size:var(--fs-16);line-height:1.65;text-wrap:pretty}
+.jr-guide .jr-flow p+p{margin-top:var(--s2)}
+.jr-flow p b{font-weight:760}
+.jr-flow li>.jr-photo{grid-column:2;margin-top:var(--s3)}
+.jr-flow .jr-tick{appearance:none;position:absolute;z-index:1;left:-8px;top:-8px;width:44px;height:44px;margin:0;border-radius:50%;font-size:var(--fs-16);cursor:pointer}
+.jr-flow .jr-tick:checked~i{background:var(--accent);color:var(--on-accent)}
+.jr-flow .jr-tick:checked~i :is(span,.i){display:none}
+.jr-flow .jr-tick:checked~i .i{display:block}
+.jr-flow .jr-tick:checked~div{color:var(--muted)}
+.jr-flow .jr-tick:checked~div b{font-weight:600}
+.jr-flow .jr-tick:checked~.jr-photo{opacity:.45}
+/* 챗봇 카드: 체크 없이 촘촘하게, 순서 사진은 오른쪽에 작게 */
+.jr-guide.mini.mini{font-size:var(--fs-15)}
+.jr-guide.mini section{margin-top:var(--s4)}
+.jr-guide.mini section h4{font-size:var(--fs-16)}
+.jr-guide.mini .jr-ing{min-height:36px;padding:var(--s1) 0}
+.jr-guide.mini li+li .jr-ing::before{left:0}
+.jr-guide.mini .jr-flow li{grid-template-columns:var(--lead) minmax(0,1fr) auto}
+.jr-guide.mini .jr-flow li>div>b{margin-bottom:2px;font-size:var(--fs-16)}
+.jr-guide.mini .jr-flow p{font-size:var(--fs-15);line-height:1.6}
+.jr-guide.mini .jr-flow p+p{margin-top:var(--s1)}
+.jr-guide.mini li>.jr-photo{grid-column:3;align-self:start;width:76px;aspect-ratio:1;margin-top:2px}
+/* 사이트 사진이 놓이는 다른 자리: 상세의 원문 줄, 피드 글, 작은 그림, 작성 창 */
+/* 대화에서 연 원본. 제목이 재료 · 순서의 제목보다 크게 */
+.pass-original.jr-pass>h4{font-size:var(--fs-20);font-weight:750;letter-spacing:-.03em;line-height:1.35;margin:var(--s6) 0 0}
+.pass-original.jr-pass>h4:first-of-type{font-size:var(--fs-24);font-weight:780;letter-spacing:-.035em;margin:var(--s3) 0 0}
+.pass-original.jr-pass>.lnk-b{margin:var(--s1) 0 0 calc(-1*var(--s2))}
+.pass-original.jr-pass>h4+div{margin-top:var(--s2)}
+.jr-from{margin-top:var(--s3);border:1px solid var(--line);border-radius:var(--r-ctl);overflow:hidden}
+.jr-from .jr-src{margin:0;border:0;border-radius:0}
+.jr-from .jr-guide.jr-photo{max-height:380px;width:100%;border-radius:0}
+.post .jr-open{display:block;width:calc(100% - 2 * var(--s4));margin:var(--s1) var(--s4) 0;border-radius:var(--r-ctl)}
+.jr-thumb{position:relative}
+.jr-thumb [data-site]{position:absolute;inset:0}
+.jr-keep:not([hidden]){display:flex;align-items:center;gap:var(--s3);min-height:56px;margin-top:var(--s3)}
+.jr-keep .jr-photo{flex:none;width:56px;height:56px;border-radius:var(--r-chip);background:var(--chip);overflow:hidden}
+.jr-keep>span:not(.jr-photo){flex:1;min-width:0;line-height:1.4;font-size:var(--fs-15)}
+.jr-keep b{display:block;font-weight:650}
+.jr-keep small{display:block;color:var(--muted);font-size:var(--fs-13);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jr-story{margin-top:var(--s4)}
-.jr-story h4{margin:0 0 var(--s1);font-size:var(--fs-16)}
+.jr-story h4{margin:0 0 var(--s1);font-size:var(--fs-17);font-weight:750;letter-spacing:-.025em}
 .jr-story p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit;font-size:var(--fs-15);line-height:1.65}
 .jr-src{display:flex;align-items:center;gap:var(--s3);min-height:52px;margin-top:var(--s3);padding:var(--s2) var(--s3) var(--s2) var(--s4);border:1px solid var(--line);border-radius:var(--r-ctl);text-decoration:none}
 .jr-src .i{flex:none;color:var(--accent)}
@@ -184,6 +252,16 @@
 .jr-src b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-15);font-weight:680}
 .jr-src small{color:var(--muted);font-size:var(--fs-13)}
 .jr-src:active{background:var(--accent-soft)}
+/* 다른 사이트 레시피(DailyJournal.also). 상세, 공유한 글, 챗봇 카드가 같이 쓴다. 놓인 곳의 글자 규칙에 덮이지 않게 두 겹으로 적는다 */
+.jr-also.jr-also{margin-top:var(--s4);color:var(--ink);overflow-wrap:anywhere}
+.jr-also.jr-also h4{margin:0;color:var(--muted);font-size:var(--fs-14);font-weight:650;letter-spacing:-.01em;line-height:1.5}
+.jr-also.jr-also a{display:flex;align-items:center;gap:var(--s3);min-height:52px;padding:var(--s2) 0;color:inherit;text-decoration:none;line-height:1.4}
+.jr-also a+a{border-top:1px solid var(--line)}
+.jr-also a>span{flex:1;min-width:0}
+.jr-also.jr-also b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:var(--fs-15);font-weight:650}
+.jr-also.jr-also small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--fs-13);font-weight:500}
+.jr-also .i{flex:none;width:18px;height:18px;color:var(--muted)}
+.jr-also a:active{background:var(--accent-soft)}
 .jr-fold{margin-top:var(--s3);border-block:1px solid var(--line)}
 .jr-fold summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;cursor:pointer;list-style:none;font-size:var(--fs-15);font-weight:650}
 .jr-fold summary::-webkit-details-marker{display:none}

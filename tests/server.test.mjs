@@ -1279,12 +1279,13 @@ describe('12. 보관 기간 (expireAt)', () => {
 describe('25. 레시피 찾기 (/recipes)', () => {
   const find = (u, body) => call('/recipes', { token: u?.token, method: 'POST', body });
   const screens = (...list) => list.map(x => `https://${x.includes('/') ? x.replace('/', '/find/') : `s1.test/find/${x}`}?q=볶음밥`);
-  const row = (n, o = {}) => ({ url: `https://s1.test/recipe/${n}`, site: 's1.test', title: `시험 볶음밥 ${n}`, by: `요리사${n}`, rating: 5, reviews: 11, views: '', servings: '2 servings', minutes: 15, ingredients: [`밥 ${n}공기`, '간장 1큰술'], steps: [`밥 ${n}공기를 센 불에 2분 볶는다`, '간장을 넣는다'], ...o });
-  const ids = r => r.json.items.map(x => Number(x.url.split('/').at(-1)));
+  const row = (n, o = {}) => ({ url: `https://s1.test/recipe/${n}`, site: 's1.test', title: `시험 볶음밥 ${n}`, by: `요리사${n}`, rating: 5, reviews: 11, views: '', servings: '2 servings', minutes: 15, ingredients: [`밥 ${n}공기`, '간장 1큰술'], steps: [`밥 ${n}공기를 센 불에 2분 볶는다`, '간장을 넣는다'], photo: '', stepPhotos: [], ...o });
+  const only = (u, ...list) => find(u, { q: '볶음밥', pages: screens(...list), only: true }); // 표를 섞지 않고 이 화면만
+  const ids = r => r.json.items.map(x => Number(x.url.split('/').at(-1))), hosts = items => items.map(x => new URL(x.url).hostname);
   const opened = n => cook.requests.slice(n).filter(x => !x.path.startsWith('/find/')).map(x => x.path);
 
   test('이름으로 찾기: 글자가 맞는 같은 사이트의 링크만, 많이 되풀이되는 모양부터, 주소와 내용은 같은 페이지의 것', async () => {
-    const u = await user(), n = cook.requests.length, r = await find(u, { q: '  볶음밥 ', pages: screens('basic') });
+    const u = await user(), n = cook.requests.length, r = await find(u, { q: '  볶음밥 ', pages: screens('basic'), only: true });
     assert.equal(r.status, 200, r.text); assert.deepEqual(r.json, { items: [row(1), row(2), row(3)] });
     const sent = cook.requests.slice(n);
     assert.equal(sent[0].url, '/find/basic?q=%EB%B3%B6%EC%9D%8C%EB%B0%A5'); assert.deepEqual(opened(n).sort(), ['/recipe/1', '/recipe/2', '/recipe/3', '/recipe/4', '/shop/goods.php', '/shop/goods.php']);
@@ -1292,36 +1293,104 @@ describe('25. 레시피 찾기 (/recipes)', () => {
     assert.equal(sent[0].headers['user-agent'], 'Mozilla/5.0 (compatible; RecipeReader/1.0)');
     assert.equal(await get(`aiUsers/${u.uid}`), undefined); // 질문으로 세지 않음
   });
-  test('화면의 JSON-LD 목록이 먼저, 링크가 없는 화면은 빈 목록, 많아야 여섯 장', async () => {
+  test('화면의 JSON-LD 목록이 먼저, 링크가 없는 화면은 빈 목록, 한 사이트에서 많아야 여섯 장', async () => {
     const u = await user(); let n = cook.requests.length;
-    assert.deepEqual(ids(await find(u, { q: '볶음밥', pages: screens('list') })), [11, 12, 1]); assert.deepEqual(opened(n).sort(), ['/recipe/1', '/recipe/11', '/recipe/12', '/recipe/2']);
-    for (const p of ['empty', 'nothing', 'broken']) assert.deepEqual((await find(u, { q: '볶음밥', pages: screens(p) })).json, { items: [] }, p);
-    n = cook.requests.length; await find(u, { q: '볶음밥', pages: screens('many') }); assert.equal(opened(n).length, C.RECIPE_PAGES);
+    assert.deepEqual(ids(await only(u, 'list')), [12, 11, 1]); assert.deepEqual(opened(n).sort(), ['/recipe/1', '/recipe/11', '/recipe/12', '/recipe/2']);
+    for (const p of ['empty', 'nothing', 'broken']) assert.deepEqual((await only(u, p)).json, { items: [] }, p);
+    n = cook.requests.length; assert.deepEqual(ids(await only(u, 'many')), [1, 2, 3]); assert.equal(opened(n).length, C.RECIPE_SITE_PAGES);
   });
-  test('화면이 여럿이면 번갈아 열고, 막히거나 답하지 않는 곳은 빼고 나머지로', async () => {
-    const u = await user(), n = cook.requests.length, r = await find(u, { q: '볶음밥', pages: screens('a.test/many', 'b.test/broken', 'c.test/many') });
-    assert.deepEqual(r.json.items.map(x => x.url), ['https://a.test/recipe/1', 'https://c.test/recipe/1', 'https://a.test/recipe/2']);
+  test('화면이 여럿이면 사이트마다 하나씩 먼저, 막히거나 답하지 않는 곳은 빼고 나머지로', async () => {
+    const u = await user(), n = cook.requests.length, r = await only(u, 'a.test/many', 'b.test/broken', 'c.test/many'), got = hosts(r.json.items);
+    assert.deepEqual(got.slice(0, 2).sort(), ['a.test', 'c.test']); assert.equal(got[2], got[0]); assert.deepEqual(ids(r), [1, 1, 2]);
     assert.deepEqual(cook.requests.slice(n).filter(x => x.path.startsWith('/recipe')).map(x => x.host + x.path).sort(), ['a.test/recipe/1', 'a.test/recipe/2', 'a.test/recipe/3', 'c.test/recipe/1', 'c.test/recipe/2', 'c.test/recipe/3']);
   });
   test('레시피가 아닌 · 너무 큰 · 막힌 · 순서가 없는 · 다른 요리인 페이지는 빼고, 느린 것은 기다리다 넘김', async () => {
     const u = await user();
-    assert.deepEqual(ids(await find(u, { q: '볶음밥', pages: screens('mixed') })), [1]); assert.deepEqual(ids(await find(u, { q: '볶음밥', pages: screens('other') })), [2]);
-    const gone = (await find(u, { q: '볶음밥', pages: screens('moved') })).json.items; assert.deepEqual(gone, [row(9)]); // 넘어간 곳의 주소와 내용
-    const t = Date.now(); assert.deepEqual(ids(await find(u, { q: '볶음밥', pages: screens('slow') })), [1, 2]); assert.ok(Date.now() - t < 9000);
+    assert.deepEqual(ids(await only(u, 'mixed')), [1]); assert.deepEqual(ids(await only(u, 'other')), [2]);
+    const gone = (await only(u, 'moved')).json.items; assert.deepEqual(gone, [row(9)]); // 넘어간 곳의 주소와 내용
+    const t = Date.now(); assert.deepEqual(ids(await only(u, 'slow')), [1, 2]); assert.ok(Date.now() - t < 9000);
   });
-  test('평점과 후기가 많은 것을 앞으로', async () => {
-    const r = await find(await user(), { q: '볶음밥', pages: screens('popular') });
+  test('사이트 안에서는 이름이 가까운 것, 비슷하면 평점과 후기가 많은 것을 앞으로', async () => {
+    const u = await user(), r = await only(u, 'popular');
     assert.deepEqual(ids(r), [301, 1, 2]); assert.deepEqual([r.json.items[0].rating, r.json.items[0].reviews], [4.8, 20000]);
+    assert.deepEqual(ids(await only(u, 'names')), [503, 502, 501]); // 별점이 없어도 이름이 같은 것이 먼저
+    const { matcher } = await import('../functions/recipes.js');
+    for (const [q, ...near] of [['김치찌개', '김치찌개 황금레시피', '참치김치찌개', '백종원 돼지고기 김치찌개 끓이는 법'], ['파스타', '원팬 요리, 파스타 만들기', '크림파스타', '알리오올리오 파스타', '허브오일 새우 올리브 파스타'], ['親子丼', '親子丼のレシピ｜めんつゆだけで簡単', '基本の親子丼', '韓国風の親子丼'],
+      ['chicken soup', 'Chicken Soups', 'Thai Chicken Soup', 'Chicken and Lentil Soup', 'Chicken Soup with Spinach and Whole Wheat Acini di Pepe']]) assert.deepEqual(near.map(matcher(q).far), near.map((_, i) => i), q);
   });
   test('robots.txt 가 막은 화면과 링크는 읽지 않음(넘겨준 곳도), 사람이 붙여 넣은 주소는 보지 않음', async () => {
     const u = await user(); let n = cook.requests.length;
-    for (const h of ['closed', 'named', 'down', 'hidden']) assert.deepEqual((await find(u, { q: '볶음밥', pages: screens(`${h}.test/basic`) })).json, { items: [] }, h);
+    for (const h of ['closed', 'named', 'down', 'hidden']) assert.deepEqual((await only(u, `${h}.test/basic`)).json, { items: [] }, h);
     assert.equal(cook.requests.length, n);
-    assert.deepEqual((await find(u, { q: '볶음밥', pages: screens('closed.test/basic', 'part.test/secret') })).json.items.map(x => x.url), ['https://part.test/recipe/7']);
-    assert.equal((await find(u, { q: '볶음밥', pages: screens('welcome.test/many') })).json.items.length, 3);
+    assert.deepEqual((await only(u, 'closed.test/basic', 'part.test/secret')).json.items.map(x => x.url), ['https://part.test/recipe/7']);
+    assert.equal((await only(u, 'welcome.test/many')).json.items.length, 3);
     assert.ok(!cook.requests.slice(n).some(x => x.host === 'closed.test' || x.path.startsWith('/secret'))); assert.ok(cook.requests.slice(n).some(x => x.path === '/to-closed'));
     assert.equal(cook.robots.filter(h => h === 'closed.test').length, 1); assert.equal(cook.robots.filter(h => h === 'part.test').length, 1); // 호스트마다 한 번
     n = cook.robots.length; assert.equal((await find(u, { url: 'https://closed.test/recipe/1' })).json.items[0].title, '시험 볶음밥 1'); assert.equal(cook.robots.length, n);
+  });
+  test('예전 앱의 요청(q 와 pages 만)과 pages 가 없는 요청: 표의 사이트를 섞어 서로 다른 셋, only 는 그 사이트만', async () => {
+    const u = await user(), n = cook.requests.length, r = await find(u, { q: '볶음밥', pages: screens('s1.test/many') }), at = hosts(r.json.items);
+    assert.equal(new Set(at).size, 3); assert.deepEqual(ids(r), [1, 1, 1]); assert.ok(at.every(h => /^(s1|ko[1-4])\.test$/.test(h)), at);
+    assert.deepEqual(Object.keys(r.json), ['items']); assert.deepEqual(Object.keys(r.json.items[0]), Object.keys(row(1))); // 답의 모양은 그대로
+    assert.deepEqual(new Set(cook.requests.slice(n).filter(x => x.path.startsWith('/find/')).map(x => x.host)), new Set(['s1.test', 'ko1.test', 'ko2.test', 'ko3.test', 'ko4.test'])); // 준 화면과 표의 화면을 모두 봄
+    assert.ok(cook.requests.slice(n).filter(x => x.path.startsWith('/find/')).every(x => /\?q=%EB%B3%B6%EC%9D%8C%EB%B0%A5$/.test(x.url))); // 표의 {q} 자리에 요리 이름
+    for (const b of [{}, { pages: [] }, { lang: 'en-US' }]) { const x = hosts((await find(u, { q: '볶음밥', ...b })).json.items); assert.equal(new Set(x).size, 3); assert.ok(x.every(h => /^ko[1-4]\.test$/.test(h)), x); } // 한글이면 lang 과 상관없이 ko
+    assert.deepEqual(hosts((await only(u, 's1.test/many')).json.items), ['s1.test', 's1.test', 's1.test']);
+    assert.deepEqual((await find(u, { q: 'плов' })).json, { items: [] }); // 표에 없는 말
+  });
+  test('어느 말의 표를 볼지: 글자가 먼저, 여러 말이 쓰는 글자는 lang 으로', async () => {
+    const { tongueOf } = await import('../functions/recipes.js'), kept = process.env.RECIPE_SITES;
+    process.env.RECIPE_SITES = JSON.stringify(Object.fromEntries(Object.keys(C.RECIPE_SITES).map(k => [k, []])));
+    try {
+      for (const [q, lang, want] of [['김치찌개', 'en-US', 'ko'], ['kimchi 찌개', '', 'ko'], ['肉じゃが', 'ko', 'ja'], ['カレー', '', 'ja'], ['親子丼', 'ja-JP', 'ja'], ['親子丼', '', 'zh'], ['三杯雞', 'zh-TW', 'zh'], ['Kartoffelsuppe', 'de', 'de'], ['quiche', 'fr_CA', 'fr'], ['phở bò', 'vi-VN', 'vi'],
+        ['chicken soup', '', 'en'], ['chicken soup', 'EN-gb', 'en'], ['chicken soup', 'ko-KR', 'en'], ['tiramisu', 'it', 'en'], ['soup', 'constructor', 'en'], ['soup', 'english', 'en'], ['плов', 'ru', ''], ['ผัดไทย', 'ko', '']]) assert.equal(tongueOf(q, lang), want, `${q} ${lang}`);
+    } finally { process.env.RECIPE_SITES = kept; }
+    for (const t of Object.values(C.RECIPE_SITES).flat()) { assert.equal(t.split('{q}').length, 2); assert.equal(new URL(t).protocol, 'https:'); }
+    assert.ok(Object.values(C.recipeSites()).flat().every(t => new URL(t).hostname.endsWith('.test'))); // 시험은 진짜 사이트를 모름
+  });
+  test('볼 화면 고르기: 받은 것은 늘 모두, 표에서 섞어 여섯까지, 사이트마다 하나', async () => {
+    const { screensFor } = await import('../functions/recipes.js'), kept = process.env.RECIPE_SITES;
+    process.env.RECIPE_SITES = JSON.stringify({ ko: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(x => `https://www.${x}.test/s/{q}?x=1`), ja: ['https://j.test/?q={q}'] });
+    const go = (o = {}) => screensFor({ q: '볶음밥 & 국', tongue: 'ko', only: false, ...o, pages: (o.pages ?? []).map(u => new URL(u)) }).map(String), name = u => new URL(u).hostname;
+    try {
+      const mine = ['https://x.test/q', 'https://y.test/q', 'https://m.x.test/other'];
+      for (let i = 0; i < 20; i++) { const all = go({ pages: mine }); assert.equal(all.length, C.RECIPE_SCREENS); assert.equal(new Set(all.map(name)).size, 6); assert.ok(all.includes('https://y.test/q') && all.includes('https://m.x.test/other')); }
+      assert.equal(new Set(Array.from({ length: 40 }, () => go().map(name).sort().join())).size > 2, true); assert.equal(new Set(Array.from({ length: 40 }, () => name(go()[0]))).size > 2, true); // 고르는 것도 차례도 섞임
+      const same = 'https://www.a.test/s/%EB%B3%B6%EC%9D%8C%EB%B0%A5%20%26%20%EA%B5%AD?x=1';
+      assert.ok(go({ pages: ['https://a.test/wrong?query=1'] }).includes(same)); assert.ok(!go({ pages: ['https://a.test/wrong?query=1'] }).some(u => u.includes('wrong'))); // 표에 있는 사이트면 확인한 주소로
+      assert.deepEqual(go({ pages: ['https://a.test/wrong', 'https://x.test/q'], only: true }).sort(), [same, 'https://x.test/q']);
+      assert.deepEqual(go({ tongue: '' }), []); assert.deepEqual(go({ tongue: 'constructor' }), []); assert.deepEqual(go({ tongue: 'ja' }).map(name), ['j.test']);
+    } finally { process.env.RECIPE_SITES = kept; }
+  });
+  test('답에 담기: 서로 다른 사이트 셋까지, 별점이 없는 사이트도 똑같이, 늘 같은 곳이 앞에 오지 않음', async () => {
+    const { choose } = await import('../functions/recipes.js'), x = (id, far = 1, rating = 0, reviews = 0, at = 0) => ({ recipe: { id, rating, reviews }, far, at }), go = (...s) => choose(s).map(r => r.id);
+    const firsts = new Set(), sets = new Set();
+    for (let i = 0; i < 200; i++) { const got = go([x('a1', 1, 5, 90000), x('a2', 1, 5, 80000)], [x('b1')], [], [x('c1', 2)], [x('d1')]); assert.equal(new Set(got.map(s => s[0])).size, 3); assert.ok(!got.includes('a2')); firsts.add(got[0]); sets.add([...got].sort().join()); }
+    assert.deepEqual([...firsts].sort(), ['a1', 'b1', 'c1', 'd1']); assert.equal(sets.size, 4);
+    assert.deepEqual(go([x('a1', 1, 4, 10), x('a2', 1, 5, 10, 1), x('a3', 0, 0, 0, 2), x('a4', 2, 5, 9999, 3)]), ['a3', 'a2', 'a1']); assert.deepEqual(go([x('a2', 1, 0, 0, 1), x('a1')]), ['a1', 'a2']); // 한 곳뿐이면 그곳의 셋까지
+    for (let i = 0; i < 20; i++) { const two = go([x('a1'), x('a2', 1, 0, 0, 1)], [x('b1')]); assert.deepEqual([...two].sort(), ['a1', 'a2', 'b1']); assert.equal(two[2], 'a2'); assert.equal(go([x('a1', 3)], [x('b1')], [x('c1', 2)])[2], 'a1'); } // 이름이 먼 것밖에 없는 사이트는 뒤로
+    assert.deepEqual(go([], []), []);
+  });
+  test('레시피가 아닌 글이 먼저 나오는 사이트는 모양이 다른 다음 후보를, 모두 합쳐 열두 장까지', async () => {
+    const u = await user(); let n = cook.requests.length;
+    assert.deepEqual(ids(await only(u, 'blog')), [9]); assert.ok(opened(n).includes('/recipe/9')); assert.ok(opened(n).length <= 5);
+    n = cook.requests.length; assert.deepEqual((await only(u, 'posts')).json, { items: [] }); assert.equal(opened(n).length, C.RECIPE_SITE_PAGES);
+    n = cook.requests.length; assert.deepEqual(hosts((await find(u, { q: '볶음밥', pages: screens('p1.test/posts', 'p2.test/posts', 'p3.test/posts') })).json.items).filter(h => !/^ko/.test(h)), []);
+    n = cook.requests.length; assert.deepEqual((await only(u, 'p4.test/posts', 'p5.test/posts', 'p6.test/posts')).json, { items: [] }); assert.equal(opened(n).length, C.RECIPE_PAGES);
+    for (const h of ['p4', 'p5', 'p6']) assert.equal(cook.requests.slice(n).filter(x => x.host === `${h}.test` && x.path.startsWith('/post/')).length, 4); // 고르게
+  });
+  test('느린 사이트를 기다리지 않음: 셋이 모이면 바로, 줄 것이 셋이면 조금만', async () => {
+    const { findRecipes } = await import('../functions/recipes.js'), kept = process.env.RECIPE_SITES;
+    const go = async (...list) => { const t = Date.now(), { items } = await findRecipes({ uid: `slow-${list[0]}`, body: { q: '볶음밥', pages: screens(...list), only: true } }); return [hosts(items), Date.now() - t]; };
+    const table = (...list) => { process.env.RECIPE_SITES = JSON.stringify({ ko: list.map(x => `https://${x.replace('/', '/find/')}?q={q}`) }); };
+    try {
+      table('t1.test/many', 't2.test/blog', 't3.test/many');
+      const t = Date.now(), r = await findRecipes({ uid: 'slow-mix', body: { q: '볶음밥', pages: screens('h1.test/hang', 'h2.test/hang', 'h3.test/broken') } });
+      assert.deepEqual(hosts(r.items).sort(), ['t1.test', 't2.test', 't3.test']); assert.ok(Date.now() - t < 1500, `${Date.now() - t}ms`);
+      let [at, ms] = await go('k1.test/stuck', 'k2.test/stuck', 'k3.test/stuck'); // 셋 다 한 장은 왔고 한 장은 답이 없음
+      assert.deepEqual(at.sort(), ['k1.test', 'k2.test', 'k3.test']); assert.ok(ms < C.RECIPE_LATE_MS + 1000, `${ms}ms`);
+      [at, ms] = await go('q1.test/many', 'q2.test/hang'); assert.deepEqual(at, ['q1.test', 'q1.test', 'q1.test']); assert.ok(ms < 4 * C.RECIPE_LATE_MS + 1000, `${ms}ms`);
+    } finally { process.env.RECIPE_SITES = kept; }
   });
   test('후보 고르기: 같은 사이트 · 다른 검색어 · 낱말 맞추기', async () => {
     const { candidates, matcher } = await import('../functions/recipes.js'), a = (...l) => l.map(([h, t]) => `<a href="${h}">${t}</a>`).join(''), at = (html, url, q) => candidates(html, url, matcher(q)).map(x => decodeURI(x));
@@ -1352,6 +1421,39 @@ describe('25. 레시피 찾기 (/recipes)', () => {
     assert.deepEqual((await find(u, { url: 'https://cook.test/moved' })).json, { items: [row(8, { url: 'https://cook.test/recipe/8', site: '맛 & 집 > 부엌' })] });
     for (const p of ['recipe/203', 'recipe/202', 'bomb', 'json', 'nothing']) assert.deepEqual((await find(u, { url: `https://cook.test/${p}` })).json, { items: [] }, p);
   });
+  test('사진: 주소만 돌려주고 받지 않음, 상대 주소와 http 는 https 주소로', async () => {
+    const n = cook.requests.length, r = await find(await user(), { url: 'https://cook.test/recipe/401' });
+    assert.deepEqual(r.json, { items: [row(401, { url: 'https://cook.test/recipe/401', site: 'cook.test', steps: ['밥을 볶는다', '간장을 넣는다', '접시에 담는다'], photo: 'https://cook.test/img/main.jpg', stepPhotos: ['https://img.cook.test/1.jpg', '', ''] })] });
+    assert.deepEqual(opened(n), ['/recipe/401']);
+  });
+  test('사진의 여러 모양: 쓸 수 있는 주소만, 단계에서 나온 첫 줄에, 길이는 순서와 같게', async () => {
+    const { readRecipe } = await import('../functions/recipes.js'), I = x => `https://i.test/${x}.jpg`, S = (text, image, o) => ({ '@type': 'HowToStep', text, image, ...o });
+    const read = o => readRecipe(`<script type="application/ld+json">${JSON.stringify({ '@type': 'Recipe', name: '국', recipeIngredient: ['물 1L'], ...o })}</script>`, 'https://cook.test/a/b');
+    const main = image => read({ image }).photo, each = (v, image) => { const r = read({ recipeInstructions: v, image }); if (r.stepPhotos.length) assert.equal(r.stepPhotos.length, r.steps.length); return r.stepPhotos; };
+    for (const [v, want] of [[I(1), I(1)], [[I(1), I(2)], I(1)], [{ '@type': 'ImageObject', url: I(1) }, I(1)], [{ '@type': 'ImageObject', contentUrl: I(1), url: 'https://i.test/page' }, I(1)], [[{ '@type': 'ImageObject', url: [I(1)] }], I(1)], ['', ''], [null, ''], [3, ''], [{}, ''], [[], ''],
+      ['c.jpg', 'https://cook.test/a/c.jpg'], ['//i.test/1.jpg', I(1)], ['HTTP://i.test/1.jpg#x', I(1)], [' https://i.test/a b.jpg?x=1&amp;y="2" ', 'https://i.test/a%20b.jpg?x=1&y=%222%22'],
+      ['https://a:b@i.test/1.jpg', ''], ['https://i.test:8443/1.jpg', ''], ['http://i.test:8080/1.jpg', ''], ['https://10.0.0.1/1.jpg', ''], ['https://[::1]/1.jpg', ''], ['data:image/png;base64,AAAA', ''], ['javascript:alert(1)', ''], ['ftp://i.test/1.jpg', ''], [I('a'.repeat(500)), ''], [['data:,', I('a'.repeat(500)), I(2)], I(2)]]) assert.equal(main(v), want, JSON.stringify(v).slice(0, 80));
+    assert.equal(main(I('a'.repeat(500 - I('').length))).length, 500);
+    // 그림 주소를 @id 에만 적은 사이트, @id 로 같은 페이지의 그림을 가리키는 사이트. 그림이 아닌 @id 는 사진이 아님
+    assert.equal(main({ '@id': I(7) }), I(7)); assert.equal(main({ '@id': 'https://cook.test/a/b' }), ''); assert.equal(main({ '@id': 'https://cook.test/a/b#primaryimage' }), '');
+    const graph = { '@graph': [{ '@type': 'ImageObject', '@id': '#p', url: I(8) }, { '@type': 'Recipe', name: '국', recipeIngredient: ['물 1L'], image: { '@id': '#p' } }] };
+    assert.equal(readRecipe(`<script type="application/ld+json">${JSON.stringify(graph)}</script>`, 'https://cook.test/a/b').photo, I(8));
+    assert.deepEqual(each([S('가', [I(1)]), S('나'), '다', S('라', { url: I(4) })]), [I(1), '', '', I(4)]);
+    assert.deepEqual(each([S('가'), S('나')]), []); assert.deepEqual(each('가\n나', I(1)), []);
+    assert.deepEqual(each([S('긴 문장이에요. '.repeat(100), I(1)), S('나', I(2))]), [I(1), '', I(2)]); // 길어서 끊긴 단계는 첫 줄에
+    assert.deepEqual(each([S('가\n나', I(1))]), [I(1), '']);
+    // 사진이 단계 안에 있거나(HowToDirection) 단계에 글이 따로 없는 사이트, 묶음(HowToSection)의 사진은 쓰지 않음
+    const D = (text, image) => ({ '@type': 'HowToDirection', text, image });
+    assert.deepEqual(each([S('가', undefined, { itemListElement: [D('가'), D('가', I(1))] }), S(undefined, I(2), { itemListElement: [D('나'), D('다')] }), S(undefined, I(9), { itemListElement: [D('라'), D('마', I(3))] })]), [I(1), I(2), '', '', I(3)]);
+    assert.deepEqual(each([{ '@type': 'HowToSection', image: I(9), itemListElement: [S('가'), S('나', I(1))] }, { '@type': 'HowToSection', itemListElement: [S('다', I(2))] }, { '@type': 'HowToStep', name: '라', image: I(3) }]), ['', I(1), I(2), I(3)]);
+    // 대표 사진과 같은 것, 단계마다 똑같은 그림은 순서 사진이 아님(크기만 다른 주소도 같은 사진). 사진이 주소의 물음표 뒤로 갈리는 사이트는 다른 사진
+    assert.deepEqual(each([S('가', I(1)), S('나', I('main-300x200')), S('다', `${I('main')}?w=300`)], I('main-1200x800')), [I(1), '', '']);
+    assert.deepEqual(each([S('가', I('main')), S('나', I('main'))], I('main')), []); assert.deepEqual(each([S('가', I('logo')), S('나', I('logo')), S('다')], I(1)), []);
+    assert.deepEqual(each([S('가', 'https://i.test/img?id=1'), S('나', 'https://i.test/img?id=2')]), ['https://i.test/img?id=1', 'https://i.test/img?id=2']);
+    assert.equal(each(Array.from({ length: 90 }, (_, i) => S(`젓기 ${i}`, I(i)))).length, 40);
+    const bad = Array(10).fill({ url: Array(10).fill('//1') }), h = `<script type="application/ld+json">${JSON.stringify({ '@type': 'Recipe', recipeIngredient: ['물'], image: bad, recipeInstructions: Array(200).fill(S('젓기', bad)) })}</script>`, t = Date.now(); // 일부러 못 쓰는 주소만 잔뜩 적은 3MB
+    assert.equal(readRecipe(h.repeat(3_000_000 / h.length), 'https://cook.test/'), null); assert.equal(readRecipe(h.replace('{', '{"name":"국",'), 'https://cook.test/').photo, ''); assert.ok(Date.now() - t < 1500, `${Date.now() - t}ms`);
+  });
   test('열지 않는 주소는 400 (넘겨준 곳도 다시 확인), 답이 없으면 502', async () => {
     const urls = ['http://cook.test/recipe/1', 'https://cook.test:8443/', 'https://a:b@cook.test/', 'https://a@cook.test/', 'https://127.0.0.1/', 'https://2130706433/', 'https://0x7f.1/', 'https://[::1]/', 'https://[::ffff:10.0.0.1]/', 'https://169.254.169.254/', 'https://8.8.8.8/', 'https://localhost/', 'file:///etc/passwd', 'ftp://cook.test/', '그냥 글', '',
       'https://cook.test/to-http', 'https://cook.test/to-local', 'https://cook.test/to-meta', 'https://cook.test/to-port', 'https://cook.test/loop'];
@@ -1365,15 +1467,17 @@ describe('25. 레시피 찾기 (/recipes)', () => {
     const u = await user(), n = cook.requests.length;
     isError(await find(null, { q: '볶음밥', pages: screens('basic') }), 401, 'unauthenticated');
     const pages = screens('basic');
-    for (const b of [{}, { q: '', pages }, { q: '   ', pages }, { q: 'ㄱ'.repeat(41), pages }, { q: 3, pages }, { q: '!!', pages }, { q: '볶음밥', url: 'https://cook.test/zip' }, { q: '볶음밥' }, { q: '볶음밥', pages: [] }]) isError(await find(u, b), 400, 'bad_request');
+    for (const b of [{}, { q: '', pages }, { q: '   ', pages }, { q: 'ㄱ'.repeat(41), pages }, { q: 3, pages }, { q: '!!', pages }, { q: '볶음밥', url: 'https://cook.test/zip' }, { q: '볶음밥', only: true }, { q: '볶음밥', pages: [], only: true }]) isError(await find(u, b), 400, 'bad_request');
     for (const b of [[...pages, ...screens('list', 'many', 'empty')], 'https://s1.test/find/basic', [3], ['http://s1.test/find/basic'], ['https://127.0.0.1/find'], [...pages, 'https://a@s1.test/']]) isError(await find(u, { q: '볶음밥', pages: b }), 400, 'bad_request');
     for (const b of [{ url: 3 }, { url: `https://cook.test/${'a'.repeat(2000)}` }, { pages }, []]) isError(await find(u, b), 400, 'bad_request');
+    const u2 = await user();
+    for (const b of [{ pages: null }, { lang: 3 }, { lang: 'k'.repeat(41) }, { pages, only: 1 }, { pages, only: 'true' }]) isError(await find(u2, { q: '볶음밥', ...b }), 400, 'bad_request');
     isError(await call('/recipes', { token: u.token }), 405, 'method_not_allowed');
     assert.equal(cook.requests.length, n);
   });
   test('수: 1분 · 하루 · 한꺼번에, 같은 찾기의 기억 (함수를 직접 불러서)', async () => {
     const { findRecipes } = await import('../functions/recipes.js'), now = Date.now(), busy = { status: 429, code: 'recipes_busy' };
-    const go = (uid, page, at = now) => findRecipes({ uid, body: { q: '볶음밥', pages: [`https://memo.test/find/${page}`] }, now: at }), looked = () => cook.requests.filter(x => x.path.startsWith('/find/')).length;
+    const go = (uid, page, at = now) => findRecipes({ uid, body: { q: '볶음밥', pages: [`https://memo.test/find/${page}`], only: true }, now: at }), looked = () => cook.requests.filter(x => x.path.startsWith('/find/')).length;
     const first = await go('m1', 'many'); let n = looked(); assert.equal(first.items.length, 3);
     for (let i = 1; i < C.RECIPE_PER_MINUTE; i++) assert.deepEqual(await go('m1', 'many'), first);
     await assert.rejects(go('m1', 'many'), busy);
@@ -1421,7 +1525,7 @@ describe('25. 레시피 찾기 (/recipes)', () => {
     const x = one({ ...base, name: 'A &amp; B &lt;b&gt;굵게&lt;/b&gt; &#54872;\u202e', recipeIngredient: ['소금 &frac12;큰술', '<a href="x">후추</a> 5g', '', '가'.repeat(400), ...Array(100).fill('물')], recipeInstructions: ['P&acirc;te &agrave; cr&ecirc;pes', '젓'.repeat(700), ...Array(90).fill('젓는다')], recipeYield: ['4', '4 servings'], prepTime: 'PT10M', cookTime: 'PT1H5M', author: ['갑', { name: '을' }], aggregateRating: { ratingValue: 92, bestRating: 100, ratingCount: '1,234' } });
     assert.equal(x.title, 'A & B 굵게 환'); assert.deepEqual(x.ingredients.slice(0, 2), ['소금 ½큰술', '후추 5g']); assert.equal(x.ingredients.length, 60); assert.equal(x.ingredients[2].length, 300); assert.deepEqual([x.steps.length, x.steps[0], x.steps[1].length], [40, 'Pâte à crêpes', 600]);
     assert.deepEqual([x.servings, x.minutes, x.by, x.rating, x.reviews], ['4 servings', 75, '갑, 을', 0, 1234]); assert.equal(one({ ...base, totalTime: 'P0Y0M0DT0H35M0.000S' }).minutes, 35);
-    assert.deepEqual(one(base), { title: '국', by: '', rating: 0, reviews: 0, views: '', servings: '', minutes: 0, ingredients: ['물 1L'], steps: [] }); // 없는 값은 비움
+    assert.deepEqual(one(base), { title: '국', by: '', rating: 0, reviews: 0, views: '', servings: '', minutes: 0, ingredients: ['물 1L'], steps: [], photo: '', stepPhotos: [] }); // 없는 값은 비움
     assert.equal(readRecipe(page(mockRecipe(1), mockRecipe(2, { url: 'https://cook.test/b/' })), 'https://www.cook.test/b').title, '시험 볶음밥 2'); // 여럿이면 이 주소의 것
     assert.equal(readRecipe(page('{깨짐', '{"@type":"Recipe","name":"줄\n바꿈","recipeIngredient":["물"]}'), 'https://cook.test/').title, '줄 바꿈');
     for (const h of ['', '<script type="application/ld+json">{', page({ '@type': 'Recipe', name: '빈 것' }), page({ '@type': 'Article', name: '글' }), page('['.repeat(50_000)), page('null')]) assert.equal(readRecipe(h, 'https://cook.test/'), null);
@@ -1443,7 +1547,7 @@ describe('10. 키와 글 내용이 새지 않음', () => {
     const log = readFileSync(LOG, 'utf8');
     assert.match(log, /chat not finished/); // 함수의 로그가 이 파일에 들어오고 있음
     assert.ok(!log.includes(KEY)); assert.ok(!log.includes('PRIVATE_')); assert.ok(!log.includes('TESTC0DE'));
-    assert.match(log, /\\?"by\\?":\\?"search/); assert.ok(!/(cook|closed|part|s1)\.test|볶음밥/.test(log.split('\n').filter(l => !/^[✔✖▶\s]/.test(l)).join('\n'))); // 레시피는 숫자만
+    assert.match(log, /\\?"by\\?":\\?"search/); assert.ok(!/(cook|closed|part|s1|ko\d)\.test|볶음밥/.test(log.split('\n').filter(l => !/^[✔✖▶\s]/.test(l)).join('\n'))); // 레시피는 숫자만
     const back = log.split('\n').filter(l => l.includes('group wallet')); // 모임 지갑을 돌려준 기록은 숫자만
     assert.ok(back.length && everyone.every(id => !back.some(l => l.includes(id))));
   });

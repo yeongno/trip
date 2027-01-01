@@ -8,7 +8,7 @@
 //     A10 은 모임 잔액과 보태기: 내는 순서 · 두 구역 · 몫 고르기와 확인 · 답을 못 받음 · 오류 · 예전 서버
 //  B. 진짜 함수(에뮬레이터)와 가짜 제공사(server-mock)로: 대화 한 번을 끝까지, 다 쓸 때까지 · 코드 → 잔액 → SMART → 바닥 → 회원 탈퇴 · 보태기 → 다른 멤버가 씀 → 모임 지우기 → 돌아옴 · 친구에게 선물 → 받은 쪽 알림
 import puppeteer from 'puppeteer-core';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,27 +108,30 @@ async function shot(page, name) { for (const d of [false, true]) { await dark(pa
 /** A11. 레시피 찾기 → 카드 → 서버의 행 (앱 AI, 가짜 서버). 혼자: AI_ONLY=recipes */
 async function recipes() {
   section('A11. 레시피 찾기와 카드 (앱 AI)');
-  const ctxW = await browser.createBrowserContext(), W = await open(ctxW, at('appweb'), 'web'); await signedIn(W);
+  const PIC = 'https://photos.example.net/', cover = readFileSync(new URL('../img/cover-daily.webp', import.meta.url)); // 레시피 사진은 가로채서 저장소의 그림으로
+  const ctxW = await browser.createBrowserContext(), W = await open(ctxW, at('appweb'), 'web', async p => { await p.setRequestInterception(true); p.on('request', r => (r.url().startsWith(PIC) ? r.respond({ status: 200, contentType: 'image/webp', body: cover }) : r.continue())); }); await signedIn(W);
   const wg = await group(W, '우리 기록', 'daily'); app.quota(wg, 9, 9); await openChat(W);
   const url = 'https://www.10000recipe.com/recipe/9000001', ing = ['묵은지 1컵', '두부 반 모', '물 2컵'];
-  app.recipes = () => [{ url, site: '가짜레시피', title: '묵은지 찌개 끓이는 법', by: '가나', rating: 4.9, reviews: 969, views: '132.3만', servings: '2인분', minutes: 30, ingredients: ing, steps: ['중불에서 묵은지를 5분 볶는다.', '물을 붓고 20분 끓인 뒤 두부를 넣는다.'] }];
+  const other = ['https://cook.example.org/r/12', 'https://kitchen.example.com/r/7'].map((u, i) => [u, `집에서 끓이는 묵은지 찌개 ${i + 1}`]); // 같은 요리의 다른 사이트 둘
+  app.recipes = () => [{ url, site: '가짜레시피', title: '묵은지 찌개 끓이는 법', by: '가나', rating: 4.9, reviews: 969, views: '132.3만', servings: '2인분', minutes: 30, ingredients: ing, steps: ['중불에서 묵은지를 5분 볶는다.', '물을 붓고 20분 끓인 뒤 두부를 넣는다.'], photo: `${PIC}cover.webp`, stepPhotos: ['', `${PIC}2.webp`] }, ...other.map(([u, title]) => ({ url: u, title, ingredients: ing, steps: ['끓인다.'] }))];
   app.recipesLag = 700;
   let from = mock.requests.length;
-  mock.script([{ calls: [{ name: 'find_recipe_pages', args: { query: '묵은지 찌개', pages: ['https://recipes.example.com/search?q={q}', 'https://cook.example.net/s/{q}'] } }] }, { calls: [{ name: 'suggest_recipes', args: { recipes: [{ 제목: '묵은지 찌개', 토픽: '저녁', 몇인분: 2, 조리분: 30, 재료: ing, 조리법: ['묵은지를 중불에서 5분 볶아요.', '물을 부어 20분 끓이고 두부를 넣어요.'], 링크: url }] } }] }, { text: '두부는 마지막에 넣어요.' }]);
+  mock.script([{ calls: [{ name: 'find_recipe_pages', args: { query: '묵은지 찌개' } }] }, { calls: [{ name: 'suggest_recipes', args: { recipes: [{ 제목: '묵은지 찌개', 토픽: '저녁', 몇인분: 2, 조리분: 30, 재료: ing, 조리법: ['묵은지 볶기: 중불에서 5분 볶아요.', '끓이기: 물을 부어 20분 끓이고 두부를 넣어요.'], 원문순서: [1, 2], 링크: url }] } }] }, { text: '두부는 마지막에 넣어요.' }]);
   await type(W, '묵은지 찌개 인기 레시피 찾아줘'); await notice(W); await noticeTap(W, '[data-ai-agree]');
   await W.waitForSelector('.ov.ai-chat .ai-find', { visible: true }); check((await look(W, '찾는 중')).includes('레시피를 찾는 중'), '찾는 동안 한 줄');
   await W.waitForSelector('.ov.ai-chat .ai-kp'); await idle(W); await sleep(300); app.recipesLag = 0;
   let cs = chats(from); const names = q => (q.body.request.tools || []).map(t => t.name), fr = mock.requests.slice(from).filter(q => q.path === '/recipes');
-  check(fr.length === 1 && JSON.stringify(fr[0].body) === JSON.stringify({ q: '묵은지 찌개', pages: ['https://recipes.example.com/search?q=', 'https://cook.example.net/s/'].map(u => u + encodeURIComponent('묵은지 찌개')) }) && !!fr[0].uid && !fr[0].shapeError, '/recipes 에는 로그인 토큰과 요리 이름, AI 가 고른 검색 화면 주소만', fr.map(q => q.body));
+  check(fr.length === 1 && JSON.stringify(fr[0].body) === JSON.stringify({ q: '묵은지 찌개', lang: await W.evaluate(() => navigator.language) }) && !!fr[0].uid && !fr[0].shapeError, '/recipes 에는 로그인 토큰과 요리 이름, 사용자의 말만 (사이트는 서버가 섞음)', fr.map(q => q.body));
   check(cs.length === 3 && cs.every(q => q.body.turn === cs[0].body.turn && !q.shapeError && !('web' in q.body)) && ['find_recipe_pages', 'find_movie_page', 'suggest_recipes'].every(x => names(cs[0]).includes(x)) && cs[0].body.request.system === cs[2].body.request.system, '도구 왕복이 같은 turn', cs.map(q => [q.status, q.shapeError, names(q)]));
   const card = await W.evaluate(() => { const o = document.querySelector('.ov.ai-chat'); return { a: [...o.querySelectorAll('.ai-kp-src')].map(x => [x.href, x.innerText.replace(/\s+/g, ' ').trim()]), area: o.querySelector('.ai-area').innerText }; });
   check(card.a[0][0] === url && card.a[0][1] === '가짜레시피 후기 969개 묵은지 찌개 끓이는 법' && card.area.includes('우리 기록'), '카드의 출처 줄과 이야기하는 곳', card);
+  check(!JSON.stringify(cs).includes('photos.example') && await W.$$eval('.ov.ai-chat .ai-kp img', a => a.length) === 2, '카드에는 그 페이지의 사진이 보이고 모델에게는 사진 주소가 가지 않음');
   await look(W, '레시피 카드'); await shot360(W, 'recipe-find');
   await W.$eval('.ov.ai-chat [data-ai="kp-save"]', b => { b.focus(); b.click(); }); await W.waitForSelector('.jr-editor.open [name="xlink"]'); await sleep(420);
   check(await W.$eval('.jr-editor.open [name="xlink"]', i => i.value) === url, '작성 창에 사이트 주소');
   await W.$eval('.jr-editor.open [data-ok]', b => b.click()); await W.waitForSelector('.ov.ai-chat .ai-kp-ok'); await settled(W);
-  const row = await W.evaluate(async id => { const r = S.data.피드.find(x => x.제목 === '묵은지 찌개'), d = (await FB.F.getDocFromServer(rowRef(id, r.id))).data(); return { 기록종류: d.기록종류, 보관: d.보관, 재료: d.재료, 조리법: d.조리법, 링크: d.링크, text: document.querySelector('.ov.ai-chat .ai-kp-ok').innerText.trim() }; }, wg);
-  check(row.기록종류 === 'recipe' && row.보관 === '기록' && row.재료.split('\n').length === 3 && row.조리법.split('\n').length === 2 && row.링크 === url && row.text === '레시피에 저장했어요', '서버의 레시피 행에 재료와 순서, 주소까지 저장되고 카드에 표시', row);
+  const row = await W.evaluate(async id => { const r = S.data.피드.find(x => x.제목 === '묵은지 찌개'), d = (await FB.F.getDocFromServer(rowRef(id, r.id))).data(); return { 기록종류: d.기록종류, 보관: d.보관, 재료: d.재료, 조리법: d.조리법, 링크: d.링크, 사진: [d.사진주소, d.순서사진], 다른: d.다른링크, text: document.querySelector('.ov.ai-chat .ai-kp-ok').innerText.trim() }; }, wg);
+  check(row.기록종류 === 'recipe' && row.보관 === '기록' && row.재료.split('\n').length === 3 && row.조리법.split('\n').length === 2 && row.링크 === url && row.사진.join() === `${PIC}cover.webp,-\n${PIC}2.webp` && row.다른 === other.map(x => x.join(' ')).join('\n') && row.text === '레시피에 저장했어요', '서버의 레시피 행에 재료와 순서, 주소와 사진 주소, 다른 사이트 주소까지 저장되고 카드에 표시', row);
   await closeAll(W); await W.evaluate(() => goHub()); await W.waitForFunction(() => S.hub); await sleep(400);
   await W.evaluate(() => AI.suggestTrip()); await W.waitForSelector(`${CHAT} textarea`); await sleep(420); from = mock.requests.length; mock.script([{ text: '바다요.' }]); await ask(W, '가까운 바다'); cs = chats(from);
   check(!names(cs[0]).some(x => /suggest_(recipes|movies|workouts)|find_/.test(x)) && (await W.$eval('.ov.ai-chat .ai-area', e => e.innerText)).includes('내 모임'), '여행지 추천에는 찾기도 기록 도구도 없음', names(cs[0]));

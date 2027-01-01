@@ -161,19 +161,21 @@
     const v = await read(ref);
     if (!me || me !== myUid() || overlays.at(-1) !== top) return;
     if (!v) { toast(issue(v), { type: 'error' }); return; }
-    const { item, row: r } = v, { kind, gid, label, id, tab } = item;
+    const { item } = v, { kind, gid, label, id, tab } = item;
+    const r = isJoined(gid) ? v.row : { ...v.row, 사진주소: '', 순서사진: '' }; // 들지 않은 모임의 글에 적힌 바깥 사진은 부르지 않는다(그룹 피드와 같음)
     // 하루·전체 일정은 일정표 자체가 원본이다.
     if ((direct || !tab) && canJump(item)) { jump(item); return; }
     const post = kind === 'feed', ph = post ? photosOf(r) : [];
     const thumb = ph.length ? `<button type="button" data-photo class="pass-photo" aria-label="사진 ${ph.length}장 크게 보기">${item.thumb ? `<img src="${esc(item.thumb)}" alt="">` : icon('image')}<span>${icon('image', 'sm')}사진 ${ph.length}장</span></button>` : '';
     const title = post ? item.journal ? r.제목 : r.작성자 : r[TITLE_KEY[tab]] || item.title;
     const detail = kind === 'notice' ? '' : item.detail;
-    const extra = post && r.보관 ? [r.본문, safeLink(r.링크)].filter(Boolean).join('\n') : post || kind === 'notice' ? r.본문 : kind === 'share' ? [r.주소, safeLink(r.링크), r.메모].filter(Boolean).join('\n') : tab ? r.메모 : '';
+    const url = post && r.보관 ? safeLink(r.링크) : '', main = post ? DailyJournal.cooking(r) : '';
+    const extra = post || kind === 'notice' ? r.본문 : kind === 'share' ? [r.주소, safeLink(r.링크), r.메모].filter(Boolean).join('\n') : tab ? r.메모 : '';
     const go = canJump(item) ? `<button class="btn primary" data-jump>${item.journal ? '기록 열기' : kind === 'feed' ? '피드에서 보기' : kind === 'poll' ? '투표 열기' : !tab || kind === 'plan' ? '일정에서 보기' : '모임에서 보기'}${icon('chev','sm')}</button>` : '';
     const titleLabel = `공유한 ${label}`;
-    const ov = openOverlay(sheetShell(titleLabel, `<article class="pass-original">
-      ${thumb}<h4>${esc(title || label)}</h4>${detail ? `<p>${esc(detail)}</p>` : ''}
-      ${post ? DailyJournal.cooking(r) : ''}${extra ? `<div>${linkify(String(extra))}</div>` : ''}</article>`,
+    const ov = openOverlay(sheetShell(titleLabel, `<article class="pass-original${item.journal ? ' jr-pass' : ''}">
+      ${thumb || (post ? DailyJournal.hero(r) : '')}<h4>${esc(title || label)}</h4>${detail ? `<p>${esc(detail)}</p>` : ''}${url ? linkBtn(url) : ''}
+      ${main}${main && extra ? `<h4>${item.journal === 'movie' ? '감상' : '메모'}</h4>` : ''}${extra ? `<div>${linkify(String(extra))}</div>` : ''}${post && r.보관 ? DailyJournal.also(r) : ''}</article>`,
       `<button type="button" class="btn ghost" data-action="share-item" data-pass="${item.key}">${icon('send', 'sm')}공유</button>${go}`),
     { label: titleLabel, cls: 'pass-view-ov' });
     ov.querySelector('[data-jump]')?.addEventListener('click', () => jump(item));

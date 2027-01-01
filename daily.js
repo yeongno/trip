@@ -143,14 +143,48 @@ const DailyJournal = (() => {
     return p && (PHOTO_URL.get(p.id) || (/^data:image\/(jpeg|webp|png);base64,/.test(p.t) ? p.t : ''));
   }
   const photo = p => `<img data-pid="${esc(p.id)}" class="${PHOTO_URL.has(p.id) ? 'ok' : ''}" src="${esc(thumb(p))}" alt="" decoding="async" loading="lazy">`;
+  /* 레시피 사이트의 사진. 받아 두지 않고 적어 둔 https 주소를 그대로 부른다. 원문 링크가 없는 기록에는 보이지 않고, 못 불러온 것은 자리째 뺀다. */
+  const dead = new Set(), came = new Set();
+  addEventListener('online', () => dead.clear());
+  document.addEventListener('error', e => {
+    const img = e.target;
+    if (img.tagName !== 'IMG' || !('site' in img.dataset)) return;
+    dead.add(img.src);
+    release(img.src);
+    (img.closest('.jr-open') || img.closest('.jr-photo') || img).remove();
+  }, true);
+  document.addEventListener('load', e => { if (e.target.tagName === 'IMG' && 'site' in e.target.dataset) release(e.target.src); }, true);
+  const shown = u => { const p = sitePic(u); return dead.has(p) ? '' : p; };
+  const siteImg = (u, alt, after = '') => `<img data-site referrerpolicy="no-referrer" loading="lazy" decoding="async" ${after ? `data-after="${esc(after)}" data-src` : 'src'}="${esc(u)}" alt="${esc(alt)}">`;
+  // 순서 사진은 대표 사진이 온 뒤에 부른다. 느린 회선에서 맨 위의 큰 사진이 맨 나중에 뜨지 않게. 대표 사진이 늦거나 화면 밖이면 4초 뒤에.
+  function release(u) {
+    came.add(u);
+    document.querySelectorAll('img[data-after]').forEach(img => {
+      if (img.dataset.after !== u) return;
+      img.src = img.dataset.src;
+      img.removeAttribute('data-after'); img.removeAttribute('data-src');
+    });
+  }
+  // 대표 사진. 직접 올린 사진이 있으면 그 사진이 먼저다.
+  const heroPic = r => safeLink(r.링크) && !photosOf(r).length ? shown(r.사진주소) : '';
+  function hero(r, { credit = true } = {}) {
+    const u = heroPic(r);
+    return u ? `<span class="jr-guide jr-photo">${siteImg(u, r.제목 ? `${clip(r.제목, 60)} 사진` : '완성 사진')}${credit ? `<small>${esc(host(safeLink(r.링크)))}</small>` : ''}</span>` : '';
+  }
+  // 피드의 글. 누르면 기록을 여는 것은 그 모임 안에서만(모아 보기는 카드 전체가 버튼이다)
+  const cover = (r, open = true) => { const h = hero(r); return h && (open ? `<button class="jr-open" tabindex="-1" aria-hidden="true" data-jr="detail" data-id="${esc(r.id)}">${h}</button>` : `<div class="jr-open">${h}</div>`); };
+  function face(r, more = '') {
+    const p = photosOf(r)[0], site = heroPic(r);
+    return `<span class="jr-thumb">${thumb(p) ? photo(p) : artwork(r, postTopic(r) || '일상') + (site && siteImg(site, ''))}${more}</span>`;
+  }
   function rating(r) {
     return !wish(r) && stars(r) ? `<span class="jr-rate" aria-label="별점 ${stars(r)}점">${icon('star')}${stars(r)}<span class="sr">점</span></span>` : '';
   }
   function row(r, count, dated = true) {
-    const p = photosOf(r)[0], tp = postTopic(r) || '일상', d = day(r);
+    const tp = postTopic(r) || '일상', d = day(r);
     const sub = [...measurements(r), r.장소, kind(r) === 'movie' && r.출연, (r.재료 || steps(r.운동법).join('\n')).split('\n').join(', '), r.제목 && clip(r.본문, 110) || linkLabel(safeLink(r.링크))].filter(Boolean).join(' · ');
     return `<button class="jr-row" data-key="jr-${esc(r.id)}" data-jr="detail" data-id="${esc(r.id)}">
-      <span class="jr-thumb">${thumb(p) ? photo(p) : artwork(r, tp)}</span>
+      ${face(r)}
       <span class="jr-copy"><span class="jr-over"><span>${esc(tp)}</span>${rating(r)}${dated ? `<time datetime="${d}">${md(d, false)}</time>` : ''}</span>
       <b>${esc(title(r))}</b>${sub ? `<span class="jr-sub">${esc(sub)}</span>` : ''}
       <span class="jr-by">${esc(r.작성자 || '멤버')}${count ? `<span>댓글 ${count}</span>` : ''}</span></span></button>`;
@@ -196,9 +230,9 @@ const DailyJournal = (() => {
     for (const r of logs) if (day(r).startsWith(month)) days.set(day(r), [...(days.get(day(r)) || []), r]);
     const cell = (_, i) => {
       const d = `${month}-${String(i + 1).padStart(2, '0')}`, list = days.get(d) || [];
-      const shown = list.find(r => thumb(photosOf(r)[0])) || list[0], p = shown && photosOf(shown)[0];
+      const top = list.find(r => thumb(photosOf(r)[0]) || heroPic(r)) || list[0];
       return `<button data-key="jr-d-${d}" data-jr="day" data-jr-day="${d}" aria-pressed="${d === state.day}"${d === today ? ' aria-current="date"' : ''} aria-label="${md(d)}${list.length ? `, 기록 ${list.length}개` : ''}">
-        <span class="jr-num">${i + 1}</span>${shown ? `<span class="jr-thumb">${thumb(p) ? photo(p) : artwork(shown, postTopic(shown) || '일상')}${list.length > 1 ? `<span class="jr-more">${list.length}</span>` : ''}</span>` : ''}</button>`;
+        <span class="jr-num">${i + 1}</span>${top ? face(top, list.length > 1 ? `<span class="jr-more">${list.length}</span>` : '') : ''}</button>`;
     };
     const picked = days.get(state.day) || [], counts = picked.length ? replies() : null;
     const sending = on => ups.filter(u => ((u.journal?.기록일 || ymd(new Date(timeOf(u.created)))) === state.day) === on).map(upHTML).join(''), here = sending(true);
@@ -340,8 +374,8 @@ const DailyJournal = (() => {
     const url = safeLink(r.링크);
     const meta = [wish(r) ? '찜' : '', !wish(r) && validDay(r.기록일) ? rangeText(r.기록일) : '', ...measurements(r), r.장소].filter(Boolean);
     return `<div class="jr-head"><b>${esc(title(r))}</b>
-      <div>${meta.length ? `<span>${esc(meta.join(' · '))}</span>` : ''}${rating(r)}</div>
-      ${url ? full ? origin(r, url) : linkBtn(url) : ''}</div>`;
+      <div>${meta.map(v => `<span>${esc(v)}</span>`).join('')}${rating(r)}</div>
+      ${url ? full ? `<div class="jr-from">${hero(r, { credit: false })}${origin(r, url)}</div>` : linkBtn(url) : ''}</div>`;
   }
   function detail(r) {
     const ph = photosOf(r), id = esc(r.id), own = isMine(r);
@@ -353,13 +387,14 @@ const DailyJournal = (() => {
       ? `<button class="btn ghost jr-bridge" data-x-shop>${icon('check-square', 'sm')}체크 안 한 재료로 장보기 목록 만들기</button>` : '';
     const plan = kind(r) === 'workout' && wish(r) && !counterpart && canUse(curTrip(), 'plan')
       ? `<button class="btn ghost jr-bridge" data-x-plan>${icon('calendar', 'sm')}운동 일정 잡기</button>` : '';
+    const main = cooking(r, shopping);
     const action = counterpart ? `<button class="btn ghost sm" data-x-go="${esc(counterpart.id)}">${wish(r) ? '이어 쓴 기록 보기' : '원래 찜 보기'}</button>`
       : wish(r) && (edit || (!own && can)) ? '<button class="btn primary sm" data-x-finish>기록 남기기</button>' : '';
     return `<article class="jr-detail" data-key="read-${id}">
-       <div class="jr-author">${rowFace(r, r.작성자, 'sm')}<span>${esc(r.작성자)} · ${esc(postTopic(r) || '일상')}</span>${wideNow(r, curTrip()) ? wideTag() : ''}</div>
+       <div class="jr-author">${rowFace(r, r.작성자, 'sm')}<span>${esc(r.작성자)}</span><span>${esc(postTopic(r) || '일상')}</span>${wideNow(r, curTrip()) ? wideTag() : ''}</div>
        ${postHead(r, true)}
        ${ph.length ? `<div class="jr-pics">${ph.map((p, i) => `<button data-x-img="${i}" aria-label="사진 ${i + 1} 크게 보기">${thumb(p) ? photo(p) : icon('image')}</button>`).join('')}</div>` : ''}
-       ${cooking(r)}${shopping}${plan}${r.본문 ? `<p>${linkify(r.본문)}</p>` : ''}
+       ${main}${plan}${r.본문 ? `${main ? `<h4>${kind(r) === 'movie' ? '감상' : '메모'}</h4>` : ''}<p>${linkify(r.본문)}</p>` : ''}${also(r)}
        <div class="jr-acts"><button class="ab like" data-x-like aria-pressed="${likedByMe(r)}" aria-label="좋아요 ${likeNames(r).length}개">${icon('heart')}${likeNames(r).length || ''}</button>
          ${edit ? '<button class="btn text sm" data-x-edit>수정</button>' : ''}
          ${own || canModerate() || (wideNow(r, curTrip()) && isCircleRun(circleById(r.폭))) ? `<button class="ib" data-x-menu aria-label="기록 메뉴">${icon('more')}</button>` : ''}${action}</div>
@@ -373,8 +408,8 @@ const DailyJournal = (() => {
       if ('xImg' in d) return openLightbox(r.id, Number(d.xImg));
       if ('xLike' in d) return toggleLike(r.id);
       if ('xShop' in d && kind(r) === 'recipe' && canUse(curTrip(), 'prep')) {
-        const boxes = ov.querySelectorAll('.jr-steps:first-of-type input');
-        const items = lines(r.재료).filter((_, i) => !boxes[i]?.checked);
+        const done = new Set([...ov.querySelectorAll('.jr-ings input:checked')].map(x => +x.dataset.i));
+        const items = lines(r.재료).filter((v, i) => !done.has(i) && !splitAmount(v).head);
         if (!items.length) return toast('이미 재료를 모두 확인했어요.');
         const base = cleanNick(`장보기 · ${title(r)}`).slice(0, 16);
         let name = base;
@@ -395,24 +430,149 @@ const DailyJournal = (() => {
     });
   }
 
-  const lines = s => String(s || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  /* GUIDE-CORE: 재료와 순서의 글을 나누는 계산만. 화면도 전역 값도 보지 않는다(tests/text.test.mjs). */
+  const lines = s => [].concat(s ?? []).join('\n').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   // 순서에는 번호를 따로 붙인다. 적을 때 이미 붙인 번호는 화면에서만 뗀다(‘1.5컵’은 그대로).
-  const steps = s => lines(s).map(x => x.replace(/^(?:\(?\d{1,2}[.)](?!\d)\s*|\d{1,2}단계[.:)]\s*|[\u2460-\u2473]\s*|[-*•]\s+)/, '') || x);
-  // 상세와 공유한 글에서 함께 쓰는 본론: 재료와 순서, 운동법, 영화 정보
-  function cooking(r) {
-    const part = (key, name) => {
-      const numbered = key !== '재료', list = numbered ? steps(r[key]) : lines(r[key]);
-      if (!list.length) return '';
-      return `<section class="jr-steps"><h4>${name} <small>${list.length}</small></h4>${list.map((line, i) =>
-        `<label data-key="${key}-${i}-${esc(line)}"><input type="checkbox">${numbered ? `<b>${i + 1}</b>` : ''}<span>${esc(line)}</span></label>`).join('')}</section>`;
+  const steps = s => lines(s).map(x => x.replace(/^(?:\(?\d{1,2}[.)](?!\d)\s*|\d{1,2}단계[.:)]\s*|step\s*\d{1,2}\s*[.:)]\s*|[\u2460-\u2473]\s*|[-*•]\s+)/i, '') || x);
+  const stepKey = { recipe: '조리법', workout: '운동법' };
+
+  // 재료 한 줄 → 이름과 글 끝의 양. 못 나누면 통째로 이름이고, 앞에 적힌 양(영어 레시피)은 lead.
+  const splitAmount = (() => {
+    const frac = '¼½¾⅓⅔⅛⅜⅝⅞', num = `(?:\\d+\\s?[${frac}]|\\d+ \\d+/\\d+|\\d+(?:[.,]\\d+)?(?:\\s?/\\s?\\d+)?|[${frac}])`;
+    const qty = `(?:약\\s?)?${num}(?:\\s?[~∼〜–-]\\s?${num})?`;
+    const unit = '(?:큰\\s?술|작은\\s?술|테이블\\s?스푼|티\\s?스푼|밥\\s?숟가락|숟가락|숟갈|스푼|컵|줌|꼬집|쪽|대|모|장|공기|봉지?|캔|팩|마리|덩이|덩어리|포기|뿌리|단|알|톨|토막|조각|움큼|국자|방울|바퀴|그릇|판|근|잎|줄기?|통|병|인분|송이|가닥|개|그램|리터|kg|g|mg|ml|mL|l|L|cc|T|t|oz|lbs?|cups?|tbsps?|tsps?|tablespoons?|teaspoons?|pounds?|ounces?|cloves?|cans?|pieces?|slices?|sticks?|pinch(?:es)?|bunch(?:es)?|stalks?|sprigs?|個|本|枚|片|杯|束|丁|缶|袋|株|玉|合|パック)';
+    const spoon = `(?:(?:大さじ|小さじ|カップ)\\s?${num})`, one = `(?:${spoon}|${qty}(?:\\s${unit}|[^\\s\\d(),/~]{1,7})?(?:\\s?반)?)`;
+    const few = `(?:한두|두세|서너|다섯|여섯|한|두|세|네|반)\\s?${unit}(?:\\s?반)?`;
+    const word = '조금씩?|약간씩?|소량|적당량|적당히|적당|넉넉히|듬뿍|취향껏|취향대로|기호에 맞게|원하는 만큼|필요한 만큼|to taste|as needed|a pinch|a dash|a handful|少々|適量|適宜|お好みで|ひとつまみ';
+    const tail = '(?:\\s?(?:정도|가량|분량|내외|이상|이내|쯤|씩))?', note = '(?:\\s?[(（]([^()（）]{1,40})[)）])?$';
+    const apart = new RegExp(`^(.+?)(?:\\s*[:：…]+\\s*|\\s+[-–]\\s+|\\s+)(${one}(?:(?:\\s+|\\s?[~∼〜–-]\\s?)${one}){0,2}${tail}|${few}${tail}|${word})${note}`, 'i');
+    const tight = new RegExp(`^(.*?[^\\s\\d.,/~–-])(${spoon}|${qty}${unit}(?:\\s?반)?${tail})${note}`, 'i');
+    const size = new RegExp(`^(?:${spoon}|${qty}\\s?${unit})${tail}$`, 'i');
+    const front = new RegExp(`^(${qty}(?:\\s?${unit})?(?=\\s))\\s+(\\S.*)$`, 'i');
+    return line => {
+      if (/^[[【<〈].{1,24}[\]】>〉]$|^[^\d]{1,24}[:：]$/.test(line)) return { name: line.replace(/^[[【<〈]|[\]】>〉:：]$/g, ''), head: true }; // ‘[양념]’ 같은 묶음 이름
+      const m = line.length <= 90 && (apart.exec(line) || tight.exec(line)), name = m && m[1].replace(/[\s:：…,、–-]+$/, '');
+      if (!m || !name || /\s[\d¼½¾⅓⅔⅛]/.test(name) || /\s(?:또는|혹은|or|and)$/.test(name)) { // ‘물 2컵, 소금 1큰술’처럼 둘을 적은 줄
+        const f = line.length <= 90 && front.exec(line);
+        return f ? { lead: f[1], name: f[2] } : { name: line };
+      }
+      const keep = m[3] && size.test(m[3].trim()) && m[2].length + m[3].length <= 14; // ‘2컵 (400ml)’은 양, ‘5쪽 (다진 것)’ · ‘3개 (껍질째 4등분)’은 이름 쪽에
+      return { name, qty: m[2].trim() + (keep ? ` (${m[3].trim()})` : ''), note: m[3] && !keep ? m[3].trim() : '' };
     };
-    const story = (key, name) => r[key] ? `<section class="jr-story"><h4>${name}</h4><p>${esc(r[key])}</p></section>` : '';
-    switch (kind(r)) {
-      case 'movie': return story('출연', '출연') + story('줄거리', '줄거리');
-      case 'recipe': return part('재료', '재료') + part('조리법', '만드는 순서');
-      case 'workout': return part('운동법', '운동 순서');
-      default: return '';
+  })();
+
+  // ‘고기 볶기: 설명’ → [할 일, 설명]. ‘2:1’ · 주소 · 긴 문장 뒤의 쌍점은 제목으로 보지 않는다.
+  // 운동은 쌍점 없이 적은 ‘런지 10회 3세트’ 도 동작 이름과 횟수로 나눈다(‘가볍게 10분 걷기’ 는 그대로).
+  function splitStep(line, k = '') {
+    const g = k === 'workout' && /^([^\d,.:：]{2,24}?)\s+((?:\d+(?:[.,]\d+)?(?:\s?[~–-]\s?\d+)?\s?(?:회|세트|초|분|개|번|kg|km|m|reps?|sets?)(?:\s?씩)?\s*(?:[x×]\s*)?)+(?:[,(（].*)?)$/i.exec(line);
+    if (g) return [g[1], g[2]];
+    const m = /^((?:[^:：.!?。]|\.(?=\d)){1,60}?)\s*(?::(?![/\d])|：)\s*(\S.*)$/.exec(line);
+    const wide = m && Array.from(m[1]).reduce((n, c) => n + (c > '\u10ff' ? 2 : 1), 0);
+    return m && wide <= 48 && !/\d$/.test(m[1]) ? [m[1], m[2]] : ['', line];
+  }
+  // 문장마다 한 줄. ‘1.5큰술’ · 괄호 안 · 영어 줄임말 뒤에서는 나누지 않는다.
+  function sentences(text) {
+    const out = [], n = (s, c) => s.split(c).length;
+    let at = 0;
+    for (const m of text.matchAll(/[.!?]+["'”’)\]]*\s+|[。！？]+["”’」』）]*\s*/g)) {
+      const end = m.index + m[0].length, s = text.slice(at, end).trim(), next = text.slice(end);
+      if (!next || /^[a-z]/.test(next) || n(s, '(') > n(s, ')') || /(?:^|[\s(])(?:\d{1,2}|approx|tbsp|tsp|oz|lbs?|mins?|hrs?|secs?|e\.g|i\.e|etc|vs|no)\.$/i.test(s)) continue;
+      out.push(s); at = end;
     }
+    return out.concat(text.slice(at).trim()).filter(Boolean);
+  }
+  // 불 세기, 시간, 온도와 운동의 횟수, 세트, 무게. 글에서 굵게 짚을 자리를 [글, 굵게] 로 나눈다.
+  const keyParts = (() => {
+    const n = '[\\d０-９]+(?:[.,][\\d０-９]+)?', r = `${n}(?:\\s?[~∼〜～–-]\\s?${n})?`;
+    const base = ['(?:아주\\s|가장\\s)?(?:센|강한|중간|약한|여린|뭉근한)\\s?불', '(?:중강|중약|강중|강|중|약|잔)불', '강\\s?[~∼-]\\s?중불',
+      `(?:섭씨\\s|화씨\\s)?${r}\\s?(?:℃|℉|°\\s?[CF]?|도(?!막))`,
+      `${r}\\s?(?:시간(?:\\s?반|\\s?${n}\\s?분)?|분(?!량|의|할|도|리)(?:\\s?반|\\s?${n}\\s?초)?|초)`, '(?:한|두|세|네|반)\\s?시간(?:\\s?반)?', '하룻밤|반나절',
+      '\\b(?:medium[- ](?:low|high)|low|medium|high|gentle)(?:\\s(?:to|or)\\s(?:low|medium|high))?[- ]heat\\b', `${r}(?:\\s?(?:to|or)\\s${n})?[\\s-]?(?:minutes?|mins?|hours?|hrs?|seconds?|secs?)\\b`, `${r}\\s?degrees?(?:\\s?[CF]\\b)?`, '\\d{2,3}\\s?[CF]\\b', '\\bovernight\\b',
+      '強めの中火|弱めの中火|中強火|中弱火|強火|中火|弱火|とろ火|大火|小火', `${r}\\s?(?:時間半?|小时|小時|秒間?|分(?![量の])[間半钟鐘]?|度)`];
+    const gym = [`${r}\\s?(?:회(?![전차])|세트|번(?!째|갈)|킬로(?:그램|미터)?|㎏|파운드|미터|보(?!다)|랩|라운드|回|セット)`, `${r}\\s?(?:kg|km|lbs?|m|reps?|sets?|rounds?)\\b`, '\\d+\\s?[x×]\\s?\\d+'];
+    const all = list => new RegExp(list.join('|'), 'gi'), food = all(base), move = all(gym.concat(base));
+    return (text, k) => {
+      const out = [];
+      let at = 0;
+      for (const m of text.matchAll(k === 'workout' ? move : food)) {
+        if (/^[가-힣]/.test(m[0]) && /시간|반나절/.test(m[0]) && /[가-힣]/.test(text[m.index - 1] || '')) continue; // ‘충분한 시간’
+        if (m.index > at) out.push([text.slice(at, m.index), false]);
+        out.push([m[0], true]); at = m.index + m[0].length;
+      }
+      return at < text.length ? out.concat([[text.slice(at), false]]) : out;
+    };
+  })();
+
+  // 사이트 사진의 주소. 순서사진은 조리법의 줄과 같은 차례로 한 줄에 하나, 없는 줄은 ‘-’.
+  const sitePic = u => {
+    const s = String(u ?? '').trim();
+    if (s.length > 500 || !/^https:\/\/[^\s"<>\\]+$/i.test(s)) return '';
+    try { const x = new URL(s); return /[a-z]/i.test(x.hostname) && x.hostname.includes('.') && !x.username && !x.password && x.href.length <= 500 ? x.href : ''; } catch { return ''; }
+  };
+  const picList = v => { const s = [].concat(v ?? []).join('\n'); return s ? s.split('\n').map(sitePic) : []; };
+  // 줄 수가 다르면 어느 순서의 사진인지 알 수 없어서 쓰지 않는다.
+  const picsOf = (r, n) => { const list = picList(r.순서사진); return list.length === n ? list : []; };
+  const packPics = list => {
+    const s = list.map(u => u || '-');
+    while (s.join('\n').length > 9000) s[s.reduce((at, u, i) => (u === '-' ? at : i), 0)] = '-';
+    return s.some(u => u !== '-') ? s.join('\n') : '';
+  };
+  // 순서를 고친 뒤: 글이 그대로인 줄은 사진이 따라가고, 줄 수가 같으면 고친 줄도 제자리의 것을, 아니면 뺀다.
+  function movePics(from, pics, to) {
+    const used = new Set(), at = to.map((t, i) => {
+      const j = from[i] === t && !used.has(i) ? i : from.findIndex((x, k) => x === t && !used.has(k));
+      if (j >= 0) used.add(j);
+      return j;
+    });
+    return at.map((j, i) => pics[j >= 0 ? j : from.length === to.length && !used.has(i) ? i : -1] || '');
+  }
+  // 다른링크: 같은 요리를 다룬 다른 사이트. 한 줄이 ‘https주소 제목’, 세 줄까지. 원문(link)이나 앞줄과 같은 주소는 뺀다.
+  function alsoList(v, link = '') {
+    const key = u => { try { const x = new URL(u); return x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, '') + x.search; } catch { return ''; } };
+    const seen = new Set([key(link)]), out = [];
+    for (const line of lines(v)) {
+      const [, at, name] = /^(\S+)\s*(.*)$/.exec(line), url = sitePic(at);
+      if (!url || seen.has(key(url)) || out.length === 3) continue;
+      seen.add(key(url));
+      out.push({ url, title: Array.from(name.replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '').trim()).slice(0, 90).join('').trim() });
+    }
+    return out;
+  }
+  const packAlso = list => list.map(a => `${a.url} ${a.title}`.trim()).join('\n');
+  /* /GUIDE-CORE */
+
+  const linkHost = u => { const s = safeLink(u); return s ? host(s) : ''; };
+  // 다른 사이트 레시피. 상세, 공유한 글, 챗봇 카드가 같이 쓴다(카드의 값에는 기록종류가 없다).
+  function also(r) {
+    const list = ['', 'recipe'].includes(kind(r)) ? alsoList(r.다른링크, r.링크) : [];
+    return list.length ? `<section class="jr-also"><h4>다른 사이트 레시피</h4>${list.map(a =>
+      `<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer"><span><b>${esc(a.title || host(a.url))}</b>${a.title ? `<small>${esc(host(a.url))}</small>` : ''}</span>${icon('out')}</a>`).join('')}</section>` : '';
+  }
+  const strong = (text, k) => keyParts(text, k).map(([t, on]) => on ? `<b>${esc(t)}</b>` : esc(t)).join('');
+  // 재료와 순서. 상세와 공유한 글은 체크하며 따라가고(체크는 저장하지 않음), 챗봇 카드는 같은 모양을 작게 쓴다.
+  function guide(r, { check = false, kind: k = kind(r), mid = '' } = {}) {
+    const items = k === 'recipe' ? lines(r.재료) : [], list = steps(r[stepKey[k]]);
+    const pics = safeLink(r.링크) ? picsOf(r, list.length).map(shown) : [], top = pics.some(Boolean) ? heroPic(r) : '', after = came.has(top) ? '' : top;
+    if (after) setTimeout(release, 4000, after);
+    const item = (line, i) => {
+      const a = splitAmount(line);
+      if (a.head) return `<li class="jr-sub-h" data-key="재료-${i}-${esc(line)}">${esc(a.name)}</li>`;
+      const body = `<span>${a.lead ? `<b>${esc(a.lead)}</b> ` : ''}${esc(a.name)}${a.note ? ` <small>${esc(a.note)}</small>` : ''}</span>${a.qty ? `<b>${esc(a.qty)}</b>` : ''}`;
+      return `<li data-key="재료-${i}-${esc(line)}">${check ? `<label class="jr-ing"><input type="checkbox" data-i="${i}">${body}</label>` : `<div class="jr-ing">${body}</div>`}</li>`;
+    };
+    const step = (line, i) => {
+      const [name, text] = splitStep(line, k);
+      return `<li data-key="순서-${i}-${esc(line)}">${check ? `<input class="jr-tick" type="checkbox" aria-label="${i + 1}번 ${esc(name || clip(line, 30))} 마침">` : ''}<i aria-hidden="true"><span>${i + 1}</span>${check ? icon('check') : ''}</i>
+        <div>${name ? `<b>${esc(name)}</b>` : ''}${sentences(text).map(s => `<p>${strong(s, k)}</p>`).join('')}</div>${pics[i] ? `<span class="jr-photo">${siteImg(pics[i], `${i + 1}번 순서 사진`, after)}</span>` : ''}</li>`;
+    };
+    const head = (name, n) => `<h4>${name} <small>${n}</small></h4>`;
+    return items.length || list.length ? `<div class="jr-guide${check ? '' : ' mini'}">${items.length ? `<section class="jr-ings">${head('재료', items.filter(v => !splitAmount(v).head).length)}<ul role="list">${items.map(item).join('')}</ul></section>${mid}` : ''}
+      ${list.length ? `<section class="jr-flow">${head(k === 'workout' ? '운동 순서' : '만드는 순서', list.length)}<ol role="list">${list.map(step).join('')}</ol></section>` : ''}</div>` : '';
+  }
+  // 상세와 공유한 글의 본론: 재료와 순서, 운동법, 영화 정보
+  function cooking(r, mid = '') {
+    const story = (key, name) => r[key] ? `<section class="jr-story"><h4>${name}</h4><p>${esc(r[key])}</p></section>` : '';
+    return kind(r) === 'movie' ? story('출연', '출연') + story('줄거리', '줄거리') : guide(r, { check: true, mid });
   }
   // 숫자 항목은 단위를 분리해 저장해야 합계와 검색에 쓸 수 있다.
   const limits = { 상영분: 1440, 몇인분: 999, 조리분: 9999, 운동분: 1440, 거리km: 9999, 세트수: 999, 반복수: 9999, 중량kg: 9999 };
@@ -430,6 +590,12 @@ const DailyJournal = (() => {
       if (many[key]) put(key, long(lines(p[key]).join('\n'), many[key]));
       else if (limits[key] ? validNum(key, v) : key !== '개봉' || validYear(v)) put(key, v);
     }
+    if (k === 'recipe') put('다른링크', packAlso(alsoList(p.다른링크, out.링크)));
+    if (out.링크) { // 출처 없이 사진만 남지 않게
+      const key = stepKey[k], pics = picList(p.순서사진), n = lines(out[key]).length;
+      put('사진주소', sitePic(p.사진주소));
+      if (n && pics.length <= lines(p[key]).length) put('순서사진', packPics(pics.slice(0, n).concat(Array(Math.max(0, n - pics.length)).fill(''))));
+    }
     return out;
   }
   function specialFields(r) {
@@ -444,10 +610,10 @@ const DailyJournal = (() => {
           + area('줄거리', '줄거리', '어떤 이야기인가요?', ''));
       case 'recipe': return pair(input('몇인분', '분량(인분)', '2'), input('조리분', '조리 시간(분)', '20'))
         + area('재료', '재료', '달걀 2개&#10;식빵 2장&#10;버터 1큰술')
-        + area('조리법', '만드는 순서', '달걀을 풀어 빵을 적셔요.&#10;버터를 녹이고 양면을 노릇하게 구워요.');
+        + area('조리법', '만드는 순서', '빵 적시기: 달걀물에 담가요.&#10;굽기: 중불에서 3분씩 구워요.');
       case 'workout': return pair(input('운동분', '운동 시간(분)', '30'), input('거리km', '거리(km)', '5.2'))
         + pair(input('세트수', '세트', '3'), input('반복수', '횟수', '12'), input('중량kg', '무게(kg)', '20'))
-        + fold('운동 순서', ['운동법'], area('운동법', '<span class="sr">운동 순서</span>', '스쿼트 12회 3세트&#10;플랭크 1분'));
+        + fold('운동 순서', ['운동법'], area('운동법', '<span class="sr">운동 순서</span>', '스쿼트: 12회씩 3세트 해요.&#10;플랭크: 1분 버텨요.'));
       default: return '';
     }
   }
@@ -488,9 +654,11 @@ const DailyJournal = (() => {
         `<button type="button" data-x-rate="${n}" aria-label="${n}점" aria-pressed="${rate === n}" class="${n <= rate ? 'on' : ''}">${icon('star')}</button>`).join('')}</div>
       </div>
       <label class="field"><span class="f-label">${k === 'movie' ? '관람처' : '장소'}</span><input name="xplace" autocomplete="off" maxlength="120" value="${esc(r.장소)}" placeholder="${k === 'movie' ? '영화관, 넷플릭스 등' : k === 'workout' ? '공원, 체육관 등' : k === 'recipe' ? '우리 집, 캠핑장 등' : '영화관, 동네, 전시관 등'}"></label>
-      <label class="field"><span class="f-label">링크</span><input name="xlink" type="url" inputmode="url" maxlength="2000" autocomplete="off" value="${esc(r.링크)}" placeholder="https://"></label>`;
+      <label class="field"><span class="f-label">링크</span><input name="xlink" type="url" inputmode="url" maxlength="2000" autocomplete="off" value="${esc(r.링크)}" placeholder="https://"></label><div class="jr-keep" data-x-site hidden></div><div class="jr-keep" data-x-also hidden></div>`;
   }
 
+  // 작성 창에 입력칸이 없는 값. 원고와 찜에서 이어 쓸 때도 들고 간다.
+  const unseen = ['사진주소', '순서사진', '다른링크'];
   function bind(ov, initial) {
     const get = name => ov.querySelector(`[name="${name}"]`);
     let later = wish(initial), rate = stars(initial);
@@ -510,6 +678,36 @@ const DailyJournal = (() => {
     const grow = t => { if (t.scrollHeight > t.clientHeight) t.style.height = `${t.scrollHeight + t.offsetHeight - t.clientHeight}px`; };
     const growAll = () => ov.querySelectorAll('textarea').forEach(grow);
     growAll();
+    // 사이트 사진은 화면에 칸이 없다. 순서를 고치면 줄을 따라 옮기고, 링크를 지우거나 다른 사이트로 바꾸면 뺀다.
+    const key = stepKey[kind(initial)], from = lines(initial[key]), pics = picsOf(initial, from.length), site = linkHost(initial.링크), box = ov.querySelector('[data-x-site]');
+    let noPics = false;
+    const sitePics = () => {
+      if (!site || linkHost(get('xlink').value) !== site) return null;
+      const to = key ? lines(get(key).value) : [], same = to.join('\n') === from.join('\n');
+      return { 사진주소: sitePic(initial.사진주소), 순서사진: same ? String(initial.순서사진 || '') : packPics(movePics(from, pics, to)) };
+    };
+    const paintSite = () => {
+      const v = sitePics(), list = v ? [v.사진주소, ...picList(v.순서사진)].filter(Boolean) : [], pic = list.find(u => !dead.has(u));
+      box.hidden = !list.length;
+      const html = !list.length ? '' : noPics ? '<span>사이트 사진을 뺐어요</span><button type="button" class="btn text sm">되돌리기</button>'
+        : `${pic ? `<span class="jr-photo">${siteImg(pic, '')}</span>` : ''}<span><b>사이트 사진 ${list.length}장</b><small>${esc(site)}</small></span><button type="button" class="btn text sm">사진 빼기</button>`;
+      if (box.dataset.now !== html) { box.dataset.now = html; box.innerHTML = html; }
+    };
+    // 다른 사이트의 링크도 화면에 칸이 없다. 원문 링크를 바꿔도 남고, 원문과 같아진 줄만 뺀다.
+    const more = ov.querySelector('[data-x-also]');
+    let noAlso = false;
+    const alsoNow = () => alsoList(initial.다른링크, get('xlink').value.trim());
+    const paintAlso = () => {
+      const list = alsoNow(), b = name => `<button type="button" class="btn text sm" aria-label="다른 사이트 링크 ${name}">${name}</button>`;
+      more.hidden = !list.length;
+      const html = !list.length ? '' : noAlso ? `<span>다른 사이트 링크를 뺐어요</span>${b('되돌리기')}`
+        : `<span><b>다른 사이트 링크 ${list.length}개</b><small>${esc([...new Set(list.map(a => host(a.url)))].join(', '))}</small></span>${b('빼기')}`;
+      if (more.dataset.now !== html) { more.dataset.now = html; more.innerHTML = html; }
+    };
+    paintSite(); paintAlso();
+    box.addEventListener('click', e => { if (e.target.closest('button')) { noPics = !noPics; paintSite(); box.querySelector('button').focus(); } });
+    more.addEventListener('click', e => { if (e.target.closest('button')) { noAlso = !noAlso; paintAlso(); more.querySelector('button').focus(); } });
+    ov.addEventListener('input', e => { if (['xlink', key].includes(e.target.name)) { paintSite(); paintAlso(); } });
     const ro = new ResizeObserver(() => requestAnimationFrame(growAll));
     ov.querySelectorAll('textarea').forEach(t => ro.observe(t));
     ov.addEventListener('input', e => { if (e.target.matches('textarea')) grow(e.target); });
@@ -540,7 +738,9 @@ const DailyJournal = (() => {
         }
         values[p] = v;
       }
-      return { ...(k ? { 기록종류: k, ...values } : {}), 제목: name, 보관: later ? '찜' : '기록', 기록일: later && validate ? '' : date, 별점: rate && !(later && validate) ? String(rate) : '',
+      const kept = { ...(noPics ? {} : sitePics()), 다른링크: noAlso ? '' : packAlso(alsoNow()) };
+      for (const p of unseen) if (kept[p] || (initial.id && initial[p])) values[p] = kept[p] || ''; // 없던 칸은 만들지 않는다
+      return { ...(k ? { 기록종류: k } : {}), ...values, 제목: name, 보관: later ? '찜' : '기록', 기록일: later && validate ? '' : date, 별점: rate && !(later && validate) ? String(rate) : '',
         장소: get('xplace').value.trim(), 링크: url, ...(initial.이은찜 ? { 이은찜: initial.이은찜 } : {}) };
     };
   }
@@ -549,7 +749,7 @@ const DailyJournal = (() => {
     if (post) return { ...post, ...(k && !kind(post) && fits(post, k) ? { 기록종류: k } : {}), ...(complete ? { 보관: '기록', 기록일: ymd(new Date()) } : {}) };
     if (draft?.journal) return validDay(day) && day !== ymd(new Date()) ? { ...draft.journal, 기록일: day } : draft.journal;
     if (source) return { 보관: '기록', 제목: title(source), 장소: source.장소, 링크: source.링크, 이은찜: source.id,
-      기록종류: kind(source) || k, ...dataOf(source) };
+      기록종류: kind(source) || k, ...dataOf(source), ...Object.fromEntries(unseen.filter(p => source[p]).map(p => [p, source[p]])) };
     return { 보관: mode === 'wish' ? '찜' : '기록', ...(k ? { 기록종류: k } : {}), ...(validDay(day) ? { 기록일: day } : {}), ...fill };
   }
   const hasProps = r => Object.values(dataOf(r)).some(Boolean);
@@ -566,5 +766,5 @@ const DailyJournal = (() => {
     render();
   };
   return { setup, bindSetup, pickMenus, home, postHead, detail, bindDetail, fields, extras, bind, seed, reset, saved,
-    compose, kind, isShelf, fits, hasProps, tagsFor, measurements, cooking, tidy, spec, limits, many, config: r => shelves[kind(r)] };
+    compose, kind, isShelf, fits, hasProps, tagsFor, measurements, cooking, guide, hero, cover, also, tidy, spec, limits, many, config: r => shelves[kind(r)] };
 })();

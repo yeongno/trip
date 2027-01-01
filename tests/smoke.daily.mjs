@@ -1,8 +1,10 @@
-// 개발 중: SMOKE_ONLY=daily DAILY_ONLY=main | fill (앞 · 새 칸과 미리 채운 작성 창)
+import { readFileSync } from 'node:fs';
+// 개발 중: SMOKE_ONLY=daily DAILY_ONLY=main | fill | pics (앞 · 새 칸과 미리 채운 작성 창 · 레시피 사이트의 사진)
 export async function dailyFlow(h) {
   const only = (process.env.DAILY_ONLY || '').split(',').filter(Boolean), on = k => !only.length || only.includes(k);
   if (on('main')) await mainFlow(h);
   if (on('fill')) await fillFlow(h);
+  if (on('pics')) await picsFlow(h);
 }
 // 일상은 기존 그룹 안에서 시작해 찜, 기록, 사진, 댓글을 두 기기에서 이어 쓴다.
 async function mainFlow(h) {
@@ -178,9 +180,9 @@ async function mainFlow(h) {
     await A.waitForSelector('[data-jr-tag="브런치"]');
     await tap(A,'[data-jr-tag="브런치"]');await set(A,'[data-jr-filter=text]','양송이');
     check((await text(A,'.jr-row')).includes('버섯 토스트') && (await text(A,'.jr-row')).includes('15분'), '끼니와 재료 검색, 소요 시간 표시');
-    await tap(A,'.jr-row'); await sheetReady(A,read+'.jr-steps');
-    await tap(A,read+'.jr-steps label');
-    check((await A.$$(read+'.jr-steps label')).length===4 && !!await A.$(read+'.jr-steps input:checked'), '재료와 조리 순서를 한 줄씩 확인');
+    await tap(A,'.jr-row'); await sheetReady(A,read+'.jr-guide');
+    await tap(A,read+'.jr-ings label');
+    check((await A.$$(read+'.jr-guide li input')).length===4 && !!await A.$(read+'.jr-ings input:checked'), '재료와 조리 순서를 한 줄씩 확인');
     await noSideScroll(A,'레시피 상세');
     await tap(A,read+'[data-x-shop]'); await sheetReady(A,'.ov.open [name=items]');
     check(await A.$eval('.ov.open [name=items]',x=>x.value==='호밀빵 2장'), '이미 체크한 재료는 장보기에서 제외');
@@ -211,9 +213,9 @@ async function mainFlow(h) {
       return `https://${FIREBASE_CONFIG.projectId}.web.app/?item=feed.${S.trip}.${r.id}`;
     });
     await A.evaluate(link=>TripShare.view(TripShare.fromText(link)),recipeLink);
-    await sheetReady(A,'.pass-original .jr-steps');
+    await sheetReady(A,'.pass-original .jr-guide');
     check((await text(A,'.pass-original')).includes('버섯 토스트') && (await text(A,'.pass-original')).includes('호밀빵'), '공유한 레시피를 열면 제목과 재료가 보임');
-    await tap(A,'.ov.open [data-jump]');await sheetReady(A,read+'.jr-steps');
+    await tap(A,'.ov.open [data-jump]');await sheetReady(A,read+'.jr-guide');
     check(await A.evaluate(()=>S.tab==='recipe' && !hasMod(curTrip(),'feed')), '피드를 끈 일상에서도 공유한 레시피 원문으로 이동');
     await closeSheets(A);
     await A.evaluate(()=>openSaveTemplate());await sheetReady(A,'.ov.open [name=tname]');
@@ -315,7 +317,7 @@ async function fillFlow(h) {
     const r = await row(RECIPE.제목), sent = await A.evaluate(() => window.__sent);
     check(sent.length === 1 && sent[0] === r.id && await A.evaluate(t => S.tab === t && overlays.length === 1 && !DRAFTS.size, tab), '저장하면 onSent 가 글 id 로 한 번, 보던 탭과 아래 창은 그대로');
     const saved = fields((await restGet(`groups/${gid}/rows/${r.id}`)).doc);
-    check(saved.tab === '피드' && saved.기록종류 === 'recipe' && saved.보관 === '기록' && saved.조리분 === '20' && saved.재료 === RECIPE.재료 && saved.조리법 === RECIPE.조리법 && saved.링크 === RECIPE.링크 && saved.토픽 === '도시락' && saved.본문 === RECIPE.본문, '서버의 행에 재료와 순서, 링크까지 적힘');
+    check(saved.tab === '피드' && saved.기록종류 === 'recipe' && saved.보관 === '기록' && saved.조리분 === '20' && saved.재료 === RECIPE.재료 && saved.조리법 === RECIPE.조리법 && saved.링크 === RECIPE.링크 && saved.토픽 === '도시락' && saved.본문 === RECIPE.본문 && !('다른링크' in saved), '서버의 행에 재료와 순서, 링크까지 적힘');
 
     // 맞지 않는 값은 비워서 연다
     check(await fill('movie', { 제목: '물결의 집', 감독: '김하루', 상영분: '두 시간', 개봉: '19', 별점: '9', 기록일: '2026-13-40', 링크: 'javascript:alert(1)', 재료: '섞임' }, 'wish') === true, '맞지 않는 값이 있어도 열림');
@@ -334,11 +336,18 @@ async function fillFlow(h) {
     await A.evaluate(() => closeOverlay()); await A.waitForFunction(() => !overlays.length); await sleep(400);
 
     // 상세: 번호가 겹치지 않는 순서, 원문 줄
-    await A.evaluate(id => openComments(id, true), r.id); await sheetReady(A, read + '.jr-steps');
-    const steps = await A.$$eval(read + '.jr-steps:nth-of-type(2) label', l => l.map(x => [x.querySelector('b').textContent, x.querySelector('span').textContent]));
+    await A.evaluate(id => openComments(id, true), r.id); await sheetReady(A, read + '.jr-guide');
+    const steps = await A.$$eval(read + '.jr-flow li', l => l.map(x => [x.querySelector('i').textContent, x.querySelector('div').textContent]));
     check(steps.length === 5 && steps[0][1].startsWith('토마토를') && steps[2][1].startsWith('같은 팬') && steps[3][1].startsWith('1.5큰술') && steps.map(x => x[0]).join() === '1,2,3,4,5' && steps[4][1].startsWith('2단계로'), '적어 둔 번호는 떼고 1.5큰술은 그대로');
+    const ings = await A.$$eval(read + '.jr-ings li', l => l.map(x => [x.querySelector('span').textContent, x.querySelector('label > b').textContent].join('|')));
+    check(ings.join() === '토마토|2개,달걀|3개,대파|반 대,소금|반 작은술,식용유|2큰술' && await A.$$eval(read + '.jr-ings label > b', l => new Set(l.map(b => Math.round(b.getBoundingClientRect().right))).size === 1), '재료의 양은 오른쪽 끝에 맞춤');
+    check(await A.$$eval(read + '.jr-flow p b', l => l.map(b => b.textContent).join()) === '센 불,3분', '불 세기와 시간을 글 안에서 굵게');
     check(await A.$eval(read + '.jr-src', a => a.textContent.includes('example.com') && !a.textContent.includes('www.') && a.href === 'https://www.example.com/recipes/tomato-egg' && a.target === '_blank' && a.rel.includes('noopener') && a.offsetHeight >= 44), '링크가 있으면 사이트 이름이 보이는 원문 줄');
-    await tap(A, read + '.jr-steps:nth-of-type(2) label'); await noSideScroll(A, '레시피 상세');
+    const tick = await A.$eval(read + '.jr-flow input', i => { const b = i.getBoundingClientRect(); return [b.width, b.height, document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === i]; });
+    await tap(A, read + '.jr-flow input');
+    check(tick[0] >= 44 && tick[1] >= 44 && tick[2] && await A.$eval(read + '.jr-flow li', x => x.querySelector('input').checked && getComputedStyle(x.querySelector('i span')).display === 'none' && getComputedStyle(x.querySelector('i svg')).display !== 'none'
+      && getComputedStyle(x.querySelector('p')).color !== getComputedStyle(x.nextElementSibling.querySelector('p')).color && !getComputedStyle(x.querySelector('p')).textDecorationLine.includes('through')), '번호를 누르면 체크로 바뀌고 그 단계만 흐려짐');
+    await noSideScroll(A, '레시피 상세');
     await shotsAt(A, 'fill-recipe-read', 360, 640); await shotsAt(A, 'fill-recipe-read', 360, 1300); await closeSheets(A);
 
     await A.evaluate(id => openComments(id, true), m.id); await sheetReady(A, read + '.jr-story');
@@ -372,10 +381,10 @@ async function fillFlow(h) {
     await A.evaluate(() => closeOverlay()); await A.waitForFunction(() => !overlays.length); await sleep(400);
     check((await text(A, `#post-${w.id}`)).includes('운동 순서 보기') && (await text(A, `#post-${w.id} .jr-head`)).includes('25분'), '피드 카드에서 운동 순서로 들어감');
     await shotsAt(A, 'fill-workout-card', 360, 640);
-    await tap(A, `#post-${w.id} .jr-read-more`); await sheetReady(A, read + '.jr-steps');
-    const moves = await A.$$eval(read + '.jr-steps label span', l => l.map(x => x.textContent));
+    await tap(A, `#post-${w.id} .jr-read-more`); await sheetReady(A, read + '.jr-guide');
+    const moves = await A.$$eval(read + '.jr-flow li > div', l => l.map(x => [...x.children].map(y => y.textContent).join(' ')));
     check(moves[1] === '런지 10회 3세트' && moves[2] === '벽에 기대 앉기 40초', '글머리와 동그라미 번호도 겹치지 않음');
-    await tap(A, read + '.jr-steps label'); check(!!await A.$(read + '.jr-steps input:checked'), '동작을 하나씩 체크');
+    await tap(A, read + '.jr-flow input'); check(!!await A.$(read + '.jr-flow input:checked'), '동작을 하나씩 체크');
     await noSideScroll(A, '운동 상세'); await shotsAt(A, 'fill-workout-read', 360, 900); await closeSheets(A);
 
     // 저장할 수 없는 자리
@@ -387,5 +396,94 @@ async function fillFlow(h) {
       return [...out, overlays.length];
     });
     check(no[0] === false && no[1].includes('레시피나 피드를 켜면') && no[2] === false && no[3].includes('보기만') && no[4] === 0, '볼 자리가 없는 모임과 보기 전용에서는 까닭을 말하고 false');
+  } finally { await A.browserContext().close(); }
+}
+
+// 레시피 사이트의 사진: 저장하는 것은 주소뿐이고 그 사이트에서 바로 부른다. 여기서는 요청을 가로채 저장소의 그림으로 답한다
+async function picsFlow(h) {
+  const { browser, BASE, open, check, tap, sheetReady, text, signedIn, onHub, closeSheets, sleep, restGet, fields, noSideScroll, shotsAt, png } = h;
+  const A = await open(await browser.createBrowserContext(), `${BASE}?emu&as=dailypics`, 'dailypics'), P = 'https://pics.example.com/', editor = '.jr-editor.open ', read = '.jr-read.open ';
+  const art = { 'hero.jpg': 'cover-meetup', 's1.jpg': 'cover-camp', 's3.jpg': 'cover-daily' }, asked = [];
+  await A.setRequestInterception(true);
+  A.on('request', q => {
+    const u = new URL(q.url()); if (u.hostname !== 'pics.example.com') { q.continue(); return; }
+    asked.push([u.pathname.slice(1), q.headers().referer || '']);
+    const f = art[u.pathname.slice(1)]; if (f) q.respond({ status: 200, contentType: 'image/webp', body: readFileSync(new URL(`../img/${f}.webp`, import.meta.url)) }); else q.respond({ status: 200, contentType: 'image/webp', body: '-' }); // 못 여는 그림(404 는 콘솔 오류로 세어짐)
+  });
+  const set = (sel, v) => A.$eval(sel, (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+  const ready = () => A.waitForFunction(() => !UP.size && !S.pending && !FB.fresh.size && !FB.meta.rows?.hasPendingWrites);
+  const save = async () => { await tap(A, editor + '[data-ok]'); await A.waitForFunction(() => !document.querySelector('.jr-editor.open')); await ready(); await sleep(390); };
+  const see = async id => { await A.evaluate(id => openComments(id, true), id); await sheetReady(A, read + '.jr-guide'); };
+  const edit = async id => { await A.evaluate(id => openCompose(id), id); await sheetReady(A, editor + '[name=xtitle]'); };
+  const loaded = sel => A.waitForFunction(s => { const l = [...document.querySelectorAll(s)]; l.forEach(i => i.scrollIntoView({ block: 'center' })); return l.length && l.every(i => i.complete && i.naturalWidth > 1); }, {}, sel);
+  const HOW = ['고기 볶기: 중불에서 돼지고기를 3분 볶아 겉이 하얘지게 해요. 기름이 나오면 덜어 내요.', '김치 볶기: 신김치를 넣고 5분 더 볶아요.', '끓이기: 물 2컵을 붓고 중약불에서 20분 끓여요. 국물이 걸쭉해지면 불을 꺼요.'];
+  const SOUP = { 제목: '돼지고기 김치찌개', 토픽: '저녁', 몇인분: '2', 조리분: '30', 링크: 'https://www.example.com/recipe/1', 재료: '돼지고기 200g\n신김치 1컵 반\n1.5컵 물', 조리법: HOW.join('\n'), 사진주소: P + 'hero.jpg', 순서사진: [P + 's1.jpg', '-', P + 's3.jpg'].join('\n'),
+    다른링크: 'https://www.example.org/stew 푹 익은 김치로 끓이는 돼지고기 김치찌개, 처음 끓이는 사람도 따라 하는 30분 레시피\nhttps://blog.example.net/2' };
+  try {
+    await signedIn(A); await onHub(A); await A.waitForFunction(() => CR.loaded && CR.reqsLoaded && FB.nick);
+    await A.evaluate(() => openForm('여행', null, { kind: 'daily' })); await sheetReady(A, '.ov.open [data-form="edit"] [name="이름"]'); await set('.ov.open [name="이름"]', '사진 있는 식탁');
+    await tap(A, '.ov.open [data-save]'); await A.waitForFunction(() => !S.hub && curTrip()?.이름 === '사진 있는 식탁' && !overlays.length); await ready(); await sleep(420);
+    const gid = await A.evaluate(() => S.trip), doc = async id => fields((await restGet(`groups/${gid}/rows/${id}`)).doc), last = () => A.evaluate(() => rowsOf('피드').sort((a, b) => timeOf(b.작성시각) - timeOf(a.작성시각))[0].id);
+
+    // 작성 창이 들고 가서 저장
+    await A.evaluate(p => openCompose('', { shelf: 'recipe', preset: p }), SOUP); await sheetReady(A, editor + '[data-x-site] button');
+    check((await text(A, editor + '[data-x-site]')).includes('사이트 사진 3장') && (await text(A, editor + '[data-x-site]')).includes('example.com'), '작성 창에 사이트 사진의 수와 출처');
+    check((await text(A, editor + '[data-x-also]')).includes('다른 사이트 링크 2개') && (await text(A, editor + '[data-x-also]')).includes('example.org, blog.example.net'), '작성 창에 다른 사이트 링크의 수와 사이트');
+    await loaded(editor + '[data-x-site] img'); await noSideScroll(A, '사이트 사진이 든 작성 창'); await shotsAt(A, 'pics-form', 360, 1700);
+    await A.$eval(editor + '[data-x-site] button', b => b.click()); check((await text(A, editor + '[data-x-site]')).includes('뺐어요') && await A.evaluate(() => document.activeElement.closest('[data-x-site]')), '사진을 빼면 되돌릴 수 있음');
+    await A.$eval(editor + '[data-x-site] button', b => b.click());
+    await set(editor + '[name=조리분]', '35'); await A.keyboard.press('Escape'); await A.waitForFunction(() => !overlays.length && DRAFTS.size); await sleep(400);
+    await A.evaluate(() => openCompose('', { shelf: 'recipe' })); await sheetReady(A, editor + '[data-x-site] button'); await save();
+    const id = await last(), d = await doc(id);
+    check(d.사진주소 === SOUP.사진주소 && d.순서사진 === SOUP.순서사진 && d.다른링크 === SOUP.다른링크 && d.조리분 === '35' && !d.사진정보, '원고를 이어 써도 사진 주소와 다른 사이트 링크가 그대로 저장되고 사진 문서는 없음');
+
+    // 목록 · 달력 · 상세 · 피드
+    await loaded(`.jr-row[data-id="${id}"] .jr-thumb img`); await tap(A, '[data-jr=cal]'); await loaded('.jr-grid .jr-thumb img'); await shotsAt(A, 'pics-calendar', 360, 900); await tap(A, '[data-jr=log]');
+    await see(id); await A.$eval(read + '.jr-flow input', i => i.click());
+    await loaded(read + '.jr-from .jr-photo img'); await loaded(read + '.jr-flow .jr-photo img');
+    const looks = await A.$eval(read + '.jr-detail', x => ({ pics: [...x.querySelectorAll('.jr-flow li')].map(l => !!l.querySelector('.jr-photo img')).join(), titles: [...x.querySelectorAll('.jr-flow li > div > b')].map(b => b.textContent).join(), said: x.querySelectorAll('.jr-flow li:first-child p').length,
+      credit: x.querySelector('.jr-from .jr-src').textContent, rules: [...x.querySelectorAll('img[data-site]')].every(i => i.referrerPolicy === 'no-referrer' && i.loading === 'lazy' && i.decoding === 'async') }));
+    check(looks.pics === 'true,false,true' && looks.titles === '고기 볶기,김치 볶기,끓이기' && looks.said === 2, '단계마다 할 일 제목, 문장마다 한 줄, 그 단계의 사진');
+    check(looks.credit.includes('example.com') && looks.rules && asked.length && asked.every(a => !a[1]), '대표 사진 바로 아래에 출처와 원문, 어디서 왔는지는 보내지 않음');
+    const also = await A.$eval(read + '.jr-detail > .jr-also', s => { const flow = s.parentNode.querySelector('.jr-flow'); return [flow.compareDocumentPosition(s) & 4 && s.nextElementSibling.matches('.jr-acts'), s.className, s.querySelector('h4').textContent, ...[...s.querySelectorAll('a')].map(a => [a.href, a.querySelector('b').textContent.slice(0, 8), a.querySelector('small')?.textContent, a.target === '_blank' && a.rel === 'noopener noreferrer' && a.offsetHeight >= 44].join('|'))]; });
+    check(also.join(' ') === 'true jr-also 다른 사이트 레시피 https://www.example.org/stew|푹 익은 김치로|example.org|true https://blog.example.net/2|blog.exa||true', '순서를 다 읽은 다음에 다른 사이트의 레시피, 제목이 없으면 사이트 이름');
+    await noSideScroll(A, '사진이 있는 레시피'); await shotsAt(A, 'pics-read', 360, 640); await shotsAt(A, 'pics-read', 360, 2200); await closeSheets(A);
+    await A.evaluate(() => setTab('feed')); await loaded(`#post-${id} .jr-open img`);
+    check((await A.$$(`#post-${id} img[data-site]`)).length === 1 && (await text(A, `#post-${id} .jr-photo small`)) === 'example.com', '피드에는 대표 사진 하나와 출처'); await shotsAt(A, 'pics-feed', 360, 900);
+    await A.$eval(`#post-${id} .jr-open`, b => b.click()); await sheetReady(A, read + '.jr-guide'); await closeSheets(A);
+    await A.evaluate(k => TripShare.view(TripShare.fromText(k)), await A.evaluate(id => `https://${FIREBASE_CONFIG.projectId}.web.app/?item=feed.${S.trip}.${id}`, id)); await sheetReady(A, '.pass-original .jr-guide');
+    check(!!await A.$('.pass-original > .jr-photo img') && (await A.$$('.pass-original .jr-flow .jr-photo')).length === 2 && !!await A.$('.pass-original a[href="https://www.example.com/recipe/1"]'), '공유한 글에도 사진과 원문 링크'); check((await A.$$('.pass-original > .jr-also a')).length === 2, '공유한 글에도 다른 사이트 레시피'); check((await A.$eval('.pass-original a[href="https://www.example.com/recipe/1"]', a => a.offsetHeight)) >= 44, '공유한 글의 원문 링크도 누르기 쉬움'); await noSideScroll(A, '공유한 레시피'); await shotsAt(A, 'pics-shared', 360, 900); await closeSheets(A);
+
+    // 순서를 고치면 사진이 줄을 따라감
+    await edit(id); await set(editor + '[name=조리법]', [HOW[2], '간 보기: 싱거우면 소금을 넣어요.', HOW[0], HOW[1]].join('\n')); await save();
+    check((await doc(id)).순서사진 === [P + 's3.jpg', '-', P + 's1.jpg', '-'].join('\n'), '줄을 옮기고 더하면 글이 같은 줄의 사진만 따라감');
+    await edit(id); await set(editor + '[name=조리법]', ['끓이기: 물을 넉넉히 붓고 끓여요.', '간 보기: 싱거우면 소금을 넣어요.', HOW[0], HOW[1]].join('\n')); await save();
+    check((await doc(id)).순서사진 === [P + 's3.jpg', '-', P + 's1.jpg', '-'].join('\n'), '줄 수가 같으면 고친 줄의 사진도 제자리');
+    await edit(id); const before = (await doc(id)).수정시각; await save(); check((await doc(id)).수정시각 === before, '열었다 그대로 저장하면 고친 것이 아님');
+
+    // 직접 올린 사진이 먼저
+    await edit(id);
+    await A.$eval(editor + 'input[type=file]', (e, bytes) => { const t = new DataTransfer(); t.items.add(new File([Uint8Array.from(atob(bytes), x => x.charCodeAt(0))], 'mine.png', { type: 'image/png' })); e.files = t.files; e.dispatchEvent(new Event('change', { bubbles: true })); }, png(120, 90).toString('base64'));
+    await A.waitForSelector(editor + '.cmp-ph img'); await A.waitForFunction(s => !document.querySelector(s).disabled, {}, editor + '[data-ok]'); await save(); await see(id);
+    check(!await A.$(read + '.jr-from .jr-photo') && !!await A.$(read + '.jr-pics img') && (await A.$$(read + '.jr-flow .jr-photo')).length === 2, '올린 사진이 있으면 그것이 대표이고 순서 사진은 그대로'); await closeSheets(A);
+
+    // 링크를 지우거나 다른 사이트로 바꾸면 사진도 뺌
+    await edit(id); await set(editor + '[name=xlink]', 'https://other.example.org/'); check(await A.$eval(editor + '[data-x-site]', e => e.hidden), '다른 사이트의 링크로 바꾸면 사진 줄이 없어짐');
+    await set(editor + '[name=xlink]', ''); await save(); const cut = await doc(id); check(!cut.링크 && !cut.사진주소 && !cut.순서사진, '링크를 지우면 사진 주소도 지움');
+
+    // 다른 사이트 링크: 원문을 지워도 남고, 원문과 같아지면 그 줄만, 빼면 모두
+    check(cut.다른링크 === SOUP.다른링크, '링크를 지워도 다른 사이트 링크는 남음'); await see(id); check(!await A.$(read + '.jr-src') && (await A.$$(read + '.jr-also a')).length === 2, '원문이 없는 기록에도 다른 사이트 레시피'); await closeSheets(A);
+    await edit(id); await set(editor + '[name=xlink]', 'https://example.org/stew/'); check((await text(A, editor + '[data-x-also]')).includes('링크 1개'), '원문과 같아진 주소만 뺌'); await set(editor + '[name=xlink]', '');
+    const swap = () => A.$eval(editor + '[data-x-also] button', b => b.click()); await swap(); check((await text(A, editor + '[data-x-also]')).includes('뺐어요') && await A.evaluate(() => !!document.activeElement.closest('[data-x-also]')), '다른 사이트 링크를 빼면 되돌릴 수 있음');
+    await swap(); check((await text(A, editor + '[data-x-also]')).includes('링크 2개'), '되돌리면 둘 다 돌아옴'); await swap(); await save(); await see(id); check((await doc(id)).다른링크 === '' && !await A.$(read + '.jr-also'), '빼고 저장하면 칸을 비우고 상세에서도 사라짐'); await closeSheets(A);
+
+    // 못 불러온 사진 · 링크 없는 사진 · 찜을 이어 쓸 때
+    const bad = await A.evaluate(async P => { const mk = async (제목, x) => { const r = uid('피드'); await createRow('피드', { id: r, 여행: S.trip, 작성자: getMe(), 본문: '', 작성시각: isoLocal(), uid: myUid(), 기록종류: 'recipe', 토픽: '저녁', 보관: '기록', 제목, 조리법: '끓여요.\n담아요.', ...x }); return rowsOf('피드').find(x => x.제목 === 제목).id; };
+      return [await mk('없는 사진', { 링크: 'https://www.example.com/2', 사진주소: P + 'gone.jpg', 순서사진: P + 'gone2.jpg\n-' }), await mk('출처 없는 사진', { 사진주소: P + 'hero.jpg', 순서사진: P + 's1.jpg\n-' }), await mk('줄이 어긋난 사진', { 링크: 'https://www.example.com/3', 순서사진: P + 's1.jpg' })]; }, P);
+    await ready(); await see(bad[0]); await A.waitForFunction(s => !document.querySelector(s), {}, read + '.jr-photo'); check((await A.$$(read + '.jr-flow li')).length === 2, '못 불러온 사진은 자리째 사라짐'); await closeSheets(A);
+    await A.evaluate(() => setTab('home')); await A.waitForSelector(`.jr-row[data-id="${bad[0]}"]`); check(!await A.$(`.jr-row[data-id="${bad[0]}"] img`) && !!await A.$(`.jr-row[data-id="${bad[0]}"] .jr-print`), '목록에는 원래의 그림');
+    for (const x of bad.slice(1)) { await see(x); check(!await A.$(read + 'img[data-site]'), x === bad[1] ? '링크가 없는 기록에는 사진도 없음' : '줄 수가 맞지 않는 순서 사진은 쓰지 않음'); await closeSheets(A); }
+    const via = await A.evaluate(p => { const s = DailyJournal.seed(null, null, { source: { id: 'x', ...p, 기록종류: 'recipe' } }), plain = DailyJournal.seed(null, null, { source: { id: 'y', 제목: '글', 기록종류: 'recipe' } }); return [s.사진주소, s.순서사진, '사진주소' in plain || '다른링크' in plain, s.다른링크]; }, SOUP);
+    check(via[0] === SOUP.사진주소 && via[1] === SOUP.순서사진 && via[3] === SOUP.다른링크 && !via[2], '찜을 기록으로 이을 때 사진 주소와 다른 사이트 링크도 옮기고, 없으면 칸을 만들지 않음');
   } finally { await A.browserContext().close(); }
 }

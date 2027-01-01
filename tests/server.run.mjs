@@ -13,6 +13,9 @@ const KEY = 'sk-ant-FAKE-server-test-key-0123456789';
 const secret = join(root, 'functions', '.secret.local');
 if (existsSync(secret)) { console.error('functions/.secret.local 이 이미 있어요. 진짜 키로 돌지 않게 멈춥니다. 잠깐 다른 곳으로 옮기고 다시 돌려 주세요.'); process.exit(2); }
 
+// functions/config.js 의 표(말마다 확인한 레시피 사이트) 대신 쓸 가짜 사이트들. 에뮬레이터에서만 본다
+const SITES = { ko: [1, 2, 3, 4].map(n => `https://ko${n}.test/find/many?q={q}`), en: ['https://en1.test/find/many?q={q}'] };
+
 const dir = mkdtempSync(join(tmpdir(), 'uritrip-server-'));
 const log = join(dir, 'emulator.log');
 writeFileSync(log, '');
@@ -24,7 +27,7 @@ try {
     const p = spawn(`firebase emulators:exec --only ${only} --project demo-uritrip "${run}"`, {
       cwd: root, shell: true, stdio: ['ignore', 'pipe', 'pipe'],
       // 함수 읽기 제한이 기본 10초라 가끔 넘긴다
-      env: { ...process.env, FUNCTIONS_DISCOVERY_TIMEOUT: '60', AI_UPSTREAM_URL: 'http://127.0.0.1:8791', AI_FIRST_EVENT_MS: '1500', RECIPE_SITE_URL: 'http://127.0.0.1:8792', SERVER_TEST_LOG: log, SERVER_TEST_KEY: KEY },
+      env: { ...process.env, FUNCTIONS_DISCOVERY_TIMEOUT: '60', AI_UPSTREAM_URL: 'http://127.0.0.1:8791', AI_FIRST_EVENT_MS: '1500', RECIPE_SITE_URL: 'http://127.0.0.1:8792', RECIPE_SITES: JSON.stringify(SITES), SERVER_TEST_LOG: log, SERVER_TEST_KEY: KEY },
     });
     for (const s of [p.stdout, p.stderr]) s.on('data', d => { appendFileSync(log, d); process.stdout.write(d); });
     p.on('close', c => done(c ?? 1));

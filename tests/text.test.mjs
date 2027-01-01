@@ -186,6 +186,8 @@ describe('글의 폭', () => {
     const meal = wideRec({ 제목: '브런치', 보관: '기록', 기록종류: 'recipe', 재료: '달걀', 조리분: '5', 거리km: '비공개', 이은찜: '원글' }, k);
     assert.deepEqual([meal.기록종류, meal.재료, meal.조리분], ['recipe', '달걀', '5']);
     assert.ok(!('거리km' in meal) && !('이은찜' in meal));
+    const pic = { 제목: '찌개', 보관: '기록', 기록종류: 'recipe', 링크: 'https://a.example/1', 사진주소: 'https://a.example/x.jpg', 순서사진: 'https://a.example/y.jpg' };
+    assert.ok(!('사진주소' in wideRec(pic, k)) && !('순서사진' in wideRec(pic, k)), '보기만 해도 바깥 사이트로 접속하지 않게'); assert.equal(wideRec(pic, { ...k, gid: 'mine' }).사진주소, pic.사진주소); assert.ok(!('사진주소' in wideRec({ ...pic, 사진주소: '' }, { ...k, gid: 'mine' })));
     assert.equal(wideRec({ 본문: '글' }, k).사진정보, ''); assert.equal(wideRec({ 본문: '글' }, k).좋아요수, 0);
   });
   test('wideNow: 지워진 것을 확인한 그룹이면 닫힌 글', () => { over.set('c1', true); assert.equal(wideNow(r('c1', 2), g('c1', 2)), false); assert.equal(wideNow(r('c2', 2), g('c2', 2)), true); over.clear(); assert.equal(wideNow(r('c1', 2), g('c1', 2)), true); });
@@ -461,4 +463,65 @@ describe('후기 요약을 기억하는 키 (reviewKey)', () => {
     assert.deepEqual(run([['성당', '프랑스 파리'], ['성당', '미국 파리'], ['성당', '파리'], ['성당', '프랑스 파리']]), [false, false, false, true]);
   });
   test('다른 모임의 요약은 보이지 않음', () => assert.deepEqual(run([['부산식당', '부산'], ['부산식당', '', 'b'], ['부산식당', '부산', 'b'], ['부산식당', '', 'a']]), [false, false, true, true]));
+});
+
+describe('레시피와 운동의 글 나누기 (daily.js 의 GUIDE-CORE)', () => {
+  const core = cut(read('daily.js'), '/* GUIDE-CORE', '/* /GUIDE-CORE */');
+  const { lines, steps, splitAmount, splitStep, sentences, keyParts, sitePic, picList, picsOf, packPics, movePics } = new Function(`${core}\nreturn { lines, steps, splitAmount, splitStep, sentences, keyParts, sitePic, picList, picsOf, packPics, movePics };`)();
+  test('재료: 글 끝의 양을 나누고, 못 나누면 통째로 이름', () => {
+    for (const [line, name, qty] of [['돼지고기 200g', '돼지고기', '200g'], ['대파 1/2대', '대파', '1/2대'], ['소금 조금', '소금', '조금'], ['신김치 1컵 반', '신김치', '1컵 반'], ['소금 반 작은술', '소금', '반 작은술'], ['대파 반 대', '대파', '반 대'], ['밥 두 공기', '밥', '두 공기'],
+      ['고춧가루 1~2큰술', '고춧가루', '1~2큰술'], ['다진 마늘 1/2 큰술', '다진 마늘', '1/2 큰술'], ['설탕 ½큰술', '설탕', '½큰술'], ['밀가루 1 1/2컵', '밀가루', '1 1/2컵'], ['간장: 2큰술', '간장', '2큰술'], ['생크림 1팩 200ml', '생크림', '1팩 200ml'], ['두부(찌개용) 1모', '두부(찌개용)', '1모'], ['물 2컵 (400ml)', '물', '2컵 (400ml)'],
+      ['박력분100g', '박력분', '100g'], ['오메가3 1알', '오메가3', '1알'], ['달걀 2', '달걀', '2'], ['식용유 적당량', '식용유', '적당량'], ['물 500ml 정도', '물', '500ml 정도'], ['삼겹살 300g~400g', '삼겹살', '300g~400g'], ['Buttermilk 480 ml', 'Buttermilk', '480 ml'], ['Salt to taste', 'Salt', 'to taste'], ['しょうゆ 大さじ2', 'しょうゆ', '大さじ2'], ['砂糖大さじ1', '砂糖', '大さじ1'], ['塩 少々', '塩', '少々']])
+      assert.deepEqual([splitAmount(line).name, splitAmount(line).qty], [name, qty], line);
+    for (const line of ['후추', '비타민B12', '10곡쌀', '3분카레', '양파 1개 다진 것', '간장 2큰술, 설탕 1큰술', '달걀 2개 또는 3개', '가'.repeat(3000), '1 1/2 '.repeat(400) + 'x']) assert.deepEqual([splitAmount(line).name, splitAmount(line).qty], [line, undefined], line.slice(0, 30));
+    assert.deepEqual(splitAmount('1.5컵 물'), { lead: '1.5컵', name: '물' }, '앞에 적힌 양은 그 자리에서 굵게만'); assert.deepEqual(splitAmount('2 cups all-purpose flour'), { lead: '2 cups', name: 'all-purpose flour' });
+    assert.deepEqual(splitAmount('마늘 5쪽 (다진 것)'), { name: '마늘', qty: '5쪽', note: '다진 것' });
+    for (const [line, note] of [['큰 양파 3개 (껍질째 4등분)', '껍질째 4등분'], ['토마토 1/2컵 (1cm로 썬 것)', '1cm로 썬 것']]) assert.equal(splitAmount(line).note, note, '손질한 방법은 숫자가 있어도 양이 아님');
+    assert.equal(splitAmount('쌀뜨물 3컵 (약 600mL)').qty, '3컵 (약 600mL)');
+    for (const line of ['[양념]', '양념장:', '<고명>']) assert.equal(splitAmount(line).head, true, line);
+  });
+  test('순서: 짧은 할 일과 설명, 문장마다 한 줄', () => {
+    assert.deepEqual(splitStep('고기 볶기: 중불에서 볶아요. 덜어 내요.'), ['고기 볶기', '중불에서 볶아요. 덜어 내요.']); assert.deepEqual(splitStep('끓이기：물을 부어요.'), ['끓이기', '물을 부어요.']);
+    for (const line of ['토마토를 썰어요.', '간장과 물을 2:1로 섞어요.', '설탕 1: 간장 2로 섞어요.', 'https://example.com 을 봐요.', '불을 꺼요. 참고: 뜨거워요.', '끓이기:', '가'.repeat(30) + ': 설명']) assert.deepEqual(splitStep(line), ['', line]);
+    assert.deepEqual(splitStep('런지 10회 3세트', 'workout'), ['런지', '10회 3세트']); assert.deepEqual(splitStep('스쿼트 12회 3세트, 사이에 60초 쉬기', 'workout'), ['스쿼트', '12회 3세트, 사이에 60초 쉬기']);
+    for (const line of ['가볍게 10분 걷기', '5분 걷기', '무릎을 굽혀 10회 반복해요.']) assert.equal(splitStep(line, 'workout')[0], '', line); assert.equal(splitStep('약불 10분')[0], '', '요리에는 쓰지 않음');
+    assert.deepEqual(steps('1. 썰어요.\n2단계: 볶아요.\nStep 3: Boil.\n④ 담아요.\n1.5컵을 부어요.\n2단계로 줄여요.'), ['썰어요.', '볶아요.', 'Boil.', '담아요.', '1.5컵을 부어요.', '2단계로 줄여요.']); assert.deepEqual(lines(['a', '', ' b ']), ['a', 'b']);
+    assert.deepEqual(sentences('물을 1.5컵 부어요. 끓으면 줄여요! 뚜껑을 덮어요'), ['물을 1.5컵 부어요.', '끓으면 줄여요!', '뚜껑을 덮어요']); assert.deepEqual(sentences('구워요 (뒤집어요. 타지 않게) 그리고 담아요.'), ['구워요 (뒤집어요. 타지 않게) 그리고 담아요.']);
+    assert.deepEqual(sentences('Add 2 tbsp. Butter melts. Stir for 3 min. until thick.'), ['Add 2 tbsp. Butter melts.', 'Stir for 3 min. until thick.']); assert.deepEqual(sentences('切ります。炒めます。'), ['切ります。', '炒めます。']);
+  });
+  test('불 세기, 시간, 온도와 운동의 횟수만 굵게', () => {
+    const keys = (s, k) => { const p = keyParts(s, k); assert.equal(p.map(x => x[0]).join(''), s, '글자는 그대로'); return p.filter(x => x[1]).map(x => x[0]); };
+    assert.deepEqual(keys('중약불에서 3~4분, 센 불로 1분 30초 볶고 180도 오븐에 한 시간 반 구워요.'), ['중약불', '3~4분', '센 불', '1분 30초', '180도', '한 시간 반']);
+    assert.deepEqual(keys('충분한 시간을 두고 2인분을 3분의 1로 나눠 물 2컵을 부어요. 10분량만 남겨요.'), []);
+    assert.deepEqual(keys('Cook over medium-high heat for 10 to 15 minutes at 200 °F.'), ['medium-high heat', '10 to 15 minutes', '200 °F']); assert.deepEqual(keys('中火で5分炒め、2人分に分けます。'), ['中火', '5分']);
+    assert.deepEqual(keys('12회씩 3세트, 8kg으로 3x12. 사이에 60초 쉬고 3보다 많이 걸어요.', 'workout'), ['12회', '3세트', '8kg', '3x12', '60초']); assert.deepEqual(keys('2회 반복해요.'), []);
+  });
+  test('사이트 사진: https 주소만, 줄을 따라감', () => {
+    const P = 'https://a.example.com/', a = P + 'a.jpg', b = P + 'b.jpg';
+    assert.equal(sitePic(` ${a} `), a);
+    for (const u of ['http://a.example.com/a.jpg', 'javascript:alert(1)', 'data:image/png;base64,AA', '//a.example.com/a.jpg', 'https://u:p@a.example.com/a.jpg', 'https://localhost/a.jpg', 'https://127.0.0.1/a.jpg', 'https://a.example.com/a b.jpg', 'https://a.example.com/"><img', P + 'x'.repeat(500), '', null]) assert.equal(sitePic(u), '', String(u).slice(0, 40));
+    assert.deepEqual(picList(`${a}\n-\n${b}`), [a, '', b]); assert.deepEqual(picList([a, '']), [a, '']); assert.deepEqual(picList(''), []); assert.deepEqual(picsOf({ 순서사진: `${a}\n-` }, 3), [], '줄 수가 다르면 쓰지 않음');
+    assert.equal(packPics([a, '', b]), `${a}\n-\n${b}`); assert.equal(packPics(['', '']), ''); assert.ok(packPics(Array(30).fill(P + 'x'.repeat(400))).length <= 9000); assert.equal(packPics(Array(30).fill(P + 'x'.repeat(400))).split('\n').length, 30);
+    const from = ['가', '나', '다'], pics = [a, '', b];
+    assert.deepEqual(movePics(from, pics, ['다', '가', '나']), [b, a, '']); assert.deepEqual(movePics(from, pics, ['가', '새 줄', '나', '다']), [a, '', '', b]); assert.deepEqual(movePics(from, pics, ['고침', '나', '다']), [a, '', b], '줄 수가 같으면 자리대로');
+    assert.deepEqual(movePics(from, pics, ['고침', '다']), ['', b]); assert.deepEqual(movePics(from, pics, []), []); assert.deepEqual(movePics(['가', '가'], [a, b], ['가', '가']), [a, b]);
+  });
+});
+
+describe('기록장의 다른 사이트 링크 (DailyJournal.tidy · also)', () => {
+  const on = { addEventListener() {} };
+  const J = new Function('document', 'addEventListener', `${['const clip = ', 'const cleanNick = ', 'const esc = ', 'const icon = ', 'function pd('].map(f => cut(html, f, '\n')).join('\n')}\n${cut(html, 'function safeLink(', '\n}\n')}\n}\n${read('daily.js')}\nreturn DailyJournal;`)(on, on.addEventListener);
+  const A = 'https://www.a.example.com/stew', B = 'https://b.example.net/1', C = 'https://c.example.org/?id=3', D = 'https://d.example.org/4';
+  const tidy = (다른링크, 링크 = '', k = 'recipe') => J.tidy(k, { 제목: '찌개', 다른링크, 링크 }).다른링크;
+  test('https 주소만, 겹치지 않게 세 줄, 제목은 90자까지', () => {
+    assert.equal(tidy([`${A} 참치  찌개`, 'http://x.example.com/1 안전하지 않은 주소', 'javascript:alert(1) 눌러 보세요', '제목만 적은 줄', `${B}  `, 'https://a.example.com/stew/#top 같은 글', `${C} ${'가'.repeat(200)}`, `${D} 넷째`].join('\n')), `${A} 참치 찌개\n${B}\n${C} ${'가'.repeat(90)}`);
+    assert.equal(tidy([`${B} 하나`, `${D} 둘`]), `${B} 하나\n${D} 둘`, '줄 목록으로 와도');
+    assert.equal(tidy(`https://x.example.com/${'a'.repeat(500)} 긴 주소`), undefined); assert.equal(tidy(''), undefined, '없으면 칸을 만들지 않음'); assert.equal(tidy(B, '', 'movie'), undefined, '레시피에만');
+  });
+  test('원문과 같은 주소는 빼고, 원문이 없어도 남음', () => { assert.equal(tidy(`${A} 가\n${B} 나`, 'http://a.example.com/stew'), `${B} 나`); assert.equal(tidy(A, A), undefined); assert.equal(tidy(A), A); });
+  test('그리기: 제목과 사이트, 제목이 없으면 사이트만, 그릴 때도 다시 거름', () => {
+    const out = J.also({ 다른링크: `${A} <b>찌개</b>\n${B}\njavascript:alert(1) 나쁜 줄` });
+    assert.equal(out.match(/<a /g).length, 2); assert.ok(out.includes('<b>&lt;b&gt;찌개&lt;/b&gt;</b><small>a.example.com</small>') && out.includes('<b>b.example.net</b></span>') && !out.includes('javascript:'));
+    assert.equal(J.also({}), ''); assert.equal(J.also({ 기록종류: 'movie', 다른링크: A }), '');
+  });
 });

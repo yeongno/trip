@@ -335,9 +335,9 @@ export async function startMock({ port = 0, quiet = true } = {}) {
       app.purses.delete(me); app.closed.push(me);
       return json(req, res, 200, { wallet: app.wallet(me) });
     }
-    if (req.method === 'POST' && path === '/recipes') { // 레시피 찾기: q + pages(검색 화면 1~3개) 나 url. app.recipes(body) 가 돌려주는 것들, recipesFail: ['502:recipes_unavailable', …] 차례로
-      const ks = Object.keys(body || {}).sort().join(), { q = '', pages = [], url = '' } = body || {}, web = v => typeof v === 'string' && /^https:\/\//.test(v);
-      if (!(ks === 'url' ? web(url) : ks === 'pages,q' && typeof q === 'string' && q.length >= 1 && q.length <= 40 && Array.isArray(pages) && pages.length >= 1 && pages.length <= 3 && pages.every(web))) { rec.shapeError = 'recipes body'; return fail(400, 'bad_request'); }
+    if (req.method === 'POST' && path === '/recipes') { // 레시피 찾기: q + 선택 칸(pages 검색 화면 0~3개 · lang · only 는 true 이고 pages 가 있을 때만) 이나 url. app.recipes(body) 가 돌려주는 것들, recipesFail: ['502:recipes_unavailable', …] 차례로
+      const ks = Object.keys(body || {}).sort().join(), { q = '', pages = [], url = '', lang = '', only } = body || {}, web = v => typeof v === 'string' && /^https:\/\//.test(v);
+      if (!(ks === 'url' ? web(url) : /^(lang,)?(only,)?(pages,)?q$/.test(ks) && typeof q === 'string' && q.length >= 1 && q.length <= 40 && Array.isArray(pages) && pages.length <= 3 && pages.every(web) && typeof lang === 'string' && lang.length <= 40 && (only === undefined || (only === true && pages.length > 0)))) { rec.shapeError = 'recipes body'; return fail(400, 'bad_request'); }
       if (app.recipesLag) await sleep(app.recipesLag);
       const [status, code] = String(app.recipesFail.shift() || '').split(':');
       if (status) return fail(Number(status), code);

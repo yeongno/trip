@@ -84,7 +84,7 @@ export async function startUpstream(port) {
 
 /* ── 가짜 레시피 사이트 (functions/recipes.js 가 여는 쪽) ──
    에뮬레이터의 함수는 RECIPE_SITE_URL 이 있으면 *.test 로 가는 연결만 이리로 돌린다. 글은 모두 여기서 지은 것.
-   어느 호스트든 /find/<이름> 은 아래 SCREENS 의 검색 화면, /recipe/<번호> 는 레시피. ROBOTS 에 없는 호스트의 robots.txt 는 404 */
+   어느 호스트든 /find/<이름> 은 아래 SCREENS 의 검색 화면, /recipe/<번호> 는 레시피, /post/<번호> 는 레시피 자료가 없는 글. ROBOTS 에 없는 호스트의 robots.txt 는 404 */
 const ld = (...o) => o.map(x => `<script type="application/ld+json">${typeof x === 'string' ? x : JSON.stringify(x)}</script>`).join('\n');
 const html = (body, head = '') => `<!doctype html><html><head><meta charset="utf-8"><title>가짜</title>${head}</head><body>${body}</body></html>`;
 export const mockRecipe = (n, extra = {}) => ({
@@ -92,14 +92,18 @@ export const mockRecipe = (n, extra = {}) => ({
   aggregateRating: { '@type': 'AggregateRating', ratingValue: '5', reviewCount: '11' }, totalTime: 'PT15M', recipeYield: '2 servings',
   recipeIngredient: [`밥 ${n}공기`, '간장 1큰술'], recipeInstructions: [{ '@type': 'HowToStep', text: `밥 ${n}공기를 센 불에 2분 볶는다` }, { '@type': 'HowToStep', text: '간장을 넣는다' }], ...extra,
 });
+/** 사진이 있는 레시피: 대표는 상대 주소, 순서는 http 주소 · 사진 없는 단계 · 대표와 같은 사진 */
+const PHOTOS = { image: ['/img/main.jpg', '/img/main-wide.jpg'], recipeInstructions: [{ '@type': 'HowToStep', text: '밥을 볶는다', image: 'http://img.cook.test/1.jpg' }, { '@type': 'HowToStep', text: '간장을 넣는다' }, { '@type': 'HowToStep', text: '접시에 담는다', image: '/img/main.jpg' }] };
 const cards = (...ids) => ids.map(n => `<li><a href="/recipe/${n}"><img src="x.jpg"></a>\n<a class=t href='/recipe/${n}'>시험 볶음밥 ${n}</a></li>`).join('');
 export const SCREENS = {
   basic: `<a href="/">볶음밥 집</a> <a href="/find/basic?q=김치볶음밥">김치볶음밥</a> <a href="/rank/rice">볶음밥 모음</a>
     <a href="/shop/goods.php?no=1&amp;a=b">볶음밥 그릇</a><a href="/shop/goods.php?no=2&amp;a=b">볶음밥 접시</a><a href="/shop/goods.php?no=3&amp;a=b">볶음밥 팬</a>
     <a href="/recipe/1"><img alt="시험 볶음밥" src="1.jpg"></a><a href="/recipe/2" title="새우 볶음밥"><b>보기</b></a> <a data-x="1" href="/recipe/3#c">새우 볶음 <em>밥</em></a><a href="https://www.s1.test/recipe/4"><img src="4.jpg"></a>
-    <a href="/recipe/5">라면</a><a href="https://other.test/recipe/6">볶음밥</a><a href="http://s1.test/recipe/7">볶음밥</a><a href="https://127.0.0.1/recipe/7">볶음밥</a><a href="javascript:alert('볶음밥')">볶음밥</a><a name="볶음밥">볶음밥</a><a href="https://www.s1.test/recipe/4">볶음밥 4</a>`,
+    <a href="/recipe/5">라면</a><a href="https://other.test/recipe/6">볶음밥</a><a href="http://s1.test/recipe/7">볶음밥</a><a href="https://127.0.0.1/recipe/7">볶음밥</a><a href="javascript:alert('볶음밥')">볶음밥</a><a name="볶음밥">볶음밥</a><a href="https://www.s1.test/recipe/4">시험 볶음밥 4</a>`,
   list: ld({ '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', name: '볶음밥', item: 'https://s1.test/rank/rice' }] }, { '@graph': [{ '@type': 'SearchResultsPage', mainEntity: { '@type': 'ItemList', itemListElement: [{ '@type': 'ListItem', position: 1, url: 'https://s1.test/recipe/11' }, { '@type': 'ListItem', item: { '@type': 'Recipe', name: '볶음밥', url: '/recipe/12' } }, { '@type': 'ListItem', name: '라면', url: '/recipe/13' }] } }] }) + cards(1, 2),
   empty: '<div id="root"></div><script>window.DATA = ["/recipe/1"]</script>', many: cards(1, 2, 3, 4, 5, 6, 7, 8), popular: cards(1, 2, 301, 302, 303), // 301 별점 4.8 후기 20,000 · 302 별점 2 후기 20,000 · 303 별점 5 후기 2
+  names: '<a href="/recipe/501">허브오일 새우 올리브 볶음밥</a><a href="/recipe/502">참치볶음밥</a><a href="/recipe/503">볶음밥 만드는 법</a>',
+  blog: [1, 2, 3, 4].map(n => `<a href="/post/${n}">볶음밥 이야기 ${n}</a>`).join('') + cards(9), posts: Array.from({ length: 12 }, (_, n) => `<a href="/post/${n}">볶음밥 이야기 ${n}</a>`).join(''), stuck: cards(1, 201),
   mixed: cards(203, 202, 204, 206, 207, 1), other: cards(208, 2), slow: cards(201, 1, 2), moved: cards(205), secret: '<a href="/secret/recipe/5">볶음밥</a><a href="/secret/recipe/6">볶음밥</a><a href="/to-closed">볶음밥</a><a href="/recipe/7">볶음밥</a>',
 };
 const ROBOTS = {
@@ -120,7 +124,9 @@ export async function startRecipeSite(port) {
     }
     requests.push({ host: u.hostname, path: u.pathname, url: req.url, headers: req.headers });
     const screen = /^\/find\/(\w+)$/.exec(u.pathname)?.[1];
+    if (screen === 'hang') return slow();
     if (screen) return screen === 'broken' ? send('PRIVATE_SITE_ERROR', 500) : Object.hasOwn(SCREENS, screen) ? send(html(SCREENS[screen])) : send('없음', 404);
+    if (u.pathname.startsWith('/post/')) return send(html('<p>레시피 자료 없음</p>'));
     const id = Number(/\/recipe\/(\d+)$/.exec(u.pathname)?.[1]), rated = (ratingValue, ratingCount) => ({ aggregateRating: { ratingValue, ratingCount } });
     if (id === 201) return slow();
     if (id === 202) return send(html(`${'가'.repeat(1_100_000)}${ld(mockRecipe(202))}`)); // 3MB 를 넘음
@@ -128,7 +134,7 @@ export async function startRecipeSite(port) {
     if (id === 204) return send('PRIVATE_SITE_ERROR', 500);
     if (id === 205) return go('/recipe/9');
     if (id === 206) return send('PRIVATE_SITE_ERROR', 403);
-    const extra = { 207: { recipeInstructions: undefined }, 208: { name: '라면' }, 301: rated(4.8, 20000), 302: rated(2, 20000), 303: rated(5, 2) }[id];
+    const extra = { 207: { recipeInstructions: undefined }, 208: { name: '라면' }, 301: rated(4.8, 20000), 302: rated(2, 20000), 303: rated(5, 2), 401: PHOTOS, 501: { name: '허브오일 새우 올리브 볶음밥', ...rated(5, 20000) }, 502: { name: '참치볶음밥', ...rated(5, 900) }, 503: { name: '볶음밥 만드는 법', aggregateRating: undefined } }[id];
     if (id) return send(html(ld(mockRecipe(id, extra)), id === 8 ? '<meta content="맛 &amp; 집 > 부엌" property="og:site_name">' : ''));
     const made = {
       '/zip': () => send(gzipSync(html(ld(mockRecipe(7)))), 200, { 'content-encoding': 'gzip' }),

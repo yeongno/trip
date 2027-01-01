@@ -149,14 +149,14 @@ a{color:inherit}
 :where(.btn,.sbtn,.fab,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
   .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.rt-dh,.rt-more,.rt-days button,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
-  .jr-grid button,.ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
+  .jr-grid button,.jr-ings label,.jr-tick,.ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
   .ai-draftbar button,.ai-model,.ai-tab,.ai-tabs-b,.ai-cl-main,.ai-cl-more,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,.check,
   button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.av-o,button.acct,button.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note){
   min-width:44px;transition:background-color .12s,color .12s,border-color .12s,box-shadow .12s;-webkit-user-select:none;user-select:none}
 :where(.btn,.sbtn,.fab,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
   .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.rt-dh,.rt-more,.rt-days button,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
-  .jr-grid button,.ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
+  .jr-grid button,.jr-ings label,.jr-tick,.ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
   .ai-draftbar button,.ai-model,.ai-tab,.ai-tabs-b,.ai-cl-main,.ai-cl-more,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,
   button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.av-o,button.acct,button.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note):active:not(:disabled){
   box-shadow:inset 0 0 0 999px var(--press)}
@@ -164,7 +164,7 @@ a{color:inherit}
   :where(.btn,.sbtn,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
     .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.rt-dh,.rt-more,.rt-days button,.pp-r,
     .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
-    .jr-grid button,.ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
+    .jr-grid button,.jr-ings label,.jr-tick,.ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
     .ai-draftbar button,.ai-model,.ai-tab,.ai-tabs-b,.ai-cl-main,.ai-cl-more,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,
     button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.av-o,button.acct,button.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note):hover:not(:disabled):not(:active){
     box-shadow:inset 0 0 0 999px var(--hover)}
@@ -10347,7 +10347,7 @@ function postHTML(r) {
     <header class="post-h">${rowFace(r, r.작성자)}<div class="who"><b>${esc(r.작성자 || '알 수 없음')}</b><small>${esc(postAgo(r.작성시각))}${r.수정됨 === '예' ? ', 수정됨' : ''}</small>${wide ? ` ${wideTag()}` : ''}</div>
       ${postTopic(r) ? `<button class="ptopic" data-action="topic-only" data-topic="${esc(postTopic(r))}" aria-label="${esc(postTopic(r))} 토픽 글만 보기"><span>${esc(postTopic(r))}</span></button>` : ''}
       ${own ? `<button class="more" data-action="post-menu" data-id="${esc(r.id)}" aria-label="글 메뉴">${icon('more')}</button>` : ''}</header>
-    ${ph.length ? carHTML(r, ph) + act + textHTML : textHTML + act}
+    ${ph.length ? carHTML(r, ph) + act + textHTML : DailyJournal.cover(r) + textHTML + act}
     ${cmHTML}<div class="post-pad"></div>
   </article>`;
 }
@@ -13930,6 +13930,7 @@ function privacyHTML() {
       `<b>광고</b>설치한 안드로이드 앱의 내 모임 화면에 Google 광고(AdMob)를 보여 줘요. 이때 이 기기의 광고 ID와 기기 정보, IP 주소, 광고를 보거나 누른 기록이 Google로 가요. 모임 내용과 이름, 이메일은 광고에 보내지 않아요. 광고 ID는 기기 설정에서 지우거나 바꿀 수 있어요. 웹에는 광고가 없어요.`,
       `<b>지도</b>${kkKey() ? '국내 장소를 찾거나 국내 지도를 열면 검색어와 지도에서 누른 곳이 카카오로 가요. 카카오맵은 따로 된 사이트에서 열려서 카카오는 이 앱의 AI 키나 모임 내용을 보지 못해요. 카카오에서 고른 곳은 카카오 장소 ID와 내가 적은 검색어만 저장하고, 위치는 지도를 열 때마다 카카오에서 다시 받아요. ' : ''}${gmKey() ? `${kkKey() ? '해외는 ' : ''}지도를 열면 지도 그림, 장소를 찾을 때 적은 검색어, 지도에서 누른 곳은 Google 지도로 가요. 구글 지도에서 고른 곳은 좌표와 구글 장소 ID만 일정에 저장하고 이름과 주소는 저장하지 않아요. 좌표는 30일이 지나면 지도를 열 때 다시 받아요. 구글 지도를 못 쓰는 때에는 검색어가 Photon(komoot)으로 가요.` : `${kkKey() ? '해외는 ' : ''}장소를 찾을 때 적은 검색어는 Photon(komoot)으로 가고, 지도 그림은 OpenFreeMap에서 받아요.`} 어느 곳이든 이 기기의 IP 주소를 볼 수 있어요. 고른 위치(좌표와 이름)는 그 일정에 저장돼 모임 멤버가 봐요.`,
       `<b>장소의 사진과 후기</b>사진과 후기를 누르거나 추천 장소를 볼 때 그 장소의 이름과 지역, 나라 이름이 위키미디어(위키백과)로 가요. 이름은 일정이나 예약에 적은 글 그대로예요. 주소일 수 있는 글은 위키미디어로 보내지 않지만 모두 알아보지는 못해요. 국내는 적은 글을 카카오맵에서 찾아요. 국내 장소 화면은 카카오맵을 이 앱 안에 바로 여는 것이라, 카카오맵을 직접 연 것과 같은 접속 기록이 카카오에 남아요. 모임 이름과 멤버, 날짜와 메모는 보내지 않아요.`,
+      `<b>레시피 사진</b>링크에서 가져온 레시피는 사진의 주소만 저장하고, 사진은 볼 때마다 그 사이트에서 바로 불러와요. 본 사람의 접속 기록(IP 주소 등)이 그 사이트에 남을 수 있어요. 작성 창에서 사진을 뺄 수 있어요.`,
       `Firebase 프로그램(gstatic.com)을 받아 올 때와 Google 프로필 사진을 보여 줄 때 그 회사 서버에 접속 기록(IP 주소 등)이 남을 수 있어요. 글꼴은 이 앱 서버에서 받아요.`])}
     <p class="fine">HEIC(고효율) 사진은 공개 라이브러리 libheif와 libde265<span class="nb">(LGPL-3.0)</span>로 이 기기에서 열어요.</p>
     <div class="pv-lic"><a class="lnk" href="https://github.com/strukturag/libheif" target="_blank" rel="noopener noreferrer">libheif 원본 코드</a><a class="lnk" href="https://www.gnu.org/licenses/lgpl-3.0.html" target="_blank" rel="noopener noreferrer">LGPL-3.0 라이선스</a></div></div>`; // 라이선스 전문은 vendor/libheif/LICENSE.txt 에도. 앱 안의 파일로 링크하면 안드로이드 앱에서는 웹뷰가 그 파일로 넘어가 버려서 바깥 주소로
@@ -15457,7 +15458,7 @@ function meetPost(r, g) {
   const liked = likeNames(r), likes = liked.length ? `<div class="post-likes"><b>좋아요 ${liked.length}</b><span class="names">${esc(liked.slice(-3).reverse().join(', '))}${liked.length > 3 ? ` 외 ${liked.length - 3}명` : ''}</span></div>` : '', text = (isDaily(g) || DailyJournal.kind(r) ? DailyJournal.postHead(r) : '') + postText(r, ph), wide = wideNow(r, g);
   return `<article class="post" data-key="mxp-${esc(postKey(g, r))}" aria-label="${esc(name)}, ${esc(mixName(g))}, ${esc(postAgo(r.작성시각))}${wide ? ', 그룹 전체' : ''}" ${at}>
     <header class="post-h">${rowFace(r, name, '', r.uid, g)}<div class="who"><b>${esc(name)}</b><span class="gc-n${wide ? ' wr' : ''}">${icon(KINDS[kindOf(g)].icon, 'sm')}<span>${esc(mixName(g))}</span><time>${esc(postAgo(r.작성시각))}</time>${wide ? wideTag() : ''}</span></div>${shareBtn('피드', r.id, g.id)}</header>
-    ${p ? pic + likes + text : text + likes}
+    ${p ? pic + likes + text : DailyJournal.cover(r, false) + text + likes}
     <button class="post-more" ${at} aria-label="${esc(name)}의 글, ${esc(gCall(g))}에서 보기">${gWord(g)}에서 보기</button><div class="post-pad"></div>
   </article>`;
 }
@@ -15632,6 +15633,7 @@ function wideRec(d, k) {
     entry.기록종류 = d.기록종류;
     for (const field of DailyJournal.spec(d.기록종류).props) entry[field] = d[field] || '';
   }
+  if (!far) for (const k of ['사진주소', '순서사진']) if (d[k]) entry[k] = d[k]; // 레시피 사이트의 사진도 바깥 주소라 들지 않은 모임의 것은 부르지 않음 (원문 링크는 남음)
   return { ...normRow('피드', { id: k.post, 여행: k.gid, uid: d.uid, 작성자: d.작성자, 본문: d.본문, ...entry, 작성시각: new Date(k.at).toISOString(), 폭: d.폭, 폭번: d.폭번, 사진정보: ph.length ? JSON.stringify(ph) : '' }), 좋아요수: Array.isArray(d.좋아요) ? new Set(d.좋아요).size : 0 };
 }
 /** 열리지 않는 표지: 이번 실행 동안 다시 묻지 않고, 기다리지 않고 하나씩 지워 봄. 그룹장과 글쓴이는 산 표지도 지울 수 있어서(급히 읽기를 닫은 때 다 지워 버림) 해 보지 않음 */
@@ -15661,7 +15663,7 @@ function widePost(r, c) {
   const down = isMine(r) || isCircleRun(c) || (g && canManage(g));
   return `<article class="post" data-key="mxp-${esc(postKey({ id: r.여행 }, r))}" tabindex="-1" aria-label="${esc(who.name)}, ${esc(from)}, ${when}, 그룹 전체">
     <header class="post-h">${personFace(who)}<div class="who"><b>${esc(who.name)}</b><span class="gc-n wr">${icon(ic, 'sm')}<span>${esc(from)}</span><time>${when}</time>${wideTag()}</span></div>${shareBtn('피드', r.id, r.여행)}${down ? `<button class="more" data-action="wide-menu" ${at} aria-label="${esc(who.name)}의 글 메뉴">${icon('more')}</button>` : ''}</header>
-    ${p ? pic + likes + text : text + likes}
+    ${p ? pic + likes + text : DailyJournal.cover(r, false) + text + likes}
     ${say ? `<button class="post-more" data-action="wide-recruit" ${at} aria-label="${say}, ${esc(from)}">${say}</button>` : ''}<div class="post-pad"></div>
   </article>`;
 }

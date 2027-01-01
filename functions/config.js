@@ -47,11 +47,16 @@ export const MAX_BODY = 6 * 1024 * 1024;
 export const MAX_MESSAGES = 60;
 export const MAX_OUTPUT_TOKENS = 8192;
 
-/* 레시피 찾기 (POST /recipes, recipes.js). RECIPES_ON 을 false 로 바꿔 배포하면 길 전체가 404. 사이트 이름은 여기에도 코드에도 적지 않는다 */
+/* 레시피 찾기 (POST /recipes, recipes.js). RECIPES_ON 을 false 로 바꿔 배포하면 길 전체가 404 */
 export const RECIPES_ON = true;
 export const RECIPE_ITEMS = 3;             // 돌려주는 레시피 수
-export const RECIPE_SCREENS = 3;           // 한 번에 받는 검색 화면 주소 수
-export const RECIPE_PAGES = 6;             // 그 화면들에서 골라 여는 레시피 페이지 수
+export const RECIPE_YOURS = 3;             // 부르는 쪽이 줄 수 있는 검색 화면 주소 수
+export const RECIPE_SCREENS = 6;           // 표에서 더해 여는 검색 화면 수
+export const RECIPE_PAGES = 12;            // 그 화면들에서 골라 여는 레시피 페이지 수
+export const RECIPE_SITE_PAGES = 6;        // 그 가운데 한 사이트에서
+// 한 요청이 한꺼번에 여는 수. 메모리는 RECIPE_AT_ONCE × 이 수 × 페이지 하나(가장 클 때 본문 3MB 와 글자 6MB)까지 쓴다
+export const RECIPE_OPENS = 6;
+export const RECIPE_LATE_MS = 1_000;       // 서로 다른 사이트 셋이 모인 뒤 더 기다리는 시간. 셋이 안 모였어도 줄 것이 셋이면 이 네 배까지만
 export const RECIPE_PAGE_MS = 6_000;       // 페이지 하나
 export const RECIPE_ROBOTS_MS = 3_000;     // robots.txt 하나
 export const RECIPE_TOTAL_MS = 15_000;     // 요청 전체. 그때까지 읽은 것으로 답한다
@@ -63,6 +68,19 @@ export const RECIPE_AT_ONCE = 4;           // 인스턴스 하나가 한꺼번�
 export const RECIPE_MEMO_MS = 600_000;     // 같은 찾기의 답과 robots.txt 를 두는 시간
 export const RECIPE_MEMO_CHARS = 1_000_000; // 그 답들의 글자 수 합
 export const RECIPE_ROBOTS = 100;          // robots.txt 를 두는 호스트 수
+/* 말마다 검색 화면을 확인한 레시피 사이트. {q} 는 요리 이름 자리. 사이트 이름은 여기에만 적는다.
+   AI 가 고른 사이트에 더해 섞어 보는 것이라 비어 있는 말이 있어도 된다. 넣기 전에 볼 것: 검색 화면과 레시피 페이지를 robots.txt 가 막지 않고,
+   화면에 링크가 있고(자바스크립트로만 그리지 않고), 레시피 페이지에 schema.org Recipe 의 재료와 순서가 있는지. 2027-01-01 에 모두 확인 */
+export const RECIPE_SITES = {
+  ko: ['https://www.10000recipe.com/recipe/list.html?q={q}', 'https://www.recipio.kr/search?q={q}', 'https://semie.cooking/search/h/{q}', 'https://cookpick.kr/?s={q}'],
+  en: ['https://www.skinnytaste.com/?s={q}', 'https://www.recipetineats.com/?s={q}', 'https://www.foodnetwork.com/search/{q}-'],
+  ja: ['https://www.kurashiru.com/search?query={q}', 'https://delishkitchen.tv/search?q={q}', 'https://park.ajinomoto.co.jp/recipe/search/?search_word={q}'],
+  zh: ['https://icook.tw/search/{q}', 'https://www.ytower.com.tw/recipe/recipe-search.asp?keyword={q}'],
+  de: ['https://www.kuechengoetter.de/suche?q={q}', 'https://emmikochteinfach.de/?s={q}', 'https://www.malteskitchen.de/?s={q}'],
+  fr: ['https://www.marmiton.org/recettes/recherche.aspx?aqt={q}', 'https://cuisine-addict.com/?s={q}'],
+  es: ['https://recetasdecocina.elmundo.es/?s={q}', 'https://www.recetasdesbieta.com/?s={q}', 'https://www.cocinacaserayfacil.net/?s={q}'],
+  vi: ['https://monngonmoingay.com/?s={q}', 'https://bepxua.vn/?s={q}'],
+};
 
 /* 기록을 두는 기간. 문서의 expireAt 에 적고, 지우는 일은 Firestore TTL 정책(firestore.indexes.json)이 한다.
    6개월을 180일로 센다: TTL 이 하루쯤 늦게 지워도 어느 달에서 세든 6개월(가장 짧으면 181일)을 넘지 않게 */
@@ -103,3 +121,5 @@ export const upstreamBase = () => (EMULATOR && process.env.AI_UPSTREAM_URL) || '
 export const firstEventMs = () => (EMULATOR && Number(process.env.AI_FIRST_EVENT_MS)) || FIRST_EVENT_MS;
 // 가짜 레시피 사이트: 에뮬레이터에서 이 주소가 있으면 *.test 로 가는 연결만 그리로 돌린다 (다른 주소는 진짜와 같은 길을 탄다)
 export const recipeStand = () => (EMULATOR && process.env.RECIPE_SITE_URL) || '';
+// 그때는 표도 환경 변수 RECIPE_SITES(같은 모양의 JSON, 없으면 빈 표)로 바꾼다: 시험이 진짜 사이트를 부르지 않게
+export const recipeSites = () => (recipeStand() ? JSON.parse(process.env.RECIPE_SITES || '{}') : RECIPE_SITES);
