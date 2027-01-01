@@ -13,7 +13,7 @@
 (() => {
   'use strict';
   const NS = 'uritrip-map', V = 1;
-  const APP = ['https://uri-trip-yeongno.web.app', 'https://uri-trip-yeongno.firebaseapp.com'];
+  const APP = ['https://uri-trip-yeongno.web.app', 'https://uri-trip-yeongno.firebaseapp.com', 'capacitor://uri-trip-yeongno.web.app']; // 마지막은 아이폰 앱
   // 개발(에뮬레이터)에서는 이 페이지도 localhost 에서 열림 → 그때만 localhost 의 앱을 부모로 받음
   const DEV = ['localhost', '127.0.0.1'].includes(location.hostname);
   const okOrigin = o => APP.includes(o) || (DEV && /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(o));

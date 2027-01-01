@@ -37,6 +37,8 @@
 !/capacitor.config.json
 !/scripts/
 !/android/
+!/ios/
+!/.github/
 !/functions/
 /functions/node_modules/
 /functions/.secret.local

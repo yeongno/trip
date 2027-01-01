@@ -9,11 +9,34 @@
   "plugins": {
     "FirebaseAuthentication": {
       "skipNativeAuth": true,
-      "providers": ["google.com"]
+      "providers": [
+        "google.com"
+      ]
     },
     "SystemBars": {
       "insetsHandling": "native",
       "initialViewportFitValueHint": "cover"
+    }
+  },
+  "ios": {
+    "includePlugins": [
+      "@capacitor-firebase/authentication",
+      "@capacitor/app",
+      "@capacitor/file-viewer",
+      "@capacitor/filesystem",
+      "@capacitor/share"
+    ]
+  },
+  "experimental": {
+    "ios": {
+      "spm": {
+        "swiftToolsVersion": "6.1",
+        "packageTraits": {
+          "@capacitor-firebase/authentication": [
+            "Google"
+          ]
+        }
+      }
     }
   }
 }

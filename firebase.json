@@ -22,6 +22,8 @@
         "*.md",
         "firestore.*",
         "android/**",
+        "ios/**",
+        ".github/**",
         "www/**",
         "scripts/**",
         "functions/**",

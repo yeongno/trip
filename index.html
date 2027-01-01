@@ -2852,6 +2852,9 @@ const EMU = LOCAL && new URLSearchParams(location.search).has('emu');
 /* 안드로이드 앱(Capacitor) 안인지. 웹과 다른 길은 이 갈래 하나로만 두고, 플러그인은 앱이 넣어 주는 네이티브 다리(NAT)로 부름 */
 const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const NAT = IS_NATIVE ? window.Capacitor.Plugins : null;
+const IS_IOS = IS_NATIVE && window.Capacitor.getPlatform() === 'ios';
+/* 남에게 보내는 주소(초대 · 친구 · 그룹 링크)의 앞부분. 아이폰 앱의 화면 주소는 capacitor:// 라서 그대로 보내면 받은 사람이 못 엶 */
+const SITE = IS_IOS ? `https://${location.hostname}` : location.origin;
 /* 광고 배너 단위 ID. 지금 값은 Google 의 테스트용 적응형 배너(https://developers.google.com/admob/android/test-ads).
  * 진짜 광고로 바꿀 때: 여기와 android/app/src/main/AndroidManifest.xml 의 앱 ID(APPLICATION_ID)를 같이 */
 const ADMOB_BANNER_ID = 'ca-app-pub-3940256099942544/9214589741';
@@ -3887,13 +3890,13 @@ function entryURL() {
   const j = pendingJoin();
   if (!j && pendingCircle()) return circleLinkURL(pendingCircle(), circleInfo());
   if (!j && pendingFriend()) return friendURL(pendingFriend(), friendInfo().by);
-  if (!j) return `${location.origin}${location.pathname}`;
+  if (!j) return `${SITE}${location.pathname}`;
   const inf = inviteInfo(), q = new URLSearchParams({ join: j });
   if (inf.t) q.set('t', inf.t);
   if (inf.by) q.set('by', inf.by);
   if (inf.k) q.set('k', { event: 'e', daily: 'd' }[inf.k] || 'm');
   if (inf.c) { q.set('c', inf.c); if (inf.cn) q.set('cn', inf.cn); }
-  return `${location.origin}${location.pathname}?${q}`;
+  return `${SITE}${location.pathname}?${q}`;
 }
 function externalURL() {
   const url = entryURL(), ua = navigator.userAgent;
@@ -4018,7 +4021,8 @@ async function fbBoot() {
     const [appM, A, F] = await Promise.all(['app', 'auth', 'firestore'].map(m => import(`${FIREBASE_SDK}/firebase-${m}.js`)));
     FB.A = A; FB.F = F;
     const app = appM.initializeApp(EMU ? EMU_CONFIG : { ...FIREBASE_CONFIG, messagingSenderId: FIREBASE_CONFIG.messagingSenderId || String(FIREBASE_CONFIG.appId || '').split(':')[1] });
-    FB.auth = A.getAuth(app);
+    // 아이폰 앱: getAuth 는 팝업 · 화면 넘기기용 iframe 을 부르다 capacitor:// 에서 멈추므로 저장소만 정해서 시작
+    FB.auth = IS_IOS ? A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence] }) : A.getAuth(app);
     // 기기에 사본을 남겨서 오프라인에서도 열리고, 오프라인에서 고친 건 연결되면 올라감
     try { FB.db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
     catch (e) { FB.db = F.getFirestore(app); }
@@ -4031,7 +4035,7 @@ async function fbBoot() {
         })));
       }
     }
-    A.getRedirectResult(FB.auth).catch(e => { FB.loginErr = authErr(e); }).finally(() => {
+    (IS_IOS ? Promise.resolve() : A.getRedirectResult(FB.auth)).catch(e => { FB.loginErr = authErr(e); }).finally(() => {
       if (back) {
         try { sessionStorage.removeItem(REDIRECT_KEY); } catch (e) { }
         if (!FB.user) { FB.loginBusy = ''; FB.viaGate = false; } // 로그인하지 않고 돌아옴: 버튼을 다시 누를 수 있게
@@ -4565,7 +4569,7 @@ function inviteURL(trip) {
   if (by) q.set('by', by);
   if (isMeet(trip)) q.set('k', isDaily(trip) ? 'd' : kindOf(trip) === 'event' ? 'e' : 'm');
   if (trip.circle) { q.set('c', trip.circle); q.set('cn', clip(circleNameOf(trip), 40)); } // 그룹에 든 모임: 그룹 밖 사람은 참가 신청부터
-  return `${location.origin}${location.pathname}?${q}`;
+  return `${SITE}${location.pathname}?${q}`;
 }
 /** 새 모임에 붙는 값: 만든 사람이 주인이고 첫 멤버, 공동 관리자는 없음 */
 function ownerFields() {
@@ -12677,7 +12681,7 @@ function codeNorm(v) {
 function friendURL(code, by = '') {
   const q = new URLSearchParams({ friend: code });
   if (by) q.set('by', clip(by, 20));
-  return `${location.origin}${location.pathname}?${q}`;
+  return `${SITE}${location.pathname}?${q}`;
 }
 /** 내 친구 코드 (없으면 만듦). renew: 새로 만들고 예전 코드는 지움 (한 batch) */
 function ensureCode({ renew = false } = {}) {
@@ -15773,7 +15777,7 @@ function circleLinkURL(v, { t = '', by = '' } = {}) {
   const q = new URLSearchParams({ circle: v });
   if (t) q.set('t', clip(t, 40));
   if (by) q.set('by', by);
-  return `${location.origin}${location.pathname}?${q}`;
+  return `${SITE}${location.pathname}?${q}`;
 }
 const circleAskURL = c => circleLinkURL(c.id, { t: c.name, by: myUid() });
 /** 만든 다음: 부를 사람이 있으면 사람 고르기, 없으면 초대 창 (그사이 다른 곳으로 갔으면 그만) */
@@ -20299,10 +20303,11 @@ function sysBars() {
 }
 
 /* ═══════════════════════════ 광고 (안드로이드 앱만) ═══════════════════════════
+ * 아이폰 앱에는 광고 플러그인을 넣지 않음(capacitor.config.json 의 ios.includePlugins)
  * 자리는 내 모임 맨 아래 배너 하나. 배너는 웹뷰 위에 얹히는 네이티브 뷰라서 웹 화면이 그 위를 덮지 못함 → 창 · 키보드가 있으면 숨김.
  * 화면이 바뀌는 곳(그리기 · 창 · 시작 화면 · 크기)마다 adSync 를 부름. 웹에서는 아무것도 하지 않음 */
 /** 광고를 보여 줄 사람인지. 결제한 사람을 빼는 일은 여기서만 */
-function adsOn() { return IS_NATIVE; }
+function adsOn() { return IS_NATIVE && !IS_IOS; }
 /** 배너 자리가 있는 화면: 로그인을 마친 내 모임, 모임이 하나라도 있을 때 */
 const adPage = () => adsOn() && S.landed && S.hub && !S.circle && !gateState() && S.data.여행.length > 0;
 const adWant = () => adPage() && !overlays.length && !adTyping();
@@ -20321,7 +20326,7 @@ function adPad() {
   document.documentElement.classList.toggle('ad', h > 0);
 }
 function adSync() {
-  if (!IS_NATIVE) return;
+  if (!IS_NATIVE || IS_IOS) return;
   const a = adSync;
   adPad();
   if (!adWant()) {

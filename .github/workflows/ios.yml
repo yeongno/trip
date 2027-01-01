@@ -1,0 +1,43 @@
+# 아이폰 앱을 GitHub 의 맥에서 빌드하고 시뮬레이터 화면을 찍는다. 서명 · 배포는 하지 않는다(Apple 계정도 비밀 값도 필요 없음).
+name: 아이폰 빌드
+on:
+  workflow_dispatch:
+  push:
+    branches: [yeongno/ios-build]
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 환경
+        run: sw_vers && xcodebuild -version && node -v && xcrun simctl list devices available | grep -E 'iOS|iPhone' | head -30
+      - name: 웹 파일과 플러그인 맞추기
+        run: npm ci --no-audit --no-fund && npm run sync:ios && cat ios/App/CapApp-SPM/Package.swift
+      - name: 빌드 (시뮬레이터용, 서명 없음)
+        run: |
+          set -o pipefail
+          mkdir -p out
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            > out/xcodebuild.log 2>&1 || { grep -nE 'error:|warning: .*(deprecated|unsupported)' out/xcodebuild.log | head -60; tail -40 out/xcodebuild.log; exit 1; }
+          tail -3 out/xcodebuild.log
+      - name: 시뮬레이터에서 열고 화면 찍기
+        run: node scripts/ios/shots.mjs build/Build/Products/Debug-iphonesimulator/App.app out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ios-out
+          path: |
+            out
+            ios/App/CapApp-SPM/Package.swift
+            ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          if-no-files-found: warn
+          retention-days: 14

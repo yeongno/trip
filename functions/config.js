@@ -1,7 +1,7 @@
 // AI 서버의 설정 상수. 한도 · 모델 · 단가를 바꿀 때는 이 파일만 고치고 다시 배포한다.
 
 export const REGION = 'asia-northeast3';
-export const ORIGINS = ['https://uri-trip-yeongno.web.app', 'https://uri-trip-yeongno.firebaseapp.com'];
+export const ORIGINS = ['https://uri-trip-yeongno.web.app', 'https://uri-trip-yeongno.firebaseapp.com', 'capacitor://uri-trip-yeongno.web.app']; // 마지막은 아이폰 앱
 
 /* 무료 한도 (달과 날의 경계는 한국 시간) */
 export const FREE_PER_GROUP = 3;           // 모임마다 무료 질문 수 (모임에서 처음 AI 를 쓸 때 한 번)
