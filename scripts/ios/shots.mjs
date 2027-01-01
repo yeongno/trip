@@ -13,7 +13,7 @@ const [APP, OUT] = process.argv.slice(2), ID = 'com.yeongno.urimoim', PORT = 878
 const sh = (c, ...a) => execFileSync(c, a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const sim = (...a) => sh('xcrun', 'simctl', ...a);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-if (OUT) mkdirSync(OUT, { recursive: true });
+mkdirSync(OUT, { recursive: true });
 const report = { device: '', checks: [], errors: [], metrics: {} };
 const check = (ok, name, more = '') => { report.checks.push({ ok: !!ok, name, more }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${more ? ` (${more})` : ''}`); };
 
@@ -23,7 +23,7 @@ const all = Object.entries(JSON.parse(sim('list', 'devices', 'available', '-j'))
 const dev = ['iPhone 17e', 'iPhone 18 Pro', 'iPhone 17'].map(n => all.find(d => d.name === n)).find(Boolean) || all.find(d => /^iPhone/.test(d.name));
 if (!dev) throw Error('쓸 수 있는 아이폰 시뮬레이터가 없음');
 report.device = `${dev.name} ${dev.os}`; console.log('기기', report.device);
-if (process.argv[2] === 'boot') { if (dev.state !== 'Booted') sim('boot', dev.udid); process.exit(0); } // 빌드하는 동안 미리 켜 둠
+// 빌드하는 동안 미리 켜 두지 않음: 러너의 코어 셋을 나눠 써서 빌드가 3분에서 12분이 됨
 if (dev.state !== 'Booted') sim('boot', dev.udid);
 sim('bootstatus', dev.udid, '-b');
 try { sim('status_bar', dev.udid, 'override', '--time', '9:41', '--batteryLevel', '100', '--batteryState', 'charged', '--cellularBars', '4'); } catch (e) { console.log('상태바 고정 안 됨'); }

@@ -20,8 +20,6 @@ jobs:
           persist-credentials: false
       - name: 환경
         run: sw_vers && xcodebuild -version && node -v && xcrun simctl list devices available | grep -E 'iOS|iPhone' | head -30
-      - name: 시뮬레이터 미리 켜기
-        run: node scripts/ios/shots.mjs boot
       - name: 웹 파일과 플러그인 맞추기
         run: npm ci --no-audit --no-fund && npm run sync:ios && grep -q CapacitorApp ios/App/CapApp-SPM/Package.swift
       - name: 빌드 (시뮬레이터용, 서명 없음)
