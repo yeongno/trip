@@ -19,6 +19,8 @@ jobs:
           persist-credentials: false
       - name: 환경
         run: sw_vers && xcodebuild -version && node -v && xcrun simctl list devices available | grep -E 'iOS|iPhone' | head -30
+      - name: 시뮬레이터 미리 켜기
+        run: node scripts/ios/shots.mjs boot
       - name: 웹 파일과 플러그인 맞추기
         run: npm ci --no-audit --no-fund && npm run sync:ios && grep -q CapacitorApp ios/App/CapApp-SPM/Package.swift
       - name: 빌드 (시뮬레이터용, 서명 없음)
@@ -44,3 +46,22 @@ jobs:
             ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
           if-no-files-found: warn
           retention-days: 14
+  device:
+    # 진짜 아이폰용으로도 빌드되는지만 봄 (서명 없음, 설치는 안 됨)
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 웹 파일과 플러그인 맞추기
+        run: npm ci --no-audit --no-fund && npm run sync:ios && grep -q CapacitorApp ios/App/CapApp-SPM/Package.swift
+      - name: 빌드 (아이폰용, 서명 없음)
+        run: |
+          set -o pipefail
+          xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/App.xcarchive CODE_SIGNING_ALLOWED=NO \
+            > build.log 2>&1 || { grep -nE 'error:' build.log | head -60; tail -40 build.log; exit 1; }
+          tail -3 build.log
+          du -sh build/App.xcarchive/Products/Applications/App.app
+          plutil -p build/App.xcarchive/Products/Applications/App.app/Info.plist | grep -E 'Version|MinimumOS|DTXcode|Localiz|Icon'

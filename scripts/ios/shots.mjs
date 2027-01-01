@@ -13,7 +13,7 @@ const [APP, OUT] = process.argv.slice(2), ID = 'com.yeongno.urimoim', PORT = 878
 const sh = (c, ...a) => execFileSync(c, a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const sim = (...a) => sh('xcrun', 'simctl', ...a);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-mkdirSync(OUT, { recursive: true });
+if (OUT) mkdirSync(OUT, { recursive: true });
 const report = { device: '', checks: [], errors: [], metrics: {} };
 const check = (ok, name, more = '') => { report.checks.push({ ok: !!ok, name, more }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${more ? ` (${more})` : ''}`); };
 
@@ -23,24 +23,24 @@ const all = Object.entries(JSON.parse(sim('list', 'devices', 'available', '-j'))
 const dev = ['iPhone 17e', 'iPhone 18 Pro', 'iPhone 17'].map(n => all.find(d => d.name === n)).find(Boolean) || all.find(d => /^iPhone/.test(d.name));
 if (!dev) throw Error('쓸 수 있는 아이폰 시뮬레이터가 없음');
 report.device = `${dev.name} ${dev.os}`; console.log('기기', report.device);
+if (process.argv[2] === 'boot') { if (dev.state !== 'Booted') sim('boot', dev.udid); process.exit(0); } // 빌드하는 동안 미리 켜 둠
 if (dev.state !== 'Booted') sim('boot', dev.udid);
 sim('bootstatus', dev.udid, '-b');
-sim('spawn', dev.udid, 'defaults', 'write', '-g', 'AppleLanguages', '-array', 'ko-KR');
-sim('spawn', dev.udid, 'defaults', 'write', '-g', 'AppleLocale', '-string', 'ko_KR');
-sim('shutdown', dev.udid); sim('boot', dev.udid); sim('bootstatus', dev.udid, '-b');
 try { sim('status_bar', dev.udid, 'override', '--time', '9:41', '--batteryLevel', '100', '--batteryState', 'charged', '--cellularBars', '4'); } catch (e) { console.log('상태바 고정 안 됨'); }
 const shot = n => { sim('io', dev.udid, 'screenshot', join(OUT, `${n}.png`)); console.log('화면', n); };
 const alive = () => sim('spawn', dev.udid, 'launchctl', 'list').split('\n').some(l => l.includes(ID) && /^\d+/.test(l.trim()));
-const open = log => { const p = spawn('xcrun', ['simctl', 'launch', '--console', '--terminate-running-process', dev.udid, ID]); let s = '';
+const open = log => { const p = spawn('xcrun', ['simctl', 'launch', '--console', '--terminate-running-process', dev.udid, ID, '-AppleLanguages', '(ko-KR)', '-AppleLocale', 'ko_KR']); let s = '';
   p.stdout.on('data', d => { s += d; }); p.stderr.on('data', d => { s += d; }); return () => { p.kill(); writeFileSync(join(OUT, log), s); return s; }; };
 
 /* ── 1) 진짜 앱 ── */
 sim('install', dev.udid, APP);
 sim('ui', dev.udid, 'appearance', 'light');
 let end = open('app-real.log');
-await sleep(2500); shot('01-start');
-await sleep(14000); shot('02-login');
-check(alive(), '진짜 앱: 열고 16초 뒤에도 꺼지지 않음');
+await sleep(12000); shot('02-login');
+check(alive(), '진짜 앱: 열고 12초 뒤에도 꺼지지 않음');
+end(); await sleep(1000); end = open('app-real2.log'); // 다시 켜서 시작하는 동안을 잇따라 찍음
+for (let i = 1; i <= 6; i++) shot(`01-start-${i}`);
+await sleep(6000);
 sim('ui', dev.udid, 'appearance', 'dark'); await sleep(1500); shot('03-login-dark');
 sim('ui', dev.udid, 'appearance', 'light');
 end(); await sleep(1000); sim('uninstall', dev.udid, ID); // 켠 명령을 끝내면 앱도 같이 꺼짐
