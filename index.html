@@ -149,14 +149,14 @@ a{color:inherit}
 :where(.btn,.sbtn,.fab,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
   .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.rt-dh,.rt-more,.rt-days button,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
-  .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
+  .jr-grid button,.ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
   .ai-draftbar button,.ai-model,.ai-tab,.ai-tabs-b,.ai-cl-main,.ai-cl-more,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,.check,
   button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.av-o,button.acct,button.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note){
   min-width:44px;transition:background-color .12s,color .12s,border-color .12s,box-shadow .12s;-webkit-user-select:none;user-select:none}
 :where(.btn,.sbtn,.fab,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
   .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.rt-dh,.rt-more,.rt-days button,.pp-r,
   .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
-  .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
+  .jr-grid button,.ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
   .ai-draftbar button,.ai-model,.ai-tab,.ai-tabs-b,.ai-cl-main,.ai-cl-more,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,
   button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.av-o,button.acct,button.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note):active:not(:disabled){
   box-shadow:inset 0 0 0 999px var(--press)}
@@ -164,7 +164,7 @@ a{color:inherit}
   :where(.btn,.sbtn,.ai-send,.ai-act,.ai-attach,.cm-send,.quick button,.swbar .go,.newpill,.toast button,
     .tchip,.opt,.pick,.hp-o,.rs-b,.po,.tm-mode,.jm-opt,.xf-b,.ai-chip,.seg button,.tpl,.acct-go,.tin-tog,.settle .copy,.mapb,.sh-link,button.rt-main,.rt-dh,.rt-more,.rt-days button,.pp-r,
     .add-line,.day-add,.gate-link,.gate-err .retry,.card-h .more,.hub-h .lnk,.cmp-who button,.post-more,.ai-txt,.ai-tool,.ai-link,.ai-jump,.mem-row .out,.ai-prop .cp-acts button,
-    .ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
+    .jr-grid button,.ib,.hbtn,.back,.sheet-h .x,.post-h .more,.poll-h .more,.sh-h .more,.grp-more,.tm-row button,.mem-row .mm,.fr-row .mm,.unit-row .del,.po-row .del,.tm-del,.cm .del,.acct-x,.pw-eye,
     .ai-draftbar button,.ai-model,.ai-tab,.ai-tabs-b,.ai-cl-main,.ai-cl-more,.swbar .x,.post-act .ab,.stepper button,.each-n,.gc-more,.gc-fav,
     button.row,.row > button.body,button.mchip,.set-row,.gc-main,.composer,.fcard,.hist-row,.tl,.next,.lpost,.ntc,.ntc-main,.ntc-read,.hp-h,.rs-who,.grp-tog,.arch-tog,.pick-row,.av-o,button.acct,button.tbar-b,.post-cms,.daybtn,.stat,.bk,.rate,.fr-ping,button.gate-note):hover:not(:disabled):not(:active){
     box-shadow:inset 0 0 0 999px var(--hover)}
@@ -10691,14 +10691,14 @@ async function needMe() {
 
 /* ── 글쓰기 · 수정 ── */
 /** from: 그룹 [피드]의 ‘글쓰기’에서 온 것. 어느 모임에 쓰는지 창 안에 보임 */
-async function openCompose(editId, { from = false, mode, source, complete = false, shelf = S.tab } = {}) {
+async function openCompose(editId, { from = false, mode, source, complete = false, shelf = S.tab, day } = {}) {
   const post = editId ? S.data.피드.find(r => r.id === editId) : null;
   if (editId && !post) return;
   const me = await needMe(); if (!me) return;
   const trip = curTrip();
   const draft = post ? null : DRAFTS.get(trip.여행);
   const daily = isDaily(trip) || !!DailyJournal.kind(post || draft?.journal || source) || (!draft && DailyJournal.isShelf(shelf));
-  const entry = daily && DailyJournal.seed(post, draft, { mode, source, complete, shelf });
+  const entry = daily && DailyJournal.seed(post, draft, { mode, source, complete, shelf, day });
   const journalType = daily && DailyJournal.config(entry);
   const initialPhotos = post ? photosOf(post) : [];
   const capacity = FEED_MAX_PHOTOS - initialPhotos.length;
@@ -20475,7 +20475,7 @@ document.addEventListener('click', e => {
     case 'prep-filter': prepFilter = d.filter; render(); window.scrollTo(0, 0); break;
     case 'grp-toggle': { const c = closedGroups(); setClosedGroups(c.includes(d.group) ? c.filter(g => g !== d.group) : c.concat(d.group)); render(); break; }
     case 'grp-menu': openGroupMenu(d.group); break;
-    case 'compose': DailyJournal.compose(d.mode); break;
+    case 'compose': DailyJournal.compose(d.mode, d.jrDay); break;
     case 'topic-all': setFeedFilter([]); break;
     case 'topic': { const t = d.topic; const sel = feedFilter(topicList(curTrip())); setFeedFilter(sel.includes(t) ? sel.filter(x => x !== t) : sel.concat(t)); break; }
     case 'topic-only': setFeedFilter([d.topic]); window.scrollTo({ top: 0, behavior: 'smooth' }); break;

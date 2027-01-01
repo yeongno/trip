@@ -116,9 +116,9 @@ const DailyJournal = (() => {
   const monthText = v => `${v.slice(0, 4)}년 ${Number(v.slice(5))}월`;
   const norm = s => s.normalize('NFC').toLowerCase().replace(/\s/g, '');
   const title = r => r.제목 || clip(r.본문, 55) || '사진 기록';
-  const state = { key: '', mode: 'log', text: '', topic: '', month: '' };
+  const state = { key: '', mode: 'log', text: '', topic: '', month: '', day: '' };
   function reset(mode = 'log', shelf = isShelf(S.tab) ? S.tab : '') {
-    Object.assign(state, { key: S.trip, shelf, mode, text: '', topic: '', month: '' });
+    Object.assign(state, { key: S.trip, shelf, mode, text: '', topic: '', month: '', day: ymd(new Date()) });
   }
 
   // 일상 템플릿과 사진이 없는 기록은 index.html의 그림을 함께 쓴다.
@@ -143,12 +143,12 @@ const DailyJournal = (() => {
   function rating(r) {
     return !wish(r) && stars(r) ? `<span class="jr-rate" aria-label="별점 ${stars(r)}점">${icon('star')}${stars(r)}<span class="sr">점</span></span>` : '';
   }
-  function row(r, count) {
+  function row(r, count, dated = true) {
     const p = photosOf(r)[0], tp = postTopic(r) || '일상', d = day(r);
     const sub = [...measurements(r), r.장소, r.재료?.split('\n').join(', '), r.제목 && clip(r.본문, 110) || linkLabel(safeLink(r.링크))].filter(Boolean).join(' · ');
     return `<button class="jr-row" data-key="jr-${esc(r.id)}" data-jr="detail" data-id="${esc(r.id)}">
       <span class="jr-thumb">${thumb(p) ? photo(p) : artwork(r, tp)}</span>
-      <span class="jr-copy"><span class="jr-over"><span>${esc(tp)}</span>${rating(r)}<time datetime="${d}">${md(d, false)}</time></span>
+      <span class="jr-copy"><span class="jr-over"><span>${esc(tp)}</span>${rating(r)}${dated ? `<time datetime="${d}">${md(d, false)}</time>` : ''}</span>
       <b>${esc(title(r))}</b>${sub ? `<span class="jr-sub">${esc(sub)}</span>` : ''}
       <span class="jr-by">${esc(r.작성자 || '멤버')}${count ? `<span>댓글 ${count}</span>` : ''}</span></span></button>`;
   }
@@ -166,12 +166,15 @@ const DailyJournal = (() => {
   }
   const canUse = (g, mod) => !!g && hasMod(g, mod) && canEdit(g, mod);
   const candidates = items => [...new Set(items.map(r => clip(title(r), 40)))].slice(0, 20);
+  function replies() {
+    const counts = new Map();
+    for (const c of rowsOf('댓글')) counts.set(c.글id, (counts.get(c.글id) || 0) + 1);
+    return counts;
+  }
   function results(items) {
     const list = matching(items);
     if (!list.length) return '<div class="jr-none" role="status"><b>맞는 항목이 없어요</b><button class="btn text" data-jr="reset">검색 조건 지우기</button></div>';
-    const counts = new Map();
-    for (const c of rowsOf('댓글')) counts.set(c.글id, (counts.get(c.글id) || 0) + 1);
-    const months = new Map();
+    const counts = replies(), months = new Map();
     for (const r of list) {
       const m = day(r).slice(0, 7);
       if (!months.has(m)) months.set(m, []);
@@ -184,6 +187,39 @@ const DailyJournal = (() => {
       return `<section class="jr-month" data-key="month-${m}"><h3>${monthText(m)}<small>${rows.length}개</small></h3>${rows.map(r => row(r, counts.get(r.id))).join('')}</section>`;
     }).join('');
   }
+  // 달력에는 기록만 놓는다. 찜과 계획에는 날짜가 없다.
+  function calendar(logs, add, ups) {
+    const today = ymd(new Date()), month = state.day.slice(0, 7), first = pd(month + '-01'), days = new Map();
+    for (const r of logs) if (day(r).startsWith(month)) days.set(day(r), [...(days.get(day(r)) || []), r]);
+    const cell = (_, i) => {
+      const d = `${month}-${String(i + 1).padStart(2, '0')}`, list = days.get(d) || [];
+      const shown = list.find(r => thumb(photosOf(r)[0])) || list[0], p = shown && photosOf(shown)[0];
+      return `<button data-key="jr-d-${d}" data-jr="day" data-jr-day="${d}" aria-pressed="${d === state.day}"${d === today ? ' aria-current="date"' : ''} aria-label="${md(d)}${list.length ? `, 기록 ${list.length}개` : ''}">
+        <span class="jr-num">${i + 1}</span>${shown ? `<span class="jr-thumb">${thumb(p) ? photo(p) : artwork(shown, postTopic(shown) || '일상')}${list.length > 1 ? `<span class="jr-more">${list.length}</span>` : ''}</span>` : ''}</button>`;
+    };
+    const picked = days.get(state.day) || [], counts = picked.length ? replies() : null;
+    const sending = on => ups.filter(u => ((u.journal?.기록일 || ymd(new Date(timeOf(u.created)))) === state.day) === on).map(upHTML).join(''), here = sending(true);
+    return `<section class="jr-cal" data-key="jr-cal" aria-label="기록 달력">
+      <div class="jr-cal-h"><h3 aria-live="polite">${monthText(month)}</h3><span>${state.day === today ? '' : '<button class="btn text sm" data-jr="today">오늘</button>'}</span>
+        <button class="ib" data-jr="prev" aria-label="지난달">${icon('chev')}</button><button class="ib" data-jr="next" aria-label="다음 달">${icon('chev')}</button></div>
+      <div class="jr-week" aria-hidden="true">${WD.map(w => `<span>${w}</span>`).join('')}</div>
+      <div class="jr-grid" data-key="jr-grid-${month}">${'<span></span>'.repeat(first.getDay())}${Array.from({ length: new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate() }, cell).join('')}</div>
+      </section>
+      <section class="jr-month jr-day" data-key="jr-day"><div class="jr-day-h"><h3>${md(state.day)}${picked.length ? `<small>${picked.length}개</small>` : ''}</h3>${add}</div>
+      ${here}${picked.length ? picked.map(r => row(r, counts.get(r.id), false)).join('') : here ? '' : '<p>이날 남긴 기록이 없어요</p>'}${sending(false)}</section>`;
+  }
+  // 작은 화면에서는 고른 날의 기록이 탭바 밑이라, 누른 칸이 보이는 만큼만 올린다.
+  function showDay(d) {
+    const bar = $('#tabbar'), foot = bar.hidden ? innerHeight : bar.getBoundingClientRect().top;
+    const box = $('#view .jr-day').getBoundingClientRect(), cell = $(`#view [data-jr-day="${d}"]`).getBoundingClientRect();
+    const by = Math.min(Math.min(box.bottom, box.top + 180) + 8 - foot, cell.top - $('#top').getBoundingClientRect().bottom - 8);
+    if (by > 0) window.scrollBy({ top: by, behavior: RM.matches ? 'auto' : 'smooth' });
+  }
+  // 달을 넘기면 그 달의 마지막 기록을 펼친다. 기록이 없는 달은 1일, 이번 달은 오늘.
+  function turnMonth(step) {
+    const d = pd(state.day), month = ymd(new Date(d.getFullYear(), d.getMonth() + step, 1)).slice(0, 7), today = ymd(new Date());
+    state.day = today.startsWith(month) ? today : entries(state.shelf).logs.map(day).filter(v => v.startsWith(month)).sort().pop() || month + '-01';
+  }
   function measurements(r) {
     const unit = (n, s) => n ? n + s : '';
     switch (kind(r)) {
@@ -195,7 +231,8 @@ const DailyJournal = (() => {
   }
   const sumOf = (rows, key) => Math.round(rows.reduce((n, r) => n + (Number(r[key]) || 0), 0) * 100) / 100;
   function shelfHeader(k, logs, wants) {
-    const cfg = shelves[k], month = state.month || ymd(new Date()).slice(0, 7);
+    const now = ymd(new Date()).slice(0, 7), open = state.mode === 'cal' ? state.day.slice(0, 7) : '';
+    const cfg = shelves[k], chosen = open === now ? '' : open || state.month, month = chosen || now;
     const recent = logs.filter(r => day(r).startsWith(month));
     const rated = logs.filter(stars);
     const quick = k === 'recipe' ? logs.filter(r => +r.조리분 > 0 && +r.조리분 <= 20).length : 0;
@@ -203,7 +240,7 @@ const DailyJournal = (() => {
       ? [`${logs.length}편 관람`, rated.length && `평균 ${(sumOf(rated, '별점') / rated.length).toFixed(1)}점`, `찜 ${wants.length}편`]
       : k === 'recipe'
         ? [`레시피 ${logs.length}개`, `찜 ${wants.length}개`, quick && `20분 이내 ${quick}개`]
-        : [`${state.month ? monthText(month) : '이번 달'} ${recent.length}회`, `${sumOf(recent, '운동분')}분`, `${sumOf(recent, '거리km')} km`];
+        : [`${chosen ? monthText(month) : '이번 달'} ${recent.length}회`, `${sumOf(recent, '운동분')}분`, `${sumOf(recent, '거리km')} km`];
     return `<header data-key="jr-${k}" class="jr-shelf js-${k}">${print(cfg.art)}<div>
       <h2>${cfg.heading}</h2><p>${logs.length || wants.length ? stats.filter(Boolean).map(esc).join(' · ') : cfg.hint}</p></div></header>`;
   }
@@ -220,14 +257,14 @@ const DailyJournal = (() => {
   }
   function home(g, k = '') {
     if (state.key !== S.trip || state.shelf !== k) reset('log', k);
-    const cfg = shelves[k], { logs, wants } = entries(k), later = state.mode === 'wish';
+    const cfg = shelves[k], { logs, wants } = entries(k), later = state.mode === 'wish', cal = state.mode === 'cal';
     const items = later ? wants : logs, can = canEdit(g, 'feed'), draft = DRAFTS.has(g.여행);
     const months = [...new Set(items.map(r => day(r).slice(0, 7)))].sort().reverse();
     const cats = [...new Set(items.map(r => postTopic(r) || '일상'))];
     state.month = active(state.month, months); state.topic = active(state.topic, cats);
     const names = cfg?.modes || ['기록', '찜'];
     const addLabel = later ? k === 'workout' ? '계획 추가' : '찜하기' : cfg?.add || '기록 추가';
-    const add = can ? `<button class="btn primary sm" data-action="compose" data-mode="${state.mode}">${draft ? '이어 쓰기' : addLabel}</button>` : '';
+    const add = can ? `<button class="btn primary sm" data-action="compose" data-mode="${later ? 'wish' : 'log'}"${cal ? ` data-jr-day="${state.day}"` : ''}>${draft ? '이어 쓰기' : addLabel}</button>` : '';
     const toggle = (key, text, n) => `<button data-jr="${key}" aria-pressed="${state.mode === key}">${text}<span>${n}</span></button>`;
     const features = modulesOf(g).filter(isShelf);
     const focus = k || (features.length === 1 ? features[0] : '');
@@ -239,14 +276,14 @@ const DailyJournal = (() => {
     const empty = `<div class="jr-none jr-first">${cfg ? '' : `<div class="jr-collage">${samples.map(topic => artwork({기록종류: focus}, topic)).join('')}</div>`}
        <b>${later ? k === 'workout' ? '아직 운동 계획이 없어요' : '찜한 항목이 없어요' : '아직 기록이 없어요'}</b>
        <p>${can ? prompt : '멤버들이 남긴 글이 여기에 모여요.'}</p>${add}</div>`;
-    const uploads = [...UP.values()].filter(u => u.trip === S.trip && (!cfg || kind(u.journal) === k)).map(upHTML).join('');
+    const ups = [...UP.values()].filter(u => u.trip === S.trip && (!cfg || kind(u.journal) === k)), uploads = cal ? '' : ups.map(upHTML).join('');
     const cover = cfg ? shelfHeader(k, logs, wants) : `<section class="jr-hero" data-key="jr-cover">
       <div class="jr-scene">${groupArt(g)}${canEdit(g, 'info') ? `<button class="hero-camera" data-action="group-art" aria-label="표지 바꾸기">${icon('camera')}</button>` : ''}</div>
       <div class="jr-stub"><span>${esc(g.circle && circleNameOf(g) || '일상')}</span><h2>${esc(g.이름)}</h2>${heroPeople(g)}</div>
       </section>${g.메모 ? `<p data-key="jr-memo" class="jr-memo">${linkify(g.메모)}</p>` : ''}`;
     const search = cfg?.search || (later ? '찜 검색' : '기록 검색');
-    return `${cover}<div class="jr-nav" data-key="jr-nav"><div role="group" aria-label="기록장 보기">${toggle('log', names[0], logs.length)}${toggle('wish', names[1], wants.length)}</div>${items.length ? add : ''}</div>
-      ${uploads}${items.length ? `<div class="jr-tools" data-key="jr-tools-${k}"><label class="jr-search">${icon('search')}<input type="search" autocomplete="off" maxlength="100" data-jr-filter="text" aria-label="${cfg ? search + ' 검색' : '제목, 장소, 내용 검색'}" placeholder="${search}" value="${esc(state.text)}"></label>
+    return `${cover}<div class="jr-nav" data-key="jr-nav"><div role="group" aria-label="기록장 보기">${toggle('log', names[0], logs.length)}${toggle('wish', names[1], wants.length)}<button data-jr="cal" aria-pressed="${cal}">달력</button></div>${items.length && !cal ? add : ''}</div>
+      ${uploads}${cal ? calendar(logs, add, ups) : items.length ? `<div class="jr-tools" data-key="jr-tools-${k}"><label class="jr-search">${icon('search')}<input type="search" autocomplete="off" maxlength="100" data-jr-filter="text" aria-label="${cfg ? search + ' 검색' : '제목, 장소, 내용 검색'}" placeholder="${search}" value="${esc(state.text)}"></label>
         ${cfg ? '' : select('topic', '주제', cats)}${select('month', '연월', months, monthText)}</div>
         ${cfg && cats.length ? filterBar(cfg, cats) : ''}
         <div data-key="jr-list" class="jr-list">${results(items)}</div>` : uploads ? '' : empty}`;
@@ -277,6 +314,15 @@ const DailyJournal = (() => {
     if (k === 'topic') {
       state.topic = state.topic === b.dataset.jrTag ? '' : b.dataset.jrTag;
       render(); return;
+    }
+    if (['day', 'today', 'prev', 'next'].includes(k)) {
+      if (k === 'day') state.day = b.dataset.jrDay;
+      else if (k === 'today') state.day = ymd(new Date());
+      else turnMonth(k === 'next' ? 1 : -1);
+      render();
+      if (k === 'day') showDay(b.dataset.jrDay);
+      if (k === 'today') $('#view .jr-grid [aria-pressed=true]')?.focus({ preventScroll: true });
+      return;
     }
     if (k !== 'reset' && k === state.mode) return;
     reset(k === 'reset' ? state.mode : k);
@@ -372,9 +418,9 @@ const DailyJournal = (() => {
       default: return '';
     }
   }
-  function compose(mode) {
+  function compose(mode, day) {
     const g = curTrip(), choices = modulesOf(g).filter(isShelf);
-    if (!isDaily(g) || isShelf(S.tab) || !choices.length || DRAFTS.has(g.여행)) return openCompose('', { mode });
+    if (!isDaily(g) || isShelf(S.tab) || !choices.length || DRAFTS.has(g.여행)) return openCompose('', { mode, day });
     const name = mode === 'wish' ? '어떤 찜을 추가할까요?' : '무엇을 기록할까요?';
     const html = [''].concat(choices).map(k => `<button class="set-row jr-choice" data-jr-write="${k}">
       ${print(shelves[k]?.art || '일상')}<span class="body"><span class="t">${k ? MODULES[k].label : '일상'}</span>
@@ -384,7 +430,7 @@ const DailyJournal = (() => {
       const b = e.target.closest('[data-jr-write]');
       if (!b) return;
       closeOverlay();
-      openCompose('', { mode, shelf: b.dataset.jrWrite });
+      openCompose('', { mode, day, shelf: b.dataset.jrWrite });
     });
   }
   function tagsFor(g, r, extra) {
@@ -458,22 +504,23 @@ const DailyJournal = (() => {
         장소: get('xplace').value.trim(), 링크: url, ...(initial.이은찜 ? { 이은찜: initial.이은찜 } : {}) };
     };
   }
-  function seed(post, draft, {mode, source, complete, shelf}) {
+  function seed(post, draft, {mode, source, complete, shelf, day}) {
     const k = isShelf(shelf) ? shelf : '';
     if (post) return { ...post, ...(k && !kind(post) && fits(post, k) ? { 기록종류: k } : {}), ...(complete ? { 보관: '기록', 기록일: ymd(new Date()) } : {}) };
-    if (draft?.journal) return draft.journal;
+    if (draft?.journal) return validDay(day) && day !== ymd(new Date()) ? { ...draft.journal, 기록일: day } : draft.journal;
     if (source) return { 보관: '기록', 제목: title(source), 장소: source.장소, 링크: source.링크, 이은찜: source.id,
       기록종류: kind(source) || k, ...dataOf(source) };
-    return { 보관: mode === 'wish' ? '찜' : '기록', ...(k ? { 기록종류: k } : {}) };
+    return { 보관: mode === 'wish' ? '찜' : '기록', ...(k ? { 기록종류: k } : {}), ...(validDay(day) ? { 기록일: day } : {}) };
   }
   const hasProps = r => Object.values(dataOf(r)).some(Boolean);
   const saved = entry => {
     if (!entry || (S.tab !== 'home' && !isShelf(S.tab))) return;
-    const k = kind(entry);
+    const k = kind(entry), cal = state.mode === 'cal' && !wish(entry);
     if (isShelf(S.tab) && k !== S.tab) {
       setTab(k && hasMod(curTrip(), k) ? k : isDaily(curTrip()) ? 'home' : hasMod(curTrip(), 'feed') ? 'feed' : 'home');
     }
-    reset(wish(entry) ? 'wish' : 'log');
+    reset(wish(entry) ? 'wish' : cal ? 'cal' : 'log');
+    if (cal && validDay(entry.기록일)) state.day = entry.기록일; // 달력에서 올리면 그날을 펼친 채로
     const field = $('#view .jr-search input');
     if (field) field.value = '';
     render();

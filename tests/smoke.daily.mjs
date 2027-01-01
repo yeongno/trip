@@ -88,6 +88,25 @@ export async function dailyFlow(h) {
     check((await A.$$('.jr-row')).length===1 && (await text(A,'.jr-row')).includes('이번 주 전시'), '주제 필터');
     await A.select('[data-jr-filter=topic]',''); await A.select('[data-jr-filter=month]','2026-08');
     check((await A.$$('.jr-row')).length===1 && (await text(A,'.jr-row')).includes('다음 소희'), '연월 필터');
+    // 달력: 날짜마다 기록을 보고 고른 날짜로 올린다.
+    await tap(A,'[data-jr=cal]'); await A.waitForSelector('.jr-grid [aria-current=date][aria-pressed=true]');
+    check(await A.evaluate(()=>document.querySelector('.jr-day [data-action=compose]').dataset.jrDay===ymd(new Date()) && !document.querySelector('.jr-nav [data-action=compose]')), '달력은 오늘을 펼친 채로 열리고 추가 버튼은 고른 날 옆에 하나');
+    const turnTo = async m => { for (let i=0;i<60 && !(await A.$(`[data-key="jr-grid-${m}"]`));i++) { const back=await A.evaluate(m=>m<document.querySelector('.jr-grid').dataset.key.slice(8),m); await tap(A,`[data-jr=${back?'prev':'next'}]`); await sleep(40); } };
+    await turnTo('2026-08');
+    check(!!await A.$('[data-jr-day="2026-08-25"][aria-pressed=true] .jr-thumb img') && (await text(A,'.jr-day')).includes('다음 소희') && (await A.$$('.jr-grid .jr-thumb')).length===1, '달을 넘기면 마지막 기록이 펼쳐지고 칸에는 그날의 사진');
+    await noSideScroll(A,'일상 달력'); await shotsAt(A,'daily-calendar',390,844);
+    await tap(A,'.jr-grid [data-jr-day="2026-08-12"]');
+    check((await text(A,'.jr-day')).includes('8월 12일') && !await A.$('.jr-day .jr-row'), '기록이 없는 날도 고를 수 있음');
+    await edit(A,'.jr-day [data-action=compose]');
+    check(await A.$eval(editor+'[name=xdate]',e=>e.value)==='2026-08-12', '달력에서 고른 날짜가 작성 창에 들어감');
+    await set(A,editor+'[name=xtitle]','한여름 피크닉'); await A.keyboard.press('Escape'); await A.waitForFunction(()=>!overlays.length); await sleep(400);
+    await tap(A,'.jr-grid [data-jr-day="2026-08-13"]'); await tap(A,'.jr-grid [data-jr-day="2026-08-14"]'); await edit(A,'.jr-day [data-action=compose]');
+    check(await A.$eval(editor+'[name=xdate]',e=>e.value)==='2026-08-14' && await A.$eval(editor+'[name=xtitle]',e=>e.value)==='한여름 피크닉', '쓰던 글을 다른 날에서 이어 쓰면 새로 고른 날짜');
+    await set(A,editor+'[name=xdate]','2026-08-12'); await save(A); await A.waitForSelector('.jr-day .jr-row');
+    check(await A.evaluate(()=>rowsOf('피드').some(r=>r.제목==='한여름 피크닉' && r.기록일==='2026-08-12' && r.보관==='기록') && document.querySelectorAll('.jr-grid .jr-thumb').length===2 && !!document.querySelector('[data-jr-day="2026-08-12"][aria-pressed=true]')), '올린 뒤에도 달력에 남아 그날의 기록이 보임');
+    await B.waitForFunction(()=>rowsOf('피드').some(r=>r.제목==='한여름 피크닉'));
+    await A.evaluate(()=>FB.F.deleteDoc(rowRef(S.trip,rowsOf('피드').find(r=>r.제목==='한여름 피크닉').id))); // 뒤의 수 확인에 섞이지 않게
+    await A.waitForFunction(()=>!document.querySelector('.jr-day .jr-row') && document.querySelectorAll('.jr-grid .jr-thumb').length===1);
     await A.reload({waitUntil:'domcontentloaded'}); await signedIn(A);
     await A.waitForFunction(()=>document.querySelectorAll('.jr-row').length===2);
     check(await A.evaluate(()=>rowsOf('피드').length===3), '새로고침 뒤에도 기록과 찜이 남음');
