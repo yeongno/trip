@@ -12,7 +12,8 @@ import { closeWallet, giftToFriend, giveToGroup, overBudget, ownerFor, readQuota
 
 initializeApp();
 export { notifyActivity, notifyInbox, notifyFriend, notifyJoin, notifyCircle, notifyCircleAsk } from './notifications.js';
-export { chatFanGroup, chatFanCircle, chatFanDm, chatWipeGroup, chatWipeCircle, chatWipeUser, chatReport } from './chat.js';
+export { chatFanGroup, chatFanCircle, chatFanDm, chatFanRoom, chatWipeGroup, chatWipeCircle, chatWipeRoom, chatWipeUser, chatReport } from './chat.js';
+export { chatRoom } from './chat-rooms.js';
 const API_KEY = defineSecret('ANTHROPIC_API_KEY');
 
 async function signedIn(req) {

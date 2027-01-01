@@ -20,7 +20,7 @@ rules_version = '2';
 //   사진 장수(photoCount · photoLast): 사진 만들기 = 모임 문서 get + getAfter(같은 문서) · 모임 문서의 장수 바꾸기 = 그 사진 문서 exists + existsAfter
 // 첨부(일정 · 숙소 · 항공 · 투어의 사진 · PDF): 파일 = photos 문서(행id · 탭 · 종류 · 이름, 그 기능의 권한) · 행의 첨부 목록 = 10개까지 모양만.
 //   한 장 올리기 batch = [파일 문서 + 모임 장수 + 행의 첨부 arrayUnion] — 쓰기마다 조회 2개 이하 그대로(파일: 모임 문서 · 장수: 파일 문서 · 행: 모임 문서)
-// 대화(채팅): 모임 groups/{gid}/chat · chatPics, 그룹 circles/{cid}/chat · chatPics, 친구 1:1 dms/{pair}/chat · chatPics, 방 색인 users/{uid}/rooms, 신고 reports, 운영자 목록 ops
+// 대화: 모임 groups · 그룹 circles · 친구 1:1 dms · 초대방 chatRooms 아래 chat · chatPics, 방 색인 users/{uid}/rooms, 신고 reports, 운영자 목록 ops
 //   글마다 조회: 읽기 1(1:1 은 0) · 쓰기 1(1:1 은 2) · 사진 글 묶음은 사진 원본과 글이 서로를 봐서 +2 → 한 묶음에 3(1:1 은 4) · 지우기 0~1, 사진 글이면 +1 · 신고 2(1:1 은 1)
 //   모임 문서 · 그룹 문서는 읽기만 함(대화 때문에 바뀌는 칸 없음)
 service cloud.firestore {
@@ -285,13 +285,14 @@ service cloud.firestore {
         allow delete: if signedIn() && (me() == uid || resource == null || resource.data.get('fromUid', '') == me());
       }
       // 대화 방 색인: 서버(functions/)가 글마다 { at, by } 를 씀. key = g_<모임> · c_<그룹> · d_<상대 uid>. 나만 읽고, 나는 read(읽은 때 = 서버 시각) 하나만 씀. 조회 0
-      //   지우기는 모임 · 그룹 방만(나간 방 치우기). 1:1 은 못 지움: 상대만 글을 쓴 방은 이 색인이 있어야 서버가 내 탈퇴 때 찾아 지움
+      //   지우기는 모임 · 그룹 방만(나간 방 치우기). 1:1 과 초대방(r_)은 탈퇴 때 이 색인으로 찾음. 초대방은 서버가 초대 → 참여 → 나가기까지 관리.
       match /rooms/{key} {
         allow read: if signedIn() && me() == uid;
-        allow delete: if signedIn() && me() == uid && !key.matches('d_.*');
+        allow delete: if signedIn() && me() == uid && key.matches('[gc]_.{1,300}');
         allow create: if signedIn() && me() == uid && key.matches('[gcd]_.{1,300}')
           && request.resource.data.keys().hasOnly(['read']) && request.resource.data.read == request.time;
         allow update: if signedIn() && me() == uid
+          && (!key.matches('r_.*') || me() in resource.data.members)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) && request.resource.data.read == request.time;
       }
       // 내 템플릿: 나만 읽고 씀. 구조(종류·기능·탭바) + 시작 내용(할 일 글자 · 일정은 시작일에서 며칠째인지) — 날짜·사람·돈은 없음. 조회 0
@@ -1468,23 +1469,39 @@ service cloud.firestore {
       }
     }
 
+    // 초대방. 방 문서와 명단은 서버 전용. 초대만 받은 사람에게는 본인의 색인에 방 이름과 초대한 사람만 보인다.
+    function joinedRoom(id) { return me() in get(/databases/$(database)/documents/chatRooms/$(id)).data.memberUids; }
+    match /chatRooms/{roomId} {
+      match /chat/{mid} {
+        allow get, list: if signedIn() && joinedRoom(roomId);
+        allow create: if signedIn() && joinedRoom(roomId) && chatBorn('chatRooms', roomId, mid);
+        allow delete: if signedIn() && joinedRoom(roomId)
+          && (resource == null || (resource.data.uid == me() && chatPicGone('chatRooms', roomId, mid)));
+      }
+      match /chatPics/{mid} {
+        allow get, list: if signedIn() && joinedRoom(roomId);
+        allow create: if signedIn() && joinedRoom(roomId) && chatPicBorn('chatRooms', roomId, mid);
+        allow delete: if signedIn() && joinedRoom(roomId) && (resource == null || resource.data.uid == me());
+      }
+    }
+
     // ───── 대화 글 신고: 만들기만 (읽기 · 고치기 · 지우기는 서버와 콘솔) ─────
     // { by 나, at, expireAt(365일), room 방 열쇠(g_모임 · c_그룹 · d_두 uid), mid, uid 쓴 사람, text 글의 사본, pic 사진이 있는지, why 0~200자 } — 아홉 칸이 다 있어야 함.
     //   지금 있는 글이고 내가 읽을 수 있는 방이고 내 글이 아님. 사본은 서버의 글과 같아야 해서 지어낸 신고를 못 함. 한 글에 한 사람 한 번(id 가 정해져 있음)
     //   방 id 와 글 id 는 한 토막 글자만(빗금이 든 글자로 내가 지어낸 아래쪽 문서를 가리키지 못하게). 조회 2(글 · 모임이나 그룹), 1:1 은 1
     match /reports/{rid} {
-      function canSee(kind, id) { return kind == 'g_' ? isMember(id) : kind == 'c_' ? me() in circleData(id).memberUids : inPair(id); }
+      function canSee(kind, id) { return kind == 'g_' ? isMember(id) : kind == 'c_' ? me() in circleData(id).memberUids : kind == 'r_' ? joinedRoom(id) : inPair(id); }
       function reportOk() {
         let d = request.resource.data;
         let kind = d.room[0:2];
         let id = d.room[2:d.room.size()];
         return d.keys().size() == 9 && d.keys().hasAll(['by', 'at', 'expireAt', 'room', 'mid', 'uid', 'text', 'pic', 'why'])
-          && d.room.matches('[gcd]_[^/]{1,300}') && d.mid.matches('[0-9]{10}_[^/]{1,128}')
+          && d.room.matches('[gcdr]_[^/]{1,300}') && d.mid.matches('[0-9]{10}_[^/]{1,128}')
           && rid == d.room + '_' + d.mid + '_' + me()
           && d.by == me() && d.uid != me() && d.at == request.time && keepOk(d.expireAt, 365)
           && d.why is string && d.why.size() <= 200
           && canSee(kind, id)
-          && sameChat(d, get(chatPath(kind == 'g_' ? 'groups' : kind == 'c_' ? 'circles' : 'dms', id, 'chat', d.mid)).data);
+          && sameChat(d, get(chatPath(kind == 'g_' ? 'groups' : kind == 'c_' ? 'circles' : kind == 'r_' ? 'chatRooms' : 'dms', id, 'chat', d.mid)).data);
       }
       function sameChat(d, m) { return d.uid == m.uid && d.text == m.text && d.pic == ('pic' in m); }
       allow read, update, delete: if false;

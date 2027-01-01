@@ -6,6 +6,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { portrait } from './alert-policy.js';
 import { audience, before, boundOf, closed, idOk, midOk, newer, operators, pairId, pairOf, roomKey, roomOf, roomPath } from './chat-policy.js';
 import { dispatch, options } from './notifications.js';
+import { dropMembership } from './chat-rooms.js';
 
 const PAGE = 300, ROUNDS = 7;
 const coded = (what, e) => logger.error(what, { code: String(e?.code ?? '').slice(0, 64) });
@@ -35,7 +36,10 @@ export async function indexMembers(db, room, uids, key, { at, uid: by }, pause =
   for (let n = 0; n < ROUNDS; n++) {
     if (n) await pause(n);
     if (!(await later.get()).empty) return;
-    const old = (await db.getAll(...left, { fieldMask: ['at'] })).filter(s => newer(s.data(), at));
+    // 초대방 색인은 참여할 때만 생긴다. 늦은 트리거가 나간 사람의 색인을 되살리거나 새 초대장에 글 정보를 쓰지 않게 한다.
+    const custom = key.startsWith('r_');
+    const old = (await db.getAll(...left, { fieldMask: custom ? ['at', 'members'] : ['at'] }))
+      .filter(s => (!custom || Array.isArray(s.data()?.members)) && newer(s.data(), at));
     const done = await Promise.allSettled(old.map(s => s.exists ? s.ref.update({ at, by }, { lastUpdateTime: s.updateTime }) : s.ref.create({ at, by })));
     left = old.filter((s, i) => done[i].status === 'rejected').map(s => s.ref);
     if (!left.length) return;
@@ -56,7 +60,7 @@ async function fan(event, { ref, key, group = '', art }) {
   try { [room] = await db.getAll(db.doc(ref), { fieldMask: ['memberUids', 'gone', 'kind', 'feedPhoto', 'coverPhoto'] }); }
   catch (e) { coded('chat room not read', e); return; }
   const who = audience(room.data(), d.uid);
-  if (!who) return;
+  if (!who || (key.startsWith('r_') && !who.index.includes(d.uid))) return;
   await both([
     indexMembers(db, ref, who.index, key, d),
     dispatch(event, who.push, ['chat'], group, null, art ? portrait(room.data()) : '', key, d.uid),
@@ -70,6 +74,10 @@ export const chatFanGroup = onDocumentCreated(options('groups/{gid}/chat/{mid}')
 export const chatFanCircle = onDocumentCreated(options('circles/{cid}/chat/{mid}'), event => {
   const { cid } = event.params;
   return idOk(cid) ? fan(event, { ref: 'circles/' + cid, key: roomKey.circle(cid) }) : undefined;
+});
+export const chatFanRoom = onDocumentCreated(options('chatRooms/{id}/chat/{mid}'), event => {
+  const { id } = event.params;
+  return idOk(id) ? fan(event, { ref: 'chatRooms/' + id, key: roomKey.room(id) }) : undefined;
 });
 export const chatFanDm = onDocumentCreated(options('dms/{pair}/chat/{mid}'), async event => {
   const two = pairOf(event.params.pair), d = event.data?.data();
@@ -130,6 +138,7 @@ export async function wipeUser(db, uid) {
     if (theirs.exists && before(theirs.data(), bound)) await remove(db, [theirs.ref]);
   };
   const mine = (await db.collection(`users/${uid}/rooms`).select('at', 'read').get()).docs;
+  for (const d of mine) if (d.id.startsWith('r_')) await dropMembership(db, uid, d.id.slice(2), bound);
   for (const d of mine) if (d.id.startsWith('d_')) { const pair = pairId(uid, d.id.slice(2)); if (pairOf(pair)) await dm(pair); }
   for (const name of ['chat', 'chatPics']) await pages(db.collectionGroup(name).where('uid', '==', uid), async docs => {
     // 색인이 없던 1:1 방도 내가 쓴 글에서 찾는다
@@ -139,7 +148,7 @@ export async function wipeUser(db, uid) {
     await remove(db, rest); n += rest.length;
   });
   // 내 색인은 맨 뒤에: 중간에 멈춰 다시 돌 때 1:1 방을 여기서 찾는다
-  await remove(db, mine.filter(d => before(d.data(), bound)).map(d => d.ref));
+  await remove(db, mine.filter(d => !d.id.startsWith('r_') && before(d.data(), bound)).map(d => d.ref));
   return n;
 }
 
@@ -151,6 +160,8 @@ async function sweep(what, job) {
 export const chatWipeGroup = onDocumentDeleted(cleanup('groups/{gid}'), event => sweep('group chat wiped', () => wipeGroup(getFirestore(), event.params.gid)));
 export const chatWipeCircle = onDocumentUpdated(cleanup('circles/{cid}'), event =>
   closed(event.data?.before.data(), event.data?.after.data()) ? sweep('circle chat wiped', () => wipeCircle(getFirestore(), event.params.cid)) : undefined);
+export const chatWipeRoom = onDocumentUpdated(cleanup('chatRooms/{id}'), event =>
+  closed(event.data?.before.data(), event.data?.after.data()) ? sweep('private chat wiped', () => wipeRoom(getFirestore(), 'chatRooms/' + event.params.id, null)) : undefined);
 // 계정 문서는 어느 판의 앱이 탈퇴해도 지워진다
 export const chatWipeUser = onDocumentDeleted(cleanup('users/{uid}'), event => sweep('user chat wiped', () => wipeUser(getFirestore(), event.params.uid)));
 

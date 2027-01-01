@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'www');
-const WEB = ['index.html', 'ai.js', 'alerts.js', 'alert-art.js', 'alerts.css', 'chat.js', 'chat.css', 'manifest.webmanifest', 'icons', 'img',
+const WEB = ['index.html', 'ai.js', 'alerts.js', 'alert-art.js', 'alerts.css', 'chat.js', 'chat.css', 'sharing.js', 'manifest.webmanifest', 'icons', 'img',
   'fonts/PretendardVariable-1.3.9.woff2', 'fonts/Pretendard-LICENSE.txt', 'vendor'];
 
 const missing = WEB.filter(f => !existsSync(join(root, f)));

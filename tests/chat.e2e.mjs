@@ -2,13 +2,13 @@
 //   tests/smoke.chat.mjs 는 방 색인을 관리자 길로 써서 서버를 흉내 내고, tests/chat.server.test.mjs 는 화면 없이 트리거만 본다. 둘이 맞물리는지는 여기서만 본다.
 // 실행: firebase emulators:exec --only auth,firestore,functions,hosting --project demo-uritrip "node tests/chat.e2e.mjs"
 //   CLI 에 로그인해 둔 PC 에서는 XDG_CONFIG_HOME 을 빈 폴더로 (tests/chat.server.test.mjs 와 같은 까닭). 기기 설정을 넣지 않아서 푸시 시도는 없다.
-//   부분만: E2E_ONLY=group,circle,dm,pics,burst,race,wipe,leave (준비는 늘 돎)
+//   부분만: E2E_ONLY=group,circle,dm,room,share,pics,burst,race,wipe,leave (준비는 늘 돎)
 // 필요: smoke.mjs 와 같음(Chrome · 인터넷 · Java 21+) + npm --prefix functions install.
 // 방 색인 · 푸시 · 정리를 이 파일이 대신 쓰는 곳은 없다. 관리자 길로 쓰는 것은 준비(멤버 · 그룹 · 친구 · 규칙 동의)뿐이고, 나머지는 읽기만 한다.
 // 확인이 떨어져도 그 단계만 멈추고 다음 단계로 간다: 끝에 떨어진 것을 모아 보이고 실패로 끝낸다.
 import puppeteer from 'puppeteer-core';
 import { randomFillSync } from 'node:crypto';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -170,15 +170,19 @@ guardBrowser(browser);
 const [cA, cB, cC] = await Promise.all([1, 2, 3].map(() => browser.createBrowserContext()));
 const A = await open(cA, `${BASE}?emu&as=endana`, 'A'), B = await open(cB, `${BASE}?emu&as=endbin`, 'B'), C = await open(cC, `${BASE}?emu&as=endcho`, 'C');
 for (const p of [A, B, C]) { await signedIn(p); await onHub(p); }
-const me = await Promise.all([A, B, C].map(p => p.evaluate(() => ({ uid: myUid(), name: getMe() }))));
-const [a, b, c] = me.map(x => x.uid), [an, bn] = me.map(x => x.name), people = us => Object.fromEntries(me.filter(x => us.includes(x.uid)).map(x => [x.uid, { name: x.name, photo: 'av:1' }]));
+const me = await Promise.all([A, B, C].map((p, i) => p.evaluate(async i => {
+  setProfile({ name: ['정은', '서윤', '민준'][i], pic: `av:${[2, 3, 1][i]}`, quiet: true });
+  await FB.F.waitForPendingWrites(FB.db);
+  return { uid: myUid(), name: getMe(), photo: myPhoto() };
+}, i)));
+const [a, b, c] = me.map(x => x.uid), [an, bn] = me.map(x => x.name), people = us => Object.fromEntries(me.filter(x => us.includes(x.uid)).map(x => [x.uid, { name: x.name, photo: x.photo }]));
 for (const u of [a, b, c]) { await until('계정 문서', () => doc(`users/${u}`)); await patch(`users/${u}`, { chatOk: 1 }); } // 대화 규칙 창은 smoke.chat 이 봄
-const befriend = (x, y) => Promise.all([[x, y], [y, x]].map(([u, v]) => patch(`users/${u}/friends/${v}`, { name: me.find(m => m.uid === v).name, photo: '', at: new Date() })));
+const befriend = (x, y) => Promise.all([[x, y], [y, x]].map(([u, v]) => patch(`users/${u}/friends/${v}`, { ...people([v])[v], at: new Date() })));
 await befriend(a, b); await befriend(b, c);
 for (const p of [A, B, C]) await p.evaluate(() => loadFriends({ force: true }));
 /** A 가 주인인 모임 */
-async function mkGroup(name) {
-  const id = await A.evaluate(name => { const id = uid('여행'); createRow('여행', { 이름: name, kind: 'meetup', 시작일: '', 종료일: '', 인원: '', 멤버: '', 정산단위: '', 환율: '', 메모: '', 토픽: '', modules: KINDS.meetup.modules.slice(), ...ownerFields(), id, 여행: id }); return id; }, name);
+async function mkGroup(name, kind = 'meetup') {
+  const id = await A.evaluate((name, kind) => { const id = uid('여행'); createRow('여행', { 이름: name, kind, 시작일: '', 종료일: '', 인원: '', 멤버: '', 정산단위: '', 환율: '', 메모: '', 토픽: '', modules: KINDS[kind].modules.slice(), ...ownerFields(), id, 여행: id }); return id; }, name, kind);
   await until('모임', () => doc(`groups/${id}`));
   await patch(`groups/${id}`, { memberUids: [a, b, c], people: people([a, b, c]) });
   for (const p of [A, B, C]) await p.waitForFunction(id => { const g = groupById(id); return g && g.memberUids.length === 3; }, {}, id);
@@ -281,6 +285,346 @@ await stage('dm', '친구 1:1', async () => {
   await toHub(B); await say(A, '다시 친구'); await fanned(D, keys); await badgeIs(B, '1');
   check((await texts(D)).join('|') === '둘만의 글|둘만의 답|다시 친구', '다시 친구가 되면 같은 방에서 이어짐', await texts(D));
   await fromList(B, `d_${a}`); await badgeIs(B, '');
+});
+
+/* 사람을 고른 방. 참여와 초대 함수도 화면에서 호출한다. */
+await stage('room', '대화방 전환, 친구와 그룹 및 모임 멤버를 골라 초대', async () => {
+  for (const p of [A, B, C]) { await toHub(p); await forget(p); }
+  const maker = '.chat-maker-ov.open', sw = '.chat-switch-ov.open', invite = '.chat-invite-ov.open';
+  const field = async (p, sel, v) => p.$eval(sel, (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+  const name = '토요일 숲길 산책', draft = '돌아와서 이어 쓰기';
+  const viewport = async (p, width, height, theme) => {
+    await p.setViewport({ width, height, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    await p.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
+    await sleep(380);
+  };
+  const shot = async (p, scene) => {
+    await sleep(350);
+    const issues = await p.evaluate(() => {
+      const ov = overlays[overlays.length - 1].el, sheet = ov.querySelector('.sheet');
+      return [sheet, ...ov.querySelectorAll('.sheet-b, .sheet-f, button, input, select')].filter(el => {
+        const r = el.getBoundingClientRect();
+        return r.width && (r.right > innerWidth + 1 || r.left < -1 || (el.matches('button,input,select') && r.height < 43.5)
+          || (el.matches('.sheet,.sheet-b,.sheet-f') && el.scrollWidth > el.clientWidth + 1));
+      }).map(el => el.className);
+    });
+    check(!issues.length, `${scene} 가로 넘침 없이 터치 영역 44px 이상`, issues);
+    await p.screenshot({ path: join(SHOTS, `e2e-room-${scene}.png`) });
+  };
+  await A.evaluate(id => openGroup(id), gid); await A.waitForFunction(id => !S.hub && S.trip === id, {}, gid);
+  await tap(A, '#chat-btn'); await inRoom(A); await viewing(A, gk);
+  await tap(A, `${top} [data-c=create]`); await sheetReady(A, `${maker} [data-person="${c}"]`);
+  check(await A.$eval(`${maker} [data-source=g]`, b => b.getAttribute('aria-pressed') === 'true'), '모임에서 새 방을 열면 그 모임 멤버부터 보임');
+  await A.keyboard.press('Escape'); await viewing(A, gk); await toHub(A);
+  await openList(A); await tap(A, `${listOv} [data-create]`); await sheetReady(A, maker);
+  check(await A.$eval(`${maker} [data-submit]`, b => b.disabled), '전체 대화 목록에서도 새 방을 만들 수 있고 아무도 고르지 않으면 만들지 않음');
+  await toHub(A);
+  await A.evaluate(id => showCircle(id), cid); await A.waitForFunction(id => S.circle === id, {}, cid);
+  await tap(A, '#chat-btn'); await inRoom(A); await viewing(A, ck);
+  await field(A, `${top} textarea`, draft);
+  await tap(A, `${top} [data-c=create]`); await sheetReady(A, `${maker} [data-person="${b}"]`);
+  const active = p => p.$eval(`${maker} [data-source][aria-pressed=true]`, b => b.dataset.source);
+  check(await active(A) === 'c', '그룹 대화에서 새 방을 열면 그 그룹 멤버부터 보임');
+  await field(A, `${maker} [name=roomName]`, name);
+  await tap(A, `${maker} [data-source=f]`); await tap(A, `${maker} [data-person="${b}"]`);
+  await tap(A, `${maker} [data-source=c]`);
+  check(await A.$eval(`${maker} [data-person="${b}"]`, e => e.getAttribute('aria-checked')) === 'true', '친구와 그룹에 함께 있는 사람은 같은 선택');
+  await tap(A, `${maker} [data-source=g]`);
+  await field(A, `${maker} input[type=search]`, me[2].name);
+  check(await A.$$eval(`${maker} [data-person]`, els => els.length) === 1, '모임 멤버 이름 검색');
+  await tap(A, `${maker} [data-person="${c}"]`); await field(A, `${maker} input[type=search]`, '');
+  await tap(A, `${maker} [data-remove="${b}"]`); await tap(A, `${maker} [data-source=c]`);
+  await tap(A, `${maker} [data-person="${b}"]`); await tap(A, `${maker} [data-source=g]`);
+  check(await A.$$eval(`${maker} [data-remove]`, els => els.length) === 2, '모임과 그룹에서 고른 두 명만 남음');
+  await viewport(A, 360, 640, 'light'); await shot(A, 'pick-360');
+  const fits = await A.evaluate(() => {
+    const ov = overlays[overlays.length - 1].el, vv = visualViewport;
+    Object.defineProperty(vv, 'height', { configurable: true, value: 320 });
+    vv.dispatchEvent(new Event('resize'));
+    const b = ov.querySelector('[data-submit]').getBoundingClientRect(), body = ov.querySelector('.sheet-b');
+    const ok = b.bottom <= 320 && b.top > 0 && body.clientHeight > 80;
+    delete vv.height; vv.dispatchEvent(new Event('resize'));
+    return ok;
+  });
+  check(fits, '화면 키보드가 절반을 가릴 때도 만드는 버튼이 보임');
+  await viewport(A, 960, 800, 'dark'); await shot(A, 'pick-960-dark');
+  await viewport(A, 430, 830, 'light'); await shot(A, 'pick-430');
+  await tap(A, `${maker} [data-submit]`);
+  await A.waitForFunction(() => TripChat.viewing().startsWith('r_'), { timeout: 40000 });
+  const key = await A.evaluate(() => TripChat.viewing()), path = 'chatRooms/' + key.slice(2);
+  await shot(A, 'waiting');
+  await badgeIs(B, '1'); await badgeIs(C, '1');
+  check((await index(b, key)).invite.stringValue === a && (await index(c, key)).invite.stringValue === a, '초대만 받은 사람은 색인에 초대가 있고 방의 멤버는 아님');
+  await tap(A, `${top} [data-c=switch]`); await sheetReady(A, `${sw} [data-room="${ck}"]`);
+  check((await topText(A)).includes('쓰던 글') && (await topText(A)).includes('현재 방'), '빈 방에서도 지금 방과 쓰던 글 구별');
+  await shot(A, 'switch');
+  await field(A, `${sw} input[type=search]`, '걷는');
+  check(await A.$$eval(`${sw} [data-room]`, els => els.length) === 1, '대화방 검색');
+  await tap(A, `${sw} [data-room="${ck}"]`); await viewing(A, ck);
+  check(await A.$eval(`${top} textarea`, el => el.value) === draft, '대화방을 바꿔도 초안 유지');
+  await field(A, `${top} textarea`, '');
+  await tap(A, `${top} [data-c=switch]`); await tap(A, `${sw} [data-room="${key}"]`); await viewing(A, key);
+  await say(A, '이번 주 토요일 아홉 시에 만날까요?');
+  await openList(B); await tap(B, `${listOv} [data-invite="${key}"]`); await sheetReady(B, invite);
+  await shot(B, 'invitation');
+  check(!(await topText(B)).includes('토요일 아홉 시') && (await topText(B)).includes('이전 메시지'), '초대장에서 본문 대신 이전 메시지 공개 범위를 안내');
+  await tap(B, `${invite} [data-answer=accept]`); await viewing(B, key); await sees(B, '이번 주 토요일 아홉 시에 만날까요?');
+  await openList(C); await tap(C, `${listOv} [data-invite="${key}"]`); await tap(C, `${invite} [data-answer=decline]`);
+  await badgeIs(C, ''); await until('거절', async () => !await index(c, key));
+  await say(B, '좋아요. 정문에서 봐요.'); await sees(A, '좋아요. 정문에서 봐요.');
+  await fanned(path, { [a]: key, [b]: key });
+  check(!await index(c, key) && !await C.evaluate(k => TripChat.openKey(k), key), '거절한 사람은 색인과 대화에서 제외');
+  await shot(A, 'chat');
+  // 초대받을 기기에서 대화를 끈 뒤 재시작해 알림을 연다. 기기의 이전 색인에는 방이 없다.
+  await closeSheets(C); await C.evaluate(() => TripChat.drop());
+  await tap(A, `${top} [data-c=members]`); await tap(A, '.chat-members-ov.open [data-more]');
+  await tap(A, `${maker} [data-source=g]`); await tap(A, `${maker} [data-person="${c}"]`);
+  await tap(A, `${maker} [data-submit]`); await until('다시 초대', async () => (await index(c, key))?.invite?.stringValue === a);
+  await closeSheets(A); await enter(A, key);
+  await C.reload({ waitUntil: 'domcontentloaded' }); await C.waitForFunction(() => window.TripChat && MODE === 'live');
+  check(await C.evaluate(async k => (await TripChat.roomKeys()).includes(k) && TripChat.openKey(k), key), '재시작 뒤 초대 알림으로 열 때는 참여하기 전 초대장만 보임');
+  await tap(C, `${invite} [data-answer=accept]`);
+  await viewing(C, key); await sees(C, '좋아요. 정문에서 봐요.');
+  await sendPic(C, photo, '지난 산책'); await picCount(A, 1); await picCount(B, 1);
+  await fanned(path, { [a]: key, [b]: key, [c]: key });
+  check(true, '추가 초대와 사진도 참여한 방에서만 주고받음');
+  for (const [p, u] of [[A, a], [B, b], [C, c]]) {
+    await tap(p, `${top} [data-c=menu]`); await tap(p, '.ov.open [data-m=leave]'); await okBtn(p);
+    await until('나가기', async () => !await index(u, key)); await p.waitForFunction(() => !document.querySelector('.ov.chat-ov.open'));
+    await toHub(p); await forget(p);
+  }
+  await until('마지막 사람 뒤 정리', async () => !(await chats(path)).length && !(await list(path + '/chatPics')).length);
+  await viewport(A, 390, 844, 'light');
+  check(true, '방장이 먼저 나가도 마지막 사람까지 나갈 수 있고 글과 사진도 지워짐');
+});
+
+/* 공유. 원본은 A와 B의 모임, 초대방은 C도 참여한다. */
+await stage('share', '피드와 일정 공유, 새 방과 기존 방, 멤버 권한', async () => {
+  for (const p of [A, B, C]) { await toHub(p); await forget(p); }
+  const group = await mkGroup('한강 나들이'), source = 'groups/' + group, dest = 'g_' + group;
+  await patch(source, { memberUids: [a, b], people: people([a, b]) });
+  await C.waitForFunction(g => !groupById(g), {}, group);
+  const post = 'post-outing', plan = 'plan-outing', day = await A.evaluate(() => {
+    const d = pd(TODAY); d.setDate(d.getDate() + 8); return ymd(d);
+  });
+  const feedKey = `feed.${group}.${post}`, planKey = `plan.${group}.${plan}`;
+  const seed = async (id, data, path = source) => {
+    const res = await fetch(`${ROOT}/${path}/rows/${id}`, { method: 'PATCH', headers: owner, body: JSON.stringify(val(data).mapValue) });
+    if (!res.ok) throw new Error(await res.text());
+  };
+  const photo = 'data:image/webp;base64,' + readFileSync(new URL('../img/cover-coast.webp', import.meta.url)).toString('base64');
+  const pic = await fetch(`${ROOT}/${source}/photos/photo-spring`, { method: 'PATCH', headers: owner,
+    body: JSON.stringify({ fields: { uid: val(a), post: val(post), mime: val('image/webp'), data: { bytesValue: photo.split(',')[1] }, w: val(960), h: val(480) } }) });
+  if (!pic.ok) throw new Error(await pic.text());
+  const story = '지난 여행 사진을 모아 봤어요. 다음에도 같이 가요!';
+  const postData = { tab: '피드', uid: a, 작성자: an, 작성시각: new Date().toISOString(), 본문: story, 좋아요: [],
+    사진정보: JSON.stringify([{ id: 'photo-spring', t: photo, w: 960, h: 480 }]) };
+  const planData = { tab: '일정', 제목: '벚꽃길 산책', 장소: '여의도 한강공원', 시간: '15:30', 날짜: day, 메모: '정문에서 만나요' };
+  await seed(post, postData); await seed(plan, planData);
+  await seed('note-outing', { tab: '공지', uid: a, 제목: '모이는 시간', 본문: '시간을 확인해 주세요.', 작성시각: postData.작성시각 });
+  await seed('poll-outing', { tab: '투표', uid: a, 질문: '언제 만날까요?', 선택지: ['낮', '저녁'], 진행: '열림', 작성시각: postData.작성시각 });
+  await seed('share-wallet', { tab: '공유', uid: a, 종류: '계좌', 제목: '회비' });
+  await seed('share-place', { tab: '공유', uid: a, 종류: '장소', 제목: '나무 그늘' });
+  const sheet = '.pass-ov.open', maker = '.chat-maker-ov.open', invite = '.chat-invite-ov.open', detail = '.pass-view-ov.open';
+  const from = key => `#view [data-pass="${key}"]`, target = key => `${sheet} [data-target="${key}"]`;
+  const shared = key => `${top} .ch-shared[data-ref="${key}"]`;
+  const openShare = async key => { await tap(A, from(key)); await sheetReady(A, sheet + ' [data-send]'); };
+  const shot = async (p, name) => {
+    await sleep(330);
+    const bad = await p.evaluate(() => {
+      const root = overlays.at(-1)?.el || document.querySelector('#view');
+      return [...root.querySelectorAll('.sheet,.sheet-b,.sheet-f,.pass-btn,.pass-targets,.pass-person,.pass-note input,.pass-ov button,.ch-shared')].filter(el => {
+        const r = el.getBoundingClientRect();
+        return r.width && (r.left < -1 || r.right > innerWidth + 1 || (el.matches('button,input') && r.height < 43.5)
+          || el.matches('.sheet,.sheet-b,.sheet-f,.pass-targets') && el.scrollWidth > el.clientWidth + 1);
+      }).map(el => [el.className, el.offsetWidth, el.offsetHeight, el.scrollWidth]);
+    });
+    check(!bad.length, `${name} 공유창 크기와 터치 영역`, bad);
+    await p.screenshot({ path: join(SHOTS, `e2e-share-${name}.png`) });
+  };
+  const viewport = async (width, height, theme) => {
+    await A.setViewport({ width, height, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    await A.evaluate(x => { document.documentElement.dataset.theme = x; }, theme); await sleep(250);
+  };
+  await A.evaluate(g => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { window.__shared = d; } });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } });
+    openGroup(g, { tab: 'feed' });
+  }, group);
+  await A.waitForSelector(from(feedKey)); await A.waitForSelector('#post-' + post + ' img[data-pid].ok'); await shot(A, 'feed');
+  await openShare(feedKey);
+  check(await A.$eval(sheet + ' [data-send]', b => b.disabled) && (await topText(A)).includes(story), '보내기 전의 미리보기와 빈 선택');
+  await tap(A, sheet + ' [data-copy]'); await tap(A, sheet + ' [data-external]');
+  const url = await A.evaluate(() => window.__copied);
+  check(url === `https://uri-trip-yeongno.web.app/?item=${feedKey}` && await A.evaluate(() => window.__shared.url === window.__copied && !window.__shared.text.includes('지난 여행')), '복사와 다른 앱에 보내기는 초대 코드와 원문 없는 같은 링크');
+  const visitor = await browser.createBrowserContext();
+  try {
+    const tab = await visitor.newPage();
+    guardPage(tab, 'in-app');
+    // smoke.mjs와 같이 모바일 환경의 Google 로그인 스크립트 미리 받기를 막는다.
+    await tab.evaluateOnNewDocument(() => { window.gapi = { load: (m, o) => setTimeout(() => o?.ontimeout?.(), 0) }; });
+    await tab.setViewport({ width: 360, height: 690, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    await tab.setUserAgent('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36 KAKAOTALK 10.8.0');
+    await tab.goto(BASE + '?emu&item=' + feedKey, { waitUntil: 'domcontentloaded' });
+    await tab.waitForSelector('#gate:not([hidden]) [data-action="copy-entry"]');
+    const state = await tab.evaluate(() => ({
+      out: new URL(document.querySelector('#gate a.btn').href).searchParams.get('url'), copy: entryURL(),
+      key: new URLSearchParams(location.search).get('item'), text: document.querySelector('#gate').textContent,
+    }));
+    check(state.out === url && state.copy === url && state.key === feedKey, '카카오톡 안에서 브라우저로 이동하거나 주소를 복사해도 원본 위치 유지');
+    check(state.text.includes('공유받은 피드 글') && !state.text.includes(story), '로그인 전에는 원문이 보이지 않음');
+    await tab.screenshot({ path: join(SHOTS, 'e2e-share-inapp.png') });
+  } finally { await visitor.close(); }
+  check(await A.evaluate(url => {
+    const prefix = url.split('?')[0] + '?item=';
+    return [url + '&join=abc', url + '/other', url.replace('.web.app', '.web.app.example.com'), prefix + 'day.g.2027-02-29',
+      prefix + 'plans.g.other', prefix + 'account.g.x', prefix + 'constructor.g.x'].every(x => !TripShare.fromText(x));
+  }, url), '다른 주소, 잘못된 날짜와 지원하지 않는 항목은 카드가 되지 않음');
+  await forget(A);
+  await tap(A, target(dest)); await tap(A, target('d_' + b));
+  await A.type(sheet + ' [type=search]', bn);
+  check(await A.$$eval(sheet + ' [data-target]', els => els.length) === 1 && (await topText(A)).includes('2곳에 보내기'), '검색 중에 다른 방의 선택도 유지');
+  await A.$eval(sheet + ' [type=search]', el => { el.value = ''; el.dispatchEvent(new Event('input')); });
+  await A.type(sheet + ' .pass-note input', '이 사진 같이 봐요');
+  await viewport(360, 680, 'light'); await shot(A, 'picker');
+  await viewport(320, 568, 'light'); await shot(A, 'compact');
+  await viewport(960, 800, 'dark'); await shot(A, 'desktop');
+  await viewport(390, 844, 'light');
+  await tap(A, sheet + ' [data-send]');
+  await until('두 곳에 공유', async () => (await texts(source)).some(t => t.endsWith(url)) && (await texts(D)).some(t => t.endsWith(url)));
+  check((await texts(source)).at(-1) === '이 사진 같이 봐요\n' + url, '기존 모임과 친구에게 메시지와 링크만 보냄');
+  await enter(B, dest); await B.waitForSelector(shared(feedKey) + ' img');
+  await shot(B, 'card'); await tap(B, shared(feedKey)); await sheetReady(B, detail);
+  check((await topText(B)).includes(story), '받은 피드 카드에서 본문 보기');
+  await tap(B, detail + ' [data-photo]'); await B.waitForSelector('.ov.full.open .lb-slide img.ok');
+  check(true, '공유한 사진 원본 확대'); await B.keyboard.press('Escape'); await sleep(400);
+  await tap(B, detail + ' [data-jump]'); await B.waitForSelector('#post-' + post + '.pass-hit');
+  check(true, '같은 모임의 해당 피드 글로 이동');
+  await toHub(B); await enter(B, 'd_' + a); await B.waitForSelector(shared(feedKey)); await sleep(500); await toHub(B);
+  await A.evaluate(() => setTab('plan')); await A.waitForSelector(from(planKey)); await shot(A, 'plan');
+  await openShare('day.' + group + '.' + day); await topHas(A, '하루 일정'); await closeSheets(A);
+  await openShare('plans.' + group + '.all'); await topHas(A, '전체 일정'); await closeSheets(A);
+  check(true, '하루 일정과 전체 일정도 따로 공유');
+  await openShare(planKey); await tap(A, sheet + ' [data-fill]');
+  const note = await A.$eval(sheet + ' .pass-note input', el => el.value);
+  check(note.includes(planData.제목) && note.includes('15:30') && !note.includes(planData.메모), '요약은 시간·장소만, 메모 제외');
+  await A.$eval(sheet + ' .pass-note input', el => { el.value = '토요일에 함께 걸어요'; el.dispatchEvent(new Event('input')); });
+  await tap(A, sheet + ' [data-make]'); await sheetReady(A, maker);
+  check((await topText(A)).includes('토요일에 함께 걸어요'), '새 방에서 보낼 내용도 초대하기 전에 미리 보여 줌');
+  await A.keyboard.press('Escape'); await sleep(360);
+  check(await A.$eval(sheet + ' .pass-note input', e => e.value) === '토요일에 함께 걸어요', '새 방 만들기를 취소해도 문구 유지');
+  await tap(A, sheet + ' [data-make]'); await sheetReady(A, maker);
+  await tap(A, `${maker} [data-person="${b}"]`);
+  await A.select(maker + ' select', gk);
+  await tap(A, `${maker} [data-person="${c}"]`);
+  await A.type(maker + ' [name=roomName]', '주말 산책'); await shot(A, 'new');
+  await tap(A, maker + ' [data-submit]');
+  await A.waitForFunction(() => TripChat.viewing().startsWith('r_'), { timeout: 40000 });
+  const roomKey = await A.evaluate(() => TripChat.viewing()), path = 'chatRooms/' + roomKey.slice(2);
+  await until('첫 메시지', async () => (await chats(path)).length);
+  const first = await texts(path);
+  check(first.length === 1 && first[0] === '토요일에 함께 걸어요\nhttps://uri-trip-yeongno.web.app/?item=' + planKey, '새로 만든 방의 첫 메시지로 일정 공유, 원본 제목·메모 복사 없음');
+  for (const p of [B, C]) {
+    await openList(p); await tap(p, `${listOv} [data-invite="${roomKey}"]`);
+    check(!(await topText(p)).includes(planData.제목), '초대 수락 전에는 공유 카드도 없음');
+    await tap(p, invite + ' [data-answer=accept]'); await viewing(p, roomKey);
+  }
+  await B.waitForFunction(t => document.querySelector('.ch-shared')?.textContent.includes(t), {}, planData.제목);
+  await C.waitForFunction(() => document.querySelector('.ch-shared')?.textContent.includes('원본을 볼 수 없어요'));
+  check(!(await topText(C)).includes(planData.장소) && (await topText(C)).includes('함께 걸어요'), '원본 모임 밖 친구는 직접 쓴 문구만 봄');
+  await tap(C, shared(planKey)); await hasToast(C, '볼 권한'); check(!await C.$(detail), '카드를 눌러도 비공개 모임에 가입하거나 일정이 열리지 않음');
+  await shot(B, 'received'); await tap(B, shared(planKey)); await sheetReady(B, detail);
+  check((await topText(B)).includes(planData.메모), '모임 멤버는 실제 일정의 메모까지 확인');
+  await tap(B, detail + ' [data-jump]'); await B.waitForSelector(`#view .tl-w.pass-hit[data-pid="${plan}"]`);
+  await B.goto(BASE + '?emu&as=endbin&item=' + planKey, { waitUntil: 'domcontentloaded' }); await signedIn(B);
+  await B.waitForSelector(`#view .tl-w.pass-hit[data-pid="${plan}"]`);
+  check(!new URL(B.url()).searchParams.has('item'), '공유 링크로 재시작하면 원하는 일정으로 이동 후 주소 정리');
+  await seed(plan, { ...planData, 제목: '변경된 산책 일정' });
+  await tap(A, shared(planKey)); await sheetReady(A, detail);
+  check((await topText(A)).includes('변경된 산책 일정'), '공유 뒤 수정된 원본을 다시 읽음');
+  await closeSheets(A);
+  await A.evaluate(() => setTab('plan'));
+  await openShare(planKey);
+  await tap(A, target(roomKey)); await tap(A, sheet + ' [data-send]');
+  await until('기존 초대방에 보내기', async () => (await chats(path)).length === 2);
+  check((await texts(path))[1] === first[0].split('\n')[1], '이미 있는 초대방에 문구 없이 공유');
+  await A.evaluate(() => setTab('notice')); await tap(A, '#view [data-action=notice]');
+  await tap(A, '.ov.open [data-pass^="notice."]'); await sheetReady(A, sheet); await closeSheets(A);
+  await A.evaluate(() => setTab('poll')); await openShare('poll.' + group + '.poll-outing'); await closeSheets(A);
+  await A.evaluate(() => setTab('share')); await openShare('share.' + group + '.share-place'); await closeSheets(A);
+  check(!await A.$('[data-pass$=".share-wallet"]'), '공지·투표·공유함에 공유 버튼, 계좌는 제외');
+  await A.evaluate(() => openInvite()); await tap(A, '.ov.open [data-inv=chat]'); await sheetReady(A, sheet);
+  check((await topText(A)).includes('모임 초대 링크'), '초대 링크를 보낼 때 가입 권한을 별도로 안내');
+  await tap(A, target(roomKey)); await tap(A, sheet + ' [data-send]');
+  await until('초대 링크 보내기', async () => (await texts(path)).length === 3);
+  check((await texts(path))[2].startsWith('https://uri-trip-yeongno.web.app/?join=' + group + '.'), '모임 초대만 가입용 링크로 전달');
+  await closeSheets(A);
+  await A.evaluate(id => openCircleInvite(id), cid); await tap(A, '.ov.open [data-ci=chat]'); await sheetReady(A, sheet);
+  check((await topText(A)).includes('그룹 참가 신청'), '그룹의 신청 링크도 대화방으로 공유');
+  await closeSheets(A);
+  for (const [p, u] of [[A, a], [B, b], [C, c]]) {
+    await toHub(p); await enter(p, roomKey);
+    await tap(p, top + ' [data-c=menu]'); await tap(p, '.ov.open [data-m=leave]'); await okBtn(p);
+    await until('나가기', async () => !await index(u, roomKey)); await toHub(p); await forget(p);
+  }
+  await A.evaluate(g => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    openGroup(g, { tab: 'feed' });
+  }, group);
+  await openShare(feedKey);
+  check(await A.$eval(sheet + ' [data-external]', el => !el.offsetWidth), '기기 공유가 없을 때 중복된 복사 버튼은 숨김');
+  await A.type(sheet + ' .pass-note input', '한강');
+  await tap(A, sheet + ' [data-external]');
+  check(await A.evaluate(() => window.__copied) === '한강\n' + url, '기기 공유가 없을 때 덧붙인 메시지와 주소를 함께 복사');
+  await toHub(A);
+  await A.evaluate(() => { delete navigator.share; delete navigator.clipboard; });
+  await A.evaluate(([url, group, day]) => TripShare.view(TripShare.fromText(url.split('=')[0] + '=day.' + group + '.' + day)), [url, group, day]);
+  await A.waitForSelector('#day-' + day + '.pass-hit');
+  check(true, '하루 일정 링크를 누르면 해당 날짜로 이동');
+  await toHub(A);
+  // 모임 밖에 있는 그룹 멤버도 그룹 전체 글로 공개된 원본 사진만 볼 수 있다.
+  await patch(K, { memberUids: [a, b, c] });
+  try {
+    await C.waitForFunction(cid => !!circleById(cid), {}, cid);
+    await patch(source, { circle: cid, circleNo: 1, next: { date: day, title: planData.제목, time: '15:30' } });
+    await seed(post, { ...postData, 폭: cid, 폭번: 1 });
+    await A.waitForFunction((g, c) => groupById(g)?.circle === c, {}, group, cid);
+    await A.evaluate(c => showCircle(c, { tab: 'plan' }), cid);
+    await openShare(planKey);
+    check((await topText(A)).includes('변경된 산책 일정'), '그룹 일정 모아 보기에서도 해당 모임의 일정 공유');
+    await toHub(A);
+    await C.evaluate(url => TripShare.view(TripShare.fromText(url)), url);
+    await sheetReady(C, detail);
+    check(!(await C.$(detail + ' [data-jump]')), '모임에 속하지 않은 그룹 멤버에게 모임 이동 버튼은 숨김');
+    await tap(C, detail + ' [data-photo]'); await C.waitForSelector('.ov.full.open .lb-slide img.ok');
+    check(true, '그룹 피드에 들르지 않아도 공유된 그룹 전체 사진을 열 수 있음');
+    await toHub(C);
+  } finally {
+    await seed(post, postData);
+    await patch(source, { circle: '' });
+    await patch(K, { memberUids: [a, b] });
+  }
+  const trip = await mkGroup('자전거 여행', 'trip'), rows = [
+    ['todo', '준비', { 할일: '자전거 준비', 기한: day }],
+    ['stay', '숙소', { 숙소명: '초록빛 숙소', 체크인: day }],
+    ['air', '항공', { 편명: '우리 항공편', 구간: '가는 편', 날짜: day, 출발시각: '09:00' }],
+    ['tour', '투어', { 투어명: '한강 자전거', 날짜: day, 시간: '13:00' }],
+  ];
+  for (const [k, tab, data] of rows) await seed(k, { tab, ...data, 메모: '개인 메모' }, 'groups/' + trip);
+  await A.evaluate(g => openGroup(g, { tab: 'prep' }), trip);
+  await A.waitForFunction(() => rowsOf('투어').length === 1);
+  for (const [k, tab, data] of rows) {
+    const key = [k, trip, k].join('.'), sel = `.ov.open [data-pass="${key}"]`;
+    await A.evaluate((t, id) => openForm(t, id), tab, k);
+    await tap(A, sel); await sheetReady(A, sheet + ' [data-copy]');
+    const preview = await topText(A);
+    await closeSheets(A);
+    await A.evaluate(key => TripShare.view(TripShare.fromText('https://uri-trip-yeongno.web.app/?item=' + key)), key);
+    await tap(A, detail + ' [data-jump]'); await A.waitForSelector(sel);
+    check(preview.includes(Object.values(data)[0]) && !preview.includes('개인 메모'), tab + ' 항목 공유, 메모 없는 미리보기와 원본 다시 열기');
+    await closeSheets(A);
+  }
+  await toHub(A);
 });
 
 /* ══════════ 4. 사진 글 · 신고 ══════════ */

@@ -18,6 +18,7 @@ const { initializeApp } = need('firebase-admin/app'), { getFirestore, Timestamp:
 initializeApp({ projectId: 'demo-uritrip' });
 const adb = getFirestore();
 const chat = await import('../functions/chat.js'), { notifyFriend } = await import('../functions/notifications.js');
+const { changeRoom, chatRoom } = await import('../functions/chat-rooms.js');
 
 const DAY = 86400000, PRE = 'data:image/webp;base64,', RUN = Date.now().toString(36); // 돌릴 때마다 다른 이름: 앞 테스트의 늦은 트리거와 섞이지 않게
 const u = n => n + RUN, gidOf = n => `trip-${n}-${RUN}`, cidOf = n => `circle-abcdefghijkl-${n}-${RUN}`;
@@ -83,6 +84,79 @@ before(async () => {
   await group(gidOf('base'), [alice, dan]);
 });
 after(async () => { await env?.cleanup(); });
+
+describe('초대방', () => {
+  const person = (uid, via = 'friend') => ({ uid, via });
+  test('방장과 대기자까지 50명. 한 자리를 두고 동시에 초대하면 한 명만 추가', async () => {
+    const id = adb.collection('chatRooms').doc().id, c = cidOf('capacity');
+    const guests = Array.from({ length: 50 }, (_, i) => u('guest' + i));
+    await Promise.all(guests.map(account));
+    await circle(c, [alice, ...guests]);
+    const request = (action, ids) => changeRoom(adb, alice, { id, name: '산책', action, people: ids.map(uid => person(uid, 'c_' + c)) });
+    await assert.rejects(request('create', guests), { code: 'invalid-argument' });
+    await request('create', guests.slice(0, 48));
+    const last = await Promise.allSettled(guests.slice(48).map(uid => request('invite', [uid])));
+    assert.deepEqual(last.map(x => x.reason?.code || x.status).sort(), ['fulfilled', 'resource-exhausted']);
+    assert.equal((await index(alice, 'r_' + id)).waiting.length, 49);
+    await changeRoom(adb, alice, { action: 'leave', id });
+    assert.ok(!await index(guests[0], 'r_' + id));
+  });
+  test('초대할 수 있는 사람만, 수락 전에는 글을 못 봄. 거절과 나가기, 마지막 멤버 뒤 정리', async () => {
+    const id = adb.collection('chatRooms').doc().id, key = 'r_' + id, path = 'chatRooms/' + id;
+    const g = gidOf('private'), c = cidOf('private');
+    await group(g, [alice, dan, vic], { viewers: [vic] }); await circle(c, [alice, zoe]);
+    const change = (uid, action, people) => changeRoom(adb, uid, { action, id, name: '산책 준비', people });
+    const create = (...ps) => change(alice, 'create', ps);
+    for (const p of [person(alice), person(dan), person(bob, 'g_' + g), person(vic, 'c_' + c), person(bob, 'g_bad/id')])
+      await assert.rejects(create(p));
+    await assert.rejects(create(person(bob), person(bob)));
+    await assert.rejects(change(vic, 'create', [person(dan, 'g_' + g)]));
+    await assert.rejects(change(null, 'create', [person(bob)]));
+    assert.ok(!await val(path));
+    const people = [person(bob), person(dan, 'g_' + g), person(zoe, 'c_' + c)];
+    assert.deepEqual(await create(...people), [bob, dan, zoe]);
+    assert.deepEqual(await create(...people), []);
+    assert.deepEqual(Object.keys(await index(bob, key)).sort(), ['born', 'invite', 'name']);
+    const mid = await sendPic(path, alice);
+    await assertFails(getDoc(doc(db(bob), path, 'chat', mid)));
+    await assert.rejects(change(vic, 'accept'));
+    await change(bob, 'accept'); await change(dan, 'decline');
+    assert.ok(!await index(dan, key));
+    await assert.rejects(change(bob, 'invite', [person(dan)]));
+    await assertSucceeds(getDoc(doc(db(bob), path, 'chatPics', mid)));
+    const msgId = await send(path, bob);
+    await until('참여자만 색인', () => indexed(alice, key, path + '/chat/' + msgId));
+    assert.equal((await index(zoe, key)).by, undefined);
+    await circle(c, [alice]);
+    await assert.rejects(change(zoe, 'accept'));
+    await change(alice, 'leave');
+    assert.ok(!await index(zoe, key) && !await index(alice, key));
+    assert.deepEqual((await index(bob, key)).members, [bob]);
+    await assertFails(getDoc(doc(db(alice), path, 'chat', mid)));
+    await change(bob, 'leave');
+    await until('빈 방 지우기', async () => !await count(path + '/chat') && !await count(path + '/chatPics'));
+    await assert.rejects(create(...people));
+  });
+  test('차단과 탈퇴, 기존 방 추가 초대', async () => {
+    const id = adb.collection('chatRooms').doc().id, key = 'r_' + id, path = 'chatRooms/' + id;
+    const [x, y, z] = ['one','two','three'].map(u);
+    await Promise.all([x, y, z].map(account)); await friends(x, y); await friends(x, z);
+    const change = (uid, action, to) => changeRoom(adb, uid, { action, id, name: '다음 산책', people: to && [person(to)] });
+    await change(x, 'create', y); await change(y, 'accept');
+    const cut = adb.doc(`users/${z}/blocks/${x}`);
+    await cut.set({ at: new Date() }); await change(x, 'invite', z);
+    assert.ok(!await index(z, key));
+    await cut.delete(); await change(x, 'invite', z);
+    assert.equal((await index(z, key)).invite, x);
+    await cut.set({ at: new Date() }); await assert.rejects(change(z, 'accept'));
+    const mid = await sendPic(path, x);
+    await adb.doc('users/' + x).delete();
+    await until('탈퇴 때 쓴 글과 사진을 지우고 방장 넘기기', async () =>
+      !await index(x, key) && !await index(z, key) && !await val(path + '/chatPics/' + mid) && !await val(path + '/chat/' + mid));
+    assert.deepEqual((await val(path)).memberUids, [y]);
+    await change(y, 'leave');
+  });
+});
 
 describe('방 색인', () => {
   test('푸시를 보내다 실패해도 트리거는 끝나고 다음 글까지 색인이 이어짐', async () => {
@@ -307,6 +381,24 @@ describe('푸시의 모양 (보내기만 가로챔)', () => {
     return out.map(m => ({ to: m.token, ...m.data }));
   }
   const keyOf = room => createHash('sha256').update(`${room}|${DEV}`).digest('hex').slice(0, 24);
+  test('초대는 대상자에게 한 번만, 메시지는 수락한 사람에게만 전달하고 방 이름과 내용은 숨김', async () => {
+    const id = adb.collection('chatRooms').doc().id, key = 'r_' + id, room = 'chatRooms/' + id;
+    const [host, guest, pending] = ['inviter', 'joined', 'pending'].map(u);
+    await Promise.all([host, guest, pending].map(account));
+    for (const uid of [guest, pending]) {
+      await friends(host, uid); await device(uid, { allow: ['invite', 'chat'] });
+    }
+    const make = () => chatRoom.run({ auth: { uid: host }, data: { action: 'create', id, name: 'PRIVATE_방',
+      people: [guest, pending].map(uid => ({ uid, via: 'friend' })) } });
+    out.length = 0;
+    await make(); await make();
+    assert.deepEqual(out.map(m => m.token).sort(), [guest, pending].map(tokenOf).sort());
+    for (const m of out) assert.deepEqual(m.data, { type: 'trip', device: DEV, key: keyOf(key), title: '새 초대가 있어요', kind: 'invite' });
+    await changeRoom(adb, guest, { action: 'accept', id });
+    const mid = await send(room, host);
+    const got = await push(chat.chatFanRoom, { id, mid }, `${room}/chat/${mid}`);
+    assert.deepEqual(got, [{ to: tokenOf(guest), type: 'trip', device: DEV, key: keyOf(key), title: '새 메시지가 있어요', kind: 'chat' }]);
+  });
 
   test('쓴 사람을 뺀 멤버에게, 같은 방은 같은 key, 글 · 이름 · 방 id 는 없음. 끈 방과 모임별 수준을 따름', async () => {
     const g = gidOf('push'), room = 'groups/' + g, key = 'g_' + g;

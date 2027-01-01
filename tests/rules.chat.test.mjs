@@ -25,6 +25,7 @@ const AB = pairOf('alice', 'bob');
 const ROOMS = {
   모임: { at: ['groups', G], key: 'g_' + G, writer: 'bob', other: 'alice', runs: ['alice', 'dave'], out: 'zoe' },
   그룹: { at: ['circles', C], key: 'c_' + C, writer: 'bob', other: 'erin', runs: ['alice', 'dave'], out: 'zoe' },
+  초대방: { at: ['chatRooms', 'walk'], key: 'r_walk', writer: 'bob', other: 'alice', runs: [], out: 'erin' },
   '1:1': { at: ['dms', AB], key: 'd_' + AB, writer: 'bob', other: 'alice', runs: [], out: 'erin' }
 };
 const sec = (n = 0) => Math.floor(Date.now() / 1000) + n;
@@ -71,6 +72,7 @@ beforeEach(async () => {
       memberUids: ['alice', 'bob', 'dave', 'vic'], inviteCode: 'invite-code-abcdefghijkl-0123'
     });
     await setDoc(doc(d, 'circles', C), { name: '모임들', memo: '', owner: 'alice', admins: ['dave'], memberUids: ['alice', 'bob', 'dave', 'erin'], banned: [], at: Timestamp.now() });
+    await setDoc(doc(d, 'chatRooms', 'walk'), { name: '산책', memberUids: ['alice', 'bob'], pending: [{ uid: 'erin', via: 'c_' + C }] });
     for (const [a, b] of [['alice', 'bob'], ['bob', 'alice']]) await setDoc(doc(d, 'users', a, 'friends', b), { name: b, photo: '', at: Timestamp.now() });
   });
 });
@@ -186,6 +188,33 @@ describe('그룹 방', () => {
     await assertFails(getDoc(chat(db('vic'), r, mid))); await assertFails(send(r, 'vic'));
     const inMeet = await seed(ROOMS.모임, 'alice', 9); // 거꾸로: 그룹에만 든 사람은 모임의 대화를 못 봄
     await assertFails(getDoc(chat(db('erin'), ROOMS.모임, inMeet)));
+  });
+});
+
+describe('초대방 참여와 색인은 서버만 바꾼다', () => {
+  test('초대만 받은 사람, 나간 사람은 볼 수 없음. 내 색인도 read 외에는 못 고침', async () => {
+    const r = ROOMS.초대방, mid = await seed(r, 'bob', 4, { pic: pic() }), d = db('alice'), e = db('erin');
+    const index = (db, u) => doc(db, 'users', u, 'rooms', r.key);
+    await assertFails(setDoc(index(d, 'alice'), { read: serverTimestamp() }));
+    await asAdmin(async a => {
+      await setDoc(index(a, 'alice'), { members: ['alice', 'bob'], name: '산책' });
+      await setDoc(index(a, 'erin'), { invite: 'alice', name: '산책' });
+    });
+    await assertSucceeds(updateDoc(index(d, 'alice'), { read: serverTimestamp() }));
+    await assertFails(updateDoc(index(e, 'erin'), { members: ['erin'], invite: deleteField() }));
+    await assertFails(updateDoc(index(e, 'erin'), { read: serverTimestamp() }));
+    await assertFails(deleteDoc(index(d, 'alice')));
+    await assertFails(getDoc(doc(e, ...r.at)));
+    await assertFails(getDocs(collection(d, 'chatRooms')));
+    await assertFails(setDoc(doc(d, 'chatRooms', 'other'), { memberUids: ['alice'] }));
+    await assertFails(updateDoc(doc(d, ...r.at), { memberUids: arrayUnion('erin') }));
+    await assertFails(deleteDoc(doc(d, ...r.at)));
+    await asAdmin(a => updateDoc(doc(a, ...r.at), { memberUids: ['bob'] }));
+    for (const x of [d, e]) {
+      await assertFails(getDoc(chat(x, r, mid)));
+      await assertFails(getDoc(pics(x, r, mid)));
+    }
+    await assertFails(send(r, 'alice'));
   });
 });
 

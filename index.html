@@ -3458,8 +3458,10 @@ function gateState() {
   if (!FB.known) return 'boot';
   return IN_APP ? 'inapp' : 'login';
 }
-/** 이 앱의 주소 (초대 링크로 들어왔으면 그 초대까지 붙여서) */
+/** 앱 안 브라우저에서 기본 브라우저로 보낼 때도 공유된 항목이나 초대의 주소를 유지한다. */
 function entryURL() {
+  const shared = window.TripShare?.pendingItem();
+  if (shared) return shared.url;
   const j = pendingJoin();
   if (!j && pendingCircle()) return circleLinkURL(pendingCircle(), circleInfo());
   if (!j && pendingFriend()) return friendURL(pendingFriend(), friendInfo().by);
@@ -3502,6 +3504,9 @@ function gateFeatsHTML() {
 /* ── 시작 화면 그리기 ── */
 /** 초대받은 모임: 티켓 (본문: 누가 어느 모임에, 꼬리: 초대 도장). 이 화면에서는 이 티켓만 티켓 모양 */
 function inviteCard() {
+  const shared = window.TripShare?.pendingItem();
+  if (shared) return `<div class="gate-inv tk"><div class="tk-main"><p class="inv-t">공유받은 <b>${esc(shared.label)}</b></p><small>원본을 볼 수 있는 계정으로 로그인해 주세요.</small></div>
+    <div class="tk-stub"><span class="stamp">${icon(shared.ic, 'sm')}<small>공유</small></span></div></div>`;
   if (!pendingJoin()) return circleGateCard() || friendGateCard();
   const { t, by, k, c, cn } = inviteInfo();
   const w = k ? '모임' : '여행'; // 초대 링크의 k 는 꾸밈용 (k 가 없는 링크는 여행)
@@ -3576,7 +3581,7 @@ function renderGate() {
   if (app.hidden !== !!st) { app.hidden = !!st; if (!st) measureTop(); }
   if (gate.hidden !== !st) gate.hidden = !st;
   sysBars(); adSync();
-  if (!st) { gate.innerHTML = ''; delete gate.dataset.st; return; }
+  if (!st) { gate.innerHTML = ''; delete gate.dataset.st; window.TripShare?.resume(); return; }
   if (gate.dataset.st !== st) { gate.dataset.st = st; gate.innerHTML = gateHTML(st); gate.scrollTop = 0; }
   else morphInner(gate, gateHTML(st)); // 같은 화면: 입력 중인 값 유지
 }
@@ -3907,6 +3912,7 @@ function applyTrips(force) {
   mixVisit(curCircle()); // 바뀐 것 없이 서버와 맞춰지기만 하면 paint 가 안 불림: 기다리던 모아 보기의 읽기를 여기서
   maybeJoin();
   frAfterTrips(next);
+  window.TripShare?.resume();
   if (FB.welcome) renderGate(); // 이름 정하기 화면의 ‘함께하게 될 여행’ 이름을 실제 이름으로
 }
 
@@ -6730,7 +6736,7 @@ function viewPlan(trip) {
     const dt = pd(d);
     return `<section class="day plan-day${d === TODAY ? ' today' : ''}" id="day-${d}">
       <h2 class="sr">${esc(md(d))}${idx >= 0 ? `, ${idx + 1}일차` : ''}${d === TODAY ? ', 오늘' : ''}</h2>
-      <div class="day-h" aria-hidden="true"><span class="dm">${dt.getMonth() + 1}월</span><b class="dd num">${dt.getDate()}일</b><span class="dw ${wdClass(d)}">${WD[dt.getDay()]}요일</span>${idx >= 0 ? `<span class="dn">${idx + 1}일차</span>` : ''}${d === TODAY ? '<span class="dt-now">오늘</span>' : ''}</div>
+      <div class="pass-day"><div class="day-h" aria-hidden="true"><span class="dm">${dt.getMonth() + 1}월</span><b class="dd num">${dt.getDate()}일</b><span class="dw ${wdClass(d)}">${WD[dt.getDay()]}요일</span>${idx >= 0 ? `<span class="dn">${idx + 1}일차</span>` : ''}${d === TODAY ? '<span class="dt-now">오늘</span>' : ''}</div>${rows ? shareBtn('하루', d) : ''}</div>
       <div class="daycard">${rows ? `<div class="tl-list${items.some(r => r.시간) || bl.some(x => x.time) ? '' : ' untimed'}" data-day="${d}">${rows}</div>` : '<p class="day-empty">아직 정해진 일정이 없어요</p>'}
         <div class="day-acts"><button class="day-add" data-action="add" data-sheet="일정" data-date="${d}">${icon('plus', 'sm')}이 날에 추가</button>${items.some(geoOf) || bl.some(x => geoOf(x.r)) ? `<button class="day-add rt" data-action="route" data-date="${d}">${icon('map', 'sm')}지도로 보기</button>` : ''}</div></div>
     </section>`;
@@ -6742,7 +6748,7 @@ function viewPlan(trip) {
     ['pause', '<b>보류</b>날짜를 정하지 않은 일정을 맨 아래에 담아 둬요. 일정에 넣기를 누르면 날짜를 골라 넣어요.'],
     ['map', `<b>지도로 보기</b>지도에서 고른 장소가 있는 날은 그날 동선을 지도로 봐요. ${meet && kindOf(trip) === 'meetup' ? '' : '전체 동선에서는 모든 날을 날마다 다른 색으로 이어서 봐요.'}`],
     ['calendar', `<b>캘린더로 내보내기</b>휴대폰 캘린더에 ${esc(w)} 일정을 한 번에 넣어요.`]], { label: '일정 도움말' });
-  const ics = `<div class="plan-foot" data-key="pl-ics">${plans.some(p => pd(p.날짜)) || pd(trip.시작일) ? `<button class="btn text" data-action="ics-all">${icon('calendar', 'sm')}캘린더로 내보내기</button>` : ''}${aiBtn}${help}</div>`;
+  const ics = `<div class="plan-foot" data-key="pl-ics">${shareBtn('일정표', 'all', S.trip, 'pass-full')}${plans.some(p => pd(p.날짜)) || pd(trip.시작일) ? `<button class="btn text" data-action="ics-all">${icon('calendar', 'sm')}캘린더로 내보내기</button>` : ''}${aiBtn}${help}</div>`;
 
   const all = routeAllOk(trip) ? `<div class="plan-all" data-key="pl-all"><button class="btn text sm" data-action="route" data-date="${ROUTE_ALL}">${icon('map', 'sm')}전체 동선</button></div>` : '';
   return (days.length > 1 || (days.length && jumpHeld) ? strip : '') + all + sections + undatedHTML + heldHTML(held) + ics;
@@ -7660,7 +7666,7 @@ function openNotice(id) {
   const n0 = S.data.공지.find(r => r.id === id); if (!n0) return;
   const can = canManage(curTrip());
   const foot = can ? `<button class="btn danger" data-n="del" aria-label="공지 삭제">${icon('trash')}</button><button class="btn ghost" data-n="pin">${icon('pin-on', 'sm')}<span data-pin-label>${n0.고정 === '예' ? '고정 풀기' : '고정'}</span></button><button class="btn primary" data-n="edit">${icon('edit', 'sm')}고치기</button>` : '';
-  const ov = openOverlay(sheetShell('공지', `<div data-notice>${html()}</div>`, foot), { label: '공지', onClose: () => liveViews.delete(update) });
+  const ov = openOverlay(sheetShell('공지', `<div data-notice>${html()}</div>`, foot, shareBtn('공지', id)), { label: '공지', onClose: () => liveViews.delete(update) });
   const box = ov.querySelector('[data-notice]');
   const update = () => { morphInner(box, html()); const n = S.data.공지.find(r => r.id === id), l = ov.querySelector('[data-pin-label]'); if (n && l) l.textContent = n.고정 === '예' ? '고정 풀기' : '고정'; };
   liveViews.add(update);
@@ -7709,7 +7715,7 @@ function pollCardHTML(trip, p) {
     ['clock', '마감되면 더 고를 수 없어요. 마감 시간이 없으면 만든 사람이 직접 마감해요.'],
     date && ['calendar', '날짜를 정하면 일정에 넣고 투표는 마감돼요.']]);
   return `<div class="poll-h"><span class="poll-tags">${tags.map(t => `<span class="kb">${t}</span>`).join('')}${help}</span><span class="poll-st${open ? '' : ' shut'}">${icon('clock', 'sm')}${esc(status)}</span>
-      ${edit ? `<button class="more" data-action="poll-menu" data-id="${esc(p.id)}" aria-label="투표 메뉴">${icon('more')}</button>` : ''}</div>
+      ${shareBtn('투표', p.id)}${edit ? `<button class="more" data-action="poll-menu" data-id="${esc(p.id)}" aria-label="투표 메뉴">${icon('more')}</button>` : ''}</div>
     <h3 class="poll-q">${esc(p.질문 || '(질문 없음)')}</h3>${p.메모 ? `<p class="poll-memo">${esc(p.메모)}</p>` : ''}
     ${decided}${bestLine}
     <div class="poll-opts" role="group" aria-label="${esc(p.질문)} ${pollMulti(p) ? '여러 개 고르기' : '하나 고르기'}">${rows}</div>
@@ -7977,7 +7983,7 @@ function shareCardHTML(trip, r) {
   }
   return `<article class="card sh k-${kind}" data-key="sh-${esc(r.id)}">
     <div class="sh-h"><span class="sh-ic">${icon(SHARE_ICON[kind])}</span><span class="sh-t"><b>${esc(r.제목 || '(제목 없음)')}</b><small><span class="sr">${kind}, </span>${r.작성자 ? `${esc(r.작성자)}, ` : ''}${esc(postAgo(r.작성시각))}</small></span>
-      ${own ? `<button class="more" data-action="share-menu" data-id="${esc(r.id)}" aria-label="${esc(r.제목)} 메뉴">${icon('more')}</button>` : ''}</div>
+      ${kind === '계좌' ? '' : shareBtn('공유', r.id)}${own ? `<button class="more" data-action="share-menu" data-id="${esc(r.id)}" aria-label="${esc(r.제목)} 메뉴">${icon('more')}</button>` : ''}</div>
     ${body}${r.메모 ? `<p class="sh-memo">${linkify(r.메모)}</p>` : ''}</article>`;
 }
 function openShareMenu(id) {
@@ -8589,7 +8595,8 @@ function openForm(sheet, id, preset) {
   const stamp = () => (AUTHORED.includes(sheet) || sheet === '공지' ? { 작성자: getMe(), 작성시각: isoLocal(), ...(MODE === 'live' ? { uid: myUid() } : {}) } : {});
   const foot = `${canDel ? `<button class="btn danger" data-del aria-label="삭제">${icon('trash')}</button>` : ''}${ro ? '<button class="btn primary" data-close>닫기</button>' : `<button class="btn primary" data-save>${isNew ? '추가하기' : '저장'}</button>`}`;
   const anyHint = fields.some(f => f.hint || f.type === 'split') || sheet === '공유' || !!cf;
-  const ov = openOverlay(sheetShell(title, body, foot, anyHint ? formHelp(`form-${sheet}`, title, sheet === '공유' ? [['users', '공유함은 이 모임 사람 모두가 볼 수 있어요.']] : cf ? () => cfHelp(cf) : []) : ''), { label: title, onClose: slip => {
+  const send = !isNew && cur.종류 !== '계좌' ? shareBtn(sheet, id) : '';
+  const ov = openOverlay(sheetShell(title, body, foot, send + (anyHint ? formHelp(`form-${sheet}`, title, sheet === '공유' ? [['users', '공유함은 이 모임 사람 모두가 볼 수 있어요.']] : cf ? () => cfHelp(cf) : []) : '')), { label: title, onClose: slip => {
     const drop = () => { if (att) attClosed(att); };
     if (cf) cf.ui.live(false);
     if (!slip || ro || (cf && cf.busy) || formSig(form, att) === sig0) { drop(); return; } // 그룹 안에 만드는 중이면 닫아도 이어서 만들어짐
@@ -9550,13 +9557,13 @@ function forgetPhotos(ids) {
 const photoKeep = gid => !FB.user || isJoined(gid) || !!groupById(gid);
 /** 사진 1장: 메모리 → 기기 캐시 → 서버(사진 문서 하나) 순으로 찾음.
  *  gid: 그 사진이 든 모임(없으면 지금 연 모임). 다른 모임에서 찾으면 문서가 없어서 멀쩡한 사진이 PHOTO_GONE 에 남으므로, 지금 연 모임의 것이 아니면 꼭 넘김 */
-function ensurePhoto(id, gid = S.trip) {
+function ensurePhoto(id, gid = S.trip, cid) {
   if (PHOTO_URL.has(id)) return Promise.resolve(PHOTO_URL.get(id));
   if (PHOTO_GONE.has(id)) return Promise.resolve(null);
   if (id.includes('/') && !id.startsWith(`${gid}/`)) return Promise.resolve(null); // 다른 모임의 열쇠를 사진 id 로 적어 둔 글: 여기서 물으면 그 모임의 진짜 사진이 없는 것이 되거나 바뀌어 보임
   if (PHOTO_WAIT.has(id)) return PHOTO_WAIT.get(id);
   const p = (async () => {
-    if (id.includes('/') || !photoKeep(gid)) return await widePhoto(id, gid); // `모임/사진` 열쇠는 그 모임에 막 들어간 뒤에도 기기 보관에 넣지 않음
+    if (id.includes('/') || !photoKeep(gid)) return await widePhoto(id, gid, cid); // `모임/사진` 열쇠는 그 모임에 막 들어간 뒤에도 기기 보관에 넣지 않음
     const hit = await PhotoDB.get(id);
     if (hit && hit.blob) return setPhotoURL(id, hit.blob);
     if (MODE === 'demo' || !FB.user || !navigator.onLine) return null;
@@ -9571,8 +9578,8 @@ function ensurePhoto(id, gid = S.trip) {
   return p;
 }
 /** 들지 않은 모임의 사진: 기기 보관을 보지도 넣지도 않고 늘 서버에서. 거절은 그사이 닫혔거나 지워진 글. 받은 것과 거절된 것은 CR.widePics 에 적어 두고 그룹에서 빠지면 놓음 (wideClean) */
-async function widePhoto(id, gid) {
-  const cid = CR.wide.cid, me = myUid(), live = () => myUid() === me && !!circleById(cid);
+async function widePhoto(id, gid, cid = CR.wide.cid) {
+  const me = myUid(), live = () => myUid() === me && !!circleById(cid);
   if (!FB.user || !navigator.onLine || !cid) return null;
   try {
     const d = (await photoSlot(() => FB.F.getDocFromServer(photoRef(gid, id)))).data(); if (!live()) return null;
@@ -9867,6 +9874,14 @@ function postText(r, ph) {
   const clamp = long && !EXPANDED.has(r.id);
   return text ? `<p class="post-text${ph.length ? '' : ' big'}${clamp ? ' clamp' : ''}">${clamp ? linkify(text).replace(/<a /g, '<a tabindex="-1" ') : linkify(text)}</p>${clamp ? `<button class="post-more" data-action="more-text" data-id="${esc(r.id)}">더 보기</button>` : ''}` : '';
 }
+// 초대 링크와 구분한다. 공유 버튼에는 원본 위치만 담는다. 계좌·정산·첨부 파일은 대상에 넣지 않는다.
+const PASS_KINDS = { 피드: 'feed', 일정: 'plan', 하루: 'day', 일정표: 'plans', 공지: 'notice', 투표: 'poll', 공유: 'share', 준비: 'todo', 숙소: 'stay', 항공: 'air', 투어: 'tour' };
+function shareBtn(sheet, id, gid = S.trip, cls = '') {
+  if (MODE !== 'live' || !id || !gid || !PASS_KINDS[sheet]) return '';
+  const word = { 피드: '피드 글', 하루: '이 날 일정', 일정표: '전체 일정', 공유: '공유함 항목' }[sheet] || LABEL[sheet];
+  return `<button type="button" class="pass-btn ${cls}" data-action="share-item" data-pass="${esc([PASS_KINDS[sheet], gid, id].join('.'))}" aria-label="${esc(word)} 공유" title="${esc(word)} 공유" aria-haspopup="dialog">${icon('send')}${sheet === '일정표' ? '전체 일정 공유' : sheet === '하루' ? '하루 공유' : ''}</button>`;
+}
+
 function postHTML(r) {
   const ph = photosOf(r);
   const likes = likeNames(r);
@@ -9878,7 +9893,7 @@ function postHTML(r) {
   const act = `<div class="post-act">
       <button class="ab like" data-action="like" data-id="${esc(r.id)}" aria-pressed="${liked}" aria-label="좋아요${likes.length ? ` ${likes.length}개` : ''}${wide ? ', 그룹 전체가 보는 글' : ''}">${icon('heart')}${likes.length || ''}</button>
       <button class="ab" data-action="comments" data-id="${esc(r.id)}" aria-label="댓글 ${cms.length}개">${icon('comment')}${cms.length || ''}</button>
-      ${likeLine(r, likes)}
+      ${shareBtn('피드', r.id, S.trip, 'ab')}${likeLine(r, likes)}
     </div>`;
   const cmHTML = cms.length ? `<button class="post-cms" data-action="comments" data-id="${esc(r.id)}">${cms.slice(-2).map(c => `<span class="c"><b>${esc(c.작성자)}</b>${esc(c.내용)}</span>`).join('')}${cms.length > 2 ? `<span class="all">댓글 ${cms.length}개 모두 보기</span>` : ''}</button>` : '';
   return `<article class="post${ph.length ? '' : ' words'}" id="post-${esc(r.id)}">
@@ -11013,7 +11028,7 @@ function openComments(postId) {
   const title = () => { const n = commentsOf(postId).length; return `댓글${n ? ` ${n}` : ''}`; };
   const update = () => { const box = ov.querySelector('.cm-list'); if (box) { box.innerHTML = listHTML(); ov.querySelector('.sheet-h h3').textContent = title(); } };
   const ov = openOverlay(sheetShell(title(), `<div class="cm-list">${listHTML()}</div>`,
-    `<form class="cm-form" autocomplete="off"><textarea name="comment" autocomplete="off" rows="1" maxlength="1000" placeholder="${!canEdit(curTrip(), 'feed') ? esc(denyMsg(curTrip(), 'feed')) : me0 ? `${esc(me0)}${josa(me0, '으로', '로')} 댓글 달기` : '댓글 달기'}" aria-label="댓글 입력" enterkeyhint="send"${canEdit(curTrip(), 'feed') ? '' : ' disabled'}></textarea><button class="cm-send" type="submit" aria-label="댓글 보내기" disabled>${icon('send')}</button></form>`),
+    `<form class="cm-form" autocomplete="off"><textarea name="comment" autocomplete="off" rows="1" maxlength="1000" placeholder="${!canEdit(curTrip(), 'feed') ? esc(denyMsg(curTrip(), 'feed')) : me0 ? `${esc(me0)}${josa(me0, '으로', '로')} 댓글 달기` : '댓글 달기'}" aria-label="댓글 입력" enterkeyhint="send"${canEdit(curTrip(), 'feed') ? '' : ' disabled'}></textarea><button class="cm-send" type="submit" aria-label="댓글 보내기" disabled>${icon('send')}</button></form>`, shareBtn('피드', postId)),
     { label: '댓글', onClose: () => liveViews.delete(update) });
   liveViews.add(update);
   const form = ov.querySelector('.cm-form'), ta = form.querySelector('textarea'), send = form.querySelector('.cm-send');
@@ -11047,6 +11062,7 @@ function openLightbox(postId, start = 0, wide = null) {
   const ov = openOverlay(`<div class="lb">
       <div class="lb-track">${ph.map((p, i) => { const u = PHOTO_URL.get(p.id); const src = u || p.t; const gone = !u && PHOTO_GONE.has(p.id); return `<div class="lb-slide${gone ? ' gone' : ''}"><img data-pid="${esc(p.id)}" class="${u ? 'ok' : ''}" ${src ? `src="${esc(src)}"` : ''} alt="사진 ${i + 1}/${ph.length}">${gone ? goneHTML() : ''}</div>`; }).join('')}</div>
       <span class="lb-count" data-count>${start + 1} / ${ph.length}</span>
+      ${shareBtn('피드', post.id, wide ? wide.gid : S.trip)}
       <button class="lb-x" data-close aria-label="닫기">${icon('x')}</button>
       ${wide ? '' : `<button class="lb-save" data-save aria-label="이 사진 저장 (원본 JPEG)">${icon('download')}<span>저장</span></button>`}
       <div class="lb-who">${esc(post.작성자)}, ${esc(postAgo(post.작성시각))}</div>
@@ -11057,7 +11073,8 @@ function openLightbox(postId, start = 0, wide = null) {
     savePhoto(ph[i].id, `${(curTrip() || {}).이름 || '사진'}-${post.작성자 || ''}-${i + 1}`);
   });
   requestAnimationFrame(() => { tr.scrollLeft = start * tr.clientWidth; updateCarousel(tr); });
-  ph.forEach(p => ensurePhoto(p.id, wide ? wide.gid : S.trip));
+  // 대화방에서 공유한 그룹 전체 글을 열면 그룹 피드를 아직 열지 않았을 수도 있다.
+  ph.forEach(p => ensurePhoto(p.id, wide ? wide.gid : S.trip, wide?.post.폭));
 }
 
 /* ═══════════════════════════ 설정 · 안내 ═══════════════════════════ */
@@ -11281,6 +11298,7 @@ function openModules() {
 
 /* ── 친구 초대 · 함께하는 사람 (로그인 모드) ── */
 const TRIP_GONE = (w = '모임') => `<p class="cm-empty">이 ${w}을 더는 볼 수 없어요.</p>`;
+const sendLinkButton = (attr, off = '') => `<button type="button" class="btn text block pass-link" data-${attr}="chat"${off}>${icon('send', 'sm')}대화방으로 보내기</button>`;
 function openInvite() {
   const t0 = curTrip(); if (!t0 || MODE !== 'live') return;
   const id = t0.id;
@@ -11301,6 +11319,7 @@ function openInvite() {
       <p class="inv-link" title="${esc(readableURL(inviteURL(t)))}">${esc(readableURL(inviteURL(t)))}</p>
       <div class="inv-btns">${canShare ? `<button class="btn primary" data-inv="share">${icon('share', 'sm')}공유</button><button class="btn ghost" data-inv="copy">${icon('copy', 'sm')}링크 복사</button>`
         : `<button class="btn primary" data-inv="copy">${icon('copy', 'sm')}링크 복사</button>`}</div>
+      ${sendLinkButton('inv', dead || FB.fresh.has(id) ? ' disabled' : '')}
       <div class="set-group">${t.circle ? mates + friends : friends + mates}
       ${canManage(t) ? `<button class="set-row" data-inv="renew"><span class="ico">${icon('refresh')}</span><span class="body"><span class="t">초대 링크 새로 만들기</span></span></button>` : ''}</div>
       ${canManage(t) ? `<div class="pm-row" data-key="inv-exp"><span class="ico">${icon('clock')}</span><span class="body"><span class="t">링크 기한</span>${exp ? `<span class="d">${esc(exp)}</span>` : ''}</span>${inviteExpOpts(t, true)}</div>`
@@ -11325,6 +11344,12 @@ function openInvite() {
     const b = e.target.closest('[data-inv]'); if (!b) return;
     const t = get(); if (!t || !canInvite(t)) return;
     const url = inviteURL(t), copied = '초대 링크를 복사했어요.', w = gWord(t);
+    if (b.dataset.inv === 'chat') {
+      const valid = () => { const g = get(); return g && canInvite(g) && g.inviteCode === t.inviteCode && (!num(g.inviteExp) || num(g.inviteExp) > Date.now()); };
+      if (valid()) TripShare.invite('모임 초대', t.이름 || w, url, valid, '방에 있는 모두에게 모임 초대 링크를 보내요.');
+      else toast('기한이 지난 링크예요.');
+      return;
+    }
     if (b.dataset.inv === 'friends') { openFriendPicker(id); return; }
     if (b.dataset.inv === 'mates') { openMatesInvite(id); return; }
     if (b.dataset.inv === 'copy') copyPlain(url, copied);
@@ -12408,6 +12433,11 @@ function openFriends() {
       if (act === 'out') { await sleep(340); unfriend(f).then(update); }
       return;
     }
+    if (d.fr === 'chat') {
+      const code = FR.code;
+      if (code) TripShare.invite('친구 추가', getMe(), friendURL(code, getMe()), () => FR.code === code, '방에 있는 모두에게 내 친구 링크를 보내요.');
+      return;
+    }
     if (d.fr === 'share') {
       const code = FR.code; if (!code) return;
       const url = friendURL(code, getMe());
@@ -12454,7 +12484,7 @@ function friendsHTML(codeErr = '') {
   const emptyHTML = empty ? `<div class="fr-empty sm" data-key="fr-empty"><span class="big">${icon('user-plus')}</span><span class="body"><b>아직 친구가 없어요</b></span></div>` : '';
   const meHTML = `<div class="fr-me" data-key="fr-me"><div class="fr-me-h">${faceHTML(me, myPhoto(), 'lg')}<span class="body"><span class="t">내 친구 코드</span><b>${esc(me)}</b></span></div>
     ${code ? `<div class="fr-code" translate="no" aria-label="친구 코드 ${esc(code.split('').join(' '))}">${esc(codeShow(code))}</div>
-      <div class="fr-btns"><button class="btn primary" data-fr="share">${icon('share', 'sm')}링크 보내기</button><button class="btn ghost" data-fr="qr">${icon('qr', 'sm')}QR 코드</button></div>`
+      <div class="fr-btns"><button class="btn primary" data-fr="share">${icon('share', 'sm')}링크 보내기</button><button class="btn ghost" data-fr="qr">${icon('qr', 'sm')}QR 코드</button></div>${sendLinkButton('fr')}`
     : `<div class="wait" role="status">${FR.codeErr ? esc(FR.codeErr) : '<span class="spin"></span>내 친구 코드를 만드는 중…'}</div>`}</div>`;
   const findHTML = `<form class="fr-add" data-fr-find data-key="fr-find" autocomplete="off" novalidate><label class="field${codeErr ? ' invalid' : ''}"><span class="f-label">친구 코드로 찾기</span>
       <input name="code" maxlength="80" placeholder="예: ABCD EFGH JKLM" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">${codeErr ? `<span class="f-err">${esc(codeErr)}</span>` : ''}</label>
@@ -13342,7 +13372,8 @@ function privacyHTML() {
       `<b>Google 로그인 정보</b>이름, 이메일, 프로필 사진 주소를 Google의 Firebase 인증에 저장해요. 비밀번호는 받지 않아요.`,
       `<b>모임 내용</b>모임 정보와 각 기능에 적은 내용, 글, 댓글, 사진을 Google Cloud Firestore(서울 리전)에 저장해요. 글에 올리는 사진은 긴 변 1080px 이내로 줄여요. 모임이 그룹에 들어 있거나 넣는 중이면 그 그룹의 이름도 모임 정보에 저장해요.`,
       `<b>모임 사진</b>커버와 모임별 피드에 올린 사진은 잘라서 줄인 뒤 모임 정보에 저장해요. 모임에서 나가거나 회원 탈퇴를 해도 모임 사진은 남아요. 지우려면 나가기 전에 커버는 기본으로, 피드 사진은 커버와 같게로 바꿔 주세요.`,
-      `<b>대화</b>모임과 그룹, 친구와 주고받은 메시지와 사진을 Google Cloud Firestore(서울 리전)에 6개월 동안 저장해요. 방마다 마지막 메시지의 시각과 보낸 사람, 내가 읽은 시각은 나만 읽어요. 메시지는 그 방의 멤버가 볼 수 있고, 나중에 들어온 멤버도 지난 메시지를 봐요. 신고한 메시지와 사진의 사본, 까닭은 운영자가 확인하고 1년 동안 보관해요. 탈퇴하면 대화에 쓴 글은 모두 지워지지만 신고된 사본은 남아요. AI에는 대화를 보내지 않아요. 최근에 본 메시지의 사본은 이 기기에 남고 로그아웃하면 지워요.`,
+      `<b>대화</b>모임, 그룹, 친구 대화와 초대방의 메시지와 사진을 Google Cloud Firestore(서울 리전)에 6개월 동안 저장해요. 초대방 이름과 참여자 명단은 방에 참여한 사람이 볼 수 있어요. 방장은 초대 중인 사람도 볼 수 있고, 초대받은 사람에게는 방 이름과 초대한 사람이 보여요. 방마다 마지막 메시지의 시각과 보낸 사람, 내가 읽은 시각은 나만 읽어요. 메시지는 그 방의 멤버가 볼 수 있고, 나중에 들어온 멤버도 지난 메시지를 봐요. 신고한 메시지와 사진의 사본, 까닭은 운영자가 확인하고 1년 동안 보관해요. 탈퇴하면 대화에 쓴 글은 모두 지워지지만 신고된 사본은 남아요. AI에는 대화를 보내지 않아요. 최근에 본 메시지의 사본은 이 기기에 남고 로그아웃하면 지워요.`,
+      `<b>항목 공유</b>피드 글이나 일정 등을 공유하면 원본을 가리키는 링크가 전달돼요. 원본과 미리보기는 볼 권한이 있는 사람만 열 수 있어요. 직접 덧붙인 메시지와 요약은 받는 사람 모두가 볼 수 있어요. 초대 링크를 보내면 방에 있는 사람 모두가 그 링크를 받을 수 있어요.`,
       `<b>내 계정 문서</b>닉네임, 프로필 사진 주소, 보관함에 넣은 모임과 즐겨찾기한 모임 목록, 친구 코드, 보낸 요청 목록(모집에 보낸 참여 요청은 그 모임의 이름과 그룹까지), 새 소식을 마지막으로 본 시각, 그룹마다 마지막으로 본 모집의 시각, 그룹의 글을 마지막으로 본 때. <b>내 템플릿</b>(기능과 할 일, 일정 틀만 있고 날짜와 사람, 돈은 없음)은 나만 읽어요. 보낸 참가 신청과 그 신청이 수락되면 들어갈 모임 목록, 차단한 사람, 대화 규칙에 동의했는지도 여기에 있고 나만 읽어요. 모집에 보낸 참여 요청에는 내 이름과 사진, 보낸 시각이 적혀요. 수락하거나 거절하거나 취소하거나 모집이 끝나면 지워요.`,
       `신청하는 동안 받은 초대 코드나 바꿔 적은 비밀번호는 그 모임에 두고, 나와 그 모임의 주인, 관리자만 읽어요. 신청이 끝나면 지워요. 비밀번호는 적은 지 30초가 지나야 지울 수 있어서, 그 전에 앱을 닫거나 탈퇴하면 남을 수 있어요.`,
       `<b>친구</b>내 친구 목록(이름과 사진), 받은 친구 요청과 초대, 공개 프로필(닉네임과 사진 주소), 친구에게 보이게 한 모임의 카드.`,
@@ -14872,7 +14903,9 @@ function circlePlan(c) {
   const head = (x, d) => `<h3 class="gc-n">${icon(KINDS[kindOf(x.g)].icon, 'sm')}<span>${esc(mixName(x.g))}</span>${x.days.includes(d) ? `<b>${x.days.indexOf(d) + 1}일차</b>` : ''}</h3>`;
   const line = (x, i, d) => {
     const id = i === x.known ? '' : (i.bk ? i.r : i).id, act = { attr: `data-action="mix-plan" data-trip="${esc(x.g.id)}" data-date="${d}" data-id="${esc(id)}"`, key: `mx-${x.g.id}-${id || 'known'}`, label: `${mixName(x.g)}, ${rangeText(d)}` };
-    return i.bk ? bookItem(i, act) : tlItem(i === x.known ? { ...i, id } : { ...i, 메모: '' }, false, false, act);
+    if (i.bk) return bookItem(i, act);
+    const line = tlItem(i === x.known ? { ...i, id } : { ...i, 메모: '' }, false, false, act);
+    return id ? `<div class="tl-w pass-line" data-key="wrap-${esc(act.key)}">${line}${shareBtn('일정', id, x.g.id)}</div>` : line;
   };
   const days = [...new Set(list.flatMap(x => x.rows.flatMap(y => [y.r.날짜, y.tab === '항공' ? arrDay(y.r) : '']).concat(x.known ? x.known.date : [])).filter(Boolean))].sort();
   const body = days.map(d => {
@@ -14904,7 +14937,7 @@ function meetPost(r, g) {
   const pic = p ? `<div class="car" style="aspect-ratio:${carRatio(p)}"><div class="car-track"><button class="slide${gone ? ' gone' : ''}" ${at} tabindex="-1" aria-label="${ph.length > 1 ? `사진 ${ph.length}장` : '사진'}, 글 보기"><img data-pid="${esc(p.id)}" data-g="${esc(g.id)}" class="${u ? 'ok' : ''}" ${src ? `src="${esc(src)}"` : ''} alt="" decoding="async">${gone ? goneHTML() : ''}</button></div>${ph.length > 1 ? `<span class="car-count">${ph.length}장</span>` : ''}</div>` : '';
   const liked = likeNames(r), likes = liked.length ? `<div class="post-likes"><b>좋아요 ${liked.length}</b><span class="names">${esc(liked.slice(-3).reverse().join(', '))}${liked.length > 3 ? ` 외 ${liked.length - 3}명` : ''}</span></div>` : '', text = postText(r, ph), wide = wideNow(r, g);
   return `<article class="post" data-key="mxp-${esc(postKey(g, r))}" aria-label="${esc(name)}, ${esc(mixName(g))}, ${esc(postAgo(r.작성시각))}${wide ? ', 그룹 전체' : ''}" ${at}>
-    <header class="post-h">${rowFace(r, name, '', r.uid, g)}<div class="who"><b>${esc(name)}</b><span class="gc-n${wide ? ' wr' : ''}">${icon(KINDS[kindOf(g)].icon, 'sm')}<span>${esc(mixName(g))}</span><time>${esc(postAgo(r.작성시각))}</time>${wide ? wideTag() : ''}</span></div></header>
+    <header class="post-h">${rowFace(r, name, '', r.uid, g)}<div class="who"><b>${esc(name)}</b><span class="gc-n${wide ? ' wr' : ''}">${icon(KINDS[kindOf(g)].icon, 'sm')}<span>${esc(mixName(g))}</span><time>${esc(postAgo(r.작성시각))}</time>${wide ? wideTag() : ''}</span></div>${shareBtn('피드', r.id, g.id)}</header>
     ${p ? pic + likes + text : text + likes}
     <button class="post-more" ${at} aria-label="${esc(name)}의 글, ${esc(gCall(g))}에서 보기">${gWord(g)}에서 보기</button><div class="post-pad"></div>
   </article>`;
@@ -15101,7 +15134,7 @@ function widePost(r, c) {
   const likes = r.좋아요수 ? `<div class="post-likes"><b>좋아요 ${r.좋아요수}</b></div>` : '', text = postText(r, ph), say = { on: '모집 중인 모임 보기', sent: '보낸 참여 요청 보기' }[st];
   const down = isMine(r) || isCircleRun(c) || (g && canManage(g));
   return `<article class="post" data-key="mxp-${esc(postKey({ id: r.여행 }, r))}" tabindex="-1" aria-label="${esc(who.name)}, ${esc(from)}, ${when}, 그룹 전체">
-    <header class="post-h">${personFace(who)}<div class="who"><b>${esc(who.name)}</b><span class="gc-n wr">${icon(ic, 'sm')}<span>${esc(from)}</span><time>${when}</time>${wideTag()}</span></div>${down ? `<button class="more" data-action="wide-menu" ${at} aria-label="${esc(who.name)}의 글 메뉴">${icon('more')}</button>` : ''}</header>
+    <header class="post-h">${personFace(who)}<div class="who"><b>${esc(who.name)}</b><span class="gc-n wr">${icon(ic, 'sm')}<span>${esc(from)}</span><time>${when}</time>${wideTag()}</span></div>${shareBtn('피드', r.id, r.여행)}${down ? `<button class="more" data-action="wide-menu" ${at} aria-label="${esc(who.name)}의 글 메뉴">${icon('more')}</button>` : ''}</header>
     ${p ? pic + likes + text : text + likes}
     ${say ? `<button class="post-more" data-action="wide-recruit" ${at} aria-label="${say}, ${esc(from)}">${say}</button>` : ''}<div class="post-pad"></div>
   </article>`;
@@ -15253,7 +15286,7 @@ function openCircleInvite(cid) {
     return `${off ? `<p class="start-hint inv-wait" data-key="ci-full">${icon('alert')}<span>멤버가 ${CIRCLE_MAX}명이라 더 들어올 수 없어요.</span></p>` : ''}
       <p class="inv-link" title="${esc(url)}">${esc(url)}</p>
       <div class="inv-btns">${canShare ? `<button class="btn primary" data-ci="share"${off}>${icon('share', 'sm')}신청 링크 보내기</button><button class="btn ghost" data-ci="copy"${off}>${icon('copy', 'sm')}링크 복사</button>`
-        : `<button class="btn primary" data-ci="copy"${off}>${icon('copy', 'sm')}링크 복사</button>`}</div>${isCircleRun(c) ? `
+        : `<button class="btn primary" data-ci="copy"${off}>${icon('copy', 'sm')}링크 복사</button>`}</div>${sendLinkButton('ci', off)}${isCircleRun(c) ? `
       <div class="set-group" data-key="ci-run"><button class="set-row" data-ci="pick"${off}><span class="ico">${icon('user-plus')}</span><span class="body"><span class="t">사람 골라 초대</span></span>${icon('chev', 'chev')}</button>
         <button class="set-row" data-ci="link"><span class="ico">${icon('link')}</span><span class="body"><span class="t">바로 들어오는 링크</span>${linkLine(cid) ? `<span class="d">${esc(linkLine(cid))}</span>` : ''}</span>${icon('chev', 'chev')}</button></div>` : ''}`;
   };
@@ -15272,6 +15305,10 @@ function openCircleInvite(cid) {
     if (b.dataset.ci === 'pick') { openCirclePicker(cid); return; }
     if (b.dataset.ci === 'link') { openCircleLink(cid); return; }
     const url = circleAskURL(c), copied = '신청 링크를 복사했어요.';
+    if (b.dataset.ci === 'chat') {
+      TripShare.invite('그룹 참가 신청', c.name, url, () => circleById(cid)?.memberUids.length < CIRCLE_MAX, '링크를 열면 그룹에 참가 신청을 할 수 있어요.');
+      return;
+    }
     if (b.dataset.ci === 'copy') copyPlain(url, copied);
     if (b.dataset.ci === 'share') {
       try { await navigator.share({ title: APP_NAME, text: `${cCall(c.name)}에서 함께해요. 링크를 열면 참가 신청을 보낼 수 있어요.`, url }); }
@@ -16255,7 +16292,7 @@ function openCircleLink(cid) {
       ${isPast(v) ? `<p class="start-hint inv-wait" data-key="cl-dead">${icon('alert')}<span>링크 기한이 지났어요. 기한을 다시 정하면 쓸 수 있어요.</span></p>` : ''}
       <p class="inv-link" data-key="cl-url" title="${esc(url)}">${esc(url)}</p>
       <div class="inv-btns" data-key="cl-btns">${canShare ? `<button class="btn primary" data-cl="share"${off}>${icon('share', 'sm')}공유</button><button class="btn ghost" data-cl="copy"${off}>${icon('copy', 'sm')}링크 복사</button>`
-        : `<button class="btn primary" data-cl="copy"${off}>${icon('copy', 'sm')}링크 복사</button>`}</div>
+        : `<button class="btn primary" data-cl="copy"${off}>${icon('copy', 'sm')}링크 복사</button>`}</div>${sendLinkButton('cl', off)}
       <div class="pm-row" data-key="cl-exp"><span class="ico">${icon('clock')}</span><span class="body"><span class="t">링크 기한</span>${line ? `<span class="d">${esc(line)}</span>` : ''}</span>${inviteExpOpts({ inviteExp: v.exp }, !busy, '링크 기한')}</div>
       <button class="set-row" data-cl="renew" data-key="cl-renew"${dis}><span class="ico">${icon('refresh')}</span><span class="body"><span class="t">링크 새로 만들기</span></span></button>` : ''}`;
   };
@@ -16301,7 +16338,15 @@ function openCircleLink(cid) {
       return;
     }
     if (!v) return;
-    if (['copy', 'share'].includes(act) && (isFull(c) || isPast(v))) { update(); return; } // 창을 연 사이에 기한이 지남
+    if (['copy', 'share', 'chat'].includes(act) && (isFull(c) || isPast(v))) { update(); return; } // 창을 연 사이에 기한이 지남
+    if (act === 'chat') {
+      const valid = () => {
+        const now = circleById(cid), link = CR.link.cid === cid && CR.link.v;
+        return now && isCircleRun(now) && !isFull(now) && link && link.code === v.code && !isPast(link);
+      };
+      TripShare.invite('그룹 초대', c.name, urlOf(c, v), valid, '이 링크를 아는 사람은 누구나 바로 가입할 수 있어요.');
+      return;
+    }
     if (act === 'copy') copyPlain(urlOf(c, v), copied);
     if (act === 'share') {
       try { await navigator.share({ title: APP_NAME, text: `${cCall(c.name)}에 초대해요.`, url: urlOf(c, v) }); }
@@ -17667,14 +17712,14 @@ function exportIcs(kind, id) {
     events = groupEvents(g); name = g.이름 || gWord(g); fname = `${fileSafe(name)}-일정.ics`;
     if (!events.length) { toast('날짜가 있는 일정이 없어요.'); return; }
   }
-  openIcsSheet(fname, icsCalendar(name, events), events.length);
+  openIcsSheet(fname, icsCalendar(name, events), events.length, kind === 'one' ? id : '');
 }
-function openIcsSheet(fname, text, n) {
+function openIcsSheet(fname, text, n, id) {
   let file = null;
   try { file = new File([text], fname, { type: 'text/calendar' }); } catch (e) { file = null; }
   let canFiles = false;
   try { canFiles = !!(file && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { canFiles = false; }
-  const ov = openOverlay(sheetShell('캘린더에 넣기', `<p class="confirm-msg">일정 ${n}개를 캘린더 파일(.ics)로 만들었어요.</p>`,
+  const ov = openOverlay(sheetShell('캘린더에 넣기', `<p class="confirm-msg">일정 ${n}개를 캘린더 파일(.ics)로 만들었어요.</p>${MODE === 'live' ? `<button class="btn text block" data-action="share-item" data-pass="${esc(id ? `plan.${S.trip}.${id}` : `plans.${S.trip}.all`)}">${icon('send', 'sm')}일정 링크 공유하기</button>` : ''}`,
     `${canFiles ? `<button class="btn ghost" data-ics="share">${icon('share', 'sm')}공유</button>` : ''}<button class="btn primary" data-ics="save">${icon('download', 'sm')}파일 받기</button>`, helpBtn('ics', '캘린더에 넣기', [
       ['download', '받은 파일을 열면 휴대폰 캘린더에 들어가요.'],
       ['clock', '시간은 적어 둔 현지 시각 그대로 들어가요.'],
@@ -17709,7 +17754,10 @@ const planItem = (r, grip = false) => {
   const inBtn = isHeld(r) && canEdit(curTrip(), 'plan') ? `<button type="button" class="btn text sm held-in" data-action="unhold" data-id="${esc(r.id)}" aria-label="${esc(r.제목 || '(제목 없음)')} 일정에 넣기">${icon('calendar', 'sm')}일정에 넣기</button>` : '';
   // 장소 지도 링크 + 메모에 적은 주소 링크: 한 줄 (버튼 안에는 링크를 넣을 수 없어서 줄 아래)
   const links = linksIn(r.메모, 3), app = place ? placeApp(r) : '';
-  const maps = place || links.length || inBtn ? `<div class="maps tl-maps">${place ? `<a class="mapb" href="${esc(mapURL[app](place))}" target="_blank" rel="noopener noreferrer" aria-label="${MAP_APP[app]}에서 ${esc(place)} 찾기"><span>${icon('pin', 'sm')}${MAP_APP[app]}</span></a>` : ''}${placeBtn('일정', r)}${inBtn}${links.map(linkBtn).join('')}</div>` : '';
+  if (MODE === 'live' && !isHeld(r) && !place && !links.length && !geoOf(r)) {
+    return `<div class="tl-w pass-line${grip ? ' dnd' : ''}" data-key="tw-${esc(r.id)}" data-pid="${esc(r.id)}">${tlItem(r, false, true)}${shareBtn('일정', r.id)}${h}</div>`;
+  }
+  const maps = place || links.length || inBtn || MODE === 'live' ? `<div class="maps tl-maps">${place ? `<a class="mapb" href="${esc(mapURL[app](place))}" target="_blank" rel="noopener noreferrer" aria-label="${MAP_APP[app]}에서 ${esc(place)} 찾기"><span>${icon('pin', 'sm')}${MAP_APP[app]}</span></a>` : ''}${placeBtn('일정', r)}${inBtn}${links.map(linkBtn).join('')}${shareBtn('일정', r.id)}</div>` : '';
   return `<div class="tl-w${grip ? ' dnd' : ''}${isHeld(r) ? ' held-w' : ''}" data-key="tw-${esc(r.id)}" data-pid="${esc(r.id)}">${tlItem(r, false, true)}${h}${maps}</div>`;
 };
 
@@ -19672,10 +19720,15 @@ function placeToasts() {
   fab.style.setProperty('--fab-up', up ? `${box.offsetHeight + 8}px` : '0px');
   fab.classList.toggle('raised', up); // 올라간 동안은 아이콘만
   fabAway();
-  // 여는 중인 창은 아래로 밀려 있어서(transform) 화면 위치 대신 배치로 셈: 창은 늘 덮개(.ov)의 아래에 붙음
+  // 열리는 중인 창도 원래 자리에서 계산한다. 큰 화면에서는 창이 가운데에 뜰 수 있다.
   const bar = !$('#tabbar').hidden && !$('#app').hidden ? $('#tabbar') : null;
   let footTop = null;
-  if (foot) { const sheet = foot.closest('.sheet'); let y = 0; for (let n = foot; n && n !== sheet; n = n.offsetParent) y += n.offsetTop; footTop = top.getBoundingClientRect().bottom - sheet.offsetHeight + y; }
+  if (foot) {
+    const sheet = foot.closest('.sheet'), rect = top.getBoundingClientRect();
+    let y = 0;
+    for (let n = foot; n && n !== sheet; n = n.offsetParent) y += n.offsetTop;
+    footTop = (sheet.offsetParent === top ? rect.top + sheet.offsetTop : rect.bottom - sheet.offsetHeight) + y;
+  }
   else if (who) footTop = who.getBoundingClientRect().top; // 사진 크게 보기: 아래 글 위 (이 창은 밀려 올라오지 않음)
   else if (bar && !top) footTop = bar.getBoundingClientRect().top;
   box.style.setProperty('--toast-b', footTop !== null ? `${Math.round(Math.max(0, innerHeight - footTop) + 8)}px` : `calc(16px + env(safe-area-inset-bottom)${top ? '' : ' + var(--ad-h,0px)'})`); // --ad-h: 앱의 광고 배너
@@ -20111,6 +20164,7 @@ document.addEventListener('scroll', e => {
 <script src="alert-art.js"></script>
 <script src="alerts.js"></script>
 <script src="ai.js"></script>
+<script src="sharing.js"></script>
 <script src="chat.js"></script>
 </body>
 </html>

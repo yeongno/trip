@@ -16,29 +16,41 @@ firebase deploy --only functions:notifyActivity,functions:notifyInbox,functions:
 
 ## 대화
 
-모임, 그룹, 친구 1:1 의 대화방에서 서버가 하는 일이다. 글을 읽고 쓰는 것은 앱이 Firestore 로 바로 하고(규칙이 막음), 서버는 글이 써진 뒤의 일만 한다. 코드는 `chat.js`, 판단은 `chat-policy.js`. 글 내용, 이름, 모임 이름, uid 는 푸시에도 로그에도 싣지 않는다.
+모임, 그룹, 친구 1:1, 초대방에서 글과 사진은 앱이 Firestore로 읽고 쓴다. 참여 권한은 Firestore 규칙으로 확인한다. 서버는 초대방 명단을 바꾸고 글이 올라오면 색인과 알림을 처리한다. 코드는 `chat-rooms.js`, `chat.js`, `chat-policy.js`에 있다. 글 내용, 이름, 방 이름, uid는 푸시와 로그에 싣지 않는다.
 
 | 함수 | 언제 | 하는 일 |
 |---|---|---|
 | `chatFanGroup` · `chatFanCircle` · `chatFanDm` | `groups/{gid}/chat/{mid}` · `circles/{cid}/chat/{mid}` · `dms/{pair}/chat/{mid}` 가 생길 때 | 방 색인을 쓰고, 쓴 사람을 뺀 사람에게 푸시 |
+| `chatRoom` | 로그인한 앱이 호출할 때 | 초대방 개설, 추가 초대, 수락, 거절, 나가기 |
+| `chatFanRoom` | `chatRooms/{id}/chat/{mid}`에 글이 생길 때 | 참여한 사람의 색인만 갱신하고 글쓴이를 뺀 참여자에게 푸시 |
+| `chatWipeRoom` | 마지막 참여자가 나갈 때 | 모든 메시지와 사진을 지우고 방 번호는 재사용하지 않음 |
 | `chatWipeGroup` | 모임 문서가 지워질 때 | 그 모임의 `chat` · `chatPics` 를 지움. 같은 id 로 다시 생긴 모임의 글은 두 문서의 때로 갈라 남긴다 |
 | `chatWipeCircle` | 그룹이 껍데기(`gone`)가 될 때 | 그 그룹의 `chat` · `chatPics` |
-| `chatWipeUser` | 계정 문서 `users/{uid}` 가 지워질 때(어느 판의 앱이 탈퇴해도) | 1:1 방 전부(두 사람의 글과 사진, 상대의 색인까지), 모임과 그룹 방에 쓴 그 사람의 글과 사진, 그 사람의 `rooms` |
+| `chatWipeUser` | 계정 문서 `users/{uid}` 가 지워질 때(어느 판의 앱이 탈퇴해도) | 1:1 방 전부(양쪽의 글, 사진, 색인), 초대방 참여와 미수락 초대, 모든 방에 쓴 그 사람의 글과 사진, 그 사람의 `rooms` |
 | `chatReport` | `reports/{rid}` 가 생길 때 | 사진 글이면 원본(`data`)과 글에 보이던 작은 그림(`thumb`)을 `reports/{rid}/chatPics/{mid}` 로 복사(한쪽이 먼저 지워졌으면 남은 것만), `ops/chat` 의 `uids` 에게 푸시 |
+
+### 초대방
+
+앱은 Firebase Callable `chatRoom`에 `action`과 `id`를 보낸다. `id`는 Firestore에서 생성한 20자리 영문·숫자 문서 번호로 같은 개설 요청을 다시 보낼 때도 그대로 쓴다. 함수는 로그인 토큰의 uid를 사용한다.
+
+- `create`는 방 이름 `name`(1~40자)과 `people`을, `invite`는 추가할 `people`을 받는다. 각 항목은 `{uid, via}`이며 `via`에는 `friend`, `g_<모임>`, `c_<그룹>` 중 하나를 쓴다. 방장과 대기자를 포함해 50명까지다.
+- 초대할 때와 `accept`할 때 모두 서로 친구이거나 지정한 모임이나 그룹의 멤버인지, 양쪽의 차단 여부를 확인한다. 모임에서 보기 전용인 사람은 그 모임을 통해 초대를 보내지 못한다. 수락한 뒤에는 원래 모임과 별개로 참여한다. `decline`은 초대만 지운다.
+- `chatRooms/{id}`의 `name`, `memberUids`, `pending`과 각자의 `users/{uid}/rooms/r_<id>`를 같은 트랜잭션으로 쓴다. 초대장은 `name, invite, born`만 있고, 수락하면 `name, members, born`으로 바뀐다. 첫 멤버인 방장에게는 `waiting`도 있다. 글을 읽을 때는 방 문서의 `memberUids`를 확인한다. 새 참여자도 이전 글을 읽을 수 있다.
+- `leave`와 계정 탈퇴 시 명단과 색인에서 빠진다. 방장이 나가면 수락 전 초대를 취소하고 다음 멤버가 방장이 된다. 빈 방에는 `gone: true`만 남는다. 늦게 도착한 글의 트리거는 나간 사람의 색인을 새로 만들지 않는다.
 
 ### 방 색인
 
-`users/{uid}/rooms/{key}`, `key` = `g_<모임>` · `c_<그룹>` · `d_<상대 uid>`. 서버는 `at` 과 `by`(쓴 사람)만 merge 로 쓰고 `read` 는 건드리지 않는다. `at` 은 함수가 돈 때가 아니라 **그 글의 `at`**(서버 시각)이다: 같은 일이 두 번 와도 값이 같고, 이미 읽은 글이 다시 안 읽음이 되지 않는다. 더 새 글이 적혀 있으면 쓰지 않아서 순서가 바뀌어 와도 가장 새 글이 남는다. 멤버는 글이 써진 때가 아니라 지금의 모임이나 그룹 문서로 본다. 방에 다른 사람이 없으면 색인도 푸시도 없다. 1:1 은 두 계정 문서가 다 있을 때만 쓴다(탈퇴 뒤에 색인이 되살아나지 않게, 한 트랜잭션).
+`users/{uid}/rooms/{key}`에서 `key`는 `g_<모임>`, `c_<그룹>`, `d_<상대 uid>`, `r_<초대방>` 중 하나다. 새 글 트리거는 마지막 글의 서버 시각 `at`과 글쓴이 `by`만 갱신하고 `read`는 그대로 둔다. 더 새 글이 적혀 있으면 건너뛴다. 같은 이벤트가 여러 번 오거나 순서가 바뀌어도 최신 글과 읽음 상태가 유지된다. 모임, 그룹, 초대방은 트리거가 실행될 때의 멤버를 기준으로 한다. 다른 참여자가 없으면 새 글로 색인을 갱신하거나 푸시를 보내지 않는다. 1:1은 탈퇴 뒤 색인이 되살아나지 않도록 한 트랜잭션에서 두 계정이 모두 있음을 확인하고 쓴다.
 
-모임과 그룹 방은 멤버마다 따로, 읽은 때 그대로일 때만(`lastUpdateTime` 조건) 쓴다. 그사이 읽음 표시 같은 것이 끼어든 사람만 다시 하고(7번까지), 한 사람이 끝내 실패해도 나머지는 받는다. 매번 먼저 방에 더 새 글이 있는지 보고, 있으면 그 글의 함수에 맡기고 끝낸다. 50명 방에 1초 동안 20개 · 40개가 몰릴 때 멤버 모두를 한 트랜잭션으로 쓰면 글 하나에 중앙값 3.4초 · 46초, 이 방식은 0.13초 · 0.04초였다(에뮬레이터, 오가는 시간 30ms 를 흉내 냄).
+모임과 그룹 방, 초대방은 멤버마다 따로, 읽은 때 그대로일 때만(`lastUpdateTime` 조건) 쓴다. 그사이 읽음 표시 같은 것이 끼어든 사람만 다시 하고(7번까지), 한 사람이 끝내 실패해도 나머지는 받는다. 매번 먼저 방에 더 새 글이 있는지 보고, 있으면 그 글의 함수에 맡기고 끝낸다. 50명 방에 1초 동안 20개 · 40개가 몰릴 때 멤버 모두를 한 트랜잭션으로 쓰면 글 하나에 중앙값 3.4초 · 46초, 이 방식은 0.13초 · 0.04초였다(에뮬레이터, 오가는 시간 30ms 를 흉내 냄).
 
-앱은 `g_` · `c_` 색인만 지울 수 있다. `d_` 는 규칙이 막는다: 상대만 글을 쓴 1:1 방은 이 색인이 있어야 탈퇴 때 찾는다.
+앱은 `g_` · `c_` 색인만 지울 수 있다. `d_`와 `r_`는 탈퇴 시 서버가 방을 찾는 데 사용하므로 직접 지울 수 없다.
 
 글이 지워져도 색인은 그대로다. 안 읽은 수는 앱이 글에서 센다.
 
 ### 푸시
 
-종류는 `chat`(새 메시지가 있어요)과 `report`(확인할 신고가 있어요). 데이터의 칸은 다른 알림과 같다.
+종류는 `chat`(새 메시지가 있어요), `invite`(새 초대가 있어요), `report`(확인할 신고가 있어요). 초대 알림은 초대장을 열고, 메시지 알림은 해당 방을 연다.
 
 | 칸 | 값 |
 |---|---|
@@ -63,7 +75,7 @@ firebase deploy --only functions:notifyActivity,functions:notifyInbox,functions:
 
 지우는 함수와 `chatReport` 는 실패하면 다시 불린다(`retry`, 24시간까지). 300개씩 끝까지 지우고 다시 돌아도 남은 것만 지운다. `chatWipeUser` 는 1:1 방을 그 사람의 색인과 그 사람이 쓴 글, 두 곳에서 찾는다. 1:1 색인은 앱이 지울 수 없어서(규칙) 상대만 쓴 방도 찾는다. 색인을 쓰는 함수 자체가 실패한 방에 상대만 썼다면 찾지 못하고, 그 글은 보관 기한에 사라진다.
 
-탈퇴한 사람의 uid 가 남는 곳: 남의 답장의 `re`(글 id 에 uid 가 있음)는 그 글의 보관 기한까지, 남의 모임 · 그룹 색인의 `by` 는 다음 글이 올 때까지, 신고(글의 사본과 사진)는 365일. 신고의 사진 사본에는 uid 를 적지 않아서 탈퇴 때 지우지 않는다.
+탈퇴한 사람의 uid는 답장의 `re`에 들어간 글 id에는 해당 답장의 보관 기한까지, 다른 사람의 모임 · 그룹 · 초대방 색인의 `by`에는 다음 글로 갱신될 때까지, 신고 기록에는 365일간 남는다. 신고의 사진 사본에는 uid 를 적지 않아서 탈퇴 때 지우지 않는다.
 
 보관은 `expireAt` 과 TTL 정책(`firestore.indexes.json`)이 한다: `chat` · `chatPics` 180일, `reports` 365일. 신고 아래의 사본도 컬렉션 이름이 `chatPics` 라 같은 정책을 따르고 기한은 신고의 `expireAt` 이다. `chatWipeUser` 의 컬렉션 그룹 질의에는 `chat.uid` 와 `chatPics.uid` 의 컬렉션 그룹 색인이 있어야 한다(같은 파일). 에뮬레이터는 색인이 없어도 돌아서 빠진 것을 알려 주지 않는다.
 
@@ -91,7 +103,7 @@ CLI 에 로그인한 PC 에서는 `XDG_CONFIG_HOME` 을 빈 폴더로 두고 돌
 규칙과 색인을 먼저 올리고, 색인이 다 만들어진 뒤에 함수를 올린다. `retry` 가 켜진 함수가 있어 CLI 가 묻는 것은 `groupWalletBack` 때와 같다(아래 ‘배포 전에 할 일’ 5).
 
 ```
-firebase deploy --only functions:chatFanGroup,functions:chatFanCircle,functions:chatFanDm,functions:chatWipeGroup,functions:chatWipeCircle,functions:chatWipeUser,functions:chatReport
+firebase deploy --only functions:chatRoom,functions:chatFanRoom,functions:chatWipeRoom,functions:chatFanGroup,functions:chatFanCircle,functions:chatFanDm,functions:chatWipeGroup,functions:chatWipeCircle,functions:chatWipeUser,functions:chatReport
 ```
 
 함수를 올린 다음에 대화 화면을 올린다. 함수가 없는 동안 지워진 모임, 그룹, 계정의 글은 나중에 저절로 지워지지 않고 보관 기한까지 남는다.

@@ -1,14 +1,14 @@
-/* 대화: 모임 · 그룹 · 친구 1:1 방 (로그인 모드만).
+/* 대화: 모임 · 그룹 · 친구 1:1 · 초대방 (로그인 모드만).
  * 글은 Firestore 에 바로 쓰고 읽음. 방 색인 users/{나}/rooms 의 at · by 는 서버가, 읽은 때 read 만 내가 씀.
  * 리스너는 둘: 내 방 색인(로그인해 있는 동안) · 지금 연 방의 끝 40개.
  * 사진 글은 [글 + chatPics/{글 id}] 한 묶음: 글에는 작은 그림, 원본은 크게 볼 때 하나씩만 읽음.
  * 쓰다 만 글 · 보내는 글 · 고른 사진은 메모리에만. 본 글은 Firestore 의 기기 사본에도 남고 로그아웃에서 지움. 로그아웃 · 계정 바뀜 · 탈퇴(fbStop)에서 drop() 이 비움. AI 에는 보내지 않음.
- * 방 열쇠: g_<모임> · c_<그룹> · d_<상대 uid> */
+ * 방 열쇠: g_<모임> · c_<그룹> · d_<상대 uid> · r_<초대방> */
 (() => {
   'use strict';
   const PAGE = 40, MAX = 1000, LEFT_FROM = 900, GAP = 5 * 60000, READ_EVERY = 3000, KEEP_DAYS = 180, REPORT_DAYS = 365, COUNT_MAX = 100,
     PIC_SIDE = 1600, PIC_MAX = 700000, THUMB_MAX = 16000, PICK_MAX = 10, FULL_KEEP = 12; // 글자 수는 규칙(firestore.rules 의 chatPicBorn · thumbOk)과 같게
-  const midRe = /^(\d{10})_([^/]{1,128})$/, keyRe = /^[gcd]_[^/]{1,300}$/;
+  const midRe = /^(\d{10})_([^/]{1,128})$/, keyRe = /^[gcdr]_[^/]{1,300}$/, ROOM_MAX = 50;
   const coarse = () => matchMedia('(pointer: coarse)').matches;
   let gen = 0, on = false, me = '';
   let idx = new Map(), idxReady = false, idxServer = false, idxErr = '', idxOff = null, idxTimer = 0, idxRetry = 0; // 방 열쇠 → { at, by, read, readTs, was }
@@ -17,27 +17,32 @@
   let room = null, listWin = null, pruneTimer = 0, badgeKey = '';
   const counts = new Map();      // 방 열쇠 → { sig, n, again } 안 읽은 수 (색인이 바뀔 때까지. again 은 다시 셀 때)
   const drafts = new Map();      // 방 열쇠 → { text, re, pics }
+  const opened = new Set();      // 메시지가 없어도 전환 목록에서 바로 돌아갈 수 있는 방
   const boxes = new Map();       // 방 열쇠 → { items, busy } 보내는 글
   const lastSec = new Map();     // 방 열쇠 → 마지막으로 쓴 초
   const domKey = new Map();      // 글 id → 보내는 동안 쓰던 화면 열쇠 (보낸 뒤에도 같은 줄)
   const full = new Map();        // 글의 경로 → 사진 원본(data URL). 최근에 본 것 몇 장만
+  const panels = new Map();      // 초대장 · 참여자 · 초대할 사람 고르기
   let seq = 0;
 
   /* ── 방 ── */
   const idOf = k => k.slice(2);
   const pairOf = uid => [me, uid].sort().join('~');
-  const pathOf = k => (k[0] === 'g' ? [GROUPS, idOf(k)] : k[0] === 'c' ? [CIRCLES, idOf(k)] : ['dms', pairOf(idOf(k))]);
+  const pathOf = k => (k[0] === 'g' ? [GROUPS, idOf(k)] : k[0] === 'c' ? [CIRCLES, idOf(k)] : k[0] === 'r' ? ['chatRooms', idOf(k)] : ['dms', pairOf(idOf(k))]);
   const chatCol = k => FB.F.collection(FB.db, ...pathOf(k), 'chat');
   const msgRef = (k, mid) => FB.F.doc(FB.db, ...pathOf(k), 'chat', mid);
   const roomRef = k => FB.F.doc(FB.db, 'users', me, 'rooms', k);
   const picRef = (k, mid) => FB.F.doc(FB.db, ...pathOf(k), 'chatPics', mid);
   const reportRoom = k => (k[0] === 'd' ? `d_${pairOf(idOf(k))}` : k);
   const blocked = uid => (CR.blocks || []).includes(uid);
+  const invited = k => !!(k[0] === 'r' && idx.get(k)?.invite && CR.blocks && !blocked(idx.get(k).invite));
+  const hostOf = k => idx.get(k)?.members?.[0] === me;
   /** 지금 내가 볼 수 있는 방인지 (1:1 은 끊은 뒤에도 지난 글을 봄. 차단한 사람과의 방은 감춤) */
   function known(k) {
     if (!keyRe.test(k || '')) return false;
     if (k[0] === 'g') return !!groupById(idOf(k)) && !FB.deleting.has(idOf(k));
     if (k[0] === 'c') return !!circleById(idOf(k));
+    if (k[0] === 'r') return !!idx.get(k)?.members?.includes(me);
     return uidRe.test(idOf(k)) && idOf(k) !== me && !blocked(idOf(k));
   }
   function who(k, uid) {
@@ -51,6 +56,10 @@
   function info(k) {
     if (k[0] === 'g') { const g = groupById(idOf(k)); return { name: g.이름 || gWord(g), kind: KINDS[kindOf(g)].label, face: `<span class="ch-art">${groupArt(g)}</span>` }; }
     if (k[0] === 'c') return { name: circleById(idOf(k)).name, kind: '그룹', face: `<span class="ch-art ch-circle">${icon('users')}</span>` };
+    if (k[0] === 'r') {
+      const x = idx.get(k);
+      return { name: x.name, kind: `초대방 ${x.members.length}명`, face: `<span class="ch-art ch-private">${icon('comment')}${icon('lock')}</span>` };
+    }
     const p = who(k, idOf(k));
     return { name: p.name, kind: '친구', face: faceHTML(p.wait ? '?' : p.name, p.photo) };
   }
@@ -85,13 +94,13 @@
     gen++; on = false;
     if (idxOff) idxOff();
     idxOff = null; clearTimeout(idxTimer); clearTimeout(pruneTimer); pruneTimer = 0;
-    const wins = [room && room.ov, listWin && listWin.ov].filter(Boolean).map(el => overlays.findIndex(o => o.el === el)).filter(i => i >= 0);
+    const wins = [room?.ov, listWin?.ov, listWin?.prev?.ov, ...panels.keys()].filter(Boolean).map(el => overlays.findIndex(o => o.el === el)).filter(i => i >= 0);
     if (wins.length) closeDown(Math.min(...wins));
     for (const x of [room, ...drafts.values()]) if (x) x.pics.length = 0; // 줄이던 사진도 버림
     if (room) leave(room);
     room = listWin = null;
     idx = new Map(); idxReady = idxServer = false; idxErr = ''; idxRetry = 0;
-    for (const m of [counts, drafts, boxes, lastSec, domKey, full]) m.clear();
+    for (const m of [counts, drafts, opened, boxes, lastSec, domKey, full]) m.clear();
     skew = agreed = null; me = '';
     delLS('chatrep');
     liveViews.delete(sync);
@@ -107,19 +116,27 @@
     idxOff = F.onSnapshot(F.collection(db, 'users', me, 'rooms'), { includeMetadataChanges: true }, snap => {
       if (g !== gen) return;
       idxRetry = 0; idxErr = '';
-      const next = new Map(), came = [], had = idxServer;
+      const next = new Map(), came = [], invites = [], had = idxServer;
       for (const d of snap.docs) {
         const v = d.data({ serverTimestamps: 'estimate' }), old = idx.get(d.id);
         const x = { at: ms(v.at), by: String(v.by || ''), read: ms(v.read), readTs: v.read || null, was: old ? old.was : false };
+        if (d.id.startsWith('r_')) {
+          Object.assign(x, { name: v.name, born: ms(v.born), members: v.members, waiting: v.waiting || [], invite: v.invite });
+          x.meta = JSON.stringify([x.name, x.born, x.members, x.waiting, x.invite]);
+          if (x.invite && !old?.invite) invites.push(d.id);
+        }
         if (!old || old.at !== x.at) { x.was = !!old && unread(d.id); if (x.at > (old ? old.at : 0) && fresh(x)) came.push(d.id); }
         next.set(d.id, x);
       }
-      const same = idxReady && next.size === idx.size && [...next].every(([k, x]) => { const o = idx.get(k); return o && o.at === x.at && o.by === x.by && o.read === x.read; });
+      const same = idxReady && next.size === idx.size && [...next].every(([k, x]) => { const o = idx.get(k); return o && o.at === x.at && o.by === x.by && o.read === x.read && o.meta === x.meta; });
       idx = next;
       if (!snap.metadata.fromCache) idxServer = true;
       if (idxServer || snap.docs.length || !navigator.onLine) idxReady = true;
       else setTimeout(() => { if (g === gen && !idxReady) { idxReady = true; sync(); } }, 6000); // 빈 사본은 서버의 답을 기다림
       if (had) news(came);
+      if (had && !document.hidden && invites.some(invited) && !listVisible()) {
+        toast('대화방 초대가 왔어요.', { key: 'chat-invite', symbol: 'invite', action: { label: '보기', fn: () => { if (g === gen) openList(); } } });
+      }
       if (!same) sync();
       else drawBadge();
       prune();
@@ -142,7 +159,7 @@
   /** 안 읽은 수: 목록을 보고 있을 때 안 읽은 방마다 한 번. 못 센 방은 30초 뒤에. 셀 것이 없으면 아무것도 그리지 않음 */
   async function loadCounts() {
     const g = gen, w = listWin, { F } = FB;
-    if (!w || room || !navigator.onLine) return;
+    if (!listVisible() || !navigator.onLine) return;
     const later = () => { const t = Math.min(...[...counts.values()].map(c => c.again).filter(t => t > Date.now())); if (t < Infinity) { clearTimeout(w.t); w.t = setTimeout(loadCounts, t - Date.now() + 100); } };
     const todo = [...idx].filter(toCount); if (!todo.length) { later(); return; }
     await Promise.all(todo.map(async ([k, x]) => {
@@ -155,26 +172,28 @@
     }));
     if (g !== gen) return;
     drawBadge();
-    if (listWin !== w) return;
+    if (listWin !== w || !listVisible()) return;
     paintList(); later();
   }
-  /** 방의 ‘대화 목록’ 버튼: 다른 방에 안 읽은 대화가 있으면 점 */
-  function drawBack(r) {
-    const n = [...idx.keys()].filter(k => k !== r.key && unread(k)).length;
-    if (r.back === n) return;
-    r.back = n;
-    const b = r.ov.querySelector('.ch-back');
-    b.setAttribute('aria-label', n ? `대화 목록, 안 읽은 대화 ${n}개` : '대화 목록');
-    b.querySelector('.ch-dot').hidden = !n;
-  }
+  /** 초대장은 안 읽은 메시지와 구별해서 읽어 준다. */
+  const newsLabel = (label, unreadN, invites) => label + (unreadN ? `, 안 읽은 대화 ${unreadN}개` : '') + (invites ? `, 받은 초대 ${invites}개` : '');
   function drawBadge() {
-    const n = on ? [...idx.keys()].filter(unread).length : 0;
-    if (on && room) drawBack(room);
-    if (badgeKey === String(n)) return;
-    badgeKey = String(n);
+    const keys = on ? [...idx.keys()] : [], messages = keys.filter(unread), invites = keys.filter(invited).length, n = messages.length + invites;
+    if (on && room) {
+      const other = messages.length - Number(messages.includes(room.key)), label = newsLabel('대화 목록', other, invites);
+      if (room.back !== label) {
+        room.back = label;
+        const back = room.ov.querySelector('.ch-back');
+        back.setAttribute('aria-label', label);
+        back.querySelector('.ch-dot').hidden = !other && !invites;
+      }
+    }
+    const label = newsLabel('대화', messages.length, invites);
+    if (badgeKey === label) return;
+    badgeKey = label;
     const b = $('#chat-badge');
     b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n);
-    $('#chat-btn').setAttribute('aria-label', n ? `대화, 안 읽은 대화 ${n}개` : '대화');
+    $('#chat-btn').setAttribute('aria-label', label);
   }
   /** 보고 있지 않은 방에 온 새 글: 알림 한 줄 */
   async function news(keys) {
@@ -213,14 +232,15 @@
   function sync() {
     if (!on) return;
     drawBadge(); drawList(); prune();
-    for (const k of [...drafts.keys(), ...boxes.keys()]) if (!known(k) && FB.tripsLoaded && CR.loaded) { drafts.delete(k); boxes.delete(k); }
+    panels.forEach(update => update());
+    for (const k of [...drafts.keys(), ...boxes.keys(), ...opened]) if (!known(k) && FB.tripsLoaded && CR.loaded) { drafts.delete(k); boxes.delete(k); opened.delete(k); }
     const r = room; if (!r) return;
     if (!known(r.key)) { shut(r); return; } // 방에서 빠졌거나 차단함: 조용히 닫음
     const s = sigRoom(r);
     if (s !== r.sig) { r.sig = s; drawHead(r); drawFoot(r); draw(r); }
     readSoon(r);
   }
-  const sigRoom = r => JSON.stringify([info(r.key).name, stopOf(r.key), runs(r.key), CR.blocks, [...new Set([...r.msgs.values()].map(m => m.uid))].map(u => { const p = who(r.key, u); return [p.name, p.photo]; })]);
+  const sigRoom = r => JSON.stringify([info(r.key).name, idx.get(r.key)?.meta, stopOf(r.key), runs(r.key), CR.blocks, [...new Set([...r.msgs.values()].map(m => m.uid))].map(u => { const p = who(r.key, u); return [p.name, p.photo]; })]);
   function shut(r) {
     r.pics.length = 0;
     const i = overlays.findIndex(o => o.el === r.ov);
@@ -232,38 +252,60 @@
   /* ── 대화 목록 ── */
   const whenText = t => { const d = ymd(new Date(t)); return d === ymd(new Date()) ? timeText(t) : agoMs(t); };
   const timeText = t => new Date(t).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+  const listVisible = () => !!listWin && (!room || listWin.over === room);
+  const searchText = s => s.toLowerCase().replace(/\s/g, '');
+  const searchBox = label => `<label class="ch-search">${icon('search')}<input type="search" autocomplete="off" aria-label="${label}" placeholder="${label}"></label>`;
   function listHTML() {
     const off = '<p class="cm-empty" role="status">인터넷에 연결되면 대화를 볼 수 있어요</p>';
     if (!idxReady) return !navigator.onLine ? off : idxErr ? `<p class="cm-empty" role="status">${idxErr}</p>` : '<div class="wait-box sm" role="status"><span class="spin"></span>대화를 불러오는 중…</div>';
-    const rows = [...idx].filter(([k, x]) => x.at && known(k)).sort((a, b) => b[1].at - a[1].at);
-    if (!rows.length) return idxServer ? '<p class="cm-empty" role="status">아직 대화가 없어요</p>' : off;
-    return rows.map(([k, x]) => {
-      const t = info(k), un = unread(k), c = counts.get(k), n = un && c && c.sig === sigOf(x) ? c.n : null;
-      const mute = window.TripAlerts && TripAlerts.muted && TripAlerts.muted(k);
+    const q = searchText(listWin.search.value), current = listWin.over?.key, keys = new Set([...idx.keys(), ...drafts.keys()]);
+    if (current) for (const k of opened) keys.add(k);
+    const recent = k => idx.get(k)?.at || idx.get(k)?.born || 0;
+    const rows = [...keys].filter(k => known(k) && (recent(k) || (current && opened.has(k)) || drafts.has(k)) && searchText(info(k).name).includes(q))
+      .sort((a, b) => Number(b === current) - Number(a === current) || recent(b) - recent(a));
+    const pending = [...keys].filter(k => invited(k) && searchText(idx.get(k).name).includes(q)).sort((a, b) => recent(b) - recent(a));
+    if (!rows.length && !pending.length) return q ? '<p class="cm-empty" role="status">이름이 맞는 대화방이 없어요.</p>' : idxServer ? '<p class="cm-empty" role="status">아직 대화가 없어요</p>' : off;
+    const invites = pending.length ? `<p class="fr-lbl" data-key="invites">받은 초대 ${pending.length}</p>` + pending.map(k => {
+      const x = idx.get(k), p = who(k, x.invite);
+      return `<button class="pick-row ch-invite" data-invite="${esc(k)}" data-key="inv-${esc(k)}">${personFace(p)}<span class="t"><span class="nm">${esc(x.name)}</span><small>${p.wait ? '초대한 사람 확인 중' : esc(p.name) + '님의 초대'}</small></span><span class="ch-inspect">초대 보기 ${icon('chev', 'sm')}</span></button>`;
+    }).join('') : '';
+    return invites + (rows.length && pending.length ? '<p class="fr-lbl" data-key="joined">참여 중인 대화</p>' : '') + rows.map(k => {
+      const t = info(k), x = idx.get(k), un = unread(k), c = counts.get(k), n = un && c && c.sig === sigOf(x) ? c.n : null;
+      const mute = window.TripAlerts?.muted?.(k);
       const badge = !un ? '' : n ? `<span class="count-dot">${n > 99 ? '99+' : n}</span><span class="sr">개 안 읽음</span>` : '<span class="ch-dot"></span><span class="sr">안 읽음</span>';
-      return `<button class="pick-row ch-room" data-room="${esc(k)}" data-key="${esc(k)}">${t.face}<span class="t"><span class="nm">${esc(t.name)}</span><small>${esc(t.kind)}${mute ? '<span class="ch-mute">알림 꺼짐</span>' : ''}</small></span><span class="ch-side"><time>${esc(whenText(x.at))}</time><span class="ch-un">${badge}</span></span></button>`;
+      const side = k === current ? '<b class="ch-now">현재 방</b>' : recent(k) ? `<time>${esc(whenText(recent(k)))}</time>` : '';
+      return `<button class="pick-row ch-room" data-room="${esc(k)}" data-key="${esc(k)}"${k === current ? ' aria-current="true"' : ''}>${t.face}<span class="t"><span class="nm">${esc(t.name)}</span><small>${esc(t.kind)}${drafts.has(k) ? '<b class="ch-draft">쓰던 글</b>' : ''}${mute ? '<span class="ch-mute">알림 꺼짐</span>' : ''}</small></span><span class="ch-side">${side}<span class="ch-un">${badge}</span></span></button>`;
     }).join('');
   }
   function paintList() { const h = listHTML(); if (listWin.html !== h) { listWin.html = h; morphInner(listWin.box, h); } }
-  /** 목록 그리기. 방이 위에 떠 있는 동안은 쉬고, 방을 닫을 때(leave) 한 번 */
   function drawList() {
-    if (!listWin || !listWin.box.isConnected || room) return;
+    if (!listVisible() || !listWin.box.isConnected) return;
     paintList();
-    if (idxReady) need([...idx.keys()].filter(k => k[0] === 'd' && !isFriend(idOf(k)) && known(k)).map(idOf));
+    if (idxReady) need([...idx.keys()].map(k => invited(k) ? idx.get(k).invite : k[0] === 'd' && known(k) ? idOf(k) : '').filter(u => u && !isFriend(u)));
     clearTimeout(listWin.t);
     listWin.t = setTimeout(loadCounts, 60);
   }
+  // 방 제목으로 열면 현재 방을 그대로 두고 겹쳐 연다. 취소하면 스크롤과 작성 위치도 그대로다.
   function openList() {
-    if (!on || listWin) return;
-    const ov = openOverlay(sheetShell('대화', '<div data-chat-list></div>', `<button class="btn primary" data-new>${icon('plus', 'sm')}새 대화</button>`), { label: '대화', cls: 'chat-list-ov', onClose: () => { if (listWin === w) { clearTimeout(w.t); listWin = null; } } });
-    const w = listWin = { ov, box: ov.querySelector('[data-chat-list]'), t: 0, html: null };
+    if (!on || listVisible()) return;
+    $('#toasts [data-key="chat-invite"]')?.remove();
+    const title = room ? '대화방 전환' : '대화';
+    const ov = openOverlay(sheetShell(title, `${searchBox('대화방 이름 검색')}<div data-chat-list></div>`,
+      `<button class="btn ghost" data-new>${icon('users', 'sm')}대화 상대 찾기</button><button class="btn primary" data-create>${icon('plus', 'sm')}새 대화방</button>`),
+    { label: title, cls: room ? 'chat-switch-ov' : 'chat-list-ov', onClose: () => { w.unfit(); clearTimeout(w.t); if (listWin === w) listWin = w.prev; } });
+    const w = { prev: listWin, over: room, ov, box: ov.querySelector('[data-chat-list]'), search: ov.querySelector('input'), t: 0, html: null };
+    listWin = w;
+    w.unfit = fitPicker(ov);
     counts.forEach(c => { if (c.again === Infinity) c.again = 0; }); // 그새 지워진 글이 있을 수 있어서 열 때마다 한 번 다시 셈
     drawList();
     loadFriends({ maxAge: 60000 }).then(sync); loadBlocks();
+    w.search.addEventListener('input', () => { if (listWin === w) { paintList(); w.box.parentElement.scrollTop = 0; } });
     ov.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.room) openRoom(b.dataset.room);
+      if (b.dataset.invite) showInvite(b.dataset.invite);
       if (b.hasAttribute('data-new')) openPick();
+      if (b.hasAttribute('data-create')) pickMembers();
     });
   }
   /** 새 대화: 모임 · 그룹 · 친구 고르기 */
@@ -274,15 +316,369 @@
       const gs = m.list.concat(m.archive).map(g => `g_${g.id}`).filter(known), cs = CR.list.map(c => `c_${c.id}`), fs = (FR.friends || []).map(f => `d_${f.uid}`).filter(known);
       return sec('모임', gs) + sec('그룹', cs) + sec('친구', fs) || (FR.friends ? '<p class="cm-empty" role="status">모임을 만들거나 친구를 추가하면 대화할 수 있어요.</p>' : '<div class="wait-box sm" role="status"><span class="spin"></span>불러오는 중…</div>');
     };
-    const ov = openOverlay(sheetShell('새 대화', `<div data-chat-pick>${html()}</div>`), { label: '새 대화', onClose: () => liveViews.delete(update) });
+    const ov = openOverlay(sheetShell('대화 상대 찾기', `<div data-chat-pick>${html()}</div>`), { label: '대화 상대 찾기', onClose: () => liveViews.delete(update) });
     const box = ov.querySelector('[data-chat-pick]'), update = () => { if (box.isConnected) morphInner(box, html()); };
     liveViews.add(update);
     loadFriends({ maxAge: 30000 }).then(update);
     ov.addEventListener('click', e => { const b = e.target.closest('[data-room]'); if (!b) return; const k = b.dataset.room; closeOverlay(); openRoom(k); });
   }
 
+  /* ── 피드·일정 공유 ── */
+  // 참여한 방만. 처음 대화하는 친구나 아직 글이 없는 모임도 바로 선택할 수 있다.
+  function destinations(gid) {
+    const active = gid ? 'g_' + gid : here();
+    const keys = new Set([active, here(), ...idx.keys(), ...opened,
+      ...(FR.friends || []).map(p => 'd_' + p.uid), ...CR.list.map(c => 'c_' + c.id), ...S.data.여행.map(g => 'g_' + g.id)]);
+    const when = k => idx.get(k)?.at || idx.get(k)?.born || 0;
+    return [...keys].filter(k => k && known(k) && !stopOf(k) && (k[0] !== 'd' || isFriend(idOf(k))))
+      .sort((a, b) => Number(b === active) - Number(a === active) || when(b) - when(a));
+  }
+  function share(item) {
+    if (!on || !item || FB.wiping) return;
+    const sharing = window.TripShare, g = gen, picked = new Set();
+    const ov = panel('공유하기', `${sharing.card(item, item, 'preview')}
+      <p class="pass-guard">${icon(item.guard ? 'alert' : 'lock', 'sm')}${esc(item.guard || '원본은 볼 권한이 있는 사람만 열 수 있어요.')}</p>
+      <div class="pass-find">${searchBox('대화방이나 친구 검색')}</div>
+      <div class="pass-targets" role="group" aria-label="받는 대화방과 친구"></div>`,
+    `<div class="pass-footer">
+       <div class="pass-note"><input type="text" autocomplete="off" maxlength="300" aria-label="함께 보낼 메시지" placeholder="메시지 덧붙이기 (선택)">${item.summary ? '<button type="button" data-fill>요약 넣기</button>' : ''}</div>
+       <p class="pass-explain" hidden>덧붙인 내용은 받는 사람 모두가 볼 수 있어요.</p>
+       <div class="pass-actions"><button type="button" data-copy>${icon('link')}링크 복사</button>
+       <button type="button" data-external>${icon('share')}${typeof navigator.share === 'function' ? '다른 앱' : '메시지 복사'}</button>
+       <button type="button" class="btn primary" data-send disabled>보내기</button></div>
+     </div>`, 'pass-ov', `<button class="ch-start" data-make>${icon('plus', 'sm')}새 방</button>`);
+    const get = s => ov.querySelector(s), send = get('[data-send]'), search = get('[type=search]'), note = get('.pass-note input');
+    const box = get('.pass-targets'), body = get('.sheet-b'), make = get('[data-make]');
+    let keys = [], busy = false, loaded = false;
+    function paint() {
+      const q = searchText(search.value), names = [];
+      const matches = keys.map(k => {
+        const t = info(k), checked = picked.has(k);
+        if (checked) names.push(t.name);
+        if (!searchText(t.name + ' ' + t.kind).includes(q)) return '';
+        const kind = k[0] === 'd' ? '친구' : k[0] === 'g' ? '모임' : k[0] === 'r' ? '초대방' : '그룹';
+        return `<button type="button" class="pass-person" data-key="${esc(k)}" data-target="${esc(k)}" aria-pressed="${checked}" aria-label="${esc(t.name)}, ${kind}">
+          <span class="pass-face">${t.face}<span class="pass-mark">${icon('check', 'sm')}</span></span>
+          <span class="pass-name">${esc(t.name)}</span><small>${kind}</small></button>`;
+      }).join('');
+      const empty = !loaded || !idxReady || !CR.blocks ? '불러오는 중…' : q ? '이름이 맞는 방이나 친구가 없어요.' : '보낼 방이 없어요. 새 방을 만들어 보세요.';
+      morphInner(box, matches || `<p class="cm-empty" role="status">${empty}</p>`);
+      send.disabled = busy || !picked.size;
+      send.textContent = busy ? '보내는 중…' : picked.size ? `${picked.size}곳에 보내기` : '보내기';
+      send.setAttribute('aria-label', names.length ? `${names.join(', ')}에 보내기` : '보낼 대상을 선택하세요');
+      make.disabled = busy;
+    }
+    function update() {
+      if (!panels.has(ov) || busy) return;
+      keys = CR.blocks ? destinations(item.gid) : [];
+      ov.classList.toggle('pass-long', keys.length > 4);
+      for (const k of picked) if (!keys.includes(k)) picked.delete(k);
+      paint();
+    }
+    const message = () => [note.value.trim(), item.url].filter(Boolean).join('\n');
+    const writing = () => {
+      if (get('[data-fill]')) get('[data-fill]').hidden = !!note.value;
+      get('.pass-explain').hidden = !note.value.trim();
+      get('[data-external]').hidden = typeof navigator.share !== 'function' && !note.value.trim();
+    };
+    panels.set(ov, update); update(); writing();
+    Promise.all([loadFriends({ maxAge: 30000 }), loadBlocks()]).then(() => { loaded = true; update(); });
+    search.addEventListener('input', () => { paint(); body.scrollTop = ov.classList.contains('ch-kb') ? search.offsetTop : 0; });
+    note.addEventListener('input', writing);
+    ov.addEventListener('click', async e => {
+      const b = e.target.closest('button');
+      if (!b || busy || !panelTop(ov)) return;
+      if (item.valid && !item.valid()) { closeOverlay(); toast('지금은 보낼 수 없는 링크예요. 다시 확인해 주세요.'); return; }
+      const k = b.dataset.target;
+      if (k) {
+        if (picked.has(k)) picked.delete(k); else if (keys.includes(k)) picked.add(k);
+        paint(); return;
+      }
+      if (b.hasAttribute('data-fill')) { note.value = item.summary; writing(); note.focus(); return; }
+      if (b.hasAttribute('data-copy')) { copyPlain(item.url, '원본 링크를 복사했어요.'); return; }
+      if (b.hasAttribute('data-external')) { sharing.external(item, note.value.trim()); return; }
+      if (b === make) {
+        // 새 방에만 보낸다. 고르기 창을 취소하면 메시지와 기존 선택은 그대로다.
+        const text = message();
+        pickMembers('', { item, note: note.value.trim(), done: (key, show) => {
+          if (g !== gen) return;
+          if (show && panelTop(ov)) closeOverlay();
+          sendShared([key], text);
+          if (show && known(key)) openRoom(key);
+        } });
+        return;
+      }
+      if (b !== send || !picked.size) return;
+      if (!navigator.onLine) { roomError({}); return; }
+      const list = [...picked], text = message();
+      busy = true; paint();
+      try {
+        if (!await askRules() || !panelTop(ov) || g !== gen) return;
+        const allowed = destinations(item.gid);
+        if (item.valid && !item.valid()) { toast('링크가 바뀌었어요. 다시 확인해 주세요.'); return; }
+        if (!list.every(k => allowed.includes(k))) { toast('대화 상대가 바뀌었어요. 다시 선택해 주세요.'); return; }
+        closeOverlay();
+        sendShared(list, text);
+      } finally { busy = false; update(); }
+    });
+  }
+
+  // 보내던 글과 같은 순서·재시도·신고·보관 규칙을 쓴다. 서버에 도착하고 나서만 완료를 알린다.
+  function sendShared(list, text) {
+    const g = gen, done = [];
+    let left = list.length;
+    for (const k of list) enqueue(k, { text, finish: ok => {
+      if (g !== gen) return;
+      if (ok) done.push(k);
+      if (--left || !done.length) return;
+      const one = done.length === 1 && known(done[0]);
+      const label = one ? `${info(done[0]).name}에 보냈어요.` : `${done.length}곳에 보냈어요.`;
+      toast(label, { symbol: 'check', ...(one && room?.key !== done[0] ? { action: { label: '대화 보기', fn: () => { if (g === gen) openKey(done[0]); } } } : {}) });
+    } });
+  }
+
+  /* ── 사람을 골라 만드는 방 ── */
+  // 메시지는 계속 Firestore로 보낸다. 명단을 바꿀 때만 인증된 함수를 호출한다.
+  let roomCall;
+  async function changeRoom(action, id, data = {}) {
+    if (!navigator.onLine || !on || FB.wiping) throw new Error();
+    const g = gen;
+    if (!roomCall) {
+      const sdk = await import(`${FIREBASE_SDK}/firebase-functions.js`);
+      const fn = sdk.getFunctions(FB.auth.app, 'asia-northeast3');
+      if (EMU) sdk.connectFunctionsEmulator(fn, '127.0.0.1', 5001);
+      roomCall = sdk.httpsCallable(fn, 'chatRoom', { timeout: 25000 });
+    }
+    if (g !== gen || FB.wiping) throw new Error();
+    await roomCall({ action, id, ...data });
+  }
+  function roomError(e) {
+    const text = !navigator.onLine ? '인터넷에 연결된 뒤에 다시 해 주세요.'
+      : e.code === 'functions/resource-exhausted' ? `대화방은 초대 중인 사람까지 ${ROOM_MAX}명만 들어갈 수 있어요.`
+      : e.code === 'functions/failed-precondition' ? '초대를 진행할 수 없어요. 방과 멤버를 다시 확인해 주세요.'
+      : '대화방에 연결하지 못했어요. 다시 시도해 주세요.';
+    toast(text, { type: 'error' });
+  }
+  function panel(title, body, foot, cls, head = '') {
+    const ov = openOverlay(sheetShell(title, body, foot, head), { label: title, cls, onClose: () => { unfit(); panels.delete(ov); } });
+    const unfit = fitPicker(ov);
+    return ov;
+  }
+  // 모바일 웹에서 키보드가 화면을 덮을 때도 선택 목록과 아래 버튼이 보이는 범위에 있도록 한다.
+  function fitPicker(ov) {
+    const vv = window.visualViewport;
+    if (!vv) return () => {};
+    const resize = () => {
+      const kb = vv.scale <= 1.01 && innerHeight - vv.height > 120;
+      ov.classList.toggle('ch-kb', kb);
+      if (kb) {
+        ov.style.setProperty('--ch-h', `${Math.round(vv.height)}px`);
+        ov.style.setProperty('--ch-top', `${Math.round(vv.offsetTop)}px`);
+      }
+    };
+    vv.addEventListener('resize', resize); vv.addEventListener('scroll', resize); resize();
+    return () => { vv.removeEventListener('resize', resize); vv.removeEventListener('scroll', resize); };
+  }
+  const panelTop = ov => panels.has(ov) && isTop({ ov });
+  async function enterJoined(ov, k) {
+    // 함수의 응답과 색인 스냅샷은 어느 쪽이든 먼저 올 수 있다.
+    const ready = await until(() => known(k), 6000);
+    if (!panelTop(ov)) return;
+    closeOverlay();
+    if (!ready || !openRoom(k)) toast('대화 목록에 방이 나타나면 열어 주세요.');
+  }
+  function showInvite(k) {
+    if (!invited(k)) return;
+    const x = idx.get(k), ov = panel('대화방 초대',
+      `<div class="tk ch-ticket"><div class="tk-main"><b>${esc(x.name)}</b><div data-host></div></div><div class="tk-stub"><span class="stamp">${icon('comment')}초대</span></div></div>
+       <p class="ch-note">참여하면 이 방의 이전 메시지와 사진도 볼 수 있어요.</p>`,
+      '<button class="btn ghost" data-answer="decline">거절</button><button class="btn primary" data-answer="accept">참여하기</button>', 'chat-invite-ov');
+    let busy = false;
+    const update = () => {
+      if (busy) return;
+      if (!invited(k) || idx.get(k).invite !== x.invite) { if (panelTop(ov)) closeOverlay(); return; }
+      const p = who(k, x.invite);
+      morphInner(ov.querySelector('[data-host]'), `${personFace(p, 'sm')}<span>${p.wait ? p.name : esc(p.name) + '님이 초대했어요'}</span>`);
+    };
+    panels.set(ov, update); update(); need([x.invite]);
+    window.TripAlerts?.clear?.(k);
+    ov.addEventListener('click', async e => {
+      const b = e.target.closest('[data-answer]'); if (!b || busy || !invited(k)) return;
+      busy = true;
+      const label = b.textContent;
+      ov.querySelectorAll('[data-answer]').forEach(el => { el.disabled = true; });
+      b.textContent = b.dataset.answer === 'accept' ? '참여하는 중…' : '거절하는 중…';
+      try {
+        await changeRoom(b.dataset.answer, idOf(k));
+        if (b.dataset.answer === 'accept') await enterJoined(ov, k);
+        else if (panelTop(ov)) closeOverlay();
+      } catch (err) {
+        if (!panelTop(ov)) return;
+        busy = false; b.textContent = label;
+        ov.querySelectorAll('[data-answer]').forEach(el => { el.disabled = false; });
+        roomError(err); update();
+      }
+    });
+  }
+  function showMembers(k) {
+    if (!known(k)) return;
+    const ov = panel('대화 참여자', '<div data-members></div>',
+      `<button class="btn ghost" data-close>닫기</button><button class="btn primary" data-more>${icon('user-plus', 'sm')}초대하기</button>`, 'chat-members-ov');
+    const update = () => {
+      if (!known(k)) return;
+      const { members, waiting } = idx.get(k);
+      const line = u => {
+        const p = blocked(u) ? { name: '차단한 사람', st: 'hidden' } : who(k, u);
+        return `<div class="pick-row" data-key="${esc(u)}">${personFace(p)}<span class="t">${esc(p.name)}${u === me ? ' (나)' : ''}</span>${u === members[0] ? `<span class="ch-role">${icon('crown', 'sm')}방장</span>` : ''}</div>`;
+      };
+      morphInner(ov.querySelector('[data-members]'), members.map(line).join('') + (waiting.length ? `<p class="fr-lbl">초대 중 ${waiting.length}명</p>${waiting.map(line).join('')}` : ''));
+      ov.querySelector('[data-more]').hidden = !hostOf(k) || members.length + waiting.length >= ROOM_MAX;
+      need([...members, ...waiting].filter(u => !blocked(u)));
+    };
+    panels.set(ov, update); update();
+    ov.querySelector('[data-more]').addEventListener('click', () => pickMembers(k));
+  }
+  async function exitRoom(r) {
+    const k = r.key, x = idx.get(k), host = hostOf(k);
+    const message = host && x.members.length === 1 ? '마지막 참여자가 나가면 초대가 취소되고 메시지와 사진이 모두 지워져요.'
+      : host ? '다음 참여자가 방장을 맡고, 수락하지 않은 초대는 취소돼요. 다시 들어오려면 초대가 필요해요.'
+      : '이 방의 메시지와 사진을 더 볼 수 없어요. 다시 들어오려면 초대가 필요해요.';
+    if (!await confirmDialog({ title: '대화방 나가기', message, ok: '나가기', danger: true }) || room !== r) return;
+    try {
+      await changeRoom('leave', idOf(k));
+      if (r.g !== gen) return;
+      if (room === r) shut(r);
+      toast('대화방에서 나왔어요.');
+    } catch (e) { if (room === r) roomError(e); }
+  }
+
+  // 같은 사람이 여러 곳에 있어도 한 번만 선택한다. via는 서버가 초대 자격을 다시 볼 때 쓰는 출처다.
+  function inviteSources() {
+    const m = hubModel();
+    return [
+      { via: 'friend', tab: 'f', name: '친구', ids: (FR.friends || []).map(f => f.uid) },
+      ...CR.list.map(c => ({ via: `c_${c.id}`, tab: 'c', name: c.name, ids: c.memberUids })),
+      ...m.list.concat(m.archive).filter(g => !isViewer(g) && known(`g_${g.id}`)).map(g => ({ via: `g_${g.id}`, tab: 'g', name: g.이름 || gWord(g), ids: g.memberUids || [] })),
+    ];
+  }
+  function pickMembers(existing = '', pass = null) {
+    if (!on || (existing && !hostOf(existing))) return;
+    const origin = pass?.item.gid ? 'g_' + pass.item.gid : room?.key || here(), picked = new Map(), sources = inviteSources();
+    const inRoom = idx.get(existing), exclude = new Set(inRoom ? inRoom.members.concat(inRoom.waiting) : [me]);
+    const start = sources.find(s => s.via === origin) || sources.find(s => s.ids.some(u => !exclude.has(u) && !blocked(u))) || sources[0];
+    const id = existing ? idOf(existing) : FB.F.doc(FB.F.collection(FB.db, 'chatRooms')).id;
+    const defaults = { [start.tab]: start.via }, tabs = { f: '친구', c: '그룹', g: '모임' };
+    let tab = start.tab, busy = false, shown = [], current = '', capacity = 0;
+    const title = existing ? '대화방에 초대' : pass ? '새 방에 공유하기' : '새 대화방';
+    const base = `${getMe() || '나'}님의 대화방`, names = new Set([...idx.values()].map(x => x.name));
+    let autoName = base;
+    for (let i = 2; names.has(autoName); i++) autoName = `${base} ${i}`;
+    const nameField = existing ? '<p class="ch-note">참여하면 이전 메시지와 사진도 볼 수 있어요.</p>' :
+      `<label class="field ch-name"><span class="f-label">대화방 이름 <span class="req">선택</span></span><input type="text" name="roomName" maxlength="40" autocomplete="off" placeholder="${esc(autoName)}"></label>`;
+    const shared = pass ? `${window.TripShare.card(pass.item, pass.item, 'preview')}
+      ${pass.note ? `<p class="pass-message">${esc(pass.note)}</p>` : ''}
+      <p class="pass-guard">${icon(pass.item.guard ? 'alert' : 'lock', 'sm')}${esc(pass.item.guard || '원본은 볼 권한이 있는 사람만 열 수 있어요.')}</p>` : '';
+    const ov = panel(title, `${shared}${nameField}
+      <div class="ch-people-head">
+        <div class="seg ch-sources" role="group" aria-label="초대할 사람 찾기">${Object.entries(tabs).map(([k, t]) => `<button data-source="${k}">${t}</button>`).join('')}</div>
+        ${searchBox('이름으로 찾기')}<div data-source-menu></div>
+      </div>
+      <div data-candidates role="group" aria-label="초대할 사람"></div>`,
+    `<div class="ch-send-invites"><div class="ch-chosen" role="group" aria-label="선택한 사람" hidden></div><button class="btn primary" data-submit disabled></button></div>`, 'chat-maker-ov');
+    const $in = sel => ov.querySelector(sel), submit = $in('[data-submit]'), search = $in('[type=search]'), chosen = $in('.ch-chosen');
+    const menu = $in('[data-source-menu]'), candidates = $in('[data-candidates]'), body = $in('.sheet-b');
+    function drawPeople() {
+      const q = searchText(search.value), matches = shown.filter(p => searchText(p.name).includes(q));
+      const no = CR.blocksErr && !CR.blocks ? '목록을 불러오지 못했어요. 창을 다시 열어 주세요.'
+        : !CR.blocks || (tab === 'f' && !FR.friends && !friendsLoaded) ? '불러오는 중…'
+        : q ? '이름이 맞는 사람이 없어요.' : !current ? `초대할 수 있는 ${tabs[tab]}이 없어요.`
+        : tab === 'f' && !FR.friends ? '친구 목록을 불러오지 못했어요.' : '초대할 사람이 없어요.';
+      morphInner(candidates, matches.map(p => {
+        const checked = picked.has(p.uid);
+        return `<button class="pick-row" role="checkbox" aria-checked="${checked}" data-person="${esc(p.uid)}" data-key="${esc(p.uid)}"${!checked && (p.st !== 'ok' || picked.size >= capacity) ? ' disabled' : ''}>
+          ${personFace(p)}<span class="t">${esc(p.name)}</span><span class="ck">${icon('check')}</span></button>`;
+      }).join('') || `<p class="cm-empty" role="status">${no}</p>`);
+      const list = [...picked.values()];
+      chosen.hidden = !list.length;
+      morphInner(chosen, list.map(p => `<button data-key="${esc(p.uid)}" data-remove="${esc(p.uid)}" aria-label="${esc(p.name)} 선택 취소">${personFace(p, 'xs')}<span>${esc(p.name)}</span>${icon('x', 'sm')}</button>`).join(''));
+      submit.disabled = !picked.size || picked.size > capacity || busy || !CR.blocks;
+      submit.textContent = busy ? (existing ? '초대하는 중…' : '만드는 중…')
+        : !capacity ? `대화방은 ${ROOM_MAX}명까지예요` : !picked.size ? '초대할 사람을 선택하세요'
+        : existing ? `${picked.size}명 초대하기` : pass ? `${picked.size}명 초대하고 보내기` : `${picked.size}명 초대해 만들기`;
+    }
+    let friendsLoaded = false;
+    function update() {
+      if (!panels.has(ov) || busy) return;
+      if (existing && !hostOf(existing)) { if (panelTop(ov)) closeOverlay(); return; }
+      const x = idx.get(existing), occupied = new Set(x ? x.members.concat(x.waiting) : [me]);
+      capacity = ROOM_MAX - occupied.size;
+      const allowed = u => uidRe.test(u) && !occupied.has(u) && !blocked(u);
+      const all = inviteSources(), choices = all.filter(s => s.tab === tab);
+      const source = choices.find(s => s.via === defaults[tab]) || choices[0];
+      current = source?.via || '';
+      ov.querySelectorAll('[data-source]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.source === tab)));
+      const options = tab === 'f' || !source ? '' : choices.length === 1
+        ? `<div class="ch-from">${info(current).face}<b>${esc(source.name)}</b></div>`
+        : `<label class="field"><select aria-label="${tabs[tab]} 선택">${choices.map(s => `<option value="${esc(s.via)}"${s === source ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>`;
+      if (menu.optionsHTML !== options) { menu.innerHTML = options; menu.optionsHTML = options; }
+      for (const [u, p] of picked) if (!allowed(u) || !all.some(s => s.via === p.via && s.ids.includes(u))) picked.delete(u);
+      shown = !source || !CR.blocks ? [] : [...new Set(source.ids)].filter(allowed).map(uid => ({ uid, via: current, ...who(current, uid) })).filter(p => p.st !== 'gone').sort(byName);
+      drawPeople();
+      need(shown.filter(p => p.wait).map(p => p.uid));
+    }
+    function changeSource() {
+      search.value = ''; update();
+      body.scrollTop = 0;
+    }
+    panels.set(ov, update); update();
+    loadFriends({ maxAge: 30000 }).then(() => { friendsLoaded = true; update(); });
+    loadBlocks().then(update);
+    search.addEventListener('input', () => { if (!busy) { drawPeople(); body.scrollTop = ov.classList.contains('ch-kb') ? search.offsetTop : 0; } });
+    menu.addEventListener('change', e => { defaults[tab] = e.target.value; changeSource(); });
+    ov.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || busy) return;
+      const { source, person, remove } = b.dataset;
+      if (source) { tab = source; changeSource(); return; }
+      const u = person || remove; if (!u) return;
+      if (picked.has(u)) picked.delete(u);
+      else {
+        const p = shown.find(x => x.uid === u);
+        if (!p || p.st !== 'ok' || picked.size >= capacity) return;
+        picked.set(u, p);
+      }
+      drawPeople();
+      if (picked.has(u)) chosen.scrollLeft = chosen.scrollWidth;
+      if (remove) (chosen.querySelector('button') || search).focus({ preventScroll: true });
+    });
+    submit.addEventListener('click', async () => {
+      if (busy || !picked.size || picked.size > capacity) return;
+      if (!navigator.onLine) { roomError({}); return; }
+      const people = [...picked.values()].map(({ uid, via }) => ({ uid, via }));
+      const name = existing ? '' : $in('[name=roomName]').value.trim() || autoName;
+      busy = true; drawPeople(); body.inert = true; chosen.inert = true;
+      try {
+        if (!await askRules() || !panelTop(ov)) return;
+        if (pass?.item.valid && !pass.item.valid()) { toast('링크가 바뀌었어요. 다시 확인해 주세요.'); return; }
+        await changeRoom(existing ? 'invite' : 'create', id, { name, people });
+        if (pass) {
+          const key = 'r_' + id;
+          await until(() => known(key), 6000);
+          const show = panelTop(ov);
+          if (show) closeOverlay();
+          pass.done(key, show);
+          return;
+        }
+        if (!panelTop(ov)) return;
+        if (existing) { closeOverlay(); toast('초대를 보냈어요.', { symbol: 'check' }); }
+        else await enterJoined(ov, `r_${id}`);
+      } catch (err) { if (panelTop(ov)) roomError(err); }
+      finally { busy = false; body.inert = false; chosen.inert = false; update(); }
+    });
+  }
+
   /* ── 방 창 ── */
   function openKey(k) {
+    if (on && k && invited(k)) { openList(); showInvite(k); return true; }
     if (!on || !known(k)) return false;
     if (k[0] === 'd' && FR.friends && !isFriend(idOf(k)) && !idx.has(k)) return false;
     return openRoom(k);
@@ -300,11 +696,15 @@
       if (same) return true;
     }
     const t = info(key), stop = stopOf(key), draft = drafts.get(key);
+    opened.add(key);
     const r = room = { key, g: gen, off: null, timer: 0, retry: 0, msgs: new Map(), live: new Set(), els: new Map(), refs: new Map(), peek: new Set(), more: false, loading: false, err: false, server: false, synced: false, wait: true, late: false, placed: false, settling: false,
       read0: -1, mark: '', far: false, bottom: true, unseen: 0, readT: 0, readAt: 0, back: 0, re: (draft && draft.re) || '', pics: (draft && draft.pics) || [], sig: '', press: 0, say: 0 };
     const ov = r.ov = openOverlay(`<div class="sheet-grab"><span></span></div>
-      <div class="sheet-h chat-h"><button class="ib ch-back" data-c="list" aria-label="대화 목록">${icon('chev')}<span class="ch-dot" hidden></span></button><h3></h3>
+      <div class="sheet-h chat-h"><button class="ib ch-back" data-c="list" aria-label="대화 목록">${icon('chev')}<span class="ch-dot" hidden></span></button>
+        <h3><button class="ch-switch" data-c="switch" aria-haspopup="dialog"><span></span>${icon('chev')}</button></h3>
+        <button class="ch-start" data-c="create" aria-label="새 대화방 만들기" aria-haspopup="dialog">${icon('plus', 'sm')}새 방</button>
         <button class="ib" data-c="menu" aria-label="대화 메뉴" aria-haspopup="dialog">${icon('more')}</button><button class="x" data-c="close" aria-label="닫기">${icon('x')}</button></div>
+      ${key[0] === 'r' ? '<button class="ch-members" data-c="members" aria-haspopup="dialog"></button>' : ''}
       <div class="ch-mid"><div class="ch-log" role="log" aria-live="off" aria-label="메시지" tabindex="0"><div class="ch-top" role="status"></div><div class="ch-rows"></div></div>
         <button type="button" class="btn primary ch-pill" data-c="down" hidden>${icon('arrow-down', 'sm')}새 메시지</button><p class="sr" data-say aria-live="polite"></p></div>
       <div class="chat-foot"><div class="ch-reply" hidden></div><div class="ch-pics" role="group" aria-label="보낼 사진" hidden></div>
@@ -312,7 +712,7 @@
         <p class="ch-left" id="ch-left" hidden></p><p class="ch-no" hidden></p></div>`, { label: `${t.name} 대화`, cls: 'chat-ov', onClose: () => leave(r) });
     r.log = ov.querySelector('.ch-log'); r.rows = ov.querySelector('.ch-rows'); r.top = ov.querySelector('.ch-top'); r.pill = ov.querySelector('.ch-pill'); r.form = ov.querySelector('.ch-form'); r.ta = r.form.m;
     r.ta.value = (draft && draft.text) || '';
-    bindRoom(r); drawHead(r); drawBack(r); drawFoot(r); drawPics(r); drawTop(r); fit();
+    bindRoom(r); drawHead(r); drawBadge(); drawFoot(r); drawPics(r); drawTop(r); fit();
     loadOk();
     if (key[0] === 'd') loadFriends({ maxAge: 30000 }).then(() => { sync(); if (room === r && !isFriend(idOf(key))) need([idOf(key)]); });
     (async () => {
@@ -334,6 +734,7 @@
     r.off = null;
     for (const t of [r.timer, r.readT, r.press, r.say]) clearTimeout(t);
     if (r.ro) r.ro.disconnect();
+    r.passObserver?.disconnect();
     if (window.visualViewport) { visualViewport.removeEventListener('resize', fit); visualViewport.removeEventListener('scroll', fit); }
     window.removeEventListener('resize', fit);
     if (on && known(r.key)) keepDraft(r);
@@ -370,8 +771,14 @@
   }
   function drawHead(r) {
     const n = info(r.key).name;
-    r.ov.querySelector('h3').textContent = n;
-    r.ov.querySelector('h3').title = n;
+    const b = r.ov.querySelector('.ch-switch');
+    b.querySelector('span').textContent = n;
+    b.title = `${n} 대화방 전환`;
+    b.setAttribute('aria-label', `${n}, 다른 대화방으로 전환`);
+    if (r.key[0] === 'r') {
+      const { members, waiting } = idx.get(r.key);
+      morphInner(r.ov.querySelector('.ch-members'), `${icon('lock', 'sm')}<span>참여자 ${members.length}명</span>${waiting.length ? `<span>수락 대기 ${waiting.length}명</span>` : ''}${icon('chev', 'sm')}`);
+    }
     r.sig = sigRoom(r);
   }
   function drawFoot(r) {
@@ -417,10 +824,19 @@
       switch (b.dataset.c) {
         case 'close': { const at = [r.ov, listWin && listWin.ov].map(el => overlays.findIndex(o => o.el === el)).filter(i => i >= 0); closeDown(Math.min(...at)); break; }
         case 'list': { const under = !!listWin; closeOverlay(); if (!under) openList(); break; }
+        case 'switch': openList(); break;
+        case 'create': pickMembers(); break;
+        case 'members': showMembers(r.key); break;
+        case 'invite': pickMembers(r.key); break;
         case 'menu': roomMenu(r); break;
         case 'down': r.bottom = true; r.unseen = 0; r.pill.hidden = true; log.scrollTop = log.scrollHeight; readSoon(r); break;
         case 'unreply': setReply(r, ''); ta.focus(); break;
         case 'pic': if (m && m.pic) viewPic(r, m); break;
+        case 'shared': {
+          const ref = m && window.TripShare?.fromText(m.text);
+          if (ref) window.TripShare.view(ref);
+          break;
+        }
         case 'unpic': r.pics.splice(0, r.pics.length, ...r.pics.filter(x => x.key !== b.dataset.pk)); keepDraft(r); drawPics(r); r.form.querySelector('input[type=file]').focus({ preventScroll: true }); break;
         case 'older': r.err = false; older(r); break;
         case 'msg': if (m) msgMenu(r, m); break;
@@ -467,7 +883,10 @@
   const THUMB_RE = /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
   const picOf = p => (p && typeof p.thumb === 'string' && THUMB_RE.test(p.thumb) ? { w: Math.max(1, +p.w || 1), h: Math.max(1, +p.h || 1), thumb: p.thumb } : null);
   /** 글을 글자로만 보일 때 (답장 · 낭독) */
-  const brief = m => m.text || (m.pic ? '사진' : '');
+  const brief = m => {
+    const ref = window.TripShare?.fromText(m.text);
+    return ref ? ref.note || `공유한 ${ref.label}` : m.text || (m.pic ? '사진' : '');
+  };
   function msgOf(d) {
     const v = d.data({ serverTimestamps: 'estimate' });
     return { mid: d.id, uid: String(v.uid || ''), at: ms(v.at) || Date.now(), text: String(v.text || ''), re: typeof v.re === 'string' ? v.re : '', pic: picOf(v.pic), pending: d.metadata.hasPendingWrites, doc: d };
@@ -565,12 +984,19 @@
     if (ok && r.key[0] !== 'd') need([...new Set([...r.msgs.values()].map(m => m.uid))]);
     return ok;
   }
+  function emptyRoom(k) {
+    const x = idx.get(k);
+    if (k[0] !== 'r' || !x?.members || x.members.length > 1) return '아직 메시지가 없어요';
+    return x.waiting.length
+      ? `<div class="ch-greeting">${icon('invite')}<b>초대 수락을 기다리고 있어요</b><span>먼저 남긴 메시지도 참여하면 볼 수 있어요.</span></div>`
+      : `<div class="ch-greeting">${icon('comment')}<b>대화할 사람을 초대해 보세요</b><button class="sbtn" data-c="invite">${icon('user-plus')}초대하기</button></div>`;
+  }
   function drawTop(r) {
     const h = !r.placed ? '<span class="spin"></span><span class="sr">불러오는 중</span>' : r.loading ? '<span class="spin"></span><span class="sr">지난 메시지를 불러오는 중</span>'
       : r.err ? '지난 메시지를 불러오지 못했어요 <button type="button" class="btn text" data-c="older">다시 시도</button>'
       : (r.more || !r.server) && !navigator.onLine ? `인터넷에 연결되면 ${r.msgs.size ? '지난 ' : ''}메시지를 볼 수 있어요`
       : !r.server ? '<span class="spin"></span><span class="sr">불러오는 중</span>'
-      : r.server && !r.msgs.size && !waiting(r.key).length ? '아직 메시지가 없어요' : '';
+      : r.server && !r.msgs.size && !waiting(r.key).length ? emptyRoom(r.key) : '';
     if (r.topH === h) return;
     const keep = r.placed && !r.bottom, was = keep ? r.rows.offsetTop : 0, had = r.top.contains(document.activeElement);
     r.topH = h; r.top.innerHTML = h;
@@ -621,6 +1047,35 @@
     const { w, h, thumb } = m.pic, s = Math.min(240 / w, 300 / h), W = Math.round(Math.min(240, Math.max(m.text || m.re ? 180 : 88, w * s))), H = Math.round(Math.min(300, Math.max(64, h * s)));
     return `<button type="button" class="ch-pic" data-c="pic" style="width:${W}px;aspect-ratio:${W}/${H}" aria-label="사진 크게 보기"><img src="${esc(thumb)}" alt="" width="${W}" height="${H}" draggable="false" decoding="async"></button>`;
   }
+  function messageBody(r, m) {
+    const ref = !m.pic && window.TripShare?.fromText(m.text);
+    if (!ref) return m.text || !m.pic ? `<div class="ch-x">${linkify(m.text)}</div>` : '';
+    const item = r.cards?.get(ref.key);
+    return `<button type="button" data-c="shared" data-ref="${ref.key}" class="ch-shared">${window.TripShare.card(ref, item)}</button>` +
+      (ref.note ? `<div class="ch-x">${linkify(ref.note)}</div>` : '');
+  }
+  // 방을 열 때 현재 화면에 들어온 링크만 읽는다. 같은 원본을 여러 번 공유해도 방을 여는 동안 한 번만 받는다.
+  function watchCards(r) {
+    const cards = r.rows.querySelectorAll('.ch-shared[data-ref]');
+    if (!cards.length) return;
+    if (!r.cards) {
+      r.cards = new Map();
+      r.passObserver = new IntersectionObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+          if (!isIntersecting || room !== r) continue;
+          r.passObserver.unobserve(target);
+          const ref = window.TripShare.fromText(find(r, target.closest('[data-k]')?.dataset.k)?.text);
+          if (!ref || r.cards.has(ref.key)) continue;
+          r.cards.set(ref.key, undefined);
+          window.TripShare.preview(ref).then(v => {
+            if (room !== r) return;
+            r.cards.set(ref.key, v); draw(r);
+          });
+        }
+      }, { root: r.log });
+    }
+    for (const b of cards) if (!r.cards.has(b.dataset.ref)) r.passObserver.observe(b);
+  }
   function rowHTML(r, m, first, last) {
     const mine = m.uid === me, at = `data-mid="${esc(m.mid)}" data-k="${esc(m.k)}"`;
     if (!mine && blocked(m.uid) && !r.peek.has(m.mid)) return `<div class="ch-m ch-cut" ${at}><p>차단한 사람의 메시지</p><button type="button" class="btn text" data-c="peek" aria-label="이 메시지 보기">보기</button></div>`;
@@ -630,7 +1085,7 @@
     const side = m.st === 'wait' ? `<span class="ch-t">${navigator.onLine ? '보내는 중' : '연결되면 보내요'}</span>` : m.st !== 'fail' && last ? `<time class="ch-t">${esc(timeText(m.at))}</time>` : '';
     return `<div class="ch-m${mine ? ' mine' : ''}${first ? ' first' : ''}${m.st ? ` ${m.st}` : ''}" ${at}>${mine ? '' : first ? faceHTML(p.wait ? '?' : p.name, p.photo) : '<span class="ch-face"></span>'}
       <div class="ch-b">${first && !mine ? `<b class="ch-n">${esc(p.name)}</b>` : `<span class="sr">${mine ? '나' : esc(p.name)}</span>`}
-        <div class="ch-line"><div class="ch-bub${m.pic ? ' pic' : ''}">${re}${m.pic ? picHTML(m) : ''}${m.text || !m.pic ? `<div class="ch-x">${linkify(m.text)}</div>` : ''}</div>${side}${m.item ? '' : `<button type="button" class="ib ch-more" data-c="msg" aria-label="메시지 메뉴" aria-haspopup="dialog">${icon('more')}</button>`}</div>${bad}</div></div>`;
+        <div class="ch-line"><div class="ch-bub${m.pic ? ' pic' : ''}">${re}${m.pic ? picHTML(m) : ''}${messageBody(r, m)}</div>${side}${m.item ? '' : `<button type="button" class="ib ch-more" data-c="msg" aria-label="메시지 메뉴" aria-haspopup="dialog">${icon('more')}</button>`}</div>${bad}</div></div>`;
   }
   function rowsOf(r) {
     const list = shown(r), out = [];
@@ -661,7 +1116,7 @@
       else if (v.html !== x.html) { morphNode(v.el, make(x.html)); v.html = x.html; }
       if (v.el === at) at = at.nextElementSibling; else r.rows.insertBefore(v.el, at);
     }
-    drawTop(r);
+    drawTop(r); watchCards(r);
     if (r.re) drawFoot(r); // 답하는 글이 이제 왔거나 지워짐
     if (r.bottom) r.log.scrollTop = r.log.scrollHeight;
     else if (a && a.el.isConnected) r.log.scrollTop += a.el.getBoundingClientRect().top - a.top;
@@ -763,9 +1218,9 @@
     if (!coarse()) r.ta.focus();
   }
   /** 보낼 글 하나를 줄에 세움: { id 화면 열쇠, mid 지금 쓰는 글 id, text, re, pic { w, h, thumb, data } | null, at, state wait|fail, tries } */
-  function enqueue(k, { text, re = '', pic = null }) {
+  function enqueue(k, { text, re = '', pic = null, finish = null }) {
     if (!boxes.has(k)) boxes.set(k, { items: [], busy: false });
-    boxes.get(k).items.push({ id: `o${++seq}`, mid: '', text, re, pic: pic && { w: pic.w, h: pic.h, thumb: pic.thumb, data: pic.data }, at: Date.now(), state: 'wait', tries: 0 });
+    boxes.get(k).items.push({ id: `o${++seq}`, mid: '', text, re, finish, pic: pic && { w: pic.w, h: pic.h, thumb: pic.thumb, data: pic.data }, at: Date.now(), state: 'wait', tries: 0 });
     pump(k);
   }
   /** 방마다 하나씩 차례대로. 오프라인이면 들고 있다가 연결되면 이어서 */
@@ -786,6 +1241,8 @@
           if (k[0] === 'd') loadFriends({ force: true }).then(sync); // 상대가 끊었으면 입력 줄이 바뀜
           if (!(room && room.key === k)) toast('메시지를 보내지 못했어요.', { type: 'error', ms: 5000, action: { label: '보기', fn: () => openKey(k) } });
         }
+        if (g === gen) it.finish?.(res === 'ok');
+        it.finish = null;
         if (room && room.key === k) draw(room);
       }
       if (sent) readMine(k);
@@ -1004,14 +1461,32 @@
     v.el.classList.remove('hit'); void v.el.offsetWidth; v.el.classList.add('hit');
     setTimeout(() => v.el.classList.remove('hit'), 1600);
   }
-  const HELP_ROWS = [['clock', '메시지는 6개월 뒤 저절로 지워져요.'], ['users', '새로 들어온 멤버도 지난 메시지를 볼 수 있어요.'], ['trash', '모임의 주인과 관리자, 그룹의 운영진은 다른 사람의 메시지도 지울 수 있어요.'], ['bell', '기기 알림에는 메시지 내용과 보낸 사람이 나오지 않아요.'], ['alert', '메시지를 신고하면 운영자가 확인해요.']];
+  const HELP_ROWS = [
+    ['comment', '위쪽 방 이름을 눌러 다른 방으로 옮겨도 앱을 열어 둔 동안은 쓰던 글이 방마다 남아요.'],
+    ['user-plus', '새 방을 누르면 친구와 그룹, 모임 멤버를 함께 골라 초대할 수 있어요.'],
+    ['crown', `초대방에서는 방장이 사람을 더 초대할 수 있어요. 방장과 초대 중인 사람을 포함해 최대 ${ROOM_MAX}명이에요.`],
+    ['users', '새로 들어온 멤버도 이전 메시지와 사진을 볼 수 있어요.'],
+    ['clock', '메시지는 6개월 뒤 저절로 지워져요.'],
+    ['trash', '모임의 주인과 관리자, 그룹의 운영진은 다른 사람의 메시지도 지울 수 있어요.'],
+    ['bell', '기기 알림에는 메시지 내용과 보낸 사람이 나오지 않아요.'],
+    ['alert', '메시지를 신고하면 운영자가 확인해요.'],
+  ];
   async function roomMenu(r) {
     const k = r.key, al = window.TripAlerts, can = !!(al && al.muted && al.mute), off = can && al.muted(k);
-    const c = await pickMenu(info(k).name, `${can ? menuRow('mute', off ? 'bell' : 'moon', off ? '이 방 알림 켜기' : '이 방 알림 끄기') : ''}${menuRow('help', 'help', '대화 도움말')}${k[0] === 'd' ? menuRow('block', 'user-x', '차단', '', true) : ''}`);
+    const custom = k[0] === 'r', x = idx.get(k);
+    const people = custom ? menuRow('members', 'users', `참여자 ${x.members.length}명`) +
+      (hostOf(k) && x.members.length + x.waiting.length < ROOM_MAX ? menuRow('invite', 'user-plus', '이 방에 초대하기') : '') : '';
+    const c = await pickMenu(info(k).name, people +
+      (can ? menuRow('mute', off ? 'bell' : 'moon', off ? '이 방 알림 켜기' : '이 방 알림 끄기') : '') +
+      menuRow('help', 'help', '대화 도움말') + (k[0] === 'd' ? menuRow('block', 'user-x', '차단', '', true) : '') +
+      (custom ? menuRow('leave', 'logout', '대화방 나가기', '', true) : ''));
     if (!c) return;
     if (c === 'mute') { const ok = await al.mute(k, !off); toast(!ok ? '알림을 바꾸지 못했어요.' : off ? '이 방의 알림을 켰어요.' : '이 방의 알림을 껐어요.', ok ? { symbol: 'check' } : { type: 'error' }); drawList(); return; }
     await sleep(340);
     if (room !== r) return;
+    if (c === 'members') showMembers(k);
+    if (c === 'invite') pickMembers(k);
+    if (c === 'leave') exitRoom(r);
     if (c === 'help') openOverlay(sheetShell('대화', `<div class="help-list">${helpRows(HELP_ROWS)}</div>`), { label: '대화 도움말', cls: 'help-ov' });
     if (c === 'block') block(k, idOf(k), sorted(r).filter(m => m.uid !== me && !m.pending).pop());
   }
@@ -1059,14 +1534,15 @@
     if (MODE !== 'live') return [];
     const end = Date.now() + 6000;
     let asked = false;
-    while (Date.now() < end && !(on && idxReady && FB.tripsLoaded && CR.loaded && FR.friends)) {
-      if (on && !asked) { asked = true; loadFriends(); }
+    // 앱이 꺼져 있을 때 온 초대는 기기에 저장된 이전 목록에 없다. 새 색인과 차단 목록까지 기다린다.
+    while (Date.now() < end && !(on && (idxServer || (!navigator.onLine && idxReady)) && FB.tripsLoaded && CR.loaded && FR.friends && CR.blocks)) {
+      if (on && !asked) { asked = true; loadFriends(); loadBlocks(); }
       await sleep(80);
     }
     if (!on) return [];
-    return [...new Set([...S.data.여행.map(g => `g_${g.id}`), ...CR.list.map(c => `c_${c.id}`), ...(FR.friends || []).map(f => `d_${f.uid}`), ...idx.keys()])].filter(known);
+    return [...new Set([...S.data.여행.map(g => `g_${g.id}`), ...CR.list.map(c => `c_${c.id}`), ...(FR.friends || []).map(f => `d_${f.uid}`), ...idx.keys()])].filter(k => known(k) || invited(k));
   }
 
-  window.TripChat = { open, openKey, roomKeys, viewing, unsent, drop, start };
+  window.TripChat = { open, openKey, roomKeys, viewing, unsent, drop, start, share };
   start();
 })();

@@ -11,13 +11,13 @@ export function pairOf(pair) {
 export const pairId = (a, b) => (a < b ? [a, b] : [b, a]).join('~');
 
 /** 사람마다의 방 열쇠 users/{uid}/rooms/{key}. 1:1 은 상대의 uid 라 두 사람의 열쇠가 서로 다르다 */
-export const roomKey = { group: gid => 'g_' + gid, circle: cid => 'c_' + cid, dm: other => 'd_' + other };
+export const roomKey = { group: gid => 'g_' + gid, circle: cid => 'c_' + cid, dm: other => 'd_' + other, room: id => 'r_' + id };
 
 /** 신고의 room(1:1 은 'd_' + pair) → 그 방의 문서 경로 */
 export function roomPath(room) {
-  const [, kind, id] = /^([gcd])_(.+)$/.exec(typeof room === 'string' ? room : '') || [];
+  const [, kind, id] = /^([gcdr])_(.+)$/.exec(typeof room === 'string' ? room : '') || [];
   if (kind === 'd') return pairOf(id) ? 'dms/' + id : null;
-  return idOk(id) ? (kind === 'g' ? 'groups/' : 'circles/') + id : null;
+  return idOk(id) ? (kind === 'g' ? 'groups/' : kind === 'r' ? 'chatRooms/' : 'circles/') + id : null;
 }
 
 /** 컬렉션 그룹 질의로 찾은 문서가 어느 방의 것인지. 방 밖(신고 아래의 사본 등)이면 null */
@@ -25,6 +25,7 @@ export function roomOf(path) {
   const p = String(path).split('/');
   if (p.length !== 4 || !['chat', 'chatPics'].includes(p[2])) return null;
   if (p[0] === 'dms') return pairOf(p[1]) ? { kind: 'dm', id: p[1] } : null;
+  if (p[0] === 'chatRooms') return idOk(p[1]) ? { kind: 'room', id: p[1] } : null;
   return p[0] === 'groups' ? { kind: 'group', id: p[1] } : p[0] === 'circles' ? { kind: 'circle', id: p[1] } : null;
 }
 

@@ -55,6 +55,7 @@ test('방의 이름: 1:1 은 두 uid 를 글자순으로, 열쇠는 상대의 ui
   assert.equal(roomPath('g_trip-1'), 'groups/trip-1');
   assert.equal(roomPath('c_x_y'), 'circles/x_y');
   assert.equal(roomPath('d_a~b'), 'dms/a~b');
+  assert.equal(roomPath(roomKey.room('walk')), 'chatRooms/walk');
   for (const bad of ['d_a', 'd_b~a', 'g_', 'g_a/rows', 'x_a', 'g', '', null, {}]) assert.equal(roomPath(bad), null);
   assert.ok(midOk('1800000000_' + 'u'.repeat(28)));
   assert.ok(!midOk('a/b') && !midOk('') && !midOk(null));
@@ -63,6 +64,7 @@ test('찾은 문서가 어느 방의 것인지: 신고 아래의 사본은 방�
   assert.deepEqual(roomOf('groups/g/chat/m'), { kind: 'group', id: 'g' });
   assert.deepEqual(roomOf('circles/c/chatPics/m'), { kind: 'circle', id: 'c' });
   assert.deepEqual(roomOf('dms/a~b/chat/m'), { kind: 'dm', id: 'a~b' });
+  assert.deepEqual(roomOf('chatRooms/walk/chatPics/m'), { kind: 'room', id: 'walk' });
   for (const p of ['reports/r/chatPics/m', 'dms/b~a/chat/m', 'groups/g/rows/m', 'users/u/x/y/chat/m']) assert.equal(roomOf(p), null);
 });
 test('색인은 멤버 모두, 알림은 쓴 사람을 빼고. 혼자인 방 · 지워진 그룹 · 없는 방은 아무것도 안 함', () => {
@@ -215,8 +217,17 @@ test('푸시: 받는 사람 한 명의 읽기가 실패하면 그 사람만 건�
   assert.deepEqual(sent.sort(), people.filter(p => !['p3', 'p5', 'p25'].includes(p)).sort());
   await go(['p1', 'p5']); // 모두 읽었으면 던지지 않음
 });
-test('트리거 일곱: 경로, 다시 시도, 상한', () => {
+test('나간 사람과 아직 수락하지 않은 사람의 색인은 늦게 온 글이 건드리지 않음', async () => {
+  const db = fake({ 'users/a/rooms/r_x': { members: ['a'] }, 'users/c/rooms/r_x': { invite: 'a' } });
+  await chat.indexMembers(db, 'chatRooms/x', ['a', 'b', 'c'], 'r_x', { at: T(10), uid: 'a' });
+  assert.equal(db.log.sets, 1);
+  assert.deepEqual(db.all.get('users/a/rooms/r_x').d, { members: ['a'], by: 'a', at: T(10) });
+  assert.deepEqual(db.all.get('users/c/rooms/r_x').d, { invite: 'a' });
+  assert.ok(!db.all.has('users/b/rooms/r_x'));
+});
+test('트리거 경로, 다시 시도, 상한', () => {
   const want = {
+    chatFanRoom: ['created', 'chatRooms/{id}/chat/{mid}', false], chatWipeRoom: ['updated', 'chatRooms/{id}', true],
     chatFanGroup: ['created', 'groups/{gid}/chat/{mid}', false], chatFanCircle: ['created', 'circles/{cid}/chat/{mid}', false], chatFanDm: ['created', 'dms/{pair}/chat/{mid}', false],
     chatWipeGroup: ['deleted', 'groups/{gid}', true], chatWipeCircle: ['updated', 'circles/{cid}', true], chatWipeUser: ['deleted', 'users/{uid}', true], chatReport: ['created', 'reports/{rid}', true],
   };
