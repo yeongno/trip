@@ -14,6 +14,28 @@
     { "collectionGroup": "aiGroups", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "aiUsers", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "aiTurns", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
-    { "collectionGroup": "aiLedger", "fieldPath": "expireAt", "ttl": true, "indexes": [] }
+    { "collectionGroup": "aiLedger", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "chat", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "chatPics", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "reports", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    {
+      "collectionGroup": "chat",
+      "fieldPath": "uid",
+      "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION" },
+        { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }
+      ]
+    },
+    {
+      "collectionGroup": "chatPics",
+      "fieldPath": "uid",
+      "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION" },
+        { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }
+      ]
+    },
+    { "collectionGroup": "chat", "fieldPath": "text", "indexes": [] },
+    { "collectionGroup": "chat", "fieldPath": "pic", "indexes": [] },
+    { "collectionGroup": "chatPics", "fieldPath": "data", "indexes": [] }
   ]
 }

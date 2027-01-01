@@ -13,6 +13,9 @@ import java.util.Locale;
 public final class TripReminders extends BroadcastReceiver {
     static final String OPEN = "com.yeongno.urimoim.NOTIFICATIONS";
     static final String CHANNEL = "trip_news";
+    private static final int ID = 10;
+    /** 앱 화면이 앞에 있는 동안 true. TripAlertsPlugin 이 바꾼다. */
+    static volatile boolean front;
     static SharedPreferences store(Context c) {
         return c.getSharedPreferences("trip_alerts", Context.MODE_PRIVATE);
     }
@@ -38,7 +41,7 @@ public final class TripReminders extends BroadcastReceiver {
     }
     // 알림을 열기 전에 보여 줄 수 있는 종류만 기기의 그림으로 해석한다.
     private static final java.util.Set<String> KINDS = new java.util.HashSet<>(java.util.Arrays.asList(
-        "invite","friend","request","notice","poll","rsvp","plan","book","prep","money",
+        "invite","friend","chat","request","notice","poll","rsvp","plan","book","prep","money",
         "dues","feed","share","gift","dates","events","bookings","tasks","deadline"));
     private static android.graphics.Bitmap illustration(Context c, String kind) {
         String file = KINDS.contains(kind) ? "alerts/"+kind+".png" : "icon-192.png";
@@ -95,6 +98,7 @@ public final class TripReminders extends BroadcastReceiver {
         switch(kind) {
             case "invite": return "함께할 모임을 확인해 보세요.";
             case "friend": return "친구 요청과 수락 소식을 확인하세요.";
+            case "chat": return "대화에서 새 메시지를 확인하세요.";
             case "request": return "기다리는 신청을 확인해 주세요.";
             case "poll": case "deadline": return "모임에서 투표를 확인하세요.";
             case "rsvp": return "참석 명단을 확인해 보세요.";
@@ -106,24 +110,46 @@ public final class TripReminders extends BroadcastReceiver {
             default: return "눌러서 알림함 열기";
         }
     }
+    // 방을 찾는 열쇠. 대화이거나 종류를 숨겨서 대화일 수 있는 푸시(서버의 24자)에만 있다. sw.js 와 같은 기준.
+    private static String room(String key,String kind) {
+        return key!=null && key.matches("[a-f0-9]{24}") && (kind==null || kind.isEmpty() || kind.equals("chat")) ? key : "";
+    }
+    // 열쇠를 동작 이름에 붙인다. PendingIntent 는 extra 만 다르면 같은 것으로 친다(Intent.filterEquals).
+    private static Intent open(Context c,String room) {
+        return new Intent(c,MainActivity.class).setAction(room.isEmpty() ? OPEN : OPEN+"."+room)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+    /** 누른 알림의 방 열쇠. 방이 없는 알림이면 "", 알림을 누른 것이 아니면 null. 한 번만 읽힌다. */
+    static String takeTap(Intent i) {
+        String action=i==null ? null : i.getAction();
+        if(action==null || !(action.equals(OPEN) || action.startsWith(OPEN+"."))) return null;
+        i.setAction(Intent.ACTION_MAIN);
+        return action.equals(OPEN) ? "" : action.substring(OPEN.length()+1);
+    }
+    static void close(Context c,String key) { manager(c).cancel(key,ID); }
     static synchronized void show(Context c,String key,String message,String kind,String photo,boolean test) {
         SharedPreferences p=store(c);
         if (!allowed(c) || (!test && (p.getString("device","").isEmpty() || quiet(p)))) return;
         createChannel(c);
-        Intent open=new Intent(c,MainActivity.class).setAction(OPEN).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent view=PendingIntent.getActivity(c,10,open,PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String room=room(key,kind);
+        PendingIntent view=PendingIntent.getActivity(c,ID,open(c,room),PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         boolean preview=p.getBoolean("preview",false) && !test && message!=null;
         String visible=preview && KINDS.contains(kind) ? kind : "";
         String title=test ? "테스트 알림이 도착했어요" : preview ? message : "새 알림이 있어요";
         Notification.Builder builder=new Notification.Builder(c,CHANNEL)
             .setSmallIcon(R.drawable.ic_notification).setColor(0xff6735ee)
             .setContentTitle(title).setContentText(caption(visible)).setContentIntent(view)
-            .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).setAutoCancel(true)
-            .setCategory(Notification.CATEGORY_REMINDER).setTimeoutAfter(86400000L);
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true)
+            // 같은 방의 다음 메시지도 소리로 알린다. 나머지는 떠 있는 알림을 조용히 바꾼다.
+            .setOnlyAlertOnce(room.isEmpty())
+            .setCategory(visible.equals("chat") ? Notification.CATEGORY_MESSAGE : Notification.CATEGORY_REMINDER).setTimeoutAfter(86400000L);
+        // 앱을 쓰는 중에 온 대화는 소리 없이 띄운다(NotificationCompat.setSilent 와 같은 방법).
+        if(front && !room.isEmpty()) builder.setGroup("silent").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
         Bitmap art=picture(c,visible,photo);
         if (art!=null) builder.setLargeIcon(art);
         Notification n=builder.build();
-        try { manager(c).notify(key,10,n); } catch(SecurityException ignored) { /* permission changed */ }
+        try { manager(c).notify(key,ID,n); } catch(SecurityException ignored) { return; /* permission changed */ }
+        if(front && !room.isEmpty()) TripAlertsPlugin.shown(room);
     }
     static synchronized void update(Context c, String id, JSONArray jobs, JSONObject photos, boolean quiet, int from, int to, boolean preview, long pause) {
         SharedPreferences p=store(c);

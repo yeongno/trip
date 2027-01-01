@@ -12,7 +12,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 describe('스크립트 문법', () => {
   // Safari 16.4(iOS 16.4) 아래는 뒤돌아보기를 몰라서, 하나만 있어도 그 파일의 스크립트 전체가 돌지 않음. new RegExp 로 만들어도 그 줄에서 멈춤
-  const files = ['index.html', 'ai.js', 'sw.js', ...readdirSync(new URL('../mapsite/', import.meta.url)).filter(f => /\.(js|html)$/.test(f)).map(f => `mapsite/${f}`)];
+  const files = ['index.html', 'ai.js', 'alerts.js', 'alert-art.js', 'chat.js', 'sw.js', ...readdirSync(new URL('../mapsite/', import.meta.url)).filter(f => /\.(js|html)$/.test(f)).map(f => `mapsite/${f}`)];
   for (const f of files) test(`${f}: 뒤돌아보기 정규식이 없음`, () => {
     const bad = read(f).split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => l.includes('(?<=') || l.includes('(?<!')).map(([n, l]) => `${f}:${n} ${l.trim().slice(0, 120)}`);
     assert.deepEqual(bad, []);
@@ -29,9 +29,17 @@ describe('색인 파일 (firestore.indexes.json)', () => {
     assert.equal(hit.length, 1);
     assert.deepEqual(file.indexes.filter(x => x.queryScope !== 'COLLECTION'), []); // 모임을 가로지르는 색인은 두지 않음
   });
-  test('AI 서버 기록을 지우는 TTL 다섯이 그대로', () => {
+  test('AI 서버 기록을 지우는 TTL 다섯과 대화의 TTL 셋이 그대로', () => {
     // 이 줄이 빠진 채 배포하면 운영의 TTL 설정을 지울지 묻고, 지우면 기록이 6개월 뒤에도 남음
-    assert.deepEqual(file.fieldOverrides.filter(x => x.ttl === true && x.fieldPath === 'expireAt').map(x => x.collectionGroup).sort(), ['aiGroups', 'aiLedger', 'aiTurns', 'aiUsage', 'aiUsers']);
+    assert.deepEqual(file.fieldOverrides.filter(x => x.ttl === true && x.fieldPath === 'expireAt').map(x => x.collectionGroup).sort(), ['aiGroups', 'aiLedger', 'aiTurns', 'aiUsage', 'aiUsers', 'chat', 'chatPics', 'reports']);
+  });
+  test('탈퇴한 사람의 대화를 찾는 색인: chat · chatPics 의 uid 가 방을 가로질러(COLLECTION_GROUP)', () => {
+    // 칸 하나의 색인도 방을 가로지르는 것은 저절로 생기지 않음(https://firebase.google.com/docs/firestore/query-data/index-overview). 화면의 at 질의는 자동 색인이라 여기서 끄면 안 됨
+    for (const c of ['chat', 'chatPics']) {
+      const f = file.fieldOverrides.filter(x => x.collectionGroup === c);
+      assert.ok(f.some(x => x.fieldPath === 'uid' && x.indexes.some(i => i.queryScope === 'COLLECTION_GROUP' && i.order === 'ASCENDING')), c);
+      assert.ok(!f.some(x => ['at', '*'].includes(x.fieldPath)), c);
+    }
   });
   test('정렬하는 질의는 여기 적은 것뿐', () => {
     // 새 정렬을 더하면 여기서 멈춤: 그 질의에 합성 색인이 필요한지 보고(다른 칸의 where 와 같이 쓰면 필요) 파일과 이 목록에 같이 적음

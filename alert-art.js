@@ -2,7 +2,7 @@
 globalThis.TripPortrait=(()=>{
   'use strict';
   const samples=['trip','coast','camp','rail','meetup','event'];
-  const kinds=['invite','friend','request','notice','poll','rsvp','plan','book','prep','money','dues','feed','share','gift','dates','events','bookings','tasks','deadline'];
+  const kinds=['invite','friend','chat','request','notice','poll','rsvp','plan','book','prep','money','dues','feed','share','gift','dates','events','bookings','tasks','deadline'];
   const url=async blob=>new Promise((resolve,reject)=>{
     const f=new FileReader();
     f.onload=()=>resolve(f.result);

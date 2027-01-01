@@ -8,7 +8,7 @@
  *   그 밖(Firestore · Google 로그인 · AI 제공사 · 프로필 사진 · 에뮬레이터 · 지도 그림 OpenFreeMap · 장소 찾기 Photon · 구글 지도 maps.googleapis.com/maps.gstatic.com · 환율 open.er-api.com · 장소 사진과 소개 위키미디어(*.wikipedia.org · *.wikimedia.org · www.wikidata.org) · 카카오맵 장소 화면 place.map.kakao.com)은 가로채지 않음
  *   카카오맵은 따로 된 사이트(uri-trip-map.web.app, 저장소 mapsite/)의 iframe 이라 이 서비스 워커의 범위 밖(다른 출처) · 카카오 SDK · 타일도 가로채지 않고 보관하지 않음(카카오: 리소스를 따로 저장하지 않음)
  * 새 버전이 설치되면 바로 바꾸지 않고 기다림 → 앱이 ‘업데이트가 있어요 · 새로고침’을 보여 주고, 누르면 skip-waiting */
-const VERSION = '2026-12-31.9'; // 알림 내용 표시 기본 켜짐, 모임 프로필과 알림 종류별 그림, 알림함, 알림 설정과 푸시, 홈, 예약, 피드, 정산, 준비, 일정과 보류 목록, 모임별 커버와 피드 사진, 화면 개편(Pretendard 글꼴 · 색 · 시작 화면 · 모임 커버 img/cover-*.webp · 피드 바로가기 · 사진 중심 피드), 글의 폭(그룹 전체로 올린 피드 글 · 새 글 점), 범위와 모집(그룹 내 공개 카드 · 참여 요청 · 새 모집 점), 모아 보기(그룹 화면의 일정 · 피드), 있던 모임을 그룹에 넣기, 그룹 안의 모임, 그룹(내 모임의 그룹 줄 · 그룹 화면 · 신청 · 초대 · 멤버 관리), 탭바 한 면, 홈 화면 아이콘 · 앱 안 로고(Higgsfield), 내 모임 종류 탭 · 즐겨찾기, 예약 비용 구역 · 첨부 · 링크, 프로필 사진 · 닉네임 · 빈 화면 그림(img/) · 스크롤바. 캐시 이름 접두어 uritrip- 는 그대로
+const VERSION = '2027-01-01.1'; // 대화(chat.js · chat.css · 알림을 누르면 그 방), 알림 내용 표시 기본 켜짐, 모임 프로필과 알림 종류별 그림, 알림함, 알림 설정과 푸시, 홈, 예약, 피드, 정산, 준비, 일정과 보류 목록, 모임별 커버와 피드 사진, 화면 개편(Pretendard 글꼴 · 색 · 시작 화면 · 모임 커버 img/cover-*.webp · 피드 바로가기 · 사진 중심 피드), 글의 폭(그룹 전체로 올린 피드 글 · 새 글 점), 범위와 모집(그룹 내 공개 카드 · 참여 요청 · 새 모집 점), 모아 보기(그룹 화면의 일정 · 피드), 있던 모임을 그룹에 넣기, 그룹 안의 모임, 그룹(내 모임의 그룹 줄 · 그룹 화면 · 신청 · 초대 · 멤버 관리), 탭바 한 면, 홈 화면 아이콘 · 앱 안 로고(Higgsfield), 내 모임 종류 탭 · 즐겨찾기, 예약 비용 구역 · 첨부 · 링크, 프로필 사진 · 닉네임 · 빈 화면 그림(img/) · 스크롤바. 캐시 이름 접두어 uritrip- 는 그대로
 const SHELL = `uritrip-shell-${VERSION}`;
 const STATIC = `uritrip-static-${VERSION}`;
 const SDK = 'uritrip-firebase-sdk';
@@ -16,7 +16,7 @@ const VENDOR = 'uritrip-vendor'; // 바깥 라이브러리(주소에 ?v=버전):
 const FONTS = 'uritrip-fonts-pretendard-1.3.9';
 const BASE = new URL('./', self.location).href;               // 이 앱의 주소 (끝에 /)
 const INDEX = new URL('index.html', BASE).href;
-const SHELL_FILES = [INDEX, ...['ai.js','alert-art.js','alerts.js','alerts.css'].map(f=>new URL(f,BASE).href)];
+const SHELL_FILES = [INDEX, ...['ai.js','alert-art.js','alerts.js','alerts.css','chat.js','chat.css'].map(f=>new URL(f,BASE).href)];
 importScripts('alert-art.js');
 const STATIC_FILES = [
   'icons/badge.png', ...TripPortrait.samples.map(k=>'icons/profiles/'+k+'.png'), ...TripPortrait.kinds.map(k=>'icons/alerts/'+k+'.png'),
@@ -90,14 +90,18 @@ self.addEventListener('fetch', e => {
   if (rel.startsWith('__/')) return; // Firebase Hosting 예약 경로
   if (req.mode === 'navigate' && /^(vendor|fonts|img|icons)\//.test(rel)) return; // 파일을 주소창으로 바로 연 것: 앱 화면의 보관본을 덮어쓰지 않게
   if (req.mode === 'navigate' || rel === '' || rel === 'index.html') { e.respondWith(networkFirst(req, INDEX, req.mode === 'navigate' ? NAV_WAIT : 0)); return; }
-  if (['ai.js','alert-art.js','alerts.js','alerts.css'].includes(rel)) { e.respondWith(networkFirst(req, new URL(rel,BASE).href)); return; }
+  if (['ai.js','alert-art.js','alerts.js','alerts.css','chat.js','chat.css'].includes(rel)) { e.respondWith(networkFirst(req, new URL(rel,BASE).href)); return; }
   if (rel === 'manifest.webmanifest' || rel.startsWith('icons/') || rel.startsWith('img/')) { e.respondWith(cacheFirst(STATIC, req)); return; }
   if (rel.startsWith('fonts/')) { e.respondWith(cacheFirst(FONTS, req)); return; }
   if (rel.startsWith('vendor/')) { e.respondWith(cacheFirst(VENDOR, req)); return; }
   // 그 밖(sw.js 자신 등)은 가로채지 않음
 });
 
+const appWindows = async () => (await self.clients.matchAll({type:'window',includeUncontrolled:true}))
+  .filter(c => new URL(c.url).pathname === '/' || new URL(c.url).pathname === '/index.html');
 // 데이터 전용 FCM. 본문과 바로가기 주소는 이 앱이 정한다. 로그아웃한 기기의 늦은 전송은 무시한다.
+// 대화는 앱을 보고 있어도 늘 띄운다: 보이지 않는 푸시는 Safari가 권한을 거두고 Chrome은 자기 문구를 띄운다. 보고 있는 방의 알림은 창(alerts.js)이 닫는다.
+// https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers · https://web.dev/articles/push-notifications-handling-messages
 self.addEventListener('push', e => {
   e.waitUntil((async () => {
     let data;
@@ -113,19 +117,24 @@ self.addEventListener('push', e => {
     // 그리는 도중 로그아웃하거나 내용 표시를 끈 경우 예전 사진을 보여 주지 않는다.
     const latest=await (await caches.match('/__alert_state'))?.json();
     if(!latest || latest.device!==p.device || latest.preview!==p.preview || latest.pause>Date.now())return;
+    const chat=!data.kind||data.kind==='chat'; // 내용을 숨긴 기기에는 종류가 오지 않아 대화일 수 있다고 본다.
+    const seen=(await appWindows()).filter(c=>c.visibilityState==='visible');
     await self.registration.showNotification('우리 모임', {
-      body:p.preview ? data.title.slice(0,80) : '새 알림이 있어요', tag:data.key, icon:art, badge:'icons/badge.png', data:{trip:true},
+      body:p.preview ? data.title.slice(0,80) : '새 알림이 있어요', tag:data.key, icon:art, badge:'icons/badge.png', data:{trip:true,chat},
+      // 같은 방의 다음 글도 다시 알린다(Chromium만 구분한다). 앱을 쓰는 중이면 소리 없이 띄운다.
+      ...(chat && data.key ? seen.some(c=>c.focused) ? {silent:true} : {renotify:true} : {}),
     });
+    if(chat) for(const c of seen) c.postMessage({type:'alert-shown',key:data.key});
   })());
 });
 self.addEventListener('notificationclick', e => {
   if (!e.notification.data?.trip) return;
+  const key=e.notification.data.chat?e.notification.tag:'';
   e.notification.close();
   e.waitUntil((async () => {
-    const list = await self.clients.matchAll({type:'window',includeUncontrolled:true});
-    const client = list.find(c => new URL(c.url).pathname === '/' || new URL(c.url).pathname === '/index.html');
-    if (!client) return self.clients.openWindow(new URL('#alerts',BASE).href);
+    const [client] = await appWindows();
+    if (!client) return self.clients.openWindow(new URL('#alerts'+(key?'='+key:''),BASE).href);
     await client.focus();
-    client.postMessage({type:'open-alerts'});
+    client.postMessage({type:'open-alerts',key});
   })());
 });

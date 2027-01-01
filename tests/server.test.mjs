@@ -1256,7 +1256,7 @@ describe('12. 보관 기간 (expireAt)', () => {
     assert.ok(!JSON.stringify(await get(`aiGroups/${gid}`)).includes(a.uid));
   });
   test('이 테스트가 만든 모든 문서: uid 가 있을 수 있는 컬렉션은 빠짐없이 expireAt, 정책 파일도 같은 컬렉션', async () => {
-    const policy = JSON.parse(readFileSync(new URL('../firestore.indexes.json', import.meta.url), 'utf8')).fieldOverrides.filter(f => f.ttl);
+    const policy = JSON.parse(readFileSync(new URL('../firestore.indexes.json', import.meta.url), 'utf8')).fieldOverrides.filter(f => f.ttl && f.collectionGroup.startsWith('ai')); // 대화의 TTL(chat · chatPics · reports)은 tests/text.test.mjs 가 봄
     assert.deepEqual(policy.map(f => f.collectionGroup).sort(), ['aiGroups', 'aiLedger', 'aiTurns', 'aiUsage', 'aiUsers']);
     for (const f of policy) assert.deepEqual([f.fieldPath, f.indexes], ['expireAt', []]);
     await chat(await user(), '_hub'); // 테스트마다 지우는 aiMonths 도 있게

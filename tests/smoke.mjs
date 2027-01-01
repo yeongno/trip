@@ -34,6 +34,7 @@ import { transportFlow } from './smoke.transport.mjs';
 import { placeFlow } from './smoke.place.mjs';
 import { adsFlow } from './smoke.ads.mjs';
 import { heicFlow } from './smoke.heic.mjs';
+import { chatFlow } from './smoke.chat.mjs';
 
 const BASE = process.env.SMOKE_URL || 'http://127.0.0.1:5000/';
 const SHOTS = join(dirname(fileURLToPath(import.meta.url)), 'shots');
@@ -76,6 +77,7 @@ function watch(page, name) {
     if (aiServer.down && /status of 500/.test(t)) return; // 일부러 안 되게 한 AI 서버
     if (expectDenied && /permission|PERMISSION_DENIED|403/i.test(t)) return;
     if (page.offline && /net::ERR_|Failed to load resource|Could not reach Cloud Firestore backend/.test(t)) return; // 일부러 끊은 동안의 연결 실패
+    if (page.skewed && /update time that is in the future/.test(t)) return; // 일부러 기기 시계를 어긋나게 한 페이지
     const at = /Failed to load resource/.test(t) ? String((m.location() || {}).url || '').split('?')[0] : ''; // 어느 요청인지 (없으면 빈 글자)
     if (/status of (400|409)\b/.test(t) && /\/documents:commit$/.test(at)) { txRetries.push(`[${name}] ${t.replace(/^.*status of /, '')}`); return; }
     problems.push(`[${name}] console.error: ${t}${at ? ` (${at})` : ''}`);
@@ -601,7 +603,7 @@ guardBrowser(browser);
 let failed = null;
 try {
   const [ctxL, ctxA, ctxB, ctxD, ctxC, ctxE, ctxK] = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(() => browser.createBrowserContext()));
-  // SMOKE_ONLY=groups | friends | circles | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region | transport | place | ads | heic: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
+  // SMOKE_ONLY=groups | friends | circles | polish | teams | map | order | plan2 | bookcost | currency | perms | modules2 | hub | attach | profile | region | transport | place | ads | heic | chat: 2단계 모임 기능 · 3단계 친구 · 4단계 다듬기 · 정산 팀 부분만 (개발 중 빨리 돌려 볼 때). 완료 기준은 늘 전체 실행
   const ONLY = (process.env.SMOKE_ONLY || '').split(',').filter(Boolean), only = k => !ONLY.length || ONLY.includes(k); // 쉼표로 여러 개, main = 이 파일의 앞부분만
   if (only('alerts')) {
     const ctx = await browser.createBrowserContext(), P = await open(ctx, `${BASE}?demo`, 'alerts');
@@ -642,9 +644,9 @@ try {
     check((await text(P,settings)).includes('일시정지 해제'), '한 시간 쉬기와 해제');
     await choose('pause');await choose('kinds');
     await sheetReady(P,'[data-set-alert=type-feed]');
-    check((await P.$$('[data-set-alert^="type-"]')).length===19,'세부 알림 종류 19개');
-    await P.waitForFunction(()=>[...document.querySelectorAll('[data-set-alert^="type-"] .al-sticker')].filter(img=>img.naturalWidth>0).length===19);
-    check(await P.evaluate(()=>new Set([...document.querySelectorAll('[data-set-alert^="type-"] .al-sticker')].map(img=>img.src)).size===19),'종류별 아이콘 19개가 모두 다르고 로드됨');
+    check((await P.$$('[data-set-alert^="type-"]')).length===20,'세부 알림 종류 20개');
+    await P.waitForFunction(()=>[...document.querySelectorAll('[data-set-alert^="type-"] .al-sticker')].filter(img=>img.naturalWidth>0).length===20);
+    check(await P.evaluate(()=>new Set([...document.querySelectorAll('[data-set-alert^="type-"] .al-sticker')].map(img=>img.src)).size===20),'종류별 아이콘 20개가 모두 다르고 로드됨');
     await choose('type-feed');
     check(await P.evaluate(()=>TripAlerts.enabled('feed')), '알림 종류 하나만 다시 켜기');
     await back();await choose('groups');await sheetReady(P,'[data-gid="trip-cebu"][data-level="off"]');
@@ -1867,6 +1869,8 @@ try {
   if (only('ads')) await adsFlow(helpers);
   /* ══════════════════ 고효율(HEIC) 사진: 피드 · 첨부 · 프로필 (tests/smoke.heic.mjs) ══════════════════ */
   if (only('heic')) await heicFlow(helpers);
+  /* ══════════════════ 대화: 모임 · 그룹 · 친구 1:1 방 (tests/smoke.chat.mjs) ══════════════════ */
+  if (only('chat')) await chatFlow(helpers);
 
   check(problems.length === 0, `콘솔 오류 없음${problems.length ? `\n  ${problems.join('\n  ')}` : ''}`);
   check(txRetries.length <= TX_RETRY_MAX, `겹쳐서 다시 돌린 트랜잭션이 지나치게 많지 않음 (${txRetries.length}번)`, txRetries.slice(0, 20));

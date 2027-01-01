@@ -12,6 +12,16 @@ import com.google.firebase.messaging.FirebaseMessaging;
     @Permission(alias="alerts", strings={Manifest.permission.POST_NOTIFICATIONS})
 })
 public class TripAlertsPlugin extends Plugin {
+    private static volatile TripAlertsPlugin live;
+    @Override public void load() { live=this; }
+    @Override protected void handleOnResume() { TripReminders.front=true; }
+    @Override protected void handleOnPause() { TripReminders.front=false; }
+    @Override protected void handleOnDestroy() { if(live==this) live=null; }
+    /** 앱을 쓰는 중에 대화 알림을 띄웠다. 웹이 보고 있는 방이면 clear 로 닫는다. */
+    static void shown(String key) {
+        TripAlertsPlugin p=live;
+        if(p!=null) p.getBridge().executeOnMainThread(()->p.notifyListeners("alertShown",new JSObject().put("key",key)));
+    }
     @PluginMethod public void status(PluginCall call) {
         JSObject out=new JSObject();
         out.put("granted",TripReminders.allowed(getContext()));
@@ -49,15 +59,16 @@ public class TripAlertsPlugin extends Plugin {
         call.resolve();
     }
     @PluginMethod public void opened(PluginCall call) {
-        Intent i=getActivity().getIntent();
-        boolean tapped=i!=null && TripReminders.OPEN.equals(i.getAction());
-        if (tapped) i.setAction(Intent.ACTION_MAIN);
-        JSObject out=new JSObject();out.put("tapped",tapped);call.resolve(out);
+        String key=TripReminders.takeTap(getActivity().getIntent());
+        call.resolve(new JSObject().put("tapped",key!=null).put("key",key==null ? "" : key));
+    }
+    @PluginMethod public void clear(PluginCall call) {
+        String key=call.getString("key","");
+        if(!key.isEmpty()) TripReminders.close(getContext(),key);
+        call.resolve();
     }
     @Override protected void handleOnNewIntent(Intent i) {
-        if (TripReminders.OPEN.equals(i.getAction())) {
-            i.setAction(Intent.ACTION_MAIN);
-            notifyListeners("openAlerts",new JSObject(),true);
-        }
+        String key=TripReminders.takeTap(i);
+        if(key!=null) notifyListeners("openAlerts",new JSObject().put("key",key),true);
     }
 }

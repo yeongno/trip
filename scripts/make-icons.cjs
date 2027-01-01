@@ -44,7 +44,7 @@ async function notices(html){
     rose:['#FFEAF6','#FFC8DF','#A41961','#FA6CA4']
   };
   const kinds={
-    invite:['invite','violet'],friend:['users','coral'],request:['user-plus','blue'],notice:['megaphone','sun'],
+    invite:['invite','violet'],friend:['users','coral'],chat:['comment','rose'],request:['user-plus','blue'],notice:['megaphone','sun'],
     poll:['vote','violet'],rsvp:['user-check','sea'],plan:['calendar','blue'],book:['ticket','coral'],
     prep:['check-square','sea'],money:['wallet','sea'],dues:['coins','sun'],feed:['image','rose'],
     share:['box','blue'],gift:['gift','rose'],dates:['pin','violet'],events:['clock','blue'],

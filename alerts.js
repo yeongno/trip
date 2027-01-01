@@ -5,6 +5,7 @@
   // 모임 문서의 활동 요약과 이미 받은 초대·일정만 사용한다. 다른 모임의 행을 전부 구독하지 않는다.
   const types = {
     invite:['초대','모임과 그룹에 초대받을 때','invite'], friend:['친구','친구 요청과 수락','users'],
+    chat:['대화','모임, 그룹, 친구의 새 메시지','comment'],
     request:['참여 신청','운영진이 확인할 신청','user-plus'], notice:['공지','새 공지와 변경','megaphone'],
     poll:['투표','새 투표와 응답','vote'], rsvp:['참석','참석 응답 변경','user-check'],
     plan:['일정','장소와 시간 변경','calendar'], book:['예약','숙소, 교통, 투어','ticket'],
@@ -17,13 +18,18 @@
   };
   const modes = {all:'전체', main:'중요만', off:'끄기'};
   const timeTypes = ['dates','events','bookings','tasks','deadline'];
-  const all = Object.keys(types), major = ['invite','request','notice','poll','money','dues','gift',...timeTypes];
-  const sections = [['초대와 참여',['invite','friend','request','notice','poll','rsvp']],['모임 활동',['plan','book','prep','money','dues','feed','share','gift']],['미리 알림',timeTypes]];
+  const all = Object.keys(types), major = ['invite','chat','request','notice','poll','money','dues','gift',...timeTypes];
+  const sections = [['초대와 참여',['invite','friend','chat','request','notice','poll','rsvp']],['모임 활동',['plan','book','prep','money','dues','feed','share','gift']],['미리 알림',timeTypes]];
   const native = IS_NATIVE && NAT.TripAlerts;
   const bucket = () => MODE === 'demo' ? 'demo' : myUid();
   const prefKey = id => `alerts-v1:${id}`;
   const defaults = () => ({mode:'all',enabled:[...all],groups:{},quiet:false,from:'22:00',to:'08:00',pause:0,
-    preview:true,device:'',lead:30,depart:120,day:'09:00',eve:1,read:{},notes:[]});
+    preview:true,device:'',lead:30,depart:120,day:'09:00',eve:1,read:{},notes:[],mute:{},chatSet:true});
+  // 0.1.15까지의 설정에는 대화가 없다. 그때의 전체와 중요만에만 더하고 직접 고른 조합은 그대로 둔다.
+  const withChat = list => [all,major].some(set=>{
+    const old=set.filter(k=>k!=='chat');
+    return old.length===list.length && old.every(k=>list.includes(k));
+  }) ? [...list,'chat'] : list;
   const allowed = (p,k,gid) => {
     if (p.mode==='off' || !p.enabled.includes(k)) return false;
     const level = gid && Object.hasOwn(p.groups,gid) ? p.groups[gid] : '';
@@ -46,7 +52,7 @@
     d.setHours(Math.floor(mm(clock)/60),mm(clock)%60,0,0);
     return d.getTime();
   }
-  let account='', prefs=defaults(), active=null, scheduleTimer=0, pendingOpen=false, known=false;
+  let account='', prefs=defaults(), active=null, scheduleTimer=0, pendingOpen=false, pendingKey='', known=false;
   let denied=false, delivery='', lastArm='', lastDevice='', clockTimer=0, priorTick=Date.now();
   const persistSettings=()=>{
     if (!account || account!==bucket()) return;
@@ -54,11 +60,19 @@
     if(!loadLS(prefKey(account),null)) toast('이 기기에 설정을 저장하지 못했어요.',{type:'error'});
   };
   function readSettings(id) {
-    const p={...defaults(),...loadLS(prefKey(id),{})};
+    const saved=loadLS(prefKey(id),{}), p={...defaults(),...saved};
     if (!Array.isArray(p.enabled) || !p.groups || !p.read || !Array.isArray(p.notes)) return defaults();
     // 0.1.14까지는 기기 알림을 한 번이라도 연결해야 내용 표시를 고를 수 있었다.
     // 연결 전 자동 저장된 옛 기본값만 갱신하고, 끊었던 기기의 선택도 그대로 둔다.
     if (!p.device && !p.since && !p.previewSet) p.preview=true;
+    if (!p.mute || typeof p.mute!=='object') p.mute={};
+    // 한 번만 옮긴다. 기기 알림이 연결돼 있으면 다음 연결 때 pushPolicy가 서버에도 남긴다.
+    if (saved.enabled && !saved.chatSet) { p.enabled=withChat(p.enabled);p.chatSet=true;saveLS(prefKey(id),p); }
+    // 전체와 중요만은 이름으로 고른 것: 나중에 생긴 종류(chat)만 빠졌으면 지금의 목록을 따른다.
+    // 예전부터 있던 종류가 빠졌으면 끈 것이다. 열려 있던 0.1.15 탭은 개수만 세어 하나를 끄고도 전체로 저장한다.
+    const set=p.mode==='all'?all:p.mode==='main'?major:null, left=set?set.filter(k=>!p.enabled.includes(k)):[];
+    if (left.some(k=>k!=='chat')) p.mode='custom';
+    else if (set) p.enabled=[...p.enabled.filter(k=>set.includes(k)),...left];
     return p;
   }
   function bind() {
@@ -210,7 +224,7 @@
   function pushPolicy() {
     const list=gid=>all.filter(k=>!timeTypes.includes(k)&&allowed(prefs,k,gid));
     const groups=Object.fromEntries(S.data.여행.filter(g=>isArchived(g)||prefs.groups[g.id]).map(g=>[g.id,isArchived(g)?[]:list(g.id)]));
-    return {allow:list(''),groups,preview:prefs.preview,quiet:prefs.quiet,from:prefs.from,to:prefs.to,
+    return {allow:list(''),groups,mute:prefs.mute,preview:prefs.preview,quiet:prefs.quiet,from:prefs.from,to:prefs.to,
       zone:Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Seoul',pause:prefs.pause};
   }
   async function applyDevice(model) {
@@ -244,6 +258,46 @@
     } catch {
       if(v===syncVersion) {lastDevice='';delivery='새 소식 알림 설정을 동기화하지 못했어요.';draw();}
     }
+  }
+  // 대화방마다 끄기. 방 열쇠는 g_<모임>, c_<그룹>, d_<상대>. 서버의 푸시 key와 같은 식으로 방을 찾는다.
+  const muted=room=>bind() && prefs.mute[room]===true;
+  async function mute(room,on) {
+    if(!room || !bind()) return false;
+    const next={...prefs.mute};
+    if(on) next[room]=true;else delete next[room];
+    prefs.mute=next;
+    persistSettings();
+    if(prefs.device) {clearTimeout(deviceTimer);void applyDevice(assemble());}
+    return (loadLS(prefKey(account),{}).mute?.[room]===true)===!!on;
+  }
+  const roomTag=async (room,id)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(room+'|'+id)))]
+    .map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24);
+  async function clear(room) {
+    if((!native && !SW_OK) || !room || !bind() || !prefs.device) return;
+    try {
+      const tag=await roomTag(room,prefs.device);
+      if(native) { await native.clear({key:tag});return; }
+      const reg=await navigator.serviceWorker.getRegistration();
+      for(const n of await reg?.getNotifications({tag})||[]) n.close();
+    } catch { /* 떠 있는 알림을 다룰 수 없는 브라우저, clear가 없는 예전 앱 */ }
+  }
+  // 보고 있는 방의 알림은 서비스 워커나 앱이 띄운 직후 닫는다.
+  async function shown(key) {
+    const room=window.TripChat?.viewing?.();
+    if(room && prefs.device && await roomTag(room,prefs.device)===key) void clear(room);
+  }
+  // 누른 알림이 대화면 그 방을, 아니면 알림함을 연다.
+  async function openRoom(key) {
+    const uid=account, id=prefs.device;
+    try {
+      for(const room of id && await window.TripChat?.roomKeys?.()||[])
+        if(await roomTag(room,id)===key) {
+          if(account!==uid || pendingKey) return;
+          if(window.TripChat.openKey(room)) return;
+          break;
+        }
+    } catch { /* 방을 못 찾으면 알림함 */ }
+    if(account===uid && !pendingKey) OPEN();
   }
   let registeredAt=0;
   async function registration(id) {
@@ -331,7 +385,7 @@
     presented.clear();portraits.clear();
     disconnect();
     if(uid) delLS(prefKey(uid));
-    account='';prefs=defaults();syncVersion++;lastArm='';pendingOpen=false;active=null;known=false;denied=false;
+    account='';prefs=defaults();syncVersion++;lastArm='';pendingOpen=false;pendingKey='';active=null;known=false;denied=false;
     clearTimeout(clockTimer);clearTimeout(deviceTimer);clearTimeout(scheduleTimer);
     if(native) void native.sync({device:'',jobs:[]}).catch(()=>{});
     else if(SW_OK && window.caches) void caches.delete('uritrip-alerts').catch(()=>{});
@@ -437,10 +491,15 @@
   function refresh(){
     if(!bind())return;
     const model=assemble();badge(model);tick(model);updateCenter(model);
-    if (pendingOpen && S.landed && !$('#app').hidden && !overlays.length && !document.hidden) {pendingOpen=false;open();}
+    if (!S.landed || $('#app').hidden || document.hidden) return;
+    if (pendingKey) {const key=pendingKey;pendingKey='';void openRoom(key);}
+    else if (pendingOpen && !overlays.length) {pendingOpen=false;open();}
   }
   function queue(){clearTimeout(scheduleTimer);scheduleTimer=setTimeout(refresh,65);}
-  function OPEN(){pendingOpen=true;queue();}
+  function OPEN(key){
+    if(/^[a-f0-9]{24}$/.test(key)) pendingKey=key;else pendingOpen=true;
+    queue();
+  }
   function open(){
     if(!bind()||active?.isConnected)return;
     const uid=account;
@@ -494,7 +553,7 @@
     const state=denied?'권한이 꺼져 있어요. 기기 설정에서 알림을 허용해 주세요.':
       on?(off?'알림을 꺼 두었어요. 다시 켜면 기기로 받아요.':delivery|| (native?'앱을 닫아도 예약한 알림을 받아요.':'일정 미리 알림은 웹을 열어 둔 동안 받아요.')):
       !canDevice()?'이 환경에서는 앱 안에서 알림을 확인할 수 있어요.':'알림을 켤 때 이 기기의 권한을 요청해요.';
-    const modeDesc={all:'모든 종류의 소식을 받아요.',main:'초대, 참여 신청, 공지, 투표, 정산, 회비, 선물과 미리 알림을 받아요.',off:'알림함과 기기 알림을 쉬어요. 모임별 설정은 유지돼요.',custom:`직접 고른 ${prefs.enabled.length}가지 소식만 받아요.`};
+    const modeDesc={all:'모든 종류의 소식을 받아요.',main:'초대, 대화, 참여 신청, 공지, 투표, 정산, 회비, 선물과 미리 알림을 받아요.',off:'알림함과 기기 알림을 쉬어요. 모임별 설정은 유지돼요.',custom:`직접 고른 ${prefs.enabled.length}가지 소식만 받아요.`};
     return `<div class="al-intro">
       <div class="al-banner">${glyph('bell')}<div><strong>간편 설정</strong><p>이 기기에서 받을 소식을 골라요.</p></div></div>
       ${modesLine(prefs.mode)}
@@ -585,7 +644,7 @@
   }
 
 
-  window.TripAlerts={open,settings,queue,drop,remember,enabled};
+  window.TripAlerts={open,settings,queue,drop,remember,enabled,muted,mute,clear};
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden && bind()){
       if(prefs.device) void reconnect();
@@ -603,11 +662,16 @@
     }
   });
   if(native){
-    native.addListener('openAlerts',OPEN);
-    native.opened().then(r=>{if(r.tapped)OPEN();}).catch(()=>{});
+    native.addListener('openAlerts',e=>OPEN(e?.key));
+    native.addListener('alertShown',e=>void shown(e?.key).catch(()=>{}));
+    native.opened().then(r=>{if(r.tapped)OPEN(r.key);}).catch(()=>{});
   } else if (SW_OK) {
-    navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='open-alerts')OPEN();});
-    if(location.hash==='#alerts') {pendingOpen=true;history.replaceState(history.state,'',location.pathname+location.search);}
+    navigator.serviceWorker.addEventListener('message',e=>{
+      if(e.data?.type==='open-alerts')OPEN(e.data.key);
+      else if(e.data?.type==='alert-shown')void shown(e.data.key).catch(()=>{});
+    });
+    const tapped=/^#alerts(?:=(\w+))?$/.exec(location.hash);
+    if(tapped) {OPEN(tapped[1]);history.replaceState(history.state,'',location.pathname+location.search);}
   }
   queue();
 

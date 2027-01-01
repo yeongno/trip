@@ -20,6 +20,9 @@ rules_version = '2';
 //   사진 장수(photoCount · photoLast): 사진 만들기 = 모임 문서 get + getAfter(같은 문서) · 모임 문서의 장수 바꾸기 = 그 사진 문서 exists + existsAfter
 // 첨부(일정 · 숙소 · 항공 · 투어의 사진 · PDF): 파일 = photos 문서(행id · 탭 · 종류 · 이름, 그 기능의 권한) · 행의 첨부 목록 = 10개까지 모양만.
 //   한 장 올리기 batch = [파일 문서 + 모임 장수 + 행의 첨부 arrayUnion] — 쓰기마다 조회 2개 이하 그대로(파일: 모임 문서 · 장수: 파일 문서 · 행: 모임 문서)
+// 대화(채팅): 모임 groups/{gid}/chat · chatPics, 그룹 circles/{cid}/chat · chatPics, 친구 1:1 dms/{pair}/chat · chatPics, 방 색인 users/{uid}/rooms, 신고 reports, 운영자 목록 ops
+//   글마다 조회: 읽기 1(1:1 은 0) · 쓰기 1(1:1 은 2) · 사진 글 묶음은 사진 원본과 글이 서로를 봐서 +2 → 한 묶음에 3(1:1 은 4) · 지우기 0~1, 사진 글이면 +1 · 신고 2(1:1 은 1)
+//   모임 문서 · 그룹 문서는 읽기만 함(대화 때문에 바뀌는 칸 없음)
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -141,6 +144,51 @@ service cloud.firestore {
       return g.get('circle', '') == '' || lets(getAfter(/databases/$(database)/documents/circles/$(g.circle)).data, u);
     }
 
+    // ── 대화 공통 (모임 · 그룹 · 1:1 의 chat · chatPics) ──
+    // 글 id = 초 단위 유닉스 시각 10자리 + '_' + 내 uid, 시각은 지금 앞뒤 120초 안. 고치기가 없어서 같은 id 로 두 번 못 보냄 → 사람마다 방마다 1초에 한 글, 다시 보내도 한 번만.
+    //   남은 틈: 자기 글을 지우면 그 id 가 비어서 120초 안에는 같은 id 로 다시 만들 수 있음(지운 id 를 기억하는 문서가 없음 — 지우고 보내기를 되풀이하면 1초에 한 글을 넘음)
+    function midOk(mid) {
+      return mid.matches('[0-9]{10}_[^/]{1,128}') && mid[11:mid.size()] == me()
+        && math.abs(request.time.toMillis() - int(mid[0:10]) * 1000) <= 120000;
+    }
+    // 보관 기한(TTL 정책이 보는 칸): 지금부터 n일, 기기 시계가 틀릴 수 있어서 앞뒤 3일
+    function keepOk(t, n) {
+      return t is timestamp && t >= request.time + duration.value(n - 3, 'd') && t <= request.time + duration.value(n + 3, 'd');
+    }
+    function chatPath(col, id, sub, mid) { return /databases/$(database)/documents/$(col)/$(id)/$(sub)/$(mid); }
+    function sizeOk(v) { return v is int && v >= 1 && v <= 20000; }
+    // 글 안의 작은 그림: 목록에 바로 그리므로 글자까지 다 봄 (사진 칸 validPhoto 와 같은 모양)
+    function thumbOk(p) {
+      return p is map && p.keys().size() == 3 && sizeOk(p.w) && sizeOk(p.h)
+        && p.thumb is string && p.thumb.size() <= 16000 && p.thumb.matches('data:image/(webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}');
+    }
+    // 새 글 { uid, at, expireAt, text, pic?, re? }. 방에 쓸 수 있는 사람인지는 부르는 쪽이 봄. 사진 글이면 원본이 이 묶음에서 만들어져야 함(at 이 이번 시각, 조회 1)
+    function chatBorn(col, id, mid) {
+      let d = request.resource.data;
+      return midOk(mid)
+        && d.keys().hasOnly(['uid', 'at', 'expireAt', 'text', 'pic', 're']) && d.keys().hasAll(['uid', 'at', 'expireAt', 'text'])
+        && d.uid == me() && d.at == request.time && keepOk(d.expireAt, 180)
+        && d.text is string && d.text.size() <= 1000
+        && (!('re' in d) || (d.re is string && d.re.matches('[0-9]{10}_[^/]{1,128}') && d.re != mid)) // 답하는 글이 있는지는 안 봄(지워졌을 수 있음)
+        && ('pic' in d ? (thumbOk(d.pic) && getAfter(chatPath(col, id, 'chatPics', mid)).data.at == request.time) : d.text.size() >= 1);
+    }
+    // 사진 원본 { uid, at, expireAt, data }: 같은 id 의 글이 이 묶음에서 만들어지고(at 이 이번 시각) 내 글이고 pic 이 있어야 함(조회 1).
+    //   멤버 · 친구인지는 그 글의 규칙이 보므로 여기서 다시 안 봄
+    function chatPicBorn(col, id, mid) {
+      let d = request.resource.data;
+      let m = getAfter(chatPath(col, id, 'chat', mid)).data;
+      return d.keys().size() == 4 && d.uid == me() && d.at == request.time && keepOk(d.expireAt, 180)
+        && d.data is string && d.data.size() <= 700000 && d.data.matches('data:image/(webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}')
+        && m.uid == me() && m.at == request.time && 'pic' in m;
+    }
+    // 사진 글을 지울 때는 원본이 이 묶음 뒤에 없어야 함: 글만 지워져 원본이 남지 않게 (사진 글만 조회 1)
+    function chatPicGone(col, id, mid) { return !('pic' in resource.data) || !existsAfter(chatPath(col, id, 'chatPics', mid)); }
+    // 1:1 방 이름 = 작은 uid ~ 큰 uid (글자순). 내가 그 둘 가운데 하나인지
+    function inPair(pair) {
+      let p = pair.split('~');
+      return pair.matches('[^~]+~[^~]+') && p[0] < p[1] && me() in p;
+    }
+
     // ───── 내 계정 (본인만) ─────
     // 즐겨찾기 fav[]: 모임 id 목록, 100개까지 (규칙은 목록의 칸마다 볼 수 없어서 종류 · 개수만, 앱은 arrayUnion/Remove 로 글자 id 만). 조회 0
     match /users/{uid} {
@@ -150,7 +198,9 @@ service cloud.firestore {
       }
       allow read, delete: if signedIn() && me() == uid;
       // 프로필 사진(photo)은 다른 곳과 같은 모양 검사, photoOwn = 내가 고른 사진인지(아니면 구글 사진 · 기본 그림을 따라감)
-      allow create, update: if signedIn() && me() == uid && favOk()
+      //   chatOk = 대화 규칙에 동의한 판 번호(정수 1 이상). 동의했는지를 대화 쓰기 규칙이 보지는 않음(글마다 조회가 하나 늘어서 화면이 물음)
+      function chatAgreed(d) { return !('chatOk' in d) || (d.chatOk is int && d.chatOk >= 1); }
+      allow create, update: if signedIn() && me() == uid && favOk() && chatAgreed(request.resource.data)
         && validPhoto(request.resource.data.get('photo', '')) && request.resource.data.get('photoOwn', false) is bool;
       match /private/{name} {
         allow read, write: if signedIn() && me() == uid;
@@ -171,7 +221,7 @@ service cloud.firestore {
           && (me() == uid || (me() == fid && exists(/databases/$(database)/documents/users/$(fid)/requests/$(uid))));
         allow delete: if signedIn() && (me() == uid || me() == fid);
       }
-      // 이 사람의 초대 받지 않기: 내가 막은 사람(bid). 나만 읽고 씀 — 막힌 사람은 막힌 줄을 모름. 친구가 아닌 사람의 초대(같은 그룹 · 같은 모임)에 걸림. 조회 0
+      // 차단: 내가 막은 사람(bid). 나만 읽고 씀 — 막힌 사람은 막힌 줄을 모름. 친구가 아닌 사람의 초대(같은 그룹 · 같은 모임)에 걸림. 조회 0
       match /blocks/{bid} {
         allow read, delete: if signedIn() && me() == uid;
         allow create, update: if signedIn() && me() == uid && bid != uid
@@ -233,6 +283,16 @@ service cloud.firestore {
         }
         allow create, update: if signedIn() && me() != uid && sendOk(request.resource.data.get('type', 'invite'));
         allow delete: if signedIn() && (me() == uid || resource == null || resource.data.get('fromUid', '') == me());
+      }
+      // 대화 방 색인: 서버(functions/)가 글마다 { at, by } 를 씀. key = g_<모임> · c_<그룹> · d_<상대 uid>. 나만 읽고, 나는 read(읽은 때 = 서버 시각) 하나만 씀. 조회 0
+      //   지우기는 모임 · 그룹 방만(나간 방 치우기). 1:1 은 못 지움: 상대만 글을 쓴 방은 이 색인이 있어야 서버가 내 탈퇴 때 찾아 지움
+      match /rooms/{key} {
+        allow read: if signedIn() && me() == uid;
+        allow delete: if signedIn() && me() == uid && !key.matches('d_.*');
+        allow create: if signedIn() && me() == uid && key.matches('[gcd]_.{1,300}')
+          && request.resource.data.keys().hasOnly(['read']) && request.resource.data.read == request.time;
+        allow update: if signedIn() && me() == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) && request.resource.data.read == request.time;
       }
       // 내 템플릿: 나만 읽고 씀. 구조(종류·기능·탭바) + 시작 내용(할 일 글자 · 일정은 시작일에서 며칠째인지) — 날짜·사람·돈은 없음. 조회 0
       match /templates/{tid} {
@@ -1066,6 +1126,28 @@ service cloud.firestore {
           || !existsAfter(/databases/$(database)/documents/groups/$(groupId)/rows/$(resource.data.post))
         );
       }
+
+      // 모임 대화: 멤버가 읽고(보기 전용도, 새 멤버는 지난 글도), 보기 전용이 아닌 멤버가 씀(댓글과 같은 쪽. 피드 권한 perms.feed 와는 상관없음). 고치기 없음.
+      //   지우기: 쓴 사람(모임에서 빠진 뒤에도) · 주인 · 관리자. 사진 글은 원본과 같은 묶음에서(또는 원본 먼저). 이미 없는 글은 멤버 누구나(다시 보낸 지우기)
+      //   조회: 읽기 1 · 쓰기 1(사진 글 묶음 3) · 지우기 0~2
+      //   모임 문서가 지워진 뒤 남은 글: 같은 id 로 새로 만든 모임의 사람에게 열림(까닭은 circleBorn). 규칙은 문서가 만들어진 때를 못 보고 모임 문서에 적힌 만든 때도 없어서 여기서 못 막음 → 서버가 모임이 지워지면 바로 지움
+      function talks() {
+        let g = groupData(groupId);
+        return me() in g.memberUids && !(me() in g.get('viewers', []));
+      }
+      match /chat/{mid} {
+        allow get, list: if isMember(groupId);
+        allow create: if signedIn() && talks() && chatBorn('groups', groupId, mid);
+        allow update: if false;
+        allow delete: if signedIn() && (resource == null ? isMember(groupId)
+          : ((resource.data.uid == me() || canManage(groupId)) && chatPicGone('groups', groupId, mid)));
+      }
+      match /chatPics/{mid} {
+        allow get, list: if isMember(groupId);
+        allow create: if signedIn() && chatPicBorn('groups', groupId, mid);
+        allow update: if false;
+        allow delete: if signedIn() && (resource == null ? isMember(groupId) : (resource.data.uid == me() || canManage(groupId)));
+      }
     }
 
     // ───── 그룹 (화면 말 ‘그룹’ = circles. 겹치는 사람들을 모아 두는 묶음) ─────
@@ -1345,7 +1427,71 @@ service cloud.firestore {
           && validCode(request.resource.data.code) && request.resource.data.at == request.time && !('gone' in circleData(cid));
         allow delete: if signedIn() && (me() == uid || runs(circleData(cid)));
       }
+      // 그룹 대화: 지금 그 그룹의 멤버만 읽고 씀(껍데기에는 멤버가 없음). 지우기: 쓴 사람(그룹에서 빠진 뒤에도) · 운영진. 나머지는 모임 대화와 같음
+      //   조회: 읽기 1 · 쓰기 1(사진 글 묶음 3) · 지우기 0~2
+      function inCircle() { return me() in circleData(cid).memberUids; }
+      match /chat/{mid} {
+        allow get, list: if signedIn() && inCircle();
+        allow create: if signedIn() && inCircle() && chatBorn('circles', cid, mid);
+        allow update: if false;
+        allow delete: if signedIn() && (resource == null ? inCircle()
+          : ((resource.data.uid == me() || runs(circleData(cid))) && chatPicGone('circles', cid, mid)));
+      }
+      match /chatPics/{mid} {
+        allow get, list: if signedIn() && inCircle();
+        allow create: if signedIn() && chatPicBorn('circles', cid, mid);
+        allow update: if false;
+        allow delete: if signedIn() && (resource == null ? inCircle() : (resource.data.uid == me() || runs(circleData(cid))));
+      }
     }
+
+    // ───── 친구 1:1 대화: dms/{작은 uid~큰 uid} 아래만 있고 방 문서는 없음 ─────
+    // 두 사람만 읽음(친구를 끊은 뒤에도). 쓰기는 지금 서로 친구일 때만(두 목록에 서로가 다 있음) → 한쪽이라도 끊으면 둘 다 못 보냄. 지우기는 쓴 사람만
+    //   조회: 읽기 0 · 쓰기 2(사진 글 묶음 4) · 지우기 0, 사진 글이면 1
+    match /dms/{pair} {
+      function friends() {
+        let p = pair.split('~');
+        let x = p[0] == me() ? p[1] : p[0];
+        return listedBy(x) && exists(/databases/$(database)/documents/users/$(me())/friends/$(x));
+      }
+      match /chat/{mid} {
+        allow get, list: if signedIn() && inPair(pair);
+        allow create: if signedIn() && inPair(pair) && friends() && chatBorn('dms', pair, mid);
+        allow update: if false;
+        allow delete: if signedIn() && inPair(pair) && (resource == null || (resource.data.uid == me() && chatPicGone('dms', pair, mid)));
+      }
+      match /chatPics/{mid} {
+        allow get, list: if signedIn() && inPair(pair);
+        allow create: if signedIn() && inPair(pair) && chatPicBorn('dms', pair, mid);
+        allow update: if false;
+        allow delete: if signedIn() && inPair(pair) && (resource == null || resource.data.uid == me());
+      }
+    }
+
+    // ───── 대화 글 신고: 만들기만 (읽기 · 고치기 · 지우기는 서버와 콘솔) ─────
+    // { by 나, at, expireAt(365일), room 방 열쇠(g_모임 · c_그룹 · d_두 uid), mid, uid 쓴 사람, text 글의 사본, pic 사진이 있는지, why 0~200자 } — 아홉 칸이 다 있어야 함.
+    //   지금 있는 글이고 내가 읽을 수 있는 방이고 내 글이 아님. 사본은 서버의 글과 같아야 해서 지어낸 신고를 못 함. 한 글에 한 사람 한 번(id 가 정해져 있음)
+    //   방 id 와 글 id 는 한 토막 글자만(빗금이 든 글자로 내가 지어낸 아래쪽 문서를 가리키지 못하게). 조회 2(글 · 모임이나 그룹), 1:1 은 1
+    match /reports/{rid} {
+      function canSee(kind, id) { return kind == 'g_' ? isMember(id) : kind == 'c_' ? me() in circleData(id).memberUids : inPair(id); }
+      function reportOk() {
+        let d = request.resource.data;
+        let kind = d.room[0:2];
+        let id = d.room[2:d.room.size()];
+        return d.keys().size() == 9 && d.keys().hasAll(['by', 'at', 'expireAt', 'room', 'mid', 'uid', 'text', 'pic', 'why'])
+          && d.room.matches('[gcd]_[^/]{1,300}') && d.mid.matches('[0-9]{10}_[^/]{1,128}')
+          && rid == d.room + '_' + d.mid + '_' + me()
+          && d.by == me() && d.uid != me() && d.at == request.time && keepOk(d.expireAt, 365)
+          && d.why is string && d.why.size() <= 200
+          && canSee(kind, id)
+          && sameChat(d, get(chatPath(kind == 'g_' ? 'groups' : kind == 'c_' ? 'circles' : 'dms', id, 'chat', d.mid)).data);
+      }
+      function sameChat(d, m) { return d.uid == m.uid && d.text == m.text && d.pic == ('pic' in m); }
+      allow read, update, delete: if false;
+      allow create: if signedIn() && reportOk();
+    }
+    // 신고를 받을 운영자 목록(ops/chat): 서버만 읽고 콘솔에서 고침
+    match /ops/{rest=**} { allow read, write: if false; }
 
     // AI 서버(functions/)만 쓰는 문서: 무료 분량 · 질문 · 사용량 · 그달 합계 · 지갑 · 넣은 기록 · 코드. 서버는 규칙을 거치지 않고, 앱은 누구도(주인 포함) 읽지도 쓰지도 못한다.
     // 화면에 필요한 남은 수는 서버의 응답으로 준다.

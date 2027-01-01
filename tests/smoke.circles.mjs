@@ -708,7 +708,7 @@ async function asks(h) {
   for (const c of [ctxH, ctxJ, ctxS, ctxN]) await c.close();
 }
 
-/* ══════════════════ ③ 초대와 바로 들어오는 링크: 사람 골라 초대 · 받은 초대(들어가기 · 거절 · 쓸 수 없는 초대) · 초대 받지 않기 · 링크 켜기/끄기 · 링크로 들어오기 ══════════════════
+/* ══════════════════ ③ 초대와 바로 들어오는 링크: 사람 골라 초대 · 받은 초대(들어가기 · 거절 · 쓸 수 없는 초대) · 차단 · 링크 켜기/끄기 · 링크로 들어오기 ══════════════════
  * 보미(Bomi, 그룹장) · 가온(Gaon, 보미의 친구 → 멤버 → 부그룹장) · 다미(Dami, 친구는 아니고 같은 모임) · 로운(Rowun, 링크로 처음 가입) */
 async function invites(h) {
   const { browser, BASE, open, check, tap, sheetReady, signedIn, onHub, toHub, closeSheets, hasToast, helpText, topText, text,
@@ -781,10 +781,10 @@ async function invites(h) {
   check(/^회사 점심그룹 ?봄?봄이님이 초대했어요/.test(cd.t) && cd.b === '⋯,거절,들어가기' && cd.al === '봄이님의 초대 메뉴|회사 점심 초대 거절|회사 점심 들어가기' && (await text(G, '#view [data-key="h-inbox"]')) === '받은 초대 1' && (await text(G, '#fr-badge')) === '1',
     '새로고침 없이 내 모임의 받은 초대: 보낸 사람 이름은 초대에 적힌 글자가 아니라 공개 프로필에서 · 머리 배지 1', cd);
   await clearT(G); await noSideScroll(G, '내 모임(받은 그룹 초대)'); await shots(G, 'circle-inv-card'); await shotsAt(G, 'circle-inv-card', 360, 640);
-  await tap(G, `#view [data-key="cib-${cid}"] [data-action="inviter-menu"]`); await topHas(G, '이 사람의 초대 받지 않기');
-  await G.evaluate(() => { const o = [...document.querySelectorAll('.ov.open')].pop(); [...o.querySelectorAll('button')].find(b => b.textContent.includes('이 사람의 초대')).click(); });
-  const fb = await topHas(G, '초대를 받지 않을까요?');
-  check(fb.includes('그룹 초대가 더는 오지 않고, 지금 온 그룹 초대도 지워요. 친구라서 모임 초대는 그대로 와요. 봄이님에게는 알리지 않아요.'), '친구의 초대를 받지 않으려 하면: 모임 초대는 그대로 온다고 알림', fb);
+  await tap(G, `#view [data-key="cib-${cid}"] [data-action="inviter-menu"]`); await topHas(G, '차단');
+  await G.evaluate(() => { const o = [...document.querySelectorAll('.ov.open')].pop(); [...o.querySelectorAll('[data-m="block"]')][0].click(); });
+  const fb = await topHas(G, '차단할까요?');
+  check(fb.includes('봄이님을 차단할까요?') && fb.includes('친구가 끊기고 서로 메시지를 보낼 수 없어요. 이 사람의 메시지와 초대, 친구 요청이 보이지 않아요. 차단을 풀어도 친구는 다시 맺어야 해요. 상대에게는 알리지 않아요.'), '친구를 차단하려 하면: 친구가 끊긴다고 알림', fb);
   await closeSheets(G);
   check(await gone(`users/${gaon}/blocks/${bomi}`) && !(await gone(box(gaon))), '취소하면 그대로');
   // 친구 목록을 확인하는 동안: 눌린 것이 보이고, 다시 눌러도 창이 겹치지 않음 · 그사이 화면을 옮기면 확인 창이 뜨지 않음
@@ -792,12 +792,12 @@ async function invites(h) {
   const slow = await G.evaluate(async (c, u) => {
     const real = loadFriends; let end; loadFriends = () => new Promise(r => { end = r; });
     openInviterMenu(u, '봄이'); await sleep(400);
-    [...document.querySelectorAll('.ov.open button')].find(b => b.textContent.includes('이 사람의 초대')).click(); await sleep(400);
+    document.querySelector('.ov.open [data-m="block"]').click(); await sleep(400);
     const say = document.querySelector('#toasts').textContent; openInviterMenu(u, '봄이'); await sleep(50); const n = overlays.length;
     S.hub = false; end(); await sleep(500); const after = overlays.length; S.hub = true; loadFriends = real; render();
     return { say, n, after, t: document.querySelector('#toasts').textContent, k: CR.doing.size };
   }, cid, bomi);
-  check(slow.say.includes('친구인지 확인하는 중…') && slow.n === 0 && slow.after === 0 && !slow.t.includes('확인하는 중') && !slow.k, '초대 받지 않기: 확인하는 동안 알리고, 겹쳐 열리지 않고, 다른 화면으로 갔으면 그만둠', slow);
+  check(slow.say.includes('친구인지 확인하는 중…') && slow.n === 0 && slow.after === 0 && !slow.t.includes('확인하는 중') && !slow.k, '차단: 확인하는 동안 알리고, 겹쳐 열리지 않고, 다른 화면으로 갔으면 그만둠', slow);
   await tap(G, '#fr-btn'); await sheetReady(G, `.ov.open [data-cib-ok="${cid}"]`); await G.waitForSelector('.ov.open .fr-code');
   check(/^받은 초대 1/.test(await text(G, '.ov.open [data-fr]')) && (await text(G, `.ov.open [data-key="cib-${cid}"]`)).startsWith('회사 점심봄이님이 보낸 그룹 초대, '), '친구 창에도 같은 초대', await text(G, `.ov.open [data-key="cib-${cid}"]`));
   await noSideScroll(G, '친구 창(받은 그룹 초대)'); await shots(G, 'circle-inv-friends');
@@ -882,7 +882,7 @@ async function invites(h) {
   await D.evaluate(c => unaskCircle(c), cid);
   await B.evaluate(() => loadCircleAsks(curCircle(), { force: true }));
 
-  /* ══════════ 이 사람의 초대 받지 않기 → 풀기 ══════════ */
+  /* ══════════ 초대한 사람 차단 → 풀기 ══════════ */
   await patch(`users/${bomi}/friends/inv-f1`, { name: '친구하나', photo: '', at: now }); await patch(`users/inv-f1/friends/${bomi}`, { name: 'Bomi', photo: '', at: now });
   await B.evaluate(() => { FR.friends = null; });
   await openPicker(B); await pick(B, dami); await send(B); await hasToast(B, 'Dami님에게 그룹 초대를 보냈어요.'); await closeSheets(B);
@@ -890,13 +890,13 @@ async function invites(h) {
   await D.waitForSelector(`#view [data-key="cib-${cid}"]`); await D.waitForFunction(() => document.querySelectorAll('#view .inv-card').length === 3); await clearT(D);
   await D.waitForSelector(`#view [data-key="cib-${cid}"] [data-action="inviter-menu"]`);
   await tap(D, `#view [data-key="cib-${cid}"] [data-action="inviter-menu"]`);
-  check((await topHas(D, '이 사람의 초대 받지 않기')).startsWith('봄이'), '⋯ → 보낸 사람 이름과 ‘이 사람의 초대 받지 않기’', await topText(D));
-  await D.evaluate(() => { const o = [...document.querySelectorAll('.ov.open')].pop(); [...o.querySelectorAll('button')].find(b => b.textContent.includes('이 사람의 초대')).click(); });
-  const bt = await topHas(D, '초대를 받지 않을까요?');
-  check(bt.includes('봄이님의 초대를 받지 않을까요?') && bt.includes('그룹 초대와 모임 초대가 더는 오지 않고, 지금 온 초대도 지워요. 봄이님에게는 알리지 않아요.'), '확인 창: 무엇이 오지 않는지 (친구가 아닐 때)', bt);
+  check(/^봄이 ?차단$/.test((await topHas(D, '차단')).trim()), '⋯ → 보낸 사람 이름과 ‘차단’', await topText(D));
+  await D.evaluate(() => { const o = [...document.querySelectorAll('.ov.open')].pop(); o.querySelector('[data-m="block"]').click(); });
+  const bt = await topHas(D, '차단할까요?');
+  check(bt.includes('봄이님을 차단할까요?') && bt.includes('이 사람의 메시지와 초대, 친구 요청이 보이지 않아요. 함께 있는 방에서는 이 사람이 내 메시지를 계속 볼 수 있어요. 상대에게는 알리지 않아요.') && !bt.includes('친구가 끊'), '확인 창: 무엇이 보이지 않는지 (친구가 아니고 같은 모임에 있을 때)', bt);
   await shotsAt(D, 'circle-block-ask', 360, 640);
-  await D.evaluate(() => { const o = [...document.querySelectorAll('.ov.open')].pop(); [...o.querySelectorAll('button')].find(b => b.textContent === '받지 않기').click(); });
-  await hasToast(D, '봄이님의 초대를 받지 않아요. 친구 창에서 풀 수 있어요.');
+  await D.evaluate(() => { const o = [...document.querySelectorAll('.ov.open')].pop(); [...o.querySelectorAll('button')].find(b => b.textContent === '차단').click(); });
+  await hasToast(D, '봄이님을 차단했어요. 친구 창에서 풀 수 있어요.');
   const bl = await raw(`users/${dami}/blocks/${bomi}`);
   check(Object.keys(bl).join() === 'at' && !!bl.at.timestampValue && await gone(box(dami)) && await gone(`users/${dami}/inbox/${gid}x`) && !(await gone(`users/${dami}/inbox/other-group`)) && !(await card(D, cid)), '막음 기록 하나(시각만) · 그 사람이 보낸 그룹 초대와 모임 초대만 없어지고 다른 초대는 그대로');
   await openPicker(B); await pick(B, dami); await send(B); await hasToast(B, '초대를 보내지 못했어요. 신청 링크를 보내 주세요.').catch(() => { });
@@ -908,13 +908,13 @@ async function invites(h) {
   check(tb.includes('친구하나님에게 보냈어요. Dami님에게는 보내지 못했어요. 신청 링크를 보내 주세요.') && !(await gone(box('inv-f1'))), '일부만 갔을 때', tb);
   await closeSheets(B);
   await clearT(D); await tap(D, '#fr-btn'); await sheetReady(D, '.ov.open [data-fr="blocks"]'); await D.waitForSelector('.ov.open .fr-code');
-  check((await text(D, '.ov.open [data-fr="blocks"]')) === '초대를 받지 않는 사람1명' && await D.evaluate(() => document.querySelector('.ov.open [data-fr]').lastElementChild.dataset.key === 'l-bl'), '친구 창 맨 아래 ‘초대를 받지 않는 사람 1명’');
-  await noSideScroll(D, '친구 창(받지 않는 사람)'); await D.$eval('.ov.open .sheet-b', e => { e.scrollTop = 1e6; }); await shots(D, 'circle-block-row');
+  check((await text(D, '.ov.open [data-fr="blocks"]')) === '차단한 사람1명' && await D.evaluate(() => document.querySelector('.ov.open [data-fr]').lastElementChild.dataset.key === 'l-bl'), '친구 창 맨 아래 ‘차단한 사람 1명’');
+  await noSideScroll(D, '친구 창(차단한 사람)'); await D.$eval('.ov.open .sheet-b', e => { e.scrollTop = 1e6; }); await shots(D, 'circle-block-row');
   await tap(D, '.ov.open [data-fr="blocks"]'); await topHas(D, '풀기');
   check((await topText(D)).includes('봄이풀기'), '목록: 이름과 풀기', await topText(D));
-  await noSideScroll(D, '초대를 받지 않는 사람'); await shotsAt(D, 'circle-blocks', 360, 640);
-  await tap(D, '.ov.open [data-unblock]'); await hasToast(D, '봄이님의 초대를 다시 받아요.');
-  check(await gone(`users/${dami}/blocks/${bomi}`) && (await topText(D)).includes('초대를 받지 않는 사람이 없어요.'), '풀기 → 기록이 없어짐');
+  await noSideScroll(D, '차단한 사람'); await shotsAt(D, 'circle-blocks', 360, 640);
+  await tap(D, '.ov.open [data-unblock]'); await hasToast(D, '봄이님의 차단을 풀었어요.');
+  check(await gone(`users/${dami}/blocks/${bomi}`) && (await topText(D)).includes('차단한 사람이 없어요.'), '풀기 → 기록이 없어짐');
   await closeSheets(D);
   await openPicker(B); await pick(B, dami); await send(B); await hasToast(B, 'Dami님에게 그룹 초대를 보냈어요.'); await closeSheets(B);
   await D.waitForSelector(`#view [data-key="cib-${cid}"]`);
@@ -1476,7 +1476,7 @@ async function manages(h) {
   check((await topHas(B, '아직 탈퇴할 수 없어요')).includes('주인인 모임과 그룹장인 그룹에 다른 멤버가 있어서 아직 탈퇴할 수 없어요.'), '둘 다일 때의 글'); await closeSheets(B);
   await patch(`groups/${bGroup}`, { memberUids: [bit] }); await patch(`circles/${own}`, { memberUids: [bit] }); await B.waitForFunction((g, c) => groupById(g).memberUids.length === 1 && circleById(c).memberUids.length === 1, {}, bGroup, own);
   await delOpen(); const w1 = await topHas(B, '탈퇴하면 아래 일이');
-  check(w1.includes('비트 그룹나만 있는 그룹이라 지워요') && w1.includes('함께 그룹이 그룹에서 나가요. 내 계정 id와 빠진 시각은 남아요') && w1.includes('보낸 요청과 참가 신청, 초대를 받지 않는 사람, 친구 코드'), '탈퇴 1단계: 그룹마다 무엇이 되는지', w1);
+  check(w1.includes('비트 그룹나만 있는 그룹이라 지워요') && w1.includes('함께 그룹이 그룹에서 나가요. 내 계정 id와 빠진 시각은 남아요') && w1.includes('보낸 요청과 참가 신청, 차단한 사람, 친구 코드'), '탈퇴 1단계: 그룹마다 무엇이 되는지', w1);
   await noSideScroll(B, '탈퇴 1단계(그룹)'); await shotsAt(B, 'delete-circles', 360, 640);
   // 이 기기가 기억하는 보낸 초대 둘(그룹 · 모임)과, 그새 남의 초대로 덮인 것 하나
   const far = 'users/mg-far/inbox', at9 = new Date();
@@ -2196,8 +2196,8 @@ async function outsiders(h) {
   await until(async () => await gone(`users/${toma}/inbox/${g9}`) && await gone(`groups/${g9}/joins/${toma}`) && !((await reqOf(toma, c9)).meets || {})[g9], '거절 뒤 정리'); check(!(await gone(`circles/${c9}/requests/${toma}`)), '받은 초대만 거절하면 걸어 둔 것과 코드만 지워지고 그룹 신청은 남음');
   await clearT(T); await answer(c9, toma); await hasToast(T, '사진 그룹에 들어갔어요.'); await until(async () => !(await reqOf(toma, c9)), '기록'); check(!(await members(g9)).includes(toma) && await T.evaluate(g => !groupById(g), g9), '거절한 모임에는 수락돼도 들어가지 않음');
   const [c10, g10] = await mk('러닝', '한강 러닝'); await toHub(T); await putInbox(toma, g10); await seen(T, g10); await quietDenied(async () => { await tap(T, `#view [data-action="inbox-join"][data-gid="${g10}"]`); await top(T, '먼저 들어가야'); await press(T, '참가 신청 보내기'); await hasToast(T, SENT); }); await none(T);
-  await tap(T, `#view [data-key="ib-${g10}"] [data-action="inviter-menu"]`); await top(T, '이 사람의 초대 받지 않기'); await press(T, '이 사람의 초대 받지 않기'); await top(T, '초대를 받지 않을까요?'); await press(T, '받지 않기'); await hasToast(T, '초대를 받지 않아요.');
-  await until(async () => await gone(`groups/${g10}/joins/${toma}`) && !((await reqOf(toma, c10)).meets || {})[g10], '막은 뒤 정리'); await clearT(T); await answer(c10, toma); await hasToast(T, '러닝 그룹에 들어갔어요.'); check(!(await members(g10)).includes(toma), '보낸 사람의 초대를 받지 않기로 하면 그 모임에도 들어가지 않음');
+  await tap(T, `#view [data-key="ib-${g10}"] [data-action="inviter-menu"]`); await top(T, '차단'); await press(T, '차단'); await top(T, '차단할까요?'); await press(T, '차단'); await hasToast(T, '차단했어요.');
+  await until(async () => await gone(`groups/${g10}/joins/${toma}`) && !((await reqOf(toma, c10)).meets || {})[g10], '막은 뒤 정리'); await clearT(T); await answer(c10, toma); await hasToast(T, '러닝 그룹에 들어갔어요.'); check(!(await members(g10)).includes(toma), '보낸 사람을 차단하면 그 모임에도 들어가지 않음');
 
   /* ══════════ 그새 그룹이 지워짐 · 모임이 그룹에서 빠짐 ══════════ */
   const [c11, g11] = await mk('없어질 그룹', '남을 모임'); await toHub(H); await askBy(T, g11); await toHub(T); await clearT(T);
@@ -2330,10 +2330,10 @@ async function outsiders(h) {
   await A.evaluate((g, c) => { const real = window.__cut = FB.F; FB.F = { ...real, getDocFromServer: () => Promise.reject(Object.assign(new Error('x'), { code: 'unavailable' })) }; setPendingJoin(`${g}.${'x'.repeat(24)}`, { t: '와인 시음', c, cn: '와인' }); maybeJoin(); }, g27, c27);
   t = await top(A, '와인 시음'); await A.waitForFunction(() => !!document.querySelector('.ov.open [data-cq="look"]')); t = await topText(A); await A.evaluate(() => { FB.F = window.__cut; }); check(t.includes('그룹을 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.') && t.endsWith('다시 시도') && !t.includes('undefined'), '그룹을 확인하지 못했으면 까닭과 다시 시도', t); await closeSheets(A);
 
-  // B 에서 걸고 A 에서 보낸 사람의 초대를 받지 않기로 함
+  // B 에서 걸고 A 에서 보낸 사람을 차단함
   const [c23, g23] = await mk('합창', '봄 공연'); await putInbox(gyuri, g23); await fresh(B); await seen(A, g23); await seen(B, g23);
   await quietDenied(async () => { await tap(B, `#view [data-action="inbox-join"][data-gid="${g23}"]`); await top(B, '먼저 들어가야'); await press(B, '참가 신청 보내기'); await hasToast(B, SENT); }); await none(B);
-  await tap(A, `#view [data-key="ib-${g23}"] [data-action="inviter-menu"]`); await top(A, '이 사람의 초대 받지 않기'); await press(A, '이 사람의 초대 받지 않기'); await top(A, '초대를 받지 않을까요?'); await press(A, '받지 않기'); await hasToast(A, '초대를 받지 않아요.');
+  await tap(A, `#view [data-key="ib-${g23}"] [data-action="inviter-menu"]`); await top(A, '차단'); await press(A, '차단'); await top(A, '차단할까요?'); await press(A, '차단'); await hasToast(A, '차단했어요.');
   await until(async () => !(await metsOf(c23))[g23] && await gone(`groups/${g23}/joins/${gyuri}`), '막은 뒤 정리'); await answer(c23, gyuri); await settled(A, c23); await settled(B, c23); await sleep(500);
   check(!(await members(g23)).includes(gyuri), '다른 기기에서 보낸 사람을 막아도 그 모임에 들어가지 않음');
 
@@ -2428,7 +2428,7 @@ async function tidies(h) {
   const ex = await S1.evaluate(async () => { const o = await buildExport(); return { by: Object.fromEntries(o.모임.map(g => [g.정보.이름, [g.정보.그룹 === undefined ? '없음' : g.정보.그룹, Object.keys(g.정보).filter(k => /^circle/.test(k)).join()]])), t: JSON.stringify(o) }; });
   check(JSON.stringify(ex.by['3월 산행']) === '["토요 등산",""]' && JSON.stringify(ex.by['나라네 산행']) === '["토요 등산",""]' && JSON.stringify(ex.by['그룹 밖 모임']) === '["없음",""]' && !ex.t.includes(cid), '내보내기 파일: 그룹에 든 모임은 그룹 이름 한 칸, 그룹 칸들과 그룹 id 는 없음', ex.by);
   await S1.evaluate(() => openPrivacy()); await has(S1, '개인정보와 데이터 안내'); let pv = ''; for (const k of ['pv-0', 'pv-1', 'pv-3']) pv += await helpText(S1, `.ov.open [data-help="${k}"]`); await closeSheets(S1);
-  check(['모임이 그룹에 들어 있거나 넣는 중이면 그 그룹의 이름도 모임 정보에 저장해요.', '모임을 그룹에 넣겠다고 신청하면 모임의 이름과 종류, 날짜, 인원, 신청한 사람의 이름과 계정 id, 시각을 그 그룹에 저장해요. 수락하거나 거절하거나 그만두면 지워요.', '넣기 신청은 그룹장과 부그룹장, 그 모임의 주인과 관리자만 봐요. 그 모임에 들지 않은 그룹장과 부그룹장도 신청에 적힌 것은 볼 수 있지만 모임의 내용은 볼 수 없어요. 모임을 그룹에 넣으려는 주인과 관리자는 자기가 그 그룹의 멤버이면 모임 멤버 가운데 누가 아직 그룹에 없는지 봐요.', '내가 보낸 넣기 신청', '탈퇴하기 전에 나온 모임의 넣기 신청에 적힌 이름은 그 신청이 끝날 때까지 남을 수 있어요.', '보낸 참가 신청과 그 신청이 수락되면 들어갈 모임 목록, 초대를 받지 않는 사람도 여기에 있고 나만 읽어요.', '신청하는 동안 받은 초대 코드나 바꿔 적은 비밀번호는 그 모임에 두고, 나와 그 모임의 주인, 관리자만 읽어요. 신청이 끝나면 지워요. 비밀번호는 적은 지 30초가 지나야 지울 수 있어서, 그 전에 앱을 닫거나 탈퇴하면 남을 수 있어요.', '친구에게 보이기를 켠 모임(그룹에 든 모임은 친구만 공개로 둔 모임)의 카드(모임 이름, 날짜, 다음 일정, 인원, 그룹에 든 모임인지).', '그룹에 든 모임에는 그 그룹의 멤버만 들어올 수 있어요.', '그룹에 들었거나 넣는 중인 모임의 멤버는 그룹에 없어도 그룹 이름을 봐요.', '참가 신청에는 어느 모임 때문인지 적지 않아요.', '내가 속한 모든 모임의 내용과 모임이 든 그룹의 이름'].every(x => pv.includes(x)), '개인정보 안내에 그룹 안의 모임이 적힘');
+  check(['모임이 그룹에 들어 있거나 넣는 중이면 그 그룹의 이름도 모임 정보에 저장해요.', '모임을 그룹에 넣겠다고 신청하면 모임의 이름과 종류, 날짜, 인원, 신청한 사람의 이름과 계정 id, 시각을 그 그룹에 저장해요. 수락하거나 거절하거나 그만두면 지워요.', '넣기 신청은 그룹장과 부그룹장, 그 모임의 주인과 관리자만 봐요. 그 모임에 들지 않은 그룹장과 부그룹장도 신청에 적힌 것은 볼 수 있지만 모임의 내용은 볼 수 없어요. 모임을 그룹에 넣으려는 주인과 관리자는 자기가 그 그룹의 멤버이면 모임 멤버 가운데 누가 아직 그룹에 없는지 봐요.', '내가 보낸 넣기 신청', '탈퇴하기 전에 나온 모임의 넣기 신청에 적힌 이름은 그 신청이 끝날 때까지 남을 수 있어요.', '보낸 참가 신청과 그 신청이 수락되면 들어갈 모임 목록, 차단한 사람, 대화 규칙에 동의했는지도 여기에 있고 나만 읽어요.', '신청하는 동안 받은 초대 코드나 바꿔 적은 비밀번호는 그 모임에 두고, 나와 그 모임의 주인, 관리자만 읽어요. 신청이 끝나면 지워요. 비밀번호는 적은 지 30초가 지나야 지울 수 있어서, 그 전에 앱을 닫거나 탈퇴하면 남을 수 있어요.', '친구에게 보이기를 켠 모임(그룹에 든 모임은 친구만 공개로 둔 모임)의 카드(모임 이름, 날짜, 다음 일정, 인원, 그룹에 든 모임인지).', '그룹에 든 모임에는 그 그룹의 멤버만 들어올 수 있어요.', '그룹에 들었거나 넣는 중인 모임의 멤버는 그룹에 없어도 그룹 이름을 봐요.', '참가 신청에는 어느 모임 때문인지 적지 않아요.', '내가 속한 모든 모임의 내용과 모임이 든 그룹의 이름'].every(x => pv.includes(x)), '개인정보 안내에 그룹 안의 모임이 적힘');
 
   /* ── 그룹에서 연 모임: 주인을 넘기고 나가기 ── */
   await S1.evaluate(g => setJoinMode(g, 'approval'), g2); await until(() => raw(`users/${sora}/cards/${g2}`), '친구 카드');

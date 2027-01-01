@@ -16,6 +16,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="alerts.css">
+<link rel="stylesheet" href="chat.css">
 <link rel="preload" href="fonts/PretendardVariable-1.3.9.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:"Pretendard Variable";src:url("fonts/PretendardVariable-1.3.9.woff2") format("woff2");font-weight:45 920;font-style:normal;font-display:swap}
@@ -333,7 +334,10 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 @keyframes spin{to{transform:rotate(360deg)}}
 .hbtn{position:relative;color:var(--ink)}
 @media (max-width:429px){#sync-text .more{display:none}} /* 이름 자리가 먼저. 전체 글은 aria-label 과 누르면 뜨는 창에 */
-@media (max-width:374px){.brand{padding-left:var(--s2)}.brand.in{font-size:var(--fs-17)}.sync{padding:0}}
+/* 좁은 폰: 대화 버튼까지 들어가게 연결 상태는 점만 좁게(누르는 넓이는 왼쪽 이름 위로 44). 저장 중 · 불러오는 중의 글도 도는 표시로만 */
+@media (max-width:429px){.top-row{gap:0}.sync{position:relative;min-width:16px;padding:0}.sync::before{content:"";position:absolute;inset:0 0 0 -28px}.sync .pill{padding:0 2px}
+  .sync[data-state="saving"] #sync-text,.sync[data-state="loading"] #sync-text{display:none}}
+@media (max-width:374px){.brand{padding-left:var(--s1);gap:6px;margin-right:var(--s1);font-size:var(--fs-17)}.brand svg{width:26px;height:26px}.brand.in{font-size:var(--fs-17)}}
 .back{margin-right:-6px;color:var(--ink)}
 .back[hidden]{display:none}
 .back .i{transform:scaleX(-1);width:24px;height:24px;stroke-width:2.2}
@@ -2345,6 +2349,7 @@ html,body{overflow-anchor:none}
   <symbol id="i-grip" viewBox="0 0 24 24"><path class="i-spot" fill="currentColor" stroke="none" d="M7.3 6a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0ZM13.3 6a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0ZM7.3 12a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0ZM13.3 12a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0ZM7.3 18a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0ZM13.3 18a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0Z"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path class="i-spot" fill="currentColor" stroke="none" d="M3.15 12a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0ZM10.15 12a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0ZM17.15 12a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0Z"/></symbol>
   <symbol id="i-image" viewBox="0 0 24 24"><path class="i-surface" d="M6.6 3.3h10.8q4 0 4 4v9.399999999999999q0 4 -4 4h-10.8q-4 0 -4 -4v-9.399999999999999q0 -4 4 -4Z"/><path d="m3.4 16.6 5.2-5.4 7.9 8.8m-3.6-4.4 3-3 5 4.8"/><path class="i-spot" fill="currentColor" stroke="none" d="M13.4 8.4a2.1 2.1 0 1 0 4.2 0a2.1 2.1 0 1 0 -4.2 0Z"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 5 3.5 10.5 9 16M4 10.5h9q7.5 0 7.5 8.5"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path class="i-surface" d="m3 10 17-7q2-.8 1.4 1.6L15 21q-.7 1.8-2-.2L9.5 14l-6.7-2Q1 11.4 3 10Z"/><path d="M9.5 14 21 3.3"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path class="i-surface" d="M3 21l1-5.5L16 3.3q1.5-1.5 3 0L21 5q1 1.3-.5 2.7L8.6 20Z"/><path d="m14 5.5 4.6 4.6M4.5 15l4.5 4.5M14 21h7"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><path class="i-surface" d="M7 10h10q3 0 3 3v5.4q0 3 -3 3h-10q-3 0 -3 -3v-5.4q0 -3 3 -3Z"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 5v2"/><path class="i-spot" fill="currentColor" stroke="none" d="M10.45 15a1.55 1.55 0 1 0 3.1 0a1.55 1.55 0 1 0 -3.1 0Z"/></symbol>
@@ -2395,6 +2400,7 @@ html,body{overflow-anchor:none}
       </div>
       <button class="sync" id="sync" data-action="sync-info" data-state="idle"><span class="pill"><span class="dot"></span><span id="sync-text">불러오는 중…</span></span></button>
       <button class="hbtn" id="fr-btn" data-action="friends" aria-label="친구"><svg class="i"><use href="#i-users"/></svg><span class="hb-badge" id="fr-badge" hidden></span></button>
+      <button class="hbtn" id="chat-btn" data-action="chat" aria-label="대화" hidden><svg class="i" aria-hidden="true"><use href="#i-comment"/></svg><span class="hb-badge" id="chat-badge" hidden></span></button>
       <button class="hbtn" id="ai-btn" data-action="ai-open" aria-label="AI 도우미"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ask"/></svg></button>
       <button class="hbtn" id="alert-btn" data-action="alerts" aria-label="알림" hidden><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><span class="hb-badge" id="alert-count" hidden></span></button>
       <button class="hbtn" id="set-btn" data-action="settings" aria-label="설정"><svg class="i"><use href="#i-sliders"/></svg></button>
@@ -3680,10 +3686,10 @@ function finishWelcome(name) {
 /** 주소 뒤에 붙일 ?… (값 없는 키는 ?emu 처럼 = 없이) */
 function qs(q) { const s = q.toString().replace(/=(?=&|$)/g, ''); return s ? `?${s}` : ''; }
 async function logout() {
-  const waiting = syncState()[0] === 'saving' || (syncState()[0] === 'offline' && S.pending > 0);
+  const unsaved = syncState()[0] === 'saving' || (syncState()[0] === 'offline' && S.pending > 0), unsent = !!(window.TripChat && TripChat.unsent()), waiting = unsaved || unsent;
   const ok = await confirmDialog({
     title: '로그아웃할까요?',
-    message: waiting ? '아직 서버에 올라가지 않은 변경이 있어요. 지금 로그아웃하면 그 변경과 이 기기의 AI 대화가 사라져요.' : '이 기기에 남겨 둔 사본과 AI 대화를 지우고 로그인 화면으로 돌아가요. 모임 내용은 그대로 남아 있어요.',
+    message: unsent ? `아직 보내지 못한 메시지가 있어요. 지금 로그아웃하면 그 메시지${unsaved ? '와 서버에 올라가지 않은 변경, ' : '와 '}이 기기의 AI 대화가 사라져요.` : waiting ? '아직 서버에 올라가지 않은 변경이 있어요. 지금 로그아웃하면 그 변경과 이 기기의 AI 대화가 사라져요.' : '이 기기에 남겨 둔 사본과 AI 대화를 지우고 로그인 화면으로 돌아가요. 모임 내용은 그대로 남아 있어요.',
     ok: '로그아웃', danger: waiting,
   });
   if (!ok) return;
@@ -3818,11 +3824,13 @@ function fbStop() {
   FB.tripsOff = FB.rowsOff = null; FB.rowsTrip = '';
   clearTimeout(FB.tripsTimer); clearTimeout(FB.rowsTimer); clearTimeout(FB.settleTimer);
   frStop(); crStop();
+  window.TripChat?.drop(); // 로그아웃 · 계정 바뀜 · 탈퇴: 대화의 듣기를 떼고 메모리의 글을 비움
 }
 function fbStart() {
   const { F, db } = FB, uid = myUid();
   if (!uid) return;
   frStart(); crStart();
+  window.TripChat?.start();
   if (FB.tripsOff) FB.tripsOff();
   clearTimeout(FB.tripsTimer);
   FB.tripsOff = F.onSnapshot(F.query(F.collection(db, GROUPS), F.where('memberUids', 'array-contains', uid)), { includeMetadataChanges: true }, snap => {
@@ -11693,7 +11701,7 @@ const FRIEND_KEY = `${STORE}:friend`, FRIEND_INFO_KEY = `${STORE}:friend-info`;
 const FR = {
   code: '', sent: [], asked: [], profLoaded: false, // 내 친구 코드 · 보낸 친구 요청(uid) · 승인 요청을 보낸 모임(id) — users/{uid} 에 있음
   meetReqs: {}, recAt: 0, recJob: null,             // asked 가운데 그룹의 모집으로 보낸 것 { 모임: { c 그룹, name 문장에 쓸 이름 } } · 끝났는지 마지막으로 본 때
-  reqs: [], inbox: [],                              // 받은 친구 요청 · 받은 초대 (듣는 중)
+  reqs: [], reqsAll: [], inbox: [], inboxAll: [],   // 받은 친구 요청 · 받은 초대 (듣는 중. All = 차단한 사람 것까지)
   reqsOff: null, inboxOff: null, retry: 0, timer: 0,
   friends: null, friendsAt: 0, friendsJob: null,    // 친구 목록 (null = 아직 안 받음)
   cards: null, cardsAt: 0, cardsJob: null,          // 친구의 모임 카드
@@ -11720,7 +11728,7 @@ const personOf = uid => (FR.friends || []).find(f => f.uid === uid) || FR.reqs.f
 const updateMe = fields => FB.F.setDoc(FB.F.doc(FB.db, 'users', myUid()), fields, { merge: true });
 function frReset() {
   frStop();
-  Object.assign(FR, { code: '', sent: [], asked: [], meetReqs: {}, recAt: 0, recJob: null, profLoaded: false, reqs: [], inbox: [], gifts: [], retry: 0, friends: null, friendsAt: 0, cards: null, cardsAt: 0, mine: null, pending: {}, pendAt: 0, seen: null, onHub: false, codeErr: '' });
+  Object.assign(FR, { code: '', sent: [], asked: [], meetReqs: {}, recAt: 0, recJob: null, profLoaded: false, reqs: [], reqsAll: [], inbox: [], inboxAll: [], gifts: [], retry: 0, friends: null, friendsAt: 0, cards: null, cardsAt: 0, mine: null, pending: {}, pendAt: 0, seen: null, onHub: false, codeErr: '' });
   FR.profiles.clear(); FR.tries.clear(); FR.acked.clear();
 }
 /** users/{uid} 에서 읽은 친구 칸 */
@@ -11742,6 +11750,13 @@ function syncProfile() {
 }
 
 /* ── 듣기: 받은 친구 요청 · 받은 초대 ── */
+/** 차단한 사람의 친구 요청과 모임 초대는 보이지도 세지도 않음. 그 목록을 아직 못 읽었으면 읽을 때까지(못 읽으면 다 보임) 기다림 */
+const sieveReqs = () => {
+  const ready = CR.blocks || CR.blocksErr;
+  FR.reqs = ready ? FR.reqsAll.filter(r => !isBlocked(r.uid)) : [];
+  FR.inbox = ready ? FR.inboxAll.filter(i => !isBlocked(i.fromUid)) : [];
+  loadInviters(); // 이제 보이는 초대의 보낸 사람
+};
 function frStart() {
   if (MODE !== 'live' || !FB.user || FB.wiping || FR.reqsOff) return;
   const { F, db } = FB, me = myUid();
@@ -11749,30 +11764,52 @@ function frStart() {
   FR.reqsOff = F.onSnapshot(F.collection(db, 'users', me, 'requests'), snap => {
     if (myUid() !== me) return;
     FR.retry = 0;
-    FR.reqs = snap.docs.map(d => { const x = d.data(); return { uid: d.id, name: cleanNick(x.name) || '이름 없음', photo: okPhoto(x.photo), at: tsMs(x.at) }; }).sort((a, b) => b.at - a.at);
+    FR.reqsAll = snap.docs.map(d => { const x = d.data(); return { uid: d.id, name: cleanNick(x.name) || '이름 없음', photo: okPhoto(x.photo), at: tsMs(x.at) }; }).sort((a, b) => b.at - a.at);
+    sieveReqs();
     frChanged();
   }, fail);
+  loadBlocks();
   // 알림함: 받은 초대(type 없음) + 친구 요청 수락 알림(type friendAccepted) + 친구가 보낸 AI 잔액(type aiGift, 서버가 씀) + 받은 그룹 초대(type circleInvite → CR.inv) — 한 리스너
   FR.inboxOff = F.onSnapshot(F.collection(db, 'users', me, 'inbox'), snap => {
     if (myUid() !== me) return;
     FR.retry = 0;
     const docs = snap.docs.map(d => ({ id: d.id, x: d.data() }));
-    FR.inbox = docs.filter(({ x }) => !x.type || x.type === 'invite').map(({ id, x }) => (
+    FR.inboxAll = docs.filter(({ x }) => !x.type || x.type === 'invite').map(({ id, x }) => (
       { gid: id, groupName: clip(x.groupName, 80), kind: KINDS[x.kind] ? x.kind : 'trip', fromUid: String(x.fromUid || ''), fromName: cleanNick(x.fromName) || '친구', code: String(x.code || ''), at: tsMs(x.at), circle: okCid(x.circle), circleName: clip(x.circleName, 40) }
     )).sort((a, b) => b.at - a.at);
-    friendAccepted(docs.filter(({ x }) => x.type === 'friendAccepted'));
+    sieveReqs();
+    FR.fa = docs.filter(({ x }) => x.type === 'friendAccepted');
+    friendAccepted(FR.fa);
     giftArrived(docs.filter(({ x }) => x.type === 'aiGift'));
     crInbox(docs.filter(({ x }) => x.type === 'circleInvite'), snap.metadata.fromCache);
     inboxCleanup();
     frChanged();
   }, fail);
 }
-/** 내 친구 요청을 상대가 수락함: 알리고 친구 목록을 새로 받은 뒤 알림을 지움 (한 번만) */
-function friendAccepted(notes) {
-  const fresh = notes.filter(n => !FR.acked.has(n.id));
+/** 내 친구 요청을 상대가 수락함: 알리고 친구 목록을 새로 받은 뒤 알림을 지움 (한 번만). 차단한 사람이 예전 요청을 수락했으면 조용히 다시 끊음(차단 목록은 실시간이 아니라서, 다른 기기에서 풀었는지 끊기 직전에 서버에서 확인) */
+async function friendAccepted(notes) {
+  let fresh = notes.filter(n => !FR.acked.has(n.id));
+  if (!fresh.length) return;
+  const me = myUid();
+  fresh.forEach(n => FR.acked.add(n.id));
+  if (!CR.blocks) { await loadBlocks(); if (myUid() !== me || FB.wiping) return; }
+  const from = n => String(n.x.fromUid || '');
+  for (const n of fresh.filter(n => isBlocked(from(n)))) {
+    const still = await FB.F.getDocFromServer(FB.F.doc(FB.db, 'users', me, 'blocks', from(n))).then(d => d.exists(), () => null);
+    if (myUid() !== me || FB.wiping) return;
+    if (still === null) { // 확인하지 못함: 끊지 않고 조금 뒤에 다시 (알림함이 그대로면 연결이 돌아와도 스냅샷이 다시 오지 않음)
+      FR.acked.delete(n.id); fresh = fresh.filter(x => x !== n);
+      clearTimeout(FR.faTimer); FR.faTimer = setTimeout(() => { if (myUid() === me && !FB.wiping) friendAccepted(FR.fa || []); }, 20000);
+      continue;
+    }
+    if (!still) { CR.blocks = CR.blocks.filter(u => u !== from(n)); sieveReqs(); continue; }
+    const b = FB.F.writeBatch(FB.db);
+    cutFriend(b, from(n)); b.delete(FB.F.doc(FB.db, 'users', me, 'inbox', n.id));
+    b.commit().then(() => { if (myUid() === me) { setSent(from(n), false); lostFriend(from(n)); frChanged(); } }, () => FR.acked.delete(n.id));
+  }
+  fresh = fresh.filter(n => !isBlocked(from(n)));
   if (!fresh.length) return;
   fresh.forEach(n => {
-    FR.acked.add(n.id);
     const uid = String(n.x.fromUid || '');
     if (/^[\w-]{1,128}$/.test(uid)) { setSent(uid, false); FR.profiles.set(uid, { name: cleanNick(n.x.fromName) || '친구', photo: okPhoto(n.x.fromPhoto) }); }
     FB.F.deleteDoc(FB.F.doc(FB.db, 'users', myUid(), 'inbox', n.id)).catch(() => { });
@@ -11810,7 +11847,7 @@ function frStop() {
   if (FR.reqsOff) FR.reqsOff();
   if (FR.inboxOff) FR.inboxOff();
   FR.reqsOff = FR.inboxOff = null;
-  clearTimeout(FR.timer);
+  clearTimeout(FR.timer); clearTimeout(FR.faTimer); FR.fa = [];
 }
 /** 친구 쪽 데이터가 바뀜: 배지 · 화면(모임 안이면 바뀐 것이 있을 때만) · 열린 창 */
 function frChanged() {
@@ -11831,11 +11868,11 @@ const isJoined = gid => FB.tripDocs.some(d => d.id === gid && !d.pending);
 /** 이미 들어가 있는 모임의 초대는 조용히 지움 */
 function inboxCleanup() {
   if (!FB.tripsLoaded) return;
-  FR.inbox.filter(i => isJoined(i.gid)).forEach(i => inboxDone(i.gid));
+  FR.inboxAll.filter(i => isJoined(i.gid)).forEach(i => inboxDone(i.gid));
 }
 /** 받은 초대를 지움 (참여했거나 거절·만료). 있었으면 true */
 function inboxDone(gid) {
-  if (MODE !== 'live' || !FR.inbox.some(i => i.gid === gid)) return false;
+  if (MODE !== 'live' || !FR.inboxAll.some(i => i.gid === gid)) return false;
   FB.F.deleteDoc(FB.F.doc(FB.db, 'users', myUid(), 'inbox', gid)).catch(() => { });
   return true;
 }
@@ -11856,7 +11893,7 @@ function joinFromInbox(gid) {
 }
 function declineInbox(gid) {
   const it = FR.inbox.find(i => i.gid === gid); if (!it) return;
-  FR.inbox = FR.inbox.filter(i => i.gid !== gid); frChanged();
+  FR.inboxAll = FR.inboxAll.filter(i => i.gid !== gid); sieveReqs(); frChanged();
   inboxDone(gid) || FB.F.deleteDoc(FB.F.doc(FB.db, 'users', myUid(), 'inbox', gid)).catch(() => { });
   unholdMeets([it]);
   toast(`${it.groupName || '모임'} 초대를 거절했어요.`);
@@ -12025,6 +12062,7 @@ async function sendFriendRequest(uid, who = {}, { undo = false } = {}) {
   const me = myUid(), { F, db } = FB, name = who.name || (personOf(uid) || {}).name || '상대';
   if (!uid || uid === me) return false;
   if (isFriend(uid)) { toast(`${name}님과는 이미 친구예요.`); return false; }
+  if (!await passBlock(uid, name, '풀고 친구 요청')) return false; // 막아 둔 채로 친구가 되지 않게
   const theirs = FR.reqs.find(r => r.uid === uid);
   if (theirs) return acceptFriend(theirs); // 상대가 먼저 보낸 요청이 있으면 그걸 수락
   if (!navigator.onLine) { toast('인터넷에 연결된 뒤에 할 수 있어요.', { type: 'error' }); return false; }
@@ -12051,6 +12089,7 @@ async function cancelFriendRequest(uid) {
 async function acceptFriend(r) {
   const me = myUid(), { F, db } = FB;
   if (!navigator.onLine) { toast('인터넷에 연결된 뒤에 할 수 있어요.', { type: 'error' }); return false; }
+  if (!await passBlock(r.uid, r.name, '풀고 수락')) return false;
   // 한 batch: 내 목록 + 상대 목록의 나(규칙: 이 요청이 있을 때만) + 요청 지우기
   const b = F.writeBatch(db);
   b.set(F.doc(db, 'users', me, 'friends', r.uid), { name: r.name, photo: r.photo, at: F.serverTimestamp() });
@@ -12075,18 +12114,25 @@ async function declineFriend(r) {
   toast(`${r.name}님의 요청을 거절했어요.`);
   return true;
 }
+/** 두 목록에서 서로를 뺌 (상대 목록의 나는 규칙상 내가 지울 수 있음) */
+function cutFriend(b, uid) {
+  const { F, db } = FB, me = myUid();
+  b.delete(F.doc(db, 'users', me, 'friends', uid)); b.delete(F.doc(db, 'users', uid, 'friends', me));
+}
+/** 친구가 아니게 됨: 이 기기의 목록과 친구의 모임 카드 */
+function lostFriend(uid) {
+  if (FR.friends) FR.friends = FR.friends.filter(x => x.uid !== uid);
+  if (FR.cards) FR.cards = FR.cards.filter(c => c.owner !== uid);
+  loadInviters();
+}
 async function unfriend(f) {
   const ok = await confirmDialog({ title: `${f.name}님과 친구를 끊을까요?`, message: '서로의 친구 목록에서 빠지고, 친구에게 보이는 모임도 서로 안 보이게 돼요. 같은 모임에는 그대로 있어요.', ok: '친구 끊기', danger: true });
   if (!ok) return false;
-  const me = myUid(), { F, db } = FB;
-  const b = F.writeBatch(db);
-  b.delete(F.doc(db, 'users', me, 'friends', f.uid));
-  b.delete(F.doc(db, 'users', f.uid, 'friends', me)); // 상대 목록의 나 (규칙: 내 항목은 내가 지울 수 있음)
+  const b = FB.F.writeBatch(FB.db);
+  cutFriend(b, f.uid);
   const done = await fbDo(() => b.commit(), '친구를 끊지 못했어요');
   if (!done) return false;
-  FR.friends = (FR.friends || []).filter(x => x.uid !== f.uid);
-  if (FR.cards) FR.cards = FR.cards.filter(c => c.owner !== f.uid);
-  loadInviters(); frChanged();
+  lostFriend(f.uid); frChanged();
   toast(`${f.name}님과 친구를 끊었어요.`);
   return true;
 }
@@ -12343,6 +12389,11 @@ function openFriends() {
     if (d.cibOk) { closeOverlay(); setTimeout(() => joinCircleInv(d.cibOk), 340); return; }
     if (d.cibNo) { declineCircleInv(d.cibNo); return; }
     if (d.cibAsk) { askFromInv(d.cibAsk); return; }
+    if (d.frChat) {
+      const f = (FR.friends || []).find(x => x.uid === d.frChat);
+      if (f && await passBlock(f.uid, f.name, '풀고 대화하기') && !TripChat.openKey(`d_${f.uid}`)) toast('지금은 대화를 열 수 없어요.', { type: 'error' });
+      return;
+    }
     if (d.fr === 'blocks') { openBlocks(); return; }
     if (d.sentX) { once(`s${d.sentX}`, () => cancelFriendRequest(d.sentX)); return; }
     if (d.frMenu) {
@@ -12413,9 +12464,9 @@ function friendsHTML(codeErr = '') {
     return row(`s-${esc(u)}`, faceHTML(p.name || '?', p.photo), esc(p.name || '이름 확인 중'), '수락을 기다리는 중', `<button class="sbtn" data-sent-x="${esc(u)}" aria-label="${esc(p.name || '')} 친구 요청 취소">취소</button>`);
   }).join('')}` : '';
   const listHTML = !fr ? '<div class="wait-box sm" role="status"><span class="spin"></span>친구 목록을 불러오는 중…</div>'
-    : fr.length ? `<p class="fr-lbl" data-key="l-fr">친구 ${fr.length}명</p>${fr.map(f => row(`f-${esc(f.uid)}`, faceHTML(f.name, f.photo), esc(f.name), '',
-      `<button class="mm" data-fr-menu="${esc(f.uid)}" aria-label="${esc(f.name)} 메뉴">${icon('more')}</button>`)).join('')}` : '';
-  const blockHTML = nBlock ? `<div class="set-group" data-key="l-bl"><button class="set-row" data-fr="blocks"><span class="ico">${icon('eye-off')}</span><span class="body"><span class="t">초대를 받지 않는 사람</span><span class="d">${nBlock}명</span></span>${icon('chev', 'chev')}</button></div>` : '';
+    : fr.length ? `<p class="fr-lbl" data-key="l-fr">친구 ${fr.length}명</p>${fr.map(f => row(`f-${esc(f.uid)}`, faceHTML(f.name, f.photo), esc(f.name), isBlocked(f.uid) ? '차단함' : '',
+      `${window.TripChat ? `<button class="sbtn" data-fr-chat="${esc(f.uid)}" aria-label="${esc(f.name)}님과 대화">대화</button>` : ''}<button class="mm" data-fr-menu="${esc(f.uid)}" aria-label="${esc(f.name)} 메뉴">${icon('more')}</button>`)).join('')}` : '';
+  const blockHTML = nBlock ? `<div class="set-group" data-key="l-bl"><button class="set-row" data-fr="blocks"><span class="ico">${icon('eye-off')}</span><span class="body"><span class="t">차단한 사람</span><span class="d">${nBlock}명</span></span>${icon('chev', 'chev')}</button></div>` : '';
   return `${reqHTML}${inbHTML}${askHTML}${emptyHTML}${reqs.length || nInv || cirs.length ? '<div style="height:14px"></div>' : ''}${meHTML}<div style="height:6px"></div>${findHTML}${sentHTML}${listHTML}${blockHTML}`;
 }
 /** 친구 창의 ? : 친구를 맺는 방법 + 보이는 것 */
@@ -13258,7 +13309,7 @@ function dropSentInvites() {
 }
 
 /* ── 회원 탈퇴: 친구 정리 (단계마다 다시 해도 같은 결과) ──
- * 내 친구 목록의 사람마다 상대 목록의 나 + 내 항목, 받은 요청 · 받은 초대 · 내 카드 · 초대를 받지 않는 사람, 보낸 친구 요청 · 승인 요청 · 그룹 참가 신청, 친구 코드, 공개 프로필 */
+ * 내 친구 목록의 사람마다 상대 목록의 나 + 내 항목, 받은 요청 · 받은 초대 · 내 카드 · 차단한 사람, 보낸 친구 요청 · 승인 요청 · 그룹 참가 신청, 친구 코드, 공개 프로필 */
 /** 보낸 참가 신청과, 걸어 둔 모임에 적어 둔 초대 코드 · 비밀번호 시도 → 아직 못 지운 모임 (시도한 지 30초가 안 됨). 모임 쪽은 하나씩: 거절된 하나가 묶음을 다 막지 않게 */
 async function wipeAsks(reqs) {
   const cs = Object.keys(reqs), me = myUid();
@@ -13287,11 +13338,12 @@ function privacyHTML() {
   const sec = (key, ic, h, sum, items) => `<section class="pv-sec"><h4>${icon(ic)}<span>${h}</span>${helpBtn(key, h, items)}</h4><p>${sum}</p></section>`;
   return `<div class="doc">
     ${sec('pv-0', 'cloud', '무엇을 어디에 저장하나요', '모임 내용은 Google Cloud Firestore(서울 리전)에, 로그인 정보는 Firebase 인증에 저장해요.', [
-      `<b>알림</b>기기 알림을 켜면 Google Firebase Cloud Messaging을 이용해요. 등록 정보, 알림 종류, 모임별 설정, 시간대를 본인만 읽을 수 있는 계정 영역에 보관해요. 푸시에는 모임 이름이나 사진 원본, 글, 금액을 싣지 않아요. 알림 내용 표시를 켜면 이 기기에서 모임 사진을 작게 저장하고 알림에 보여 줘요. 알림함 기록과 미리 알림은 기기에 저장하고 로그아웃할 때 지워요. 기기 알림을 끄면 등록 해제를 요청해요.`,
+      `<b>알림</b>기기 알림을 켜면 Google Firebase Cloud Messaging을 이용해요. 등록 정보, 알림 종류, 모임별 설정, 알림을 끈 대화방, 시간대를 본인만 읽을 수 있는 계정 영역에 보관해요. 푸시에는 모임 이름이나 사진 원본, 글, 금액을 싣지 않아요. 알림 내용 표시를 켜면 이 기기에서 모임 사진을 작게 저장하고 알림에 보여 줘요. 알림함 기록과 미리 알림은 기기에 저장하고 로그아웃할 때 지워요. 기기 알림을 끄면 등록 해제를 요청해요.`,
       `<b>Google 로그인 정보</b>이름, 이메일, 프로필 사진 주소를 Google의 Firebase 인증에 저장해요. 비밀번호는 받지 않아요.`,
       `<b>모임 내용</b>모임 정보와 각 기능에 적은 내용, 글, 댓글, 사진을 Google Cloud Firestore(서울 리전)에 저장해요. 글에 올리는 사진은 긴 변 1080px 이내로 줄여요. 모임이 그룹에 들어 있거나 넣는 중이면 그 그룹의 이름도 모임 정보에 저장해요.`,
       `<b>모임 사진</b>커버와 모임별 피드에 올린 사진은 잘라서 줄인 뒤 모임 정보에 저장해요. 모임에서 나가거나 회원 탈퇴를 해도 모임 사진은 남아요. 지우려면 나가기 전에 커버는 기본으로, 피드 사진은 커버와 같게로 바꿔 주세요.`,
-      `<b>내 계정 문서</b>닉네임, 프로필 사진 주소, 보관함에 넣은 모임과 즐겨찾기한 모임 목록, 친구 코드, 보낸 요청 목록(모집에 보낸 참여 요청은 그 모임의 이름과 그룹까지), 새 소식을 마지막으로 본 시각, 그룹마다 마지막으로 본 모집의 시각, 그룹의 글을 마지막으로 본 때. <b>내 템플릿</b>(기능과 할 일, 일정 틀만 있고 날짜와 사람, 돈은 없음)은 나만 읽어요. 보낸 참가 신청과 그 신청이 수락되면 들어갈 모임 목록, 초대를 받지 않는 사람도 여기에 있고 나만 읽어요. 모집에 보낸 참여 요청에는 내 이름과 사진, 보낸 시각이 적혀요. 수락하거나 거절하거나 취소하거나 모집이 끝나면 지워요.`,
+      `<b>대화</b>모임과 그룹, 친구와 주고받은 메시지와 사진을 Google Cloud Firestore(서울 리전)에 6개월 동안 저장해요. 방마다 마지막 메시지의 시각과 보낸 사람, 내가 읽은 시각은 나만 읽어요. 메시지는 그 방의 멤버가 볼 수 있고, 나중에 들어온 멤버도 지난 메시지를 봐요. 신고한 메시지와 사진의 사본, 까닭은 운영자가 확인하고 1년 동안 보관해요. 탈퇴하면 대화에 쓴 글은 모두 지워지지만 신고된 사본은 남아요. AI에는 대화를 보내지 않아요. 최근에 본 메시지의 사본은 이 기기에 남고 로그아웃하면 지워요.`,
+      `<b>내 계정 문서</b>닉네임, 프로필 사진 주소, 보관함에 넣은 모임과 즐겨찾기한 모임 목록, 친구 코드, 보낸 요청 목록(모집에 보낸 참여 요청은 그 모임의 이름과 그룹까지), 새 소식을 마지막으로 본 시각, 그룹마다 마지막으로 본 모집의 시각, 그룹의 글을 마지막으로 본 때. <b>내 템플릿</b>(기능과 할 일, 일정 틀만 있고 날짜와 사람, 돈은 없음)은 나만 읽어요. 보낸 참가 신청과 그 신청이 수락되면 들어갈 모임 목록, 차단한 사람, 대화 규칙에 동의했는지도 여기에 있고 나만 읽어요. 모집에 보낸 참여 요청에는 내 이름과 사진, 보낸 시각이 적혀요. 수락하거나 거절하거나 취소하거나 모집이 끝나면 지워요.`,
       `신청하는 동안 받은 초대 코드나 바꿔 적은 비밀번호는 그 모임에 두고, 나와 그 모임의 주인, 관리자만 읽어요. 신청이 끝나면 지워요. 비밀번호는 적은 지 30초가 지나야 지울 수 있어서, 그 전에 앱을 닫거나 탈퇴하면 남을 수 있어요.`,
       `<b>친구</b>내 친구 목록(이름과 사진), 받은 친구 요청과 초대, 공개 프로필(닉네임과 사진 주소), 친구에게 보이게 한 모임의 카드.`,
       `<b>그룹</b>그룹 이름과 메모, 멤버와 역할, 다시 못 들어오게 한 사람, 멤버가 빠진 시각을 저장해요. 보낸 초대에는 그룹 이름과 내 이름이 적혀요. 참가 신청에는 내 이름과 사진, 신청한 시각, 링크를 보낸 사람이 적히고, 수락이나 거절, 취소를 하면 지워요. 바로 들어오는 링크로 들어오면 그 링크의 코드와 들어온 시각도 남아요. 모임을 그룹에 넣겠다고 신청하면 모임의 이름과 종류, 날짜, 인원, 신청한 사람의 이름과 계정 id, 시각을 그 그룹에 저장해요. 수락하거나 거절하거나 그만두면 지워요. 모임을 그룹 내 공개로 바꾸면 모임의 이름과 종류, 날짜, 다음 일정의 날짜, 인원, 모집 여부와 인원, 마감을 그 그룹에 저장해요. 범위를 바꾸거나 그룹에서 빼면 지워요. 그룹 전체로 올린 글이 있으면 어느 모임의 어느 글인지와 쓴 사람, 올린 시각을 그 그룹에 저장해요. 이 내용은 그룹 멤버의 기기에도 전해져요.`,
@@ -13305,7 +13357,7 @@ function privacyHTML() {
       `<b>친구가 볼 수 있는 것</b>내 프로필 이름과 사진, 그리고 친구에게 보이기를 켠 모임(그룹에 든 모임은 친구만 공개로 둔 모임)의 카드(모임 이름, 날짜, 다음 일정, 인원, 그룹에 든 모임인지). 모임 내용은 들어온 뒤에만 보여요. 카드는 모임 주인을 친구로 둔 사람에게만 보여요.`,
       `<b>그룹</b>그룹 메모와 멤버 목록은 그 그룹의 멤버만 봐요. 그룹 이름은 초대나 링크를 받은 사람에게도 보여요. 멤버끼리는 이름과 사진이 보이고, 누가 어느 모임에 들었는지와 모임의 내용은 보이지 않아요. 그룹 전체로 올린 글만 예외예요. 그룹 내 공개로 바꾼 모임은 이름, 종류, 날짜, 다음 일정의 날짜, 인원, 모집 여부가 그룹의 모든 멤버에게 보여요. 참가 신청은 신청한 사람과 그룹장, 부그룹장만 봐요. 다시 못 들어오게 한 사람은 화면에서 그룹장과 부그룹장에게만 보이지만, 기록에는 그 사람의 계정 id가 있어 멤버의 기기에도 전해져요. 그룹에 들었거나 넣는 중인 모임의 멤버는 그룹에 없어도 그룹 이름을 봐요. 넣기 신청은 그룹장과 부그룹장, 그 모임의 주인과 관리자만 봐요. 그 모임에 들지 않은 그룹장과 부그룹장도 신청에 적힌 것은 볼 수 있지만 모임의 내용은 볼 수 없어요. 모임을 그룹에 넣으려는 주인과 관리자는 자기가 그 그룹의 멤버이면 모임 멤버 가운데 누가 아직 그룹에 없는지 봐요. 참가 신청에는 어느 모임 때문인지 적지 않아요. 모집에 보낸 참여 요청은 보낸 사람과 그 모임의 주인, 관리자만 봐요. 수락되면 그 모임의 지난 글과 정산을 볼 수 있어요.`,
       `<b>그룹 전체로 올린 글</b>글과 토픽, 사진, 글쓴이, 좋아요를 그룹의 모든 멤버가 볼 수 있어요. 화면에는 좋아요의 수만 나오지만 누른 사람의 계정 id도 함께 전해져요. 댓글은 전해지지 않아요. 그룹 내 공개인 모임이면 모임 이름도 함께 나오고, 비공개인 모임이면 이름 대신 비공개 모임이라고 나와요. 글쓴이와 그 모임의 주인, 관리자, 그룹장과 부그룹장이 모임만으로 바꿀 수 있어요. 모임을 그룹에서 빼도 닫혀요. 이미 본 사람의 기기에 남은 것은 지우지 못해요.`,
-      `친구가 아니어도 같은 모임이나 같은 그룹 사람은 초대를 보낼 수 있어요. 들어갈지는 내가 정하고, 받지 않을 사람을 정할 수 있어요.`,
+      `친구가 아니어도 같은 모임이나 같은 그룹 사람은 초대를 보낼 수 있어요. 들어갈지는 내가 정하고, 받고 싶지 않은 사람은 차단할 수 있어요.`,
       `<b>로그인한 다른 사람</b>내 계정 id나 친구 코드를 알 때만 이름과 사진을 찾아볼 수 있어요. 목록으로 훑거나 이메일로 찾을 수는 없어요(가입했는지 드러나지 않게).`,
       `친구 요청은 친구 코드나 QR, 링크를 받은 사람과 같은 모임이나 그룹의 멤버만 보낼 수 있고, 받은 사람이 수락해야 친구가 돼요.`,
       `모임 비밀번호는 그대로 저장하지 않고 모임마다 다른 값으로 바꾼 해시(SHA-256)만 저장해요. 해시는 그 모임 멤버만 읽을 수 있고, 들어오려는 시도는 한 사람에 30초에 한 번만 돼요.`,
@@ -13322,7 +13374,7 @@ function privacyHTML() {
       `내 키로 쓴 AI 요금은 그 키를 만든 AI 계정에 청구돼요.`])}
     ${sec('pv-3', 'download', '내보내기와 삭제', '설정의 내 계정에서 내 데이터를 받거나 탈퇴할 수 있어요.', [
       `<b>내 데이터 내보내기 (설정의 내 계정)</b>내 프로필, 친구 이름과 친구 코드, 내가 속한 모든 모임의 내용과 모임이 든 그룹의 이름, 내가 든 그룹의 이름과 내 역할을 JSON 파일로 받아요. 사진 파일은 빼고 사진 id만 들어가요.`,
-      `<b>회원 탈퇴 (설정의 내 계정)</b>혼자 있는 모임은 지우고 다른 모임에서는 나가요. 나만 있는 그룹은 지우고 다른 그룹에서는 나가요. 나온 그룹에는 내 계정 id와 빠진 시각이 남아요. 내 링크로 온 참가 신청, 다시 못 들어오게 한 사람 목록, 초대를 받지 않는 사람 목록에도 내 계정 id가 남을 수 있어요. 친구 관계(상대 목록의 나 포함), 요청, 받은 초대, 내가 보낸 넣기 신청, 친구 코드, 공개 프로필, 내 계정 문서와 로그인 계정을 지워요. 보낸 초대는 이 기기가 기억하는 것만 지워요. 다른 기기나 친구 목록에서 보낸 초대는 상대가 답하기 전까지 남을 수 있어요. 남은 AI 잔액은 사라지고 되살릴 수 없어요. 모임에 보태거나 친구에게 선물한 잔액은 돌려받지 못해요. 원하면 내가 쓴 글과 댓글, 사진도 지워요. 내 글을 지우지 않으면 글은 모임에 남고, 그룹 전체로 올린 글은 그룹에서 내려요. 이미 나온 모임과 그룹에 있는 글은 남을 수 있어요. 서버에 남은 AI 사용 기록(질문과 답의 내용은 없음)은 바로 지워지지 않고, 마지막으로 쓴 때부터 6개월 뒤에 지워져요. 잔액을 채우거나 모임에 보태거나 친구와 선물을 주고받은 기록은 탈퇴한 때부터 6개월 뒤에 지워져요. 친구의 선물 기록에서 내 표시는 바로 지워져요. 탈퇴하기 전에 나온 모임의 넣기 신청에 적힌 이름은 그 신청이 끝날 때까지 남을 수 있어요.`,
+      `<b>회원 탈퇴 (설정의 내 계정)</b>혼자 있는 모임은 지우고 다른 모임에서는 나가요. 나만 있는 그룹은 지우고 다른 그룹에서는 나가요. 나온 그룹에는 내 계정 id와 빠진 시각이 남아요. 내 링크로 온 참가 신청, 다시 못 들어오게 한 사람 목록, 차단한 사람 목록에도 내 계정 id가 남을 수 있어요. 친구 관계(상대 목록의 나 포함), 요청, 받은 초대, 내가 보낸 넣기 신청, 친구 코드, 공개 프로필, 내 계정 문서와 로그인 계정을 지워요. 보낸 초대는 이 기기가 기억하는 것만 지워요. 다른 기기나 친구 목록에서 보낸 초대는 상대가 답하기 전까지 남을 수 있어요. 남은 AI 잔액은 사라지고 되살릴 수 없어요. 모임에 보태거나 친구에게 선물한 잔액은 돌려받지 못해요. 원하면 내가 쓴 글과 댓글, 사진도 지워요. 내 글을 지우지 않으면 글은 모임에 남고, 그룹 전체로 올린 글은 그룹에서 내려요. 이미 나온 모임과 그룹에 있는 글은 남을 수 있어요. 서버에 남은 AI 사용 기록(질문과 답의 내용은 없음)은 바로 지워지지 않고, 마지막으로 쓴 때부터 6개월 뒤에 지워져요. 잔액을 채우거나 모임에 보태거나 친구와 선물을 주고받은 기록은 탈퇴한 때부터 6개월 뒤에 지워져요. 친구의 선물 기록에서 내 표시는 바로 지워져요. 탈퇴하기 전에 나온 모임의 넣기 신청에 적힌 이름은 그 신청이 끝날 때까지 남을 수 있어요.`,
       `모임 하나에서만 나가려면 모임 설정의 함께하는 사람에서 나가요.`])}
     ${sec('pv-4', 'eye', '분석과 광고', '방문 분석 도구를 쓰지 않아요. 광고는 안드로이드 앱에만 있어요.', [
       `<b>광고</b>설치한 안드로이드 앱의 내 모임 화면에 Google 광고(AdMob)를 보여 줘요. 이때 이 기기의 광고 ID와 기기 정보, IP 주소, 광고를 보거나 누른 기록이 Google로 가요. 모임 내용과 이름, 이메일은 광고에 보내지 않아요. 광고 ID는 기기 설정에서 지우거나 바꿀 수 있어요. 웹에는 광고가 없어요.`,
@@ -13459,7 +13511,8 @@ function openDeleteAccount() {
     .concat(p.leave.map(g => gl(g, 'logout', '이 모임에서 나가요')), p.cAlone.map(c => cl(c, 'trash', '나만 있는 그룹이라 지워요')), p.cLeave.map(c => cl(c, 'logout', '이 그룹에서 나가요. 내 계정 id와 빠진 시각은 남아요')));
   const body = `<p class="confirm-msg">탈퇴하면 아래 일이 차례로 일어나고 되돌릴 수 없어요.</p>
     <ul class="wl">${items.join('')}
-      <li>${icon('users')}<span><b>친구</b><small>친구 관계, 받은 요청과 초대, 보낸 요청과 참가 신청, 초대를 받지 않는 사람, 친구 코드, 공개 프로필을 지워요</small></span></li>
+      <li>${icon('users')}<span><b>친구</b><small>친구 관계, 받은 요청과 초대, 보낸 요청과 참가 신청, 차단한 사람, 친구 코드, 공개 프로필을 지워요</small></span></li>
+      <li>${icon('comment')}<span><b>대화</b><small>대화에 쓴 글은 모두 지워져요</small></span></li>
       <li>${icon('wallet')}<span><b>AI 잔액</b><small>남은 잔액이 있으면 사라지고 되살릴 수 없어요. 모임에 보태거나 친구에게 선물한 잔액은 돌려받지 못해요</small></span></li>
       <li>${icon('user')}<span><b>내 계정 문서</b><small>닉네임, 보관함, 즐겨찾기, 내 템플릿, 계정에 저장한 설정을 지워요</small></span></li>
       <li>${icon('lock')}<span><b>로그인 계정</b><small>${esc(FB.user.email || 'Google 계정')}으로 만든 이 앱의 계정을 지워요. Google 계정은 그대로예요</small></span></li>
@@ -13722,7 +13775,7 @@ const CR = {
   leaving: new Set(), docs: null,    // 나가거나 지우는 중(서버의 답 전)이라 목록에 붙들어 둔 그룹 · 마지막 목록 스냅샷 (crAway)
   goTo: '', goAt: 0,                 // 방금 들어간 그룹: 목록에 나타나면 엶
   link: { cid: '', st: 'wait', v: null, at: 0, busy: false }, // 바로 들어오는 링크 { code, exp } (없으면 null = 꺼짐). 운영진이 초대 창을 열 때만 읽음
-  blocks: null, blocksAt: 0,         // 초대를 받지 않는 사람 uid (null = 아직 안 읽음)
+  blocks: null, blocksAt: 0, blocksErr: false, blocksJob: null, // 차단한 사람 uid (null = 아직 안 읽음) · 못 읽었는지
   reqs: {}, reqsLoaded: false,       // 내가 보낸 참가 신청 (users/{나}.circleReqs: 그룹 id → { by, name 링크에 적힌 이름, meets 걸어 둔 모임 }) · 계정 문서를 읽었는지
   reqsAt: 0, reqsJob: null,          // 보낸 신청의 결과를 마지막으로 확인한 때
   counts: {}, countsAt: 0, countsJob: null, // 운영진인 그룹 id → 기다리는 참가 신청 수 (센 적이 있으면 0 도 둠)
@@ -13828,7 +13881,7 @@ function crStop() {
 }
 function crReset() {
   crStop(); clearTimeout(CR.invWait);
-  Object.assign(CR, { list: [], loaded: false, fresh: false, inv: [], invReady: false, invWait: 0, goTo: '', goAt: 0, link: { cid: '', st: 'wait', v: null, at: 0, busy: false }, blocks: null, blocksAt: 0, reqs: {}, reqsLoaded: false, reqsAt: 0, reqsJob: null, counts: {}, countsAt: 0, countsJob: null, asks: { cid: '', list: null, err: false, busy: false, at: 0 }, puts: { cid: '', list: null, err: false, busy: false, again: false, at: 0 }, cards: newCards(), cardVisit: '', news: {}, newsJob: null, seen: {}, postSeen: {}, seenAt: 0, seenCut: false, cardBase: null, putCounts: {}, onHub: false, told: false, linkWarned: false, askVisit: '', retry: 0, visit: '', order: null, docs: null, meetOut: [], meetAfter: 0 });
+  Object.assign(CR, { list: [], loaded: false, fresh: false, inv: [], invReady: false, invWait: 0, goTo: '', goAt: 0, link: { cid: '', st: 'wait', v: null, at: 0, busy: false }, blocks: null, blocksAt: 0, blocksErr: false, blocksJob: null, reqs: {}, reqsLoaded: false, reqsAt: 0, reqsJob: null, counts: {}, countsAt: 0, countsJob: null, asks: { cid: '', list: null, err: false, busy: false, at: 0 }, puts: { cid: '', list: null, err: false, busy: false, again: false, at: 0 }, cards: newCards(), cardVisit: '', news: {}, newsJob: null, seen: {}, postSeen: {}, seenAt: 0, seenCut: false, cardBase: null, putCounts: {}, onHub: false, told: false, linkWarned: false, askVisit: '', retry: 0, visit: '', order: null, docs: null, meetOut: [], meetAfter: 0 });
   clearTimeout(CR.mix.timer); clearTimeout(CR.mix.late); clearTimeout(CR.mix.long); CR.mix = newMix(); wideClean(true);
   clearTimeout(CR.meetTimer); CR.meeting.clear(); CR.meetFix.clear(); CR.meetTold.clear();
   CR.names.clear(); CR.quiet.clear(); CR.leaving.clear(); CR.doing.clear(); CR.entering.clear(); CR.dead.clear(); CR.ends.clear(); CR.over.clear(); CR.looked.clear(); CR.naming.clear(); CR.putTried.clear(); CR.putSt.clear(); CR.cardTried.clear(); CR.putWin = ''; CR.putLook = 0;
@@ -15946,10 +15999,10 @@ async function askFromInv(cid) {
   frChanged();
 }
 
-/* ── 초대 받지 않기 (users/{나}/blocks/{uid} { at }, 나만 읽음). 막힌 사람에게는 알리지 않음 ── */
+/* ── 차단 (users/{나}/blocks/{uid} { at }, 나만 읽음): 그 사람의 초대 · 친구 요청 · 메시지가 보이지 않음. 막힌 사람에게는 알리지 않음 ── */
 async function openInviterMenu(uid, name) {
   const me = myUid(), k = `iv:${uid}`; if (CR.doing.has(k)) return;
-  if (await pickMenu(name, menuRow('block', 'eye-off', '이 사람의 초대 받지 않기')) !== 'block') return;
+  if (await pickMenu(name, menuRow('block', 'user-x', '차단', '', true)) !== 'block') return;
   CR.doing.add(k);
   const t = toast('친구인지 확인하는 중…', { ms: 60000 });
   await Promise.all([sleep(340), loadFriends({ force: true })]); // 친구 목록은 실시간이 아님
@@ -15958,57 +16011,94 @@ async function openInviterMenu(uid, name) {
   CR.doing.delete(k);
   if (!S.hub || S.circle) return; // 그사이 다른 화면으로 감
   if (!FR.friends) { toast('친구 목록을 불러오지 못했어요.', { type: 'error' }); return; } // 친구인지에 따라 달라지는 것을 말해야 함
-  const { F, db } = FB, friend = isFriend(uid);
-  if (!await confirmDialog({ title: `${name}님의 초대를 받지 않을까요?`, ok: '받지 않기', danger: true, message: friend
-    ? `그룹 초대가 더는 오지 않고, 지금 온 그룹 초대도 지워요. 친구라서 모임 초대는 그대로 와요. ${name}님에게는 알리지 않아요.`
-    : `그룹 초대와 모임 초대가 더는 오지 않고, 지금 온 초대도 지워요. ${name}님에게는 알리지 않아요.` })) return;
-  const cids = CR.inv.filter(i => i.fromUid === uid && !CR.entering.has(i.cid)).map(i => i.cid), notes = friend ? [] : FR.inbox.filter(i => i.fromUid === uid), gids = notes.map(i => i.gid);
+  const call = inviterCall(personState(uid).st === 'gone' ? personState(uid) : { name });
+  const shared = S.data.여행.concat(CR.list).some(x => (x.memberUids || []).includes(uid)); // 함께 든 모임이나 그룹의 방은 닫히지 않음
+  if (!await askBlock(uid, call, { shared })) return;
+  toast(`${call}을 차단했어요. 친구 창에서 풀 수 있어요.`, { ms: 4000, symbol: 'check' });
+}
+/** 묻고 차단함 (받은 초대의 ⋯ · 대화). 친구 목록을 새로 읽은 다음에 부름. shared: 함께 있는 모임이나 그룹이 있음 → 그 방은 닫히지 않음 */
+async function askBlock(uid, call, { shared = false } = {}) {
+  const friend = isFriend(uid);
+  const message = [friend && (shared ? '친구가 끊기고 1:1 대화를 할 수 없어요.' : '친구가 끊기고 서로 메시지를 보낼 수 없어요.'),
+    '이 사람의 메시지와 초대, 친구 요청이 보이지 않아요.', shared && '함께 있는 방에서는 이 사람이 내 메시지를 계속 볼 수 있어요.',
+    friend && '차단을 풀어도 친구는 다시 맺어야 해요.', '상대에게는 알리지 않아요.'].filter(Boolean).join(' ');
+  if (!await confirmDialog({ title: `${call}을 차단할까요?`, message, ok: '차단', danger: true }) || !await putBlock(uid)) return false;
+  frChanged();
+  return true;
+}
+/** 차단 기록을 쓰고, 같은 묶음으로 친구를 끊고(양쪽 목록), 내가 보내 둔 친구 요청과 그 사람이 보낸 지금 초대를 지움: 나중에 수락돼도 친구가 되지 않게 */
+async function putBlock(uid) {
+  const { F, db } = FB, me = myUid();
+  const cids = CR.inv.filter(i => i.fromUid === uid && !CR.entering.has(i.cid)).map(i => i.cid), notes = FR.inboxAll.filter(i => i.fromUid === uid), gids = notes.map(i => i.gid);
   const ok = await fbDo(() => {
     const b = F.writeBatch(db);
     b.set(F.doc(db, 'users', me, 'blocks', uid), { at: F.serverTimestamp() });
+    cutFriend(b, uid);
+    b.delete(F.doc(db, 'users', uid, 'requests', me));
     cids.forEach(c => b.delete(circleInvRef(c)));
     gids.forEach(g => b.delete(F.doc(db, 'users', me, 'inbox', g)));
     return b.commit();
   }, '바꾸지 못했어요');
-  if (!ok || myUid() !== me) return;
-  if (CR.blocks && !CR.blocks.includes(uid)) CR.blocks = CR.blocks.concat(uid);
-  CR.inv = CR.inv.filter(i => !cids.includes(i.cid)); FR.inbox = FR.inbox.filter(i => !gids.includes(i.gid));
-  unholdMeets(notes);
-  frChanged();
-  toast(`${name}님의 초대를 받지 않아요. 친구 창에서 풀 수 있어요.`, { ms: 4000 });
+  if (!ok || myUid() !== me) return false;
+  if (!(CR.blocks || []).includes(uid)) CR.blocks = (CR.blocks || []).concat(uid);
+  CR.inv = CR.inv.filter(i => !cids.includes(i.cid)); FR.inboxAll = FR.inboxAll.filter(i => !gids.includes(i.gid));
+  setSent(uid, false); lostFriend(uid);
+  unholdMeets(notes); sieveReqs();
+  return true;
 }
-/** 초대를 받지 않는 사람: 친구 창을 열 때 (1분 안에는 다시 읽지 않음) */
-async function loadBlocks() {
-  if (MODE !== 'live' || !FB.user || (CR.blocks && Date.now() - CR.blocksAt < 60000)) return;
+/** 차단 풀기. 친구는 다시 맺어야 함 */
+async function dropBlock(uid) {
+  const me = myUid(), k = `bl:${uid}`; if (CR.doing.has(k)) return false;
+  CR.doing.add(k); liveViews.forEach(fn => fn());
+  const ok = await fbDo(() => FB.F.deleteDoc(FB.F.doc(FB.db, 'users', me, 'blocks', uid)), '바꾸지 못했어요');
+  if (myUid() !== me) return false;
+  CR.doing.delete(k);
+  if (ok) { CR.blocks = (CR.blocks || []).filter(u => u !== uid); sieveReqs(); frChanged(); }
+  liveViews.forEach(fn => fn());
+  return !!ok;
+}
+const isBlocked = uid => (CR.blocks || []).includes(uid);
+/** 차단한 사람과 무엇을 하려 할 때: 먼저 차단을 풀지 물음. 차단하지 않았거나 풀었으면 true */
+async function passBlock(uid, name, ok) {
   const me = myUid();
-  try {
-    const s = await FB.F.getDocs(FB.F.collection(FB.db, 'users', me, 'blocks'));
+  if (!CR.blocks) await loadBlocks();
+  if (myUid() !== me) return false;
+  if (!isBlocked(uid)) return true;
+  return await confirmDialog({ title: '차단을 풀까요?', message: `${name}님을 차단하고 있어요. 풀면 이 사람의 메시지와 초대, 친구 요청이 다시 보여요.`, ok }) && dropBlock(uid);
+}
+/** 차단한 사람: 로그인 뒤 한 번, 친구 창이나 대화를 열 때 (1분 안에는 다시 읽지 않음). 기기 사본만 읽었으면 다음에 다시 */
+function loadBlocks() {
+  if (MODE !== 'live' || !FB.user || (CR.blocks && Date.now() - CR.blocksAt < 60000)) return Promise.resolve();
+  if (CR.blocksJob) return CR.blocksJob;
+  const me = myUid();
+  const job = CR.blocksJob = FB.F.getDocs(FB.F.collection(FB.db, 'users', me, 'blocks')).then(s => {
     if (myUid() !== me) return;
-    CR.blocks = s.docs.map(d => d.id); CR.blocksAt = Date.now();
-    liveViews.forEach(fn => fn());
-  } catch (e) { /* 다음에 열 때 */ }
+    const cached = s.metadata.fromCache, was = CR.blocks;
+    if (!(cached && was)) CR.blocks = s.docs.map(d => d.id);
+    CR.blocksAt = cached ? 0 : Date.now(); CR.blocksErr = false;
+    if (was && was.slice().sort().join() === CR.blocks.slice().sort().join()) return;
+    if (!was && !CR.blocks.length && !FR.reqsAll.length && !FR.inboxAll.length) { liveViews.forEach(fn => fn()); return; }
+    sieveReqs(); frChanged();
+  }, () => { if (myUid() === me && !CR.blocks) { CR.blocksErr = true; sieveReqs(); frChanged(); } }).finally(() => { if (CR.blocksJob === job) CR.blocksJob = null; });
+  return job;
 }
 function openBlocks() {
   const html = () => {
     const list = (CR.blocks || []).map(uid => ({ uid, p: personState(uid) })).sort((a, b) => byName(a.p, b.p));
-    return list.length ? list.map(({ uid, p }) => `<div class="mem-row" data-key="bl-${esc(uid)}">${personFace(p)}<span class="t">${esc(p.name)}</span><button class="sbtn" data-unblock="${esc(uid)}" aria-label="${esc(inviterCall(p))}의 초대 다시 받기"${CR.doing.has(`bl:${uid}`) ? ' disabled' : ''}>풀기</button></div>`).join('')
-      : '<p class="cm-empty" role="status">초대를 받지 않는 사람이 없어요.</p>';
+    return list.length ? list.map(({ uid, p }) => `<div class="mem-row" data-key="bl-${esc(uid)}">${personFace(p)}<span class="t">${esc(p.name)}</span><button class="sbtn" data-unblock="${esc(uid)}" aria-label="${esc(inviterCall(p))}의 차단 풀기"${CR.doing.has(`bl:${uid}`) ? ' disabled' : ''}>풀기</button></div>`).join('')
+      : '<p class="cm-empty" role="status">차단한 사람이 없어요.</p>';
   };
-  const ov = openOverlay(sheetShell('초대를 받지 않는 사람', `<div data-blb>${html()}</div>`, '', helpBtn('blocks', '초대를 받지 않는 사람', [
-    ['eye-off', '여기 있는 사람의 그룹 초대는 오지 않아요. 친구가 아니면 모임 초대도 오지 않아요.'],
-    ['users', '함께 든 모임과 그룹은 그대로예요.']])), { label: '초대를 받지 않는 사람', onClose: () => liveViews.delete(update) });
+  const ov = openOverlay(sheetShell('차단한 사람', `<div data-blb>${html()}</div>`, '', helpBtn('blocks', '차단한 사람', [
+    ['eye-off', '차단하면 그 사람의 초대, 친구 요청, 메시지가 보이지 않아요. 상대에게는 알리지 않아요.'],
+    ['users', '함께 든 모임과 그룹은 그대로예요. 거기서는 이 사람이 내 메시지를 볼 수 있어요.'],
+    ['user-plus', '차단하면 친구가 끊겨요. 차단을 풀어도 친구는 다시 맺어야 해요.']])), { label: '차단한 사람', onClose: () => liveViews.delete(update) });
   const box = ov.querySelector('[data-blb]'), update = () => { if (box.isConnected) morphInner(box, html()); };
   liveViews.add(update);
   loadPeople(CR.blocks || []);
   ov.addEventListener('click', async e => {
     const b = e.target.closest('[data-unblock]'); if (!b || b.disabled) return;
-    const uid = b.dataset.unblock, k = `bl:${uid}`, me = myUid(), who = inviterCall(personState(uid));
-    CR.doing.add(k); update();
-    const ok = await fbDo(() => FB.F.deleteDoc(FB.F.doc(FB.db, 'users', me, 'blocks', uid)), '바꾸지 못했어요');
-    if (myUid() !== me) return;
-    CR.doing.delete(k);
-    if (ok) { CR.blocks = (CR.blocks || []).filter(u => u !== uid); toast(`${who}의 초대를 다시 받아요.`); }
-    liveViews.forEach(fn => fn());
+    const uid = b.dataset.unblock, who = inviterCall(personState(uid));
+    if (await dropBlock(uid)) toast(`${who}의 차단을 풀었어요.`, { symbol: 'check' });
   });
 }
 
@@ -19549,10 +19639,13 @@ function swPrompt(w) {
   (inHead ? $('#top .top-row') : document.body).insertAdjacentHTML(inHead ? 'beforebegin' : 'beforeend', `<div class="swbar" id="swbar" role="status"><span class="t">${icon('refresh', 'sm')}업데이트가 있어요</span>
     <button type="button" class="go" data-sw="go">새로고침</button><button type="button" class="x" data-sw="later" aria-label="나중에 하기">${icon('x', 'sm')}</button></div>`);
   if (inHead) measureTop();
-  $('#swbar').addEventListener('click', e => {
+  $('#swbar').addEventListener('click', async e => {
     const b = e.target.closest('[data-sw]'); if (!b) return;
     if (b.dataset.sw === 'later') { $('#swbar').remove(); measureTop(); return; }
     if ([...UP.values()].some(u => u.status === 'uploading')) { toast('사진을 올리는 중이에요. 다 올린 뒤에 새로고침해 주세요.'); return; }
+    const left = window.TripChat ? TripChat.unsent() : '';
+    if (left === 'wait' && navigator.onLine) { toast('메시지를 보내는 중이에요. 다 보낸 뒤에 새로고침해 주세요.'); return; }
+    if (left && !await confirmDialog({ title: '새로고침할까요?', message: '보내지 못한 메시지가 있어요. 새로고침하면 그 메시지가 사라져요.', ok: '새로고침', danger: true })) return;
     swReloading = true;
     if (swWaiting) swWaiting.postMessage({ type: 'skip-waiting' });
     setTimeout(() => location.reload(), 4000); // 새 버전으로 바뀌었다는 알림이 늦으면
@@ -19566,7 +19659,7 @@ var toastGap = null, toastRO = null, toastOn = null; // 빈칸을 준 요소, �
 function placeToasts() {
   const box = $('#toasts');
   const top = overlays.length ? overlays[overlays.length - 1].el : null;
-  const feet = top ? [...top.querySelectorAll('.sheet-f, .ai-foot')] : [], foot = feet.find(e => e.offsetParent) || null, who = top && top.querySelector('.lb-who'), gap = foot || (top && top.querySelector('.sheet > .sheet-b')), side = foot ? 'marginTop' : 'marginBottom';
+  const feet = top ? [...top.querySelectorAll('.sheet-f, .ai-foot, .chat-foot')] : [], foot = feet.find(e => e.offsetParent) || null, who = top && top.querySelector('.lb-who'), gap = foot || (top && top.querySelector('.sheet > .sheet-b')), side = foot ? 'marginTop' : 'marginBottom';
   if (toastGap && toastGap !== gap) { toastGap.style.marginTop = toastGap.style.marginBottom = ''; toastGap = null; }
   const has = box.children.length > 0;
   if (toastOn !== (has && feet.length ? top : null)) { // 숨어 있던 아래 줄(AI 창은 창보다 늦게 보임)이 알림에 덮이지 않게
@@ -19794,6 +19887,7 @@ document.addEventListener('click', e => {
     case 'invite': openInvite(); break;
     case 'friends': openFriends(); break;
     case 'alerts': window.TripAlerts?.open(); break;
+    case 'chat': window.TripChat?.open(); break;
     case 'friend-groups-refresh': loadFriendCards({ force: true }); break;
     case 'fgroup': openFriendGroup(d.gid); break;
     case 'inbox-join': joinFromInbox(d.gid); break;
@@ -19979,7 +20073,7 @@ if (IS_NATIVE) {
   if (!navigator.share) navigator.share = d => NAT.Share.share(d).catch(e => { throw /cancel/i.test((e && e.message) || '') ? new DOMException('', 'AbortError') : e; });
 }
 window.addEventListener('beforeunload', e => {
-  if ([...UP.values()].some(u => u.status === 'uploading')) { e.preventDefault(); e.returnValue = ''; }
+  if ([...UP.values()].some(u => u.status === 'uploading') || (!swReloading && window.TripChat && TripChat.unsent())) { e.preventDefault(); e.returnValue = ''; }
 });
 // 사진 넘길 때 점·숫자 갱신 (스크롤 이벤트는 버블링이 안 돼서 capture 로 받음)
 document.addEventListener('scroll', e => {
@@ -20017,5 +20111,6 @@ document.addEventListener('scroll', e => {
 <script src="alert-art.js"></script>
 <script src="alerts.js"></script>
 <script src="ai.js"></script>
+<script src="chat.js"></script>
 </body>
 </html>
