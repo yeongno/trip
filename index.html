@@ -273,7 +273,7 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:var(--s3);gap:var(--s1);padding:var(--s1);border-radius:var(--r-ctl);background:var(--chip)}
 .seg button{min-height:44px;font-weight:620;font-size:var(--fs-14);color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px;border-radius:var(--r-chip)}
 .seg button small{font-size:var(--fs-12);font-weight:550}
-.seg button[aria-selected="true"],.art-editor .seg button[aria-pressed="true"]{background:var(--surface);color:var(--accent);font-weight:730;box-shadow:var(--shadow-card)}
+.seg button[aria-selected="true"],:is(.art-editor,.bd) .seg button[aria-pressed="true"]{background:var(--surface);color:var(--accent);font-weight:730;box-shadow:var(--shadow-card)}
 .seg button:focus-visible{outline-offset:-4px}
 
 /* ───────── 상태 칩 · 꼬리표 글 · 숫자 배지 · 점 ─────────
@@ -1029,6 +1029,16 @@ a.btn{text-decoration:none}
 .grp-list{border-top:1px solid var(--line)}
 .grp-add{margin:var(--s2) 0 var(--s3)}
 .grp-empty{margin:0;padding:var(--s1) 0 var(--s2) calc(var(--lead) + var(--s3));font-size:var(--fs-14);color:var(--muted)}
+.grp-top{margin:var(--s5) 0 0;padding:0 var(--s4)}
+.grp-top h2{margin:0;font:inherit}
+.view[data-page="prep"] > .grp-top + .card{margin-top:var(--s1)}
+/* 묶음: 합친 줄(이름과 합친 양, 그 아래 메뉴마다 드는 양) · 그룹별로 보면 원래 그룹 카드가 안에 선으로 나뉘어 들어감 */
+.bd > .seg{margin:var(--s1) 0 var(--s2)}
+.bd .grp{margin-top:0;border-top:1px solid var(--line);background:none}
+.bd .grp .grp-t b{font-size:var(--fs-16)}
+.view .ln .t .num{margin-left:2px;font-weight:480}
+.ln .d > span{display:inline-block} /* 메뉴 하나의 글은 되도록 한 줄에 */
+.ln .mt.who{white-space:normal}
 .row .bar{margin-top:var(--s2)}
 
 
@@ -1621,7 +1631,7 @@ fieldset.ro-f{border:0;margin:0;padding:0;min-width:0}
 body[data-ro~="plan"] [data-action="add"][data-sheet="일정"],body[data-ro~="plan"] [data-action="unhold"],
 body[data-ro~="book"] [data-action="add"][data-sheet="숙소"],body[data-ro~="book"] [data-action="add"][data-sheet="항공"],body[data-ro~="book"] [data-action="add"][data-sheet="투어"],
 body[data-ro~="money"] [data-action="add"][data-sheet="비용"],body[data-ro~="money"] [data-action="teams-convert"],body[data-ro~="money"] [data-action="link-bookings"],
-body[data-ro~="prep"] [data-action="add"][data-sheet="준비"],body[data-ro~="prep"] form[data-form="quick"],body[data-ro~="prep"] form[data-form="grp-add"],body[data-ro~="prep"] [data-action="grp-menu"],
+body[data-ro~="prep"] [data-action="add"][data-sheet="준비"],body[data-ro~="prep"] form[data-form="quick"],body[data-ro~="prep"] form[data-form="grp-add"],body[data-ro~="prep"] [data-action="grp-menu"],body[data-ro~="prep"] [data-action="bd-new"],body[data-ro~="prep"] [data-action="bd-menu"],
 body[data-ro~="feed"] [data-action="compose"],body[data-ro~="feed"] [data-action="topic-manage"],
 body[data-ro~="poll"] [data-action="new-poll"],body[data-ro~="poll"] [data-action="poll-decide"],
 body[data-ro~="info"] [data-action="edit-trip"],body[data-ro~="dues"] [data-action="add"][data-sheet="회비"],body[data-ro~="invite"] [data-action="invite"]{display:none!important}
@@ -2064,7 +2074,7 @@ h3.gc-n + .day-add{border-top:0} /* 이름 바로 아래면 선 없이 (날짜 �
 .pj-err{display:flex;gap:var(--s2);margin-top:var(--s3);padding:var(--s3);border-radius:var(--r-ctl);background:var(--danger-soft);color:var(--danger);font-size:var(--fs-14);font-weight:500;line-height:1.5}
 .pj-err .i{width:18px;height:18px;flex:none;margin-top:2px}
 .pj-err.wait{background:var(--warn-soft);color:var(--warn)}
-.pick-row{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:60px;border-top:1px solid var(--line);text-align:left}
+.pick-row{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:60px;padding:var(--s2) 0;border-top:1px solid var(--line);text-align:left}
 .pick-row:first-child{border-top:0}
 .pick-row .t{flex:1;min-width:0;font-weight:600}
 .pick-row .t small{display:block;font-size:var(--fs-13);font-weight:400;color:var(--muted)}
@@ -4151,7 +4161,7 @@ function fbWipe() {
   UP.clear();
   forgetPhotos([...PHOTO_URL.keys()]); PhotoDB.clear();
   while (overlays.length) closeOverlay();
-  DRAFTS.clear(); // 창을 닫으며 남긴 것까지
+  DRAFTS.clear(); GRP_TEXT.clear(); // 창을 닫으며 남긴 것까지
   lastView = { key: '', deps: [] };
 }
 function onUser(user) {
@@ -5240,6 +5250,7 @@ function runUndo(ops, before, after, trip) {
     const cur = S.data[op.sheet].find(x => x.id === op.id);
     if (op.action === 'update') return !cur || Object.keys(op.record || {}).filter(k => !STAMP_KEYS.includes(k) && !NO_WRITE.includes(k)).some(k => valSig(cur[k]) !== valSig((after[i] || {})[k]));
     if (op.action === 'delete') return !!cur;
+    if (op.sheet === '준비') return !!cur && !!(after[i] && isGroupHead(after[i])) && ['담당', '묶음', '그룹'].some(k => valSig(cur[k]) !== valSig(after[i][k])); // 묶으며 만든 머리 행에 상대가 정한 담당
     return op.sheet === '송금' && !!cur && ['표시', '금액', '통화'].some(k => valSig(cur[k]) !== valSig((after[i] || {})[k])); // 송금 표시는 보낸 쪽 · 받은 쪽이 같은 행을 고침: 만든 것을 지우면 상대의 표시까지 사라짐
   });
   if (moved) { toast('그사이 다른 사람이 고쳐서 되돌리지 않았어요.', { type: 'error' }); return; }
@@ -5819,19 +5830,47 @@ const eachMine = r => mapOf(r.체크)[meKey()] === true;
 /** 체크한 사람 (지금 함께하는 사람만) */
 function eachChecks(g, r) { const keys = new Set(memberKeys(g)); return Object.entries(mapOf(r.체크)).filter(([k, v]) => v === true && keys.has(k)).map(([k]) => k); }
 const itemDone = r => (isEach(r) ? eachMine(r) : r.상태 === '완료');
+const bundleName = head => String(head.묶음 || '').trim();
 function prepModel() {
   const groups = new Map(), singles = [];
   rowsOf('준비').forEach(r => {
     const g = groupName(r);
     if (!g) { singles.push(r); return; }
-    if (!groups.has(g)) groups.set(g, { name: g, head: null, items: [] });
+    if (!groups.has(g)) groups.set(g, { name: g, head: null, heads: [], items: [] });
     const G = groups.get(g);
-    if (isGroupHead(r)) { if (!G.head) G.head = r; } else G.items.push(r);
+    (isGroupHead(r) ? G.heads : G.items).push(r);
   });
-  return { singles, groups: [...groups.values()] };
+  const bundles = new Map();
+  groups.forEach(G => {
+    G.head = G.heads.find(r => r.담당) || G.heads[0] || null; // 두 사람이 동시에 만들면 머리 행이 둘일 수 있음: 고치고 지우는 것은 모두(heads)
+    const b = G.bundle = G.heads.map(bundleName).find(Boolean) || ''; if (!b) return;
+    if (!bundles.has(b)) bundles.set(b, { name: b, groups: [] });
+    bundles.get(b).groups.push(G);
+  });
+  return { singles, groups: [...groups.values()], bundles: [...bundles.values()] };
 }
+/* 묶음: 그룹 여럿을 합쳐 보는 것. 따로 행이 없고, 머리 행의 묶음(글자)이 같은 그룹들이 한 묶음.
+ * 화면의 한 줄 = { key, rows }: 묶음 안에서는 같은 재료(itemParts 의 key)가 한 줄, 각자 챙길 것과 묶이지 않은 것은 항목마다 한 줄.
+ * 수(남은 일 · 거르기 · n/m · 탭의 배지)는 모두 이 줄로 셈. match 로 거르면 남은 항목만으로 줄을 만듦 */
+function bundleLines(B, match = () => true) {
+  const at = new Map();
+  B.groups.forEach(G => G.items.filter(match).forEach(r => {
+    const key = isEach(r) ? `todo-${r.id}` : `ln-${DailyJournal.itemParts(r.할일).key}`;
+    if (!at.has(key)) at.set(key, { key, rows: [] });
+    at.get(key).rows.push(r);
+  }));
+  return [...at.values()];
+}
+function prepLines(match = () => true) {
+  const { singles, groups, bundles } = prepModel();
+  return singles.concat(groups.flatMap(G => (G.bundle ? [] : G.items))).filter(match).map(r => ({ key: `todo-${r.id}`, rows: [r] }))
+    .concat(bundles.flatMap(B => bundleLines(B, match)));
+}
+const lineDone = l => l.rows.every(itemDone);
 const groupNames = () => prepModel().groups.map(G => G.name);
 const groupDone = G => G.items.length > 0 && G.items.every(itemDone);
+/** 접힘을 기억하는 열쇠: 묶음은 앞에 빈칸 (그룹 이름은 앞뒤 빈칸이 없어서 겹치지 않음) */
+const bundleKey = name => ` ${name}`;
 function closedGroups() { const all = loadLS('prepClosed', {}); return Array.isArray(all[S.trip]) ? all[S.trip] : []; }
 function setClosedGroups(list) { const all = loadLS('prepClosed', {}); all[S.trip] = list; saveLS('prepClosed', all); }
 function pendingTodos() {
@@ -5839,7 +5878,8 @@ function pendingTodos() {
 }
 // 홈의 내 차례와 준비 탭이 같은 기준을 쓴다. 개인 지정이 그룹 담당보다 우선한다.
 function myPendingTodos(trip, items, groups) {
-  const me = myWhoKey(trip), heads = new Map(groups.map(G => [G.name, G.head ? G.head.담당 : '']));
+  const me = myWhoKey(trip), heads = new Map();
+  groups.forEach(G => { if (!heads.get(G.name)) heads.set(G.name, (G.head && G.head.담당) || ''); });
   return items.filter(r => !itemDone(r) && (isEach(r) || (!!me && whoKey(trip, String(r.담당 || '').trim() || heads.get(groupName(r)) || '') === me)));
 }
 function pendingBookings() {
@@ -6015,7 +6055,7 @@ function paint() {
   const wait = cid ? !circle : !S.landed || notLoaded(trip);
   const sect = trip ? S.tab : cid ? 'circle' : 'hub';
   const key = `${trip ? S.trip : cid ? `c:${cid}` : '-'}/${sect}${wait ? '/wait' : ''}`;
-  if (key !== lastView.key) prepFilter = 'all';
+  if (key !== lastView.key) { prepFilter = 'all'; SPLIT.clear(); }
   const deps = sectionDeps(cid ? 'hub' : sect, trip).map(t => S.data[t]).concat(trip ? (sect === 'home' ? [CR.list, CR.reqs, CR.inv, CR.loaded, CR.reqsLoaded, CR.over.size, uiVer] : sect === 'feed' ? [CR.list, CR.over.size, uiVer] : [uiVer]) : [CR.list, CR.inv, PPL.ver, uiVer, CR.mix.ver]); // 홈에는 모임이 든 그룹의 이름과 넣는 중인 그룹의 참가 신청 줄(putTurn)이 있음 · 피드의 점 세 개와 ‘그룹 전체’ 표시는 내가 그 그룹의 운영진인지, 지워진 그룹인지를 봄
   if (DND.on && key !== lastView.key) dndAbort(); // 끄는 중에 다른 화면으로 가면 그만둠
   // 일정을 끄는 중에 온 바뀜(다른 사람의 쓰기 등)은 놓은 뒤에 그림 (끄는 줄을 화면에서 떼어 내지 않게)
@@ -6148,7 +6188,7 @@ function renderHeader() {
 }
 
 /** 탭 옆 숫자: 남은 할 일 · 안 읽은 공지 (탭바와 더보기 창이 같은 수) */
-const tabBadges = g => ({ prep: hasMod(g, 'prep') ? pendingTodos().length : 0, notice: hasMod(g, 'notice') ? unreadNotices().length : 0 });
+const tabBadges = g => ({ prep: hasMod(g, 'prep') ? prepLines(r => !itemDone(r)).length : 0, notice: hasMod(g, 'notice') ? unreadNotices().length : 0 });
 let tabbarKey = '';
 function renderTabbar() {
   const g = curTrip(), bar = $('#tabbar');
@@ -6252,8 +6292,8 @@ const barHTML = (done, n) => (done && n ? `<span class="bar" aria-hidden="true">
 /** 두 이름이 같은지 (빈칸, 대소문자는 무시): 제목과 같은 장소 이름을 두 번 쓰지 않게 */
 const sameName = (a, b) => { const k = s => String(s || '').normalize('NFC').replace(/\s+/g, '').toLowerCase(); return !!k(a) && k(a) === k(b); };
 const statusTag = s => `<span class="tag s-${esc(s)}">${esc(s)}</span>`;
-function checkBtn(r) {
-  return `<button class="check" data-action="toggle" data-id="${esc(r.id)}" data-s="${esc(r.상태)}" aria-label="${esc(r.할일)} ${r.상태 === '완료' ? '완료 취소' : '완료로 표시'}"><span>${icon('check')}</span></button>`;
+function checkBtn(r, from = '') {
+  return `<button class="check" data-action="toggle" data-id="${esc(r.id)}" data-s="${esc(r.상태)}" aria-label="${from ? `${esc(from)} ` : ''}${esc(r.할일)} ${r.상태 === '완료' ? '완료 취소' : '완료로 표시'}"><span>${icon('check')}</span></button>`;
 }
 
 /** 모임 사진은 모임 정보에 저장. 빈 커버는 종류별 그림, 빈 피드 사진은 현재 커버를 따라간다. */
@@ -6573,10 +6613,10 @@ function heroPeople(trip) {
 function homeProgress(trip) {
   if (isMeet(trip)) return '';
   const bookings = hasMod(trip, 'book') ? BK_TABS.flatMap(rowsOf).filter(bookable) : [];
-  const items = hasMod(trip, 'prep') ? prepItems() : [];
+  const items = hasMod(trip, 'prep') ? prepLines() : [];
   const link = (tab, done, n) => n ? `<button data-action="goto" data-tab="${tab}" aria-label="${MODULES[tab].label} ${n}개 중 ${done}개 완료, 전체 보기">
       ${icon(MODULES[tab].icon, 'sm')}${MODULES[tab].label}<span class="num">${done}/${n}</span>${progressTrack(done, n)}</button>` : '';
-  const both = link('book', bookings.filter(r => r.상태 === '완료').length, bookings.length) + link('prep', items.filter(itemDone).length, items.length);
+  const both = link('book', bookings.filter(r => r.상태 === '완료').length, bookings.length) + link('prep', items.filter(lineDone).length, items.length);
   return both ? `<div class="hero-progress">${both}</div>` : '';
 }
 function heroTicket(trip, { kicker, big, when = '', place = '', time = '' }) {
@@ -6752,11 +6792,13 @@ function homeTodo(trip) {
   const turn = myTurnShown(trip), mineIds = (turn && turn.ids) || new Set();
   if (turnCount(turn) && startSteps(trip).length) return ''; // 처음 할 일 + 내 차례가 있으면: 비슷한 칸이 셋이 되지 않게 (할 일은 준비 탭에)
   const todos = prep ? pendingTodos().filter(r => !groupName(r) && !mineIds.has(r.id)) : [];
-  const pgroups = prep ? prepModel().groups.filter(G => G.items.some(r => !itemDone(r) && !mineIds.has(r.id))) : [];
+  const rest = G => G.items.some(r => !itemDone(r) && !mineIds.has(r.id)), M = prep ? prepModel() : { groups: [], bundles: [] };
+  const pgroups = M.bundles.filter(B => B.groups.some(rest)).map(B => ({ k: `hb-${B.name}`, to: bundleKey(B.name), name: B.name, lines: bundleLines(B) })) // 묶음은 그룹마다가 아니라 한 줄
+    .concat(M.groups.filter(G => !G.bundle && rest(G)).map(G => ({ k: `hg-${G.name}`, to: G.name, name: G.name, lines: G.items.map(r => ({ rows: [r] })) })));
   const books = hasMod(trip, 'book') ? pendingBookings() : [];
   const groupRows = pgroups.map(G => {
-    const d = G.items.filter(itemDone).length, n = G.items.length;
-    return `<button class="row" data-key="hg-${esc(G.name)}" data-action="goto" data-tab="prep" data-group="${esc(G.name)}">
+    const d = G.lines.filter(lineDone).length, n = G.lines.length;
+    return `<button class="row" data-key="${esc(G.k)}" data-action="goto" data-tab="prep" data-group="${esc(G.to)}">
       <span class="ico c-자유">${icon('check-square')}</span>
       <span class="body"><span class="t">${esc(G.name)} <span class="num muted">${d}/${n}</span></span>
       ${barHTML(d, n)}</span>${icon('chev', 'chev')}</button>`;
@@ -6871,9 +6913,13 @@ function homePolls(trip) {
 function homeRoles(trip) {
   const { groups } = prepModel();
   const heads = new Map(groups.map(G => [G.name, G.head && G.head.담당 ? G.head.담당 : '']));
-  const open = prepItems().filter(r => !isEach(r) && r.상태 !== '완료'); // 각자 챙길 것은 담당이 없어서 빼고 (내 것은 내 차례에)
+  const open = prepLines(r => !isEach(r) && r.상태 !== '완료'); // 각자 챙길 것은 담당이 없어서 빼고 (내 것은 내 차례에)
   const by = new Map();
-  open.forEach(r => { const who = whoKey(trip, String(r.담당 || '').trim() || heads.get(groupName(r)) || ''); if (!by.has(who)) by.set(who, []); by.get(who).push(r); }); // 멤버 키로 모아 이름으로 보여 줌
+  open.forEach(l => { // 멤버 키로 모아 이름으로 보여 줌. 묶음의 합친 줄은 맡은 사람마다 한 줄
+    const own = new Map();
+    l.rows.forEach(r => { const who = whoKey(trip, String(r.담당 || '').trim() || heads.get(groupName(r)) || ''); if (!own.has(who)) own.set(who, []); own.get(who).push(r); });
+    own.forEach((rows, who) => { if (!by.has(who)) by.set(who, []); by.get(who).push(lineName(l, rows)); });
+  });
   const nm = k => whoName(trip, k);
   const order = [...by.keys()].sort((a, b) => (a === '') - (b === '') || nm(a).localeCompare(nm(b)));
   const label = modLabel('prep', trip);
@@ -6884,10 +6930,10 @@ function homeRoles(trip) {
   } else if (!open.length) body = `<div class="empty sm">${icon('check-square')}<b>맡은 일을 모두 끝냈어요</b></div>`;
   else {
     body = `<div class="list">${order.map(who => {
-      const rows = by.get(who);
+      const names = by.get(who);
       return `<button class="row role" data-key="hr-${esc(who || '-')}" data-action="goto" data-tab="prep">${who ? faceHTML(nm(who), keyPhoto(trip, who), 'sm') : `<span class="pav sm none">${icon('user', 'sm')}</span>`}
-        <span class="body"><span class="t">${esc(nm(who) || '담당 미정')} <span class="num muted">${rows.length}개 남음</span></span>
-        <span class="d">${rows.slice(0, 4).map(r => esc(r.할일)).join(', ')}${rows.length > 4 ? ` 외 ${rows.length - 4}개` : ''}</span></span>${icon('chev', 'chev')}</button>`;
+        <span class="body"><span class="t">${esc(nm(who) || '담당 미정')} <span class="num muted">${names.length}개 남음</span></span>
+        <span class="d">${names.slice(0, 4).map(esc).join(', ')}${names.length > 4 ? ` 외 ${names.length - 4}개` : ''}</span></span>${icon('chev', 'chev')}</button>`;
     }).join('')}</div>`;
   }
   return `<section class="card" data-key="h-roles"><h2 class="card-h">${esc(label)}${open.length ? `<span class="count">${open.length}</span>` : ''}<button class="more" data-action="goto" data-tab="prep">전체 ${icon('chev', 'sm')}</button></h2>${body}</section>`;
@@ -7890,47 +7936,160 @@ function todoRow(r, G) {
         ${r.메모 ? `<div class="d">${esc(r.메모)}</div>` : ''}
       </button></div>`;
 }
+/** 그룹 · 묶음 카드의 머리 (접기, 이름, n/m, 막대, 메뉴) */
+function grpHead({ name, kind, to, menu, d, n, open, done, who = '' }) {
+  return `<div class="grp-h">
+      <button class="grp-tog" data-action="grp-toggle" data-group="${esc(to)}" aria-expanded="${open}" aria-label="${esc(name)} ${kind} ${d}/${n} 완료, ${open ? '접기' : '펼치기'}">
+        <span class="grp-chev">${icon('chev')}</span>
+        <span class="grp-t"><b>${esc(name)}</b><small class="num">${d}/${n}</small>${who ? `<small class="grp-who">${icon('user', 'sm')}${esc(who)}</small>` : ''}${done ? statusTag('완료') : ''}</span>
+        ${barHTML(d, n)}
+      </button>
+      <button class="grp-more" data-action="${menu}" data-group="${esc(name)}" aria-label="${esc(name)} ${kind} 메뉴">${icon('more')}</button>
+    </div>`;
+}
 function groupCard(G, visible = G.items) {
   const n = G.items.length, d = G.items.filter(itemDone).length;
   const open = !closedGroups().includes(G.name);
   const done = groupDone(G);
   const who = G.head && G.head.담당 ? whoName(curTrip(), G.head.담당) : '';
   return `<section class="card grp${done ? ' done' : ''}" data-key="grp-${esc(G.name)}">
-    <div class="grp-h">
-      <button class="grp-tog" data-action="grp-toggle" data-group="${esc(G.name)}" aria-expanded="${open}" aria-label="${esc(G.name)} 그룹 ${d}/${n} 완료, ${open ? '접기' : '펼치기'}">
-        <span class="grp-chev">${icon('chev')}</span>
-        <span class="grp-t"><b>${esc(G.name)}</b><small class="num">${d}/${n}</small>${who ? `<small class="grp-who">${icon('user', 'sm')}${esc(who)}</small>` : ''}${done ? statusTag('완료') : ''}</span>
-        ${barHTML(d, n)}
-      </button>
-      <button class="grp-more" data-action="grp-menu" data-group="${esc(G.name)}" aria-label="${esc(G.name)} 그룹 메뉴">${icon('more')}</button>
-    </div>
+    ${grpHead({ name: G.name, kind: '그룹', to: G.name, menu: 'grp-menu', d, n, open, done, who })}
     ${open ? `${n ? `<div class="list grp-list">${visible.slice().sort(todoSort).map(r => todoRow(r, G)).join('')}</div>` : '<p class="grp-empty">아직 항목이 없어요</p>'}
-      <form class="quick grp-add" data-form="grp-add" data-group="${esc(G.name)}" autocomplete="off"><input name="grp-item" autocomplete="off" placeholder="이 그룹에 항목 추가" enterkeyhint="done" aria-label="${esc(G.name)} 그룹에 항목 추가"><button type="submit">추가</button></form>` : ''}
+      <form class="quick grp-add" data-form="grp-add" data-group="${esc(G.name)}" autocomplete="off"><input name="grp-item" autocomplete="off" placeholder="이 그룹에 항목 추가" enterkeyhint="done" aria-label="${esc(G.name)} 그룹에 항목 추가" value="${esc(GRP_TEXT.get(`${S.trip}|${G.name}`) || '')}"><button type="submit">추가</button></form>` : ''}
   </section>`;
+}
+/* ── 묶음 카드: 합쳐 보기(같은 재료는 한 줄) ↔ 그룹별로 보기 ── */
+const SPLIT = new Set(); // 그룹별로 보는 묶음의 이름 (이 화면에 있는 동안만)
+const GRP_TEXT = new Map(); // ‘이 그룹에 항목 추가’에 적던 글 (모임|그룹 → 글, 메모리에만): 상대가 그 그룹을 묶거나 풀어 칸이 옮겨져도 남게
+document.addEventListener('input', e => { if (e.target.name === 'grp-item') GRP_TEXT.set(`${S.trip}|${e.target.form.dataset.group}`, e.target.value); });
+/** 적고 있는 그룹이 묶이면 그 묶음을 그룹별로 열고, 칸이 옮겨졌으면 이어서 적게 초점을 돌려줌 */
+function keepTyping(groups) {
+  const was = document.activeElement; if (!was || was.name !== 'grp-item') return;
+  const name = was.form.dataset.group, G = groups.find(x => x.name === name), at = was.selectionStart; if (!G) return;
+  if (G.bundle) { SPLIT.add(G.bundle); setClosedGroups(closedGroups().filter(k => k !== bundleKey(G.bundle))); }
+  queueMicrotask(() => {
+    const now = was.isConnected ? null : $$('#view [name="grp-item"]').find(x => x.form.dataset.group === name); if (!now) return;
+    now.focus({ preventScroll: true }); now.setSelectionRange(at, at);
+  });
+}
+const menuOf = r => groupName(r).replace(/^장보기\s*·\s*/, '') || groupName(r); // ‘장보기 · 제육볶음’ → 제육볶음
+/** 합친 줄의 이름과 양: 남은 것만 더하고, 모두 끝났으면 전부 */
+function lineSum(rows) {
+  const left = rows.filter(r => !itemDone(r));
+  return { name: DailyJournal.itemParts(rows[0].할일).name || rows[0].할일, qty: DailyJournal.addUp((left.length ? left : rows).map(r => DailyJournal.itemParts(r.할일))) };
+}
+function lineRow(l, B) {
+  const rs = l.rows, one = rs.length === 1; if (isEach(rs[0])) return eachRow(rs[0]);
+  const g = curTrip(), done = lineDone(l), now = done ? rs : rs.filter(r => !itemDone(r)), doing = now.some(r => r.상태 === '진행중');
+  const { name, qty } = lineSum(rs);
+  const who = [...new Set(now.map(r => whoName(g, r.담당) || whoName(g, ((B.groups.find(G => G.name === groupName(r)) || {}).head || {}).담당)).filter(Boolean))].join(', ');
+  const due = now.map(r => r.기한).filter(Boolean).sort()[0] || '';
+  const from = rs.flatMap((r, i) => { // 메뉴마다 드는 양. 하나뿐이면 양은 위와 같아서 메뉴 이름만
+    const p = DailyJournal.itemParts(r.할일), last = rs[i - 1], again = last && menuOf(last) === menuOf(r), off = !done && itemDone(r);
+    const s = [again ? '' : menuOf(r), one ? '' : p.qty, p.note && `(${p.note})`].filter(Boolean).join(' ');
+    if (!s && itemDone(last) === itemDone(r)) return []; // 같은 메뉴에 양 없이 두 번 적힌 것
+    return [off ? `<s>${esc(s || menuOf(r))}</s><span class="sr"> 완료</span>` : esc(s || menuOf(r))];
+  }).map((s, i, l) => `<span>${s}${i < l.length - 1 ? ',' : ''}</span>`).join(' ');
+  const at = `data-group="${esc(B.name)}" data-line="${esc(l.key)}"`;
+  return `<div class="row ln${done ? ' done' : ''}" data-key="${esc(l.key)}">${one ? checkBtn(rs[0]) : `<button class="check" data-action="line-check" ${at} data-s="${done ? '완료' : doing ? '진행중' : '미완'}" aria-label="${esc(`${name} ${qty}`.trim())} ${done ? '완료 취소' : '완료로 표시'}"><span>${icon('check')}</span></button>`}
+      <button class="body" ${one ? `data-action="edit" data-sheet="준비" data-id="${esc(rs[0].id)}"` : `data-action="line-open" ${at}`}>
+        <span class="t">${esc(name)}${qty ? ` <b class="num">${esc(qty)}</b>` : ''}</span>
+        <span class="d">${from}</span>
+        <span class="tags">${done ? statusTag('완료') : doing ? statusTag('진행중') : ''}${who ? whoTag(who) : ''}${dueTag(due, '까지')}</span>
+        ${now.filter(r => r.메모).map(r => `<span class="d">${esc(r.메모)}</span>`).join('')}
+      </button></div>`;
+}
+function bundleCard(B, which, match) {
+  const all = bundleLines(B), n = all.length, d = all.filter(lineDone).length, done = n > 0 && d === n;
+  const open = !closedGroups().includes(bundleKey(B.name)), split = SPLIT.has(B.name);
+  const lines = bundleLines(B, match).sort((a, b) => lineDone(a) - lineDone(b)); // 남은 것 먼저, 그 안에서는 처음 나온 차례
+  const way = (on, text) => `<button data-action="bd-view" data-group="${esc(B.name)}" data-split="${on ? 1 : ''}" aria-pressed="${on === split}">${text}</button>`;
+  return `<section class="card grp bd${done ? ' done' : ''}" data-key="bd-${esc(B.name)}">
+    ${grpHead({ name: B.name, kind: '묶음', to: bundleKey(B.name), menu: 'bd-menu', d, n, open, done })}
+    ${open ? `<div class="seg" role="group" aria-label="${esc(B.name)} 묶음 보기">${way(false, '합쳐 보기')}${way(true, '그룹별로 보기')}</div>
+      ${split ? groupCards(B.groups, which, match) : n ? `<div class="list grp-list">${lines.map(l => lineRow(l, B)).join('')}</div>` : '<p class="grp-empty">아직 항목이 없어요</p>'}` : ''}
+  </section>`;
+}
+/** 거른 것이 하나도 없는 그룹은 그리지 않음 */
+const groupCards = (groups, which, match) => groups.map(G => {
+  const visible = G.items.filter(match);
+  return which === 'all' || visible.length ? groupCard(G, visible) : '';
+}).join('');
+/** 지금 거르기에 맞는 항목인지 */
+function prepMatch(which) {
+  const mine = which === 'mine' ? new Set(myPendingTodos(curTrip(), prepItems(), prepModel().groups)) : null;
+  return r => which === 'all' || (mine ? mine.has(r) : !itemDone(r));
+}
+/** 줄을 글자로: 합친 줄은 이름과 양, 아니면 적힌 그대로 */
+const lineName = (l, rows = l.rows) => { if (!l.key.startsWith('ln-')) return rows[0].할일; const s = lineSum(rows); return `${s.name} ${s.qty}`.trim(); };
+const bundleOf = name => prepModel().bundles.find(B => B.name === name);
+/** 하나라도 남았으면 남은 것을 모두 완료로, 다 끝났으면 모두 미완으로 */
+function checkTodos(rows) {
+  const left = rows.filter(r => !itemDone(r)), hit = left.length ? left : rows, to = left.length ? '완료' : '미완';
+  if (navigator.vibrate) navigator.vibrate(8);
+  if (hit.length === 1) return updateRow('준비', hit[0].id, { 상태: to });
+  const was = new Map(hit.map(r => [r.id, r.상태])), put = f => { S.data.준비 = S.data.준비.map(r => (was.has(r.id) ? { ...r, 상태: f(r) } : r)); };
+  return commitBatch({ ops: hit.map(r => ({ action: 'update', sheet: '준비', id: r.id, record: { 상태: to } })), apply: () => put(() => to), rollback: () => put(r => was.get(r.id)) });
+}
+function toggleLine(name, key) {
+  const B = bundleOf(name), l = B && bundleLines(B, prepMatch(prepFilter)).find(x => x.key === key); if (!l) return;
+  checkTodos(l.rows);
+  if (document.activeElement === document.body) $$('#view .check').find(b => b.dataset.group === name && b.dataset.line === key)?.focus({ preventScroll: true }); // 줄이 옮겨져도 초점은 그 줄에
+}
+/** 합친 줄의 재료 하나: 메뉴마다 한 줄 (열려 있는 동안 바뀌면 다시 그림) */
+function openLine(name, key) {
+  let ids = []; // 보던 항목: 그사이 묶음을 풀거나 이름을 바꿔도 남은 것은 그대로 보임
+  const rows = () => {
+    const B = bundleOf(name), l = B && bundleLines(B).find(x => x.key === key), rs = l ? l.rows : prepItems().filter(r => ids.includes(r.id));
+    ids = rs.map(r => r.id); return rs;
+  };
+  const title = rs => lineName({ key, rows: rs });
+  const html = rs => rs.map(r => `<div class="row${itemDone(r) ? ' done' : ''}" data-key="lr-${esc(r.id)}">${checkBtn(r, menuOf(r))}
+      <button class="body" data-row="${esc(r.id)}"><span class="t">${esc(r.할일)}</span><span class="d">${esc(menuOf(r))}</span></button>${icon('chev', 'chev')}</div>`).join('') || '<p class="cm-empty">이제 없는 항목이에요.</p>';
+  const r0 = rows(); if (!r0.length) return;
+  const ov = openOverlay(sheetShell(title(r0), `<div class="list" data-ln>${html(r0)}</div>`), { label: lineSum(r0).name, onClose: () => liveViews.delete(update) });
+  const update = () => { const rs = rows(); morphInner(ov.querySelector('[data-ln]'), html(rs)); if (rs.length) ov.querySelector('.sheet-h h3').textContent = title(rs); };
+  liveViews.add(update);
+  ov.addEventListener('click', e => {
+    const b = e.target.closest('.check, [data-row]'), r = b && rows().find(x => x.id === (b.dataset.row || b.dataset.id)); if (!r) return;
+    if (b.dataset.row) openForm('준비', r.id);
+    else if (canEdit(curTrip(), 'prep')) checkTodos([r]);
+    else toast(denyMsg(curTrip(), 'prep'));
+  });
+}
+/** 할 일 화면에서 그 항목이 보이는 줄로 (알림에서 옴). 접힌 그룹 · 묶음은 펼침. 없는 항목이면 false */
+function showTodo(id) {
+  const r = prepItems().find(x => x.id === id); if (!r || S.tab !== 'prep') return false;
+  const G = prepModel().groups.find(x => x.name === groupName(r)), B = G && G.bundle ? bundleOf(G.bundle) : null;
+  prepFilter = 'all';
+  if (G) setClosedGroups(closedGroups().filter(k => k !== G.name && k !== bundleKey(G.bundle)));
+  render();
+  const key = B && !SPLIT.has(B.name) ? bundleLines(B).find(l => l.rows.includes(r)).key : `todo-${id}`;
+  const el = $$('#view .row').find(x => x.dataset.key === key && (!B || x.closest('.bd')?.dataset.key === `bd-${B.name}`));
+  if (!el) return false;
+  el.scrollIntoView({ block: 'center' }); el.querySelector('button').focus({ preventScroll: true });
+  return true;
 }
 let prepFilter = 'all'; // 이 화면을 떠나면 해제. 그룹 접기 설정과 독립적이다.
 function viewPrep(trip) {
-  const items = prepItems();
-  const { singles, groups } = prepModel();
-  const done = items.filter(itemDone).length; // 각자 챙길 것은 내가 체크했으면 완료
-  const doing = items.filter(r => !isEach(r) && r.상태 === '진행중').length;
+  const { singles, groups, bundles } = prepModel();
+  keepTyping(groups);
+  const items = prepLines(); // 묶음의 합친 줄은 하나로 셈
+  const done = items.filter(lineDone).length; // 각자 챙길 것은 내가 체크했으면 완료
+  const doing = items.filter(l => !lineDone(l) && l.rows.some(r => !isEach(r) && r.상태 === '진행중')).length;
   const left = items.length - done;
-  const mine = new Set(myPendingTodos(trip, items, groups));
-  const which = items.length ? prepFilter : 'all';
-  const match = r => which === 'all' || (which === 'mine' ? mine.has(r) : !itemDone(r));
-  const filters = [['all', '전체', items.length], ['left', '남은 일', left], ['mine', '내 할 일', mine.size]];
+  const which = items.length ? prepFilter : 'all', match = prepMatch(which);
+  const filters = [['all', '전체', items.length], ['left', '남은 일', left], ['mine', '내 할 일', prepLines(prepMatch('mine')).length]];
   const tools = items.length ? toolstrip(trip, 'prep', `<div class="seg" role="group" aria-label="할 일 필터">${filters.map(([key, text, n]) =>
     `<button data-action="prep-filter" data-filter="${key}" aria-pressed="${key === which}">${text}<small>${n}</small></button>`).join('')}</div>`) : '';
   const prog = items.length ? `<div class="prog" role="status"><div class="prog-copy">
       <h2 class="t">${left ? `남은 일 <span class="num">${left}개</span>` : '모두 끝냈어요'}</h2>
       <p class="d">${items.length}개 중 ${done}개 완료${doing ? `, 진행 중 ${doing}개` : ''}</p>
       ${progressTrack(done, items.length, doing)}</div>${kitArt('case')}</div>` : '';
-  const grouped = groups.map(G => {
-    const visible = G.items.filter(match);
-    return which === 'all' || visible.length ? groupCard(G, visible) : '';
-  }).join('');
+  const cards = bundles.filter(B => which === 'all' || bundleLines(B, match).length).map(B => bundleCard(B, which, match)).join('') + groupCards(groups.filter(G => !G.bundle), which, match);
   const list = singles.filter(match).sort(todoSort).map(r => todoRow(r, null)).join('');
   const meet = isMeet(trip), home = regionOf(trip) === '국내', can = canEdit(trip, 'prep');
+  const grouped = (cards && can && groups.length > 1 ? '<div class="card-h grp-top" data-key="grp-top"><h2>그룹</h2><button class="more" data-action="bd-new">묶기</button></div>' : '') + cards;
   const none = which === 'all' ? emptyBox('할 일이 없어요', !can ? '' : meet ? '장소 예약, 연락 돌리기 같은 할 일을 적어요.' : home ? '신분증, 충전기, 상비약 같은 준비물을 적어요.' : '여권, 환전, 보험 같은 준비물을 적어요.')
     : `<div class="empty sm">${icon('check-square')}<b>${which === 'mine' ? '내게 남은 일이 없어요' : '남은 일이 없어요'}</b><button class="btn text" data-action="prep-filter" data-filter="all">전체 보기</button></div>`;
   const singlesCard = list
@@ -7944,7 +8103,8 @@ function viewPrep(trip) {
       ['user', '<b>내 할 일</b>내가 맡은 일과 각자 챙길 것 중 아직 끝내지 않은 항목을 보여 줘요.'],
       ['check', '동그라미를 누르면 완료로 표시해요. 진행중은 항목을 눌러 상태에서 골라요.'],
       ['users', `<b>각자 챙길 것</b>${home ? '신분증' : '여권'}처럼 모두가 따로 챙기는 것은 항목에서 각자 챙길 것을 켜요. 동그라미는 내 것만 체크하고, 오른쪽 숫자를 누르면 누가 챙겼는지 보여요.`],
-      ['note', '그룹은 제목 아래 여러 항목을 묶어요. 그룹의 기본 담당은 담당이 빈 항목에 적용돼요.']]) : ''}`;
+      ['note', '그룹은 제목 아래 여러 항목을 묶어요. 그룹의 기본 담당은 담당이 빈 항목에 적용돼요.'],
+      ['box', '<b>묶기</b>여러 그룹에서 이름이 같은 것을 한 줄로 합쳐 봐요. 그룹은 그대로라 언제든 풀 수 있어요.']]) : ''}`;
 }
 
 /* ── 준비: 추가 고르기 · 그룹 만들기 · 그룹 메뉴 ── */
@@ -7978,7 +8138,7 @@ function openGroupForm({ name: initialName, items: initialItems } = {}) {
   }
   form.gname.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); form.items.focus(); } });
   const save = () => {
-    const name = cleanNick(form.gname.value).slice(0, 30);
+    const name = cleanGroup(form.gname.value);
     if (!name) { markInvalid(form, 'gname', initialItems ? '목록 이름을 입력해 주세요.' : '그룹 이름을 입력해 주세요.'); return; }
     const dup = uniqueGroupName(name); if (dup) { markInvalid(form, 'gname', dup); return; }
     const lines = form.items.value.split(/\n/).map(x => x.trim()).filter(Boolean);
@@ -8000,11 +8160,13 @@ function openGroupForm({ name: initialName, items: initialItems } = {}) {
   form.addEventListener('submit', e => { e.preventDefault(); save(); });
 }
 function openGroupMenu(name) {
-  const G = prepModel().groups.find(g => g.name === name); if (!G) return;
+  const { groups } = prepModel(), G = groups.find(g => g.name === name); if (!G) return;
   const who = G.head && G.head.담당 ? whoName(curTrip(), G.head.담당) : '';
   const ov = openOverlay(sheetShell(name, `
     <button class="set-row" data-g="rename"><span class="ico">${icon('edit')}</span><span class="body"><span class="t">이름 바꾸기</span></span>${icon('chev', 'chev')}</button>
     <button class="set-row" data-g="who"><span class="ico">${icon('user')}</span><span class="body"><span class="t">기본 담당</span><span class="d">${who ? `지금 ${esc(who)}` : '담당이 빈 항목에 적용돼요'}</span></span>${icon('chev', 'chev')}</button>
+    ${G.bundle ? `<button class="set-row" data-g="unbundle"><span class="ico">${icon('box')}</span><span class="body"><span class="t">묶음에서 빼기</span><span class="d">지금 ${esc(G.bundle)}</span></span></button>`
+      : groups.length > 1 ? `<button class="set-row" data-g="bundle"><span class="ico">${icon('box')}</span><span class="body"><span class="t">다른 그룹과 묶기</span><span class="d">이름이 같은 항목을 한 줄로 합쳐 봐요</span></span>${icon('chev', 'chev')}</button>` : ''}
     <button class="set-row" data-g="ungroup"><span class="ico">${icon('check-square')}</span><span class="body"><span class="t">그룹 풀기</span><span class="d">항목 ${G.items.length}개는 개별 항목으로 남아요</span></span></button>
     <button class="set-row" data-g="del"><span class="ico danger">${icon('trash')}</span><span class="body"><span class="t danger">그룹 삭제</span><span class="d">안의 항목 ${G.items.length}개도 함께 지워져요</span></span></button>`), { label: `${name} 그룹 메뉴` });
   ov.addEventListener('click', e => {
@@ -8014,14 +8176,18 @@ function openGroupMenu(name) {
   });
 }
 async function groupAction(name, act) {
-  const G = prepModel().groups.find(g => g.name === name); if (!G) return;
-  const all = G.items.concat(G.head ? [G.head] : []);
-  const ids = new Set(all.map(r => r.id));
-  const before = S.data.준비;
+  let G, all, ids, before;
+  const load = () => { // 묻는 창이 떠 있는 사이 상대가 더한 행(묶으며 생긴 머리 행)까지: 답을 받은 뒤 다시 부름
+    G = prepModel().groups.find(g => g.name === name); if (!G) return false;
+    all = G.items.concat(G.heads); ids = new Set(all.map(r => r.id)); before = S.data.준비;
+    return true;
+  };
+  const gone = () => !load() && (toast('이제 없는 그룹이에요.'), true);
+  if (!load()) return;
   const restore = () => { S.data.준비 = before.filter(r => ids.has(r.id)).concat(S.data.준비.filter(r => !ids.has(r.id))); };
   if (act === 'rename') {
-    const to = await askText({ title: '그룹 이름 바꾸기', label: '새 이름', value: name, max: 30, ok: '바꾸기', check: v => uniqueGroupName(v, name) });
-    if (!to || to === name) return;
+    const to = await askText({ title: '그룹 이름 바꾸기', label: '새 이름', value: name, max: 30, ok: '바꾸기', clean: cleanGroup, check: v => uniqueGroupName(v, name) });
+    if (!to || to === name || gone()) return;
     commitBatch({
       ops: all.map(r => ({ action: 'update', sheet: '준비', id: r.id, record: { 그룹: to } })), label: '이름 바꾸기',
       apply: () => { S.data.준비 = S.data.준비.map(r => (ids.has(r.id) ? { ...r, 그룹: to } : r)); setClosedGroups(closedGroups().map(g => (g === name ? to : g))); },
@@ -8029,10 +8195,12 @@ async function groupAction(name, act) {
       undo: { msg: '그룹 이름을 바꿨어요.' },
     });
   }
+  if (act === 'bundle') openBundleForm({ pick: [name] });
+  if (act === 'unbundle') runOps(bundleOps([G], ''), { label: '묶음에서 빼기', undo: { msg: '묶음에서 뺐어요.' } });
   if (act === 'who') {
     const who = await pickMember('기본 담당', G.head ? G.head.담당 : '');
-    if (who === null) return;
-    if (G.head) updateRow('준비', G.head.id, { 담당: who });
+    if (who === null || gone()) return;
+    if (G.head) G.heads.filter(r => (r.담당 || '') !== who).forEach(r => updateRow('준비', r.id, { 담당: who }));
     else createRow('준비', { 할일: '', 담당: who, 상태: '미완', 기한: '', 메모: '', 그룹: name });
   }
   if (act === 'ungroup' || act === 'del') {
@@ -8040,19 +8208,92 @@ async function groupAction(name, act) {
     const ok = await confirmDialog(del
       ? { title: `${name} 그룹을 지울까요?`, message: `안의 항목 ${G.items.length}개도 함께 지워져요. 지운 바로 뒤에는 되돌릴 수 있어요.`, ok: '삭제', danger: true }
       : { title: `${name} 그룹을 풀까요?`, message: `항목 ${G.items.length}개는 개별 항목으로 남아요.`, ok: '그룹 풀기' });
-    if (!ok) return;
+    if (!ok || gone()) return;
     const ops = del ? all.map(r => ({ action: 'delete', sheet: '준비', id: r.id }))
-      : G.items.map(r => ({ action: 'update', sheet: '준비', id: r.id, record: { 그룹: '' } })).concat(G.head ? [{ action: 'delete', sheet: '준비', id: G.head.id }] : []);
+      : G.items.map(r => ({ action: 'update', sheet: '준비', id: r.id, record: { 그룹: '' } })).concat(G.heads.map(r => ({ action: 'delete', sheet: '준비', id: r.id })));
     commitBatch({
       ops, label: del ? '삭제' : '그룹 풀기',
       apply: () => {
         S.data.준비 = del ? S.data.준비.filter(r => !ids.has(r.id))
-          : S.data.준비.filter(r => !(G.head && r.id === G.head.id)).map(r => (ids.has(r.id) ? { ...r, 그룹: '' } : r));
+          : S.data.준비.filter(r => !G.heads.some(h => h.id === r.id)).map(r => (ids.has(r.id) ? { ...r, 그룹: '' } : r));
       },
       rollback: restore,
       undo: { msg: del ? '그룹을 지웠어요.' : '그룹을 풀었어요.' },
     });
   }
+}
+/** 이 그룹들을 name 묶음으로 ('' = 빼기). 바뀌는 것만, 머리 행이 없는 그룹은 만듦 */
+const bundleOps = (groups, name) => groups.flatMap(G => {
+  if (G.heads.length || !name) return G.heads.filter(r => bundleName(r) !== name).map(r => ({ action: 'update', sheet: '준비', id: r.id, record: { 묶음: name } }));
+  const id = uid('준비');
+  return { action: 'create', sheet: '준비', id, record: normRow('준비', { id, 여행: S.trip, 할일: '', 담당: '', 상태: '미완', 기한: '', 메모: '', 그룹: G.name, 묶음: name }) };
+});
+/** 그룹 묶기 · 묶음 고치기 (old = 고칠 묶음의 이름, pick = 미리 고를 그룹. 없으면 아직 안 묶은 장보기 그룹).
+ * 있는 묶음의 이름을 고르면 거기에 더함. 저장할 때는 여기서 켜고 끈 그룹만 바꿔서, 창을 연 사이에 상대가 더하거나 이름을 바꾼 것은 그대로 둠 */
+function openBundleForm({ old = '', pick = null } = {}) {
+  const { groups, bundles } = prepModel(), has = n => bundles.some(B => B.name === n);
+  let first = '장보기'; for (let i = 2; has(first); i++) first = `장보기 ${i}`;
+  const all = groups.map(G => ({ name: G.name, id: (G.heads[0] || G.items[0]).id, was: !!old && G.bundle === old }));
+  const on = new Set(all.filter((x, i) => (old ? x.was : pick ? pick.includes(x.name) : !groups[i].bundle && /^장보기(?:[\s·]|$)/.test(x.name))));
+  const title = old ? '묶음 고치기' : '그룹 묶기';
+  const ov = openOverlay(sheetShell(title, `<form data-form="bundle" novalidate autocomplete="off">
+      <label class="field"><span class="f-label">묶음 이름<i class="req">필수</i></span><input name="bname" maxlength="30" value="${esc(old || first)}" placeholder="예: 주말 장보기" enterkeyhint="done" autocomplete="off"></label>
+      ${!old && bundles.length ? `<div class="field"><span class="f-label" id="bd-join">있는 묶음에 더하기</span><div class="opts" role="group" aria-labelledby="bd-join">${bundles.map(B => `<button type="button" class="pick" data-join="${esc(B.name)}" aria-pressed="false">${esc(B.name)}</button>`).join('')}</div></div>` : ''}
+      <div class="field"><span class="f-label" id="bd-pick">묶을 그룹</span><input type="hidden" name="bpick">
+      <div role="group" aria-labelledby="bd-pick" aria-describedby="bd-err">${groups.map((G, i) => `<button type="button" class="pick-row" role="checkbox" aria-checked="${on.has(all[i])}" data-pick="${esc(G.name)}"><span class="t">${esc(G.name)}<small>항목 ${G.items.length}개${G.bundle && G.bundle !== old ? `, 지금 ${esc(G.bundle)}` : ''}</small></span><span class="ck">${icon('check')}</span></button>`).join('')}</div></div>
+      <button type="submit" hidden></button></form>`, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-save>${old ? '저장' : '묶기'}</button>`), { label: title });
+  const form = ov.querySelector('form'), picked = form.bpick.closest('.field');
+  bindFormUI(form);
+  const joins = () => $$('[data-join]', form).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.join === cleanGroup(form.bname.value))));
+  form.bname.addEventListener('input', joins);
+  form.addEventListener('click', e => {
+    const j = e.target.closest('[data-join]');
+    if (j) { form.bname.value = j.getAttribute('aria-pressed') === 'true' ? first : j.dataset.join; joins(); clearInvalid(form.bname.closest('.field')); return; }
+    const b = e.target.closest('[data-pick]'); if (!b) return;
+    const x = all.find(y => y.name === b.dataset.pick); if (!on.delete(x)) on.add(x);
+    b.setAttribute('aria-checked', String(on.has(x))); clearInvalid(picked);
+  });
+  const save = () => {
+    const now = prepModel();
+    const find = x => now.groups.find(G => G.name === x.name) || now.groups.find(G => G.heads.concat(G.items).some(r => r.id === x.id)); // 그사이 이름이 바뀐 그룹은 행으로 찾음
+    const pickNow = list => [...new Set(list.map(find).filter(Boolean))];
+    const cur = !old || now.bundles.some(B => B.name === old) ? old : (pickNow(all.filter(x => x.was)).find(G => G.bundle) || {}).bundle || ''; // 그사이 상대가 이름을 바꿨으면 지금 이름
+    if (old && !cur) { closeOverlay(); toast('그사이 묶음이 풀렸어요.'); return; }
+    const typed = cleanGroup(form.bname.value), name = old && typed === old ? cur : typed, join = !old && now.bundles.some(B => B.name === name);
+    const drop = pickNow(all.filter(x => x.was && !on.has(x))).filter(G => G.bundle === cur);
+    const chosen = [...new Set(pickNow([...on].filter(x => !x.was)).concat(old ? now.groups.filter(G => G.bundle === cur && !drop.includes(G)) : []))];
+    const need = old || join ? 1 : 2;
+    $$('.field', form).forEach(clearInvalid);
+    if (!name) { markInvalid(form, 'bname', '묶음 이름을 입력해 주세요.'); return; }
+    if (old && name !== cur && now.bundles.some(B => B.name === name)) { markInvalid(form, 'bname', '이미 있는 묶음 이름이에요. 다른 이름을 써 주세요.'); return; }
+    if (chosen.length < need) {
+      markInvalid(form, 'bpick', need === 1 ? '그룹을 하나 이상 골라 주세요.' : '그룹을 둘 이상 골라 주세요.');
+      const er = picked.querySelector('.f-err'); er.id = 'bd-err'; picked.querySelector('.f-label').after(er); // 목록이 길어도 보이게 제목 바로 아래
+      return;
+    }
+    const ops = bundleOps(chosen, name).concat(bundleOps(drop, ''));
+    closeOverlay();
+    if (!ops.length) { toast('바뀐 게 없어요.'); return; }
+    setClosedGroups(closedGroups().filter(k => k !== bundleKey(old) && k !== bundleKey(name)));
+    runOps(ops, { label: title, undo: { msg: old ? '묶음을 고쳤어요.' : join ? `${name}에 더했어요.` : `그룹 ${chosen.length}개를 묶었어요.` } });
+  };
+  ov.querySelector('[data-save]').addEventListener('click', save);
+  form.addEventListener('submit', e => { e.preventDefault(); save(); });
+}
+function openBundleMenu(name) {
+  const B = bundleOf(name); if (!B) return;
+  const ov = openOverlay(sheetShell(name, `
+    <button class="set-row" data-b="edit"><span class="ico">${icon('edit')}</span><span class="body"><span class="t">이름과 그룹 고치기</span></span>${icon('chev', 'chev')}</button>
+    <button class="set-row" data-b="off"><span class="ico">${icon('box')}</span><span class="body"><span class="t">묶음 풀기</span><span class="d">그룹 ${B.groups.length}개와 항목은 그대로 남아요</span></span></button>`), { label: `${name} 묶음 메뉴` });
+  ov.addEventListener('click', e => {
+    const a = e.target.closest('[data-b]'); if (!a) return;
+    closeOverlay();
+    setTimeout(() => {
+      const now = bundleOf(name); if (!now) return;
+      if (a.dataset.b === 'edit') openBundleForm({ old: name });
+      else runOps(bundleOps(now.groups, ''), { label: '묶음 풀기', undo: { msg: '묶음을 풀었어요.' } });
+    }, 340);
+  });
 }
 /** 멤버 하나 고르기 (취소 null, 미정 '') */
 function pickMember(title, cur) {
@@ -10390,6 +10631,8 @@ function updateCarousel(track) {
 
 /* ── 내 닉네임 (로그인 모드는 내 계정에, 데모는 기기에 저장 + 여행 멤버에 이름 추가 → 할 일 담당으로 고를 수 있게) ── */
 const cleanNick = v => String(v || '').replace(/,/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20);
+/** 할 일의 그룹 · 묶음 이름 (30자까지, 이모지를 반으로 자르지 않게) */
+const cleanGroup = v => String(v || '').replace(/,/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30).replace(/[\ud800-\udbff]$/, '').trim();
 function setNick(name, { quiet = false } = {}) { setProfile({ name, quiet }); }
 /** 닉네임 · 프로필 사진 바꾸기 (로그인 모드): 계정 문서 · 공개 프로필 · 내가 든 모든 모임의 people.<나> 를 맞춤.
  *  pic: undefined = 사진은 그대로, '' = 구글 사진(없으면 기본 그림)을 따라감, av:N · data URL = 내가 고른 사진 */
@@ -11765,7 +12008,7 @@ function openSettings() {
     if (act === 'reset') {
       const ok = await confirmDialog({ title: '이 기기 데이터를 지울까요?', message: '데모 모드에서 이 기기에 저장한 모임이 모두 지워져요.', ok: '지우기', danger: true });
       if (!ok) return;
-      setTimeout(() => { closeOverlay(); S.data = normalizeAll(testSeed() || {}); delLS('demoArchived'); UP.clear(); DRAFTS.clear(); PhotoDB.clear(); wipeAiChats(); persist(); render(); toast('이 기기 데이터를 지웠어요.'); }, 30);
+      setTimeout(() => { closeOverlay(); S.data = normalizeAll(testSeed() || {}); delLS('demoArchived'); UP.clear(); DRAFTS.clear(); GRP_TEXT.clear(); PhotoDB.clear(); wipeAiChats(); persist(); render(); toast('이 기기 데이터를 지웠어요.'); }, 30);
     }
   });
 }
@@ -20397,7 +20640,7 @@ if (IS_NATIVE) window.addEventListener('resize', adSync);
 
 /* ═══════════════════════════ 이벤트 ═══════════════════════════ */
 /** 누르면 그 기능을 고치게 되는 버튼 → 필요한 권한 (편집 진입 edit · edit-trip 은 폼이 읽기만으로 열림) */
-const ACT_MOD = { invite: 'invite', compose: 'feed', 'topic-manage': 'feed', 'new-poll': 'poll', 'poll-decide': 'poll', unhold: 'plan', 'plan-grip': 'plan', toggle: 'prep', 'grp-menu': 'prep', teams: 'money', 'teams-convert': 'money', 'link-bookings': 'money' };
+const ACT_MOD = { invite: 'invite', compose: 'feed', 'topic-manage': 'feed', 'new-poll': 'poll', 'poll-decide': 'poll', unhold: 'plan', 'plan-grip': 'plan', toggle: 'prep', 'grp-menu': 'prep', 'bd-new': 'prep', 'bd-menu': 'prep', 'line-check': 'prep', teams: 'money', 'teams-convert': 'money', 'link-bookings': 'money' };
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-action]');
   if (!a || a.closest('.ov')) return;
@@ -20496,6 +20739,11 @@ document.addEventListener('click', e => {
     case 'prep-filter': prepFilter = d.filter; render(); window.scrollTo(0, 0); break;
     case 'grp-toggle': { const c = closedGroups(); setClosedGroups(c.includes(d.group) ? c.filter(g => g !== d.group) : c.concat(d.group)); render(); break; }
     case 'grp-menu': openGroupMenu(d.group); break;
+    case 'bd-new': openBundleForm(); break;
+    case 'bd-menu': openBundleMenu(d.group); break;
+    case 'bd-view': if (d.split) SPLIT.add(d.group); else SPLIT.delete(d.group); render(); break;
+    case 'line-check': toggleLine(d.group, d.line); break;
+    case 'line-open': openLine(d.group, d.line); break;
     case 'compose': DailyJournal.compose(d.mode, d.jrDay); break;
     case 'topic-all': setFeedFilter([]); break;
     case 'topic': { const t = d.topic; const sel = feedFilter(topicList(curTrip())); setFeedFilter(sel.includes(t) ? sel.filter(x => x !== t) : sel.concat(t)); break; }
@@ -20577,7 +20825,7 @@ document.addEventListener('submit', e => {
   const input = f.querySelector('input');
   const v = input.value.trim();
   if (!v) { input.focus(); return; }
-  input.value = '';
+  input.value = ''; GRP_TEXT.delete(`${S.trip}|${f.dataset.group}`);
   createRow('준비', { 할일: v, 담당: '', 상태: '미완', 기한: '', 메모: '', 그룹: f.dataset.group || '' });
   setTimeout(() => { if (input.isConnected) input.focus(); }, 0); // 같은 입력칸이 그대로 남아 있어서 이어서 입력
 });

@@ -467,7 +467,7 @@ describe('후기 요약을 기억하는 키 (reviewKey)', () => {
 
 describe('레시피와 운동의 글 나누기 (daily.js 의 GUIDE-CORE)', () => {
   const core = cut(read('daily.js'), '/* GUIDE-CORE', '/* /GUIDE-CORE */');
-  const { lines, steps, splitAmount, splitStep, sentences, keyParts, sitePic, picList, picsOf, packPics, movePics } = new Function(`${core}\nreturn { lines, steps, splitAmount, splitStep, sentences, keyParts, sitePic, picList, picsOf, packPics, movePics };`)();
+  const { lines, steps, splitAmount, itemParts, addUp, splitStep, sentences, keyParts, sitePic, picList, picsOf, packPics, movePics } = new Function(`${core}\nreturn { lines, steps, splitAmount, itemParts, addUp, splitStep, sentences, keyParts, sitePic, picList, picsOf, packPics, movePics };`)();
   test('재료: 글 끝의 양을 나누고, 못 나누면 통째로 이름', () => {
     for (const [line, name, qty] of [['돼지고기 200g', '돼지고기', '200g'], ['대파 1/2대', '대파', '1/2대'], ['소금 조금', '소금', '조금'], ['신김치 1컵 반', '신김치', '1컵 반'], ['소금 반 작은술', '소금', '반 작은술'], ['대파 반 대', '대파', '반 대'], ['밥 두 공기', '밥', '두 공기'],
       ['고춧가루 1~2큰술', '고춧가루', '1~2큰술'], ['다진 마늘 1/2 큰술', '다진 마늘', '1/2 큰술'], ['설탕 ½큰술', '설탕', '½큰술'], ['밀가루 1 1/2컵', '밀가루', '1 1/2컵'], ['간장: 2큰술', '간장', '2큰술'], ['생크림 1팩 200ml', '생크림', '1팩 200ml'], ['두부(찌개용) 1모', '두부(찌개용)', '1모'], ['물 2컵 (400ml)', '물', '2컵 (400ml)'],
@@ -479,6 +479,52 @@ describe('레시피와 운동의 글 나누기 (daily.js 의 GUIDE-CORE)', () =>
     for (const [line, note] of [['큰 양파 3개 (껍질째 4등분)', '껍질째 4등분'], ['토마토 1/2컵 (1cm로 썬 것)', '1cm로 썬 것']]) assert.equal(splitAmount(line).note, note, '손질한 방법은 숫자가 있어도 양이 아님');
     assert.equal(splitAmount('쌀뜨물 3컵 (약 600mL)').qty, '3컵 (약 600mL)');
     for (const line of ['[양념]', '양념장:', '<고명>']) assert.equal(splitAmount(line).head, true, line);
+  });
+  test('묶기: 할 일 한 줄에서 이름과 양, 손질', () => {
+    assert.deepEqual(itemParts('다진 마늘 5쪽 (냉동)'), { key: '다진마늘', name: '다진 마늘', qty: '5쪽', note: '냉동', front: false });
+    assert.deepEqual(itemParts('2 cups All-purpose flour'), { key: 'all-purposeflour', name: 'All-purpose flour', qty: '2 cups', note: '', front: true }, '앞에 적힌 양도 양');
+    for (const line of ['[양념]', '양념장:', '여권 챙기기', '간장 2큰술, 설탕 1큰술', '']) assert.deepEqual(itemParts(line), { key: line.replace(/\s/g, ''), name: line, qty: '', note: '', front: false }, line);
+    for (const [a, b, same] of [['다진 마늘 1큰술', '다진마늘 2쪽', true], ['대파 1대'.normalize('NFD'), '대파', true], ['Salt', 'salt 1 tsp', true], ['후추', '후춧가루', false], ['대파 1대', '다진 대파 1대', false]]) assert.equal(itemParts(a).key === itemParts(b).key, same, `${a} / ${b}`);
+    assert.equal(itemParts('양파 1개'), itemParts('양파 1개'), '같은 글은 다시 나누지 않음');
+    for (let i = 0; i < 2100; ++i) itemParts(`재료${i}번 1개`);
+    assert.equal(itemParts('양파 1개').qty, '1개', '기억을 비운 뒤에도');
+  });
+  const sum = (...list) => addUp(list.map(x => itemParts(`재료 ${x}`)));
+  const sums = (name, list) => test(`양 더하기: ${name}`, () => { for (const [want, ...from] of list) assert.equal(sum(...from), want, from.join(' | ')); });
+  sums('약속한 예', [['1개 반', '1/2개', '1개'], ['2컵 + 600ml', '2컵', '600ml']]);
+  sums('하나뿐이면 적힌 그대로', [['1/3모 (100g)', '', '1/3모 (100g)'], ['약 2컵', '약 2컵', ''], ['조금', '조금'], ['', '', ''], ['']]);
+  sums('분수는 어긋나지 않게', [['1컵', '1/3컵', '1/3컵', '1/3컵'], ['0.3컵', '0.1컵', '0.2컵'], ['3/4컵', '1/2컵', '1/4컵'], ['1 1/3개', '1개', '1/3개'], ['약 0.6대', '1/3대', '1/4대'], ['약 1.6대', '1/3대', '1/4대', '1대'], ['2/5개', '1/5개', '1/5개'], ['2.2개', '1.2개', '1개'], ['1/0컵 + 1컵', '1/0컵', '1컵']]);
+  sums('여러 가지로 적은 수', [['2컵', '1컵 반', '반 컵'], ['2개', '1½개', '½개'], ['3개', '1 1/2개', '1.5개'], ['3공기 반', '두 공기', '한 공기 반'], ['15개', '네 개', '다섯 개', '여섯 개'], ['大さじ2 1/2', '大さじ2', '大さじ½'], ['2000g', '1,500g', '500g'], ['2쟁반', '1쟁반', '1쟁반'], ['1대 반', '1대'.normalize('NFD'), '반 대']]);
+  sums('적는 법만 다른 같은 단위', [['6큰술', '1 큰술', '1큰 술', '1테이블스푼', '1T', '1 tbsp', '1 tablespoon'], ['5작은술', '1작은술', '1티스푼', '1t', '1 tsp', '1 teaspoon'], ['1T + 1t', '1T', '1t'], ['3봉', '1봉', '2봉지'], ['1000ml', '500ml', '300cc', '200mL'], ['500g', '200g', '300그램'], ['3L', '1L', '2리터']]);
+  sums('g 과 kg, ml 와 L', [['1.3kg', '1kg', '300g'], ['500g', '200g', '0.3kg'], ['1200g', '600g', '600g'], ['1.125kg', '1kg', '125g'], ['1.5L', '500ml', '1L'], ['1.3ℓ', '300㎖', '1ℓ'], ['0.8kg', '0.3kg', '0.5kg']]);
+  sums('영어 단위는 단수와 복수, 띄어쓰기', [['1 1/2 cups', '1 cup', '1/2 cup'], ['1 cup', '1/2 cup', '1/2 cup'], ['3 pinches', '1 pinch', '2 pinches'], ['3 tbsp', '1 tbsp', '2 tbsps'], ['3 tablespoons', '1 tablespoon', '2 tbsp']]);
+  sums('모르는 것끼리는 합치지 않음', [['2스푼 + 4큰술 + 1숟가락', '2스푼', '4큰술', '1숟가락'], ['2 + 3개', '2', '3개'], ['2 + 3개 + 3', '2', '3개', '3'], ['1컵 + 1 cup', '1컵', '1 cup']]);
+  sums('크기 괄호는 더할 때 뺌', [['1개 반', '1/2개 (140g)', '1개'], ['2컵 + 600ml', '2컵 (400ml)', '600ml'], ['2 1/2 tablespoons', '1 1/2 tablespoons (22 ml)', '1 tablespoon']]);
+  sums('약, 정도, 쯤', [['약 500g', '약 200g', '300g'], ['약 1000ml', '500ml 정도', '500ml쯤'], ['500ml 정도 + 1컵', '500ml 정도', '1컵']]);
+  sums('범위와 이어진 양은 그대로', [['1~2큰술 + 3큰술', '1~2큰술', '1큰술', '2큰술'], ['1팩 200ml + 1팩', '1팩 200ml', '1팩'], ['한두 개 + 2개', '한두 개', '2개'], ['두 개 이상 + 2개', '두 개 이상', '2개'], ['2개씩 + 1개씩', '2개씩', '1개씩']]);
+  sums('조금, 적당량은 뒤에 하나만', [['2큰술 + 조금', '조금', '2큰술', '약간'], ['조금', '조금', '적당량'], ['2 tbsp + to taste', 'to taste', '2 tbsp']]);
+  sums('손질이 다르면 나란히', [['200g + 300g', '200g (앞다리살)', '300g (불고기용)'], ['500g', '200g (앞다리살)', '300g (앞다리 살)'], ['5쪽 + 3쪽', '5쪽 (다진 것)', '3쪽']]);
+  sums('더하면 없는 값이 되는 것은 더하지 않음', [['1등급', '1등급', '1등급'], ['70%', '70%', '70%'], ['3시 + 5시', '3시', '5시'], ['1/13 + 1/14', '1/13', '1/14'], ['302호 + 303호', '302호', '303호'], ['10000mAh', '10000mAh', '10000mAh'], ['18도 + 20도', '18도', '20도'], ['2~3인분 + 2~3인분', '2~3인분', '2~3인분']]);
+  sums('모르는 단위는 적힌 대로 나란히', [['2뭉치 + 3뭉치', '2뭉치', '3뭉치'], ['5켤레', '2켤레', '3켤레'], ['2상자 + 1박스', '2상자', '1박스'], ['1 + 2', '1', '2'], ['302 + 303', '302', '303'], ['1/8 + 1/8', '1/8', '1/8'], ['1/3 + 1/4', '1/3', '1/4'], ['1/4통', '1/8통', '1/8통'], ['1TB', '1TB', '1TB']]);
+  sums('큰술과 작은술의 줄임말', [['3Ts', '1Ts', '2T'], ['2ts', '1ts', '1t'], ['1Ts + 1ts', '1Ts', '1ts'], ['1.3키로', '1키로', '300그람'], ['500미리', '200미리', '300밀리']]);
+  test('묶기: 앞에 적은 양이 이어지거나 시각이면 나누지 않음', () => {
+    for (const line of ['2 to 3 teaspoons salt', '1 and 1/2 cups flour', '1 cup plus 2 tbsp sugar', '1 lb. ground beef', '2 차 장소', '10:30 미용실', '미용실 10:30']) assert.deepEqual([itemParts(line).name, itemParts(line).qty], [line, ''], line);
+    for (const line of ['5G 유심', '3단 도시락통', '4대 보험 신청', '1 대 1 면담', '1 T. sugar', '1 cup/240 milliliters milk', '1 cup, packed brown sugar', '2 cups flour 250g', '3 cups flour, plus 2 tbsp for dusting', '1/4 teaspoon salt and 1/8 teaspoon pepper', '1 can coconut milk, 14 oz']) assert.deepEqual([itemParts(line).name, itemParts(line).qty], [line, ''], line);
+    for (const [line, name, qty] of [['멀미약2개', '멀미약', '2개'], ['치약 1개', '치약', '1개'], ['소금 약 2큰술', '소금', '약 2큰술'], ['1 cup of water', 'water', '1 cup'], ['5G 유심 2개', '5G 유심', '2개'], ['3분 카레 2개', '3분 카레', '2개'], ['물(2L) 6병', '물(2L)', '6병']]) assert.deepEqual([itemParts(line).name, itemParts(line).qty], [name, qty], line);
+    assert.equal(addUp(['3 eggs', '2 eggs'].map(itemParts)), '5', '앞에 적힌 수는 단위가 없어도 더함');
+    for (const [line, name, qty] of [['1 cup (240ml) water', 'water', '1 cup (240ml)'], ['½ cup milk', 'milk', '½ cup'], ['3 eggs', 'eggs', '3']]) assert.deepEqual([itemParts(line).name, itemParts(line).qty], [name, qty], line);
+  });
+  test('양 더하기: 진짜 레시피 넷', () => {
+    const menus = ['대파 1대 (100g)\n양파 1/6개 (50g)\n식용유 3스푼 (30g)\n다진 마늘 1스푼 (10g)\n쌀뜨물 3컵 (600mL)\n청양고추 1/2개 (5g)\n두부', '대파 1대\n양파 1/2개\n다진 마늘 1스푼\n설탕 2스푼 (20g)\n고춧가루 3스푼\n후추 약간',
+      '대파 1/4대 (25g)\n양파 1/2개 (140g)\n식용유 1큰술\n다진 마늘 1큰술\n쌀뜨물 600ml\n고춧가루 1/2큰술\n청양고추 2개 (10g)\n감자 1/4개 (40g)\n두부 1/3모 (100g)\n물 2컵 (400ml)', '양파 1개\n다진 마늘 1큰술\n고춧가루 2큰술\n설탕 4큰술\n감자 2개\n물 600ml\n후춧가루 약간'];
+    const by = new Map();
+    for (const a of menus.flatMap(lines).map(itemParts)) by.set(a.key, [...(by.get(a.key) || []), a]);
+    assert.deepEqual([...by.values()].map(l => `${l[0].name} ${addUp(l)}`), ['대파 2 1/4대', '양파 2 1/6개', '식용유 3스푼 + 1큰술', '다진 마늘 2스푼 + 2큰술', '쌀뜨물 3컵 + 600ml', '청양고추 2개 반', '두부 1/3모 (100g)', '설탕 2스푼 + 4큰술', '고춧가루 3스푼 + 2큰술 반', '후추 약간', '감자 2 1/4개', '물 2컵 + 600ml', '후춧가루 약간']);
+  });
+  test('양 더하기: 긴 글에도 바로', () => {
+    const long = ['1 1/2 '.repeat(50), '('.repeat(300), '약 1'.repeat(75), '재료 ' + '1/2개 '.repeat(50), '가 '.repeat(150), '반 '.repeat(150)], at = performance.now();
+    for (let i = 0; i < 300; ++i) for (const s of long) { itemParts(s + i); addUp([{ qty: s + i, note: s }, { qty: s }, { qty: '1개' }]); }
+    assert.ok(performance.now() - at < 2000);
   });
   test('순서: 짧은 할 일과 설명, 문장마다 한 줄', () => {
     assert.deepEqual(splitStep('고기 볶기: 중불에서 볶아요. 덜어 내요.'), ['고기 볶기', '중불에서 볶아요. 덜어 내요.']); assert.deepEqual(splitStep('끓이기：물을 부어요.'), ['끓이기', '물을 부어요.']);
@@ -505,6 +551,17 @@ describe('레시피와 운동의 글 나누기 (daily.js 의 GUIDE-CORE)', () =>
     const from = ['가', '나', '다'], pics = [a, '', b];
     assert.deepEqual(movePics(from, pics, ['다', '가', '나']), [b, a, '']); assert.deepEqual(movePics(from, pics, ['가', '새 줄', '나', '다']), [a, '', '', b]); assert.deepEqual(movePics(from, pics, ['고침', '나', '다']), [a, '', b], '줄 수가 같으면 자리대로');
     assert.deepEqual(movePics(from, pics, ['고침', '다']), ['', b]); assert.deepEqual(movePics(from, pics, []), []); assert.deepEqual(movePics(['가', '가'], [a, b], ['가', '가']), [a, b]);
+  });
+});
+
+describe('재료로 장보기 목록 만들기 (DailyJournal.bindDetail)', () => {
+  test('목록 이름은 30자까지, 이미 있으면 번호를 붙여도 30자까지', () => {
+    const names = [], made = [], on = { addEventListener() {} }, app = { curTrip: () => ({}), hasMod: () => true, canEdit: () => true, toast: assert.fail, groupNames: () => names, openGroupForm: x => { made.push(x); names.push(x.name); } };
+    const J = new Function('document', 'addEventListener', ...Object.keys(app), `${cut(html, 'const cleanGroup = ', '\n')}\n${read('daily.js')}\nreturn DailyJournal;`)(on, on.addEventListener, ...Object.values(app));
+    const shop = 제목 => { let click; J.bindDetail({ addEventListener: (_, f) => { click = f; }, querySelectorAll: () => [{ dataset: { i: '1' } }] }, () => ({ 기록종류: 'recipe', 제목, 재료: '[양념]\n간장 2큰술\n양파 1/2개' })); click({ target: { closest: () => ({ dataset: { xShop: '' } }) } }); return made.at(-1); };
+    assert.deepEqual(shop('돼지고기 김치찌개'), { name: '장보기 · 돼지고기 김치찌개', items: ['양파 1/2개'] }, '묶음 이름과 이미 체크한 재료는 빠짐'); assert.equal(shop('돼지고기 김치찌개').name, '장보기 · 돼지고기 김치찌개 2');
+    for (let i = 0; i < 11; ++i) shop('아주 오래 끓여서 더 맛있는 돼지고기 김치찌개, 우리 집 방식');
+    const long = names.slice(2); assert.equal(new Set(long).size, 11); assert.ok(long.every(n => n.length <= 30 && n.startsWith('장보기 · 아주 오래 끓여서 더 맛있는')), long.join('\n')); assert.deepEqual([long[0].length, long[1].slice(-2), long[10].slice(-3)], [30, ' 2', ' 11']);
   });
 });
 

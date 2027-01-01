@@ -699,7 +699,7 @@ function fieldSpec(f) {
     case 'payer': return safe(() => teamUnits(curG()), null) ? '멤버 이름(낸 사람) 또는 빈 글자 — 정산은 그 사람의 팀으로' : '정산 단위 이름 또는 빈 글자';
     case 'split': return '""(기본 = 모임 설정)|팀|사람|직접';
     case 'targets': return '팀 이름·멤버 이름 배열 (나누기가 직접일 때만, 팀을 넣으면 팀이 한 몫)';
-    case 'group': return '묶음 이름 또는 빈 글자';
+    case 'group': return '그룹 이름 또는 빈 글자';
     case 'units': return '"이름:인원, 이름:인원"';
     case 'textarea': return '긴 글';
     case 'options': return '글자 배열 (날짜 투표면 "YYYY-MM-DD" 또는 "YYYY-MM-DD HH:MM")';
@@ -1293,8 +1293,8 @@ function buildDigest(chat) {
     const items = prep.filter(r => !isGroupHeadRow(r));
     const pr = items.filter(r => !gname(r)).map(r => `- ${item(r)}`);
     [...new Set(prep.map(gname).filter(Boolean))].forEach(g => {
-      const head = prep.find(r => isGroupHeadRow(r) && gname(r) === g);
-      pr.push(`묶음 “${clip(g, 60)}”${head && str(head.담당) ? ` (기본 담당 ${clip(who(head.담당), 30)})` : ''}`);
+      const heads = prep.filter(r => isGroupHeadRow(r) && gname(r) === g), of = k => str((heads.find(r => str(r[k])) || {})[k]);
+      pr.push(`그룹 “${clip(g, 60)}”${of('담당') ? ` (기본 담당 ${clip(who(of('담당')), 30)})` : ''}${of('묶음') ? ` (“${clip(of('묶음'), 30)}”로 묶어 봄)` : ''}`);
       items.filter(r => gname(r) === g).forEach(r => pr.push(`  - ${item(r)}`));
     });
     add(`${meet ? '할 일' : '준비'} (${items.length}건, 완료 ${items.filter(r => !each(r) && r.상태 === '완료').length}건${items.some(each) ? `, 각자 챙길 것 ${items.filter(each).length}건` : ''})`, pr);
@@ -1644,7 +1644,7 @@ function validateProposal(chat, args) {
       if (!ref) { errors.push(`${at}: ${op} 에는 ref(예: ${tab}1)가 필요해요.`); return; }
       if (!row) { errors.push(`${at}: ref “${clip(ref, 20)}” 인 ${tab} 행을 찾지 못했어요. ${w} 데이터에 있는 이름표를 그대로 써 주세요.`); return; }
       if (op === 'close' && !safe(() => pollOpenNow(row), row.진행 !== '닫힘')) { errors.push(`${at}: ${ref} 투표는 이미 마감됐어요.`); return; }
-      if (tab === '준비' && isGroupHeadRow(row)) { errors.push(`${at}: 묶음 머리 행은 바꿀 수 없어요.`); return; }
+      if (tab === '준비' && isGroupHeadRow(row)) { errors.push(`${at}: 그룹 머리 행은 바꿀 수 없어요.`); return; }
       const lb = tab === '비용' ? linkedBooking(row) : null; // 예약 가격에서 나온 비용
       if (lb && op === 'delete') { errors.push(`${at}: ${ref} 비용은 ${row.예약탭} 예약의 가격에서 나온 거라 따로 지울 수 없어요. 그 ${row.예약탭} 예약의 금액을 비우는 update 로 제안하세요.`); return; }
       if (lb && isObj(c.fields) && BK_LOCK_AI.some(k => k in c.fields)) { errors.push(`${at}: ${ref} 비용은 ${row.예약탭} 예약의 가격에서 나와서 ${BK_LOCK_AI.filter(k => k in c.fields).join(', ')}은(는) 비용으로 못 바꿔요. 그 ${row.예약탭} 예약(금액 · 통화 · 결제자 · 지불)을 고치는 update 로 제안하세요. 나누기 · 대상 · 분류 · 메모는 비용에서 바꿀 수 있어요.`); return; }

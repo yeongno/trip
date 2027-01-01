@@ -427,10 +427,7 @@
     openGroup(g.여행,{tab:t.tab==='feed' ? feedTabs(g)[0]||'home' : t.tab});
     if(!t.id) return;
     const id=t.seg && t.id.endsWith('-end')?t.id.slice(0,-4):t.id;
-    if(t.tab==='prep') {
-      const task=rowsOf('준비').find(r=>r.id===id);
-      if(task) {prepFilter='all';setClosedGroups(closedGroups().filter(n=>n!==groupName(task)));render();}
-    }
+    if(t.tab==='prep' && showTodo(id)) return;
     const el=$$('#view [data-id],#view [data-key],#view [data-pid]').find(b=>b.dataset.pid===id||b.dataset.id===id||b.dataset.key==='todo-'+id);
     if(el){el.scrollIntoView({block:'center'});(el.matches('button')?el:el.querySelector('button'))?.focus({preventScroll:true});}
   }

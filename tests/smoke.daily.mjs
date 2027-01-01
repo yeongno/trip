@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
-// 개발 중: SMOKE_ONLY=daily DAILY_ONLY=main | fill | pics (앞 · 새 칸과 미리 채운 작성 창 · 레시피 사이트의 사진)
+// 개발 중: SMOKE_ONLY=daily DAILY_ONLY=main | fill | pics | bundle (앞 · 새 칸과 미리 채운 작성 창 · 레시피 사이트의 사진 · 할 일의 묶기)
 export async function dailyFlow(h) {
   const only = (process.env.DAILY_ONLY || '').split(',').filter(Boolean), on = k => !only.length || only.includes(k);
   if (on('main')) await mainFlow(h);
   if (on('fill')) await fillFlow(h);
   if (on('pics')) await picsFlow(h);
+  if (on('bundle')) await bundleFlow(h);
 }
 // 일상은 기존 그룹 안에서 시작해 찜, 기록, 사진, 댓글을 두 기기에서 이어 쓴다.
 async function mainFlow(h) {
@@ -485,5 +486,207 @@ async function picsFlow(h) {
     for (const x of bad.slice(1)) { await see(x); check(!await A.$(read + 'img[data-site]'), x === bad[1] ? '링크가 없는 기록에는 사진도 없음' : '줄 수가 맞지 않는 순서 사진은 쓰지 않음'); await closeSheets(A); }
     const via = await A.evaluate(p => { const s = DailyJournal.seed(null, null, { source: { id: 'x', ...p, 기록종류: 'recipe' } }), plain = DailyJournal.seed(null, null, { source: { id: 'y', 제목: '글', 기록종류: 'recipe' } }); return [s.사진주소, s.순서사진, '사진주소' in plain || '다른링크' in plain, s.다른링크]; }, SOUP);
     check(via[0] === SOUP.사진주소 && via[1] === SOUP.순서사진 && via[3] === SOUP.다른링크 && !via[2], '찜을 기록으로 이을 때 사진 주소와 다른 사이트 링크도 옮기고, 없으면 칸을 만들지 않음');
+  } finally { await A.browserContext().close(); }
+}
+
+// 할 일의 묶기: 장보기 그룹 여럿을 합쳐 보고(같은 재료는 한 줄), 한 줄을 체크하면 그룹마다 체크됨. 두 계정
+async function bundleFlow(h) {
+  const { browser, BASE, open, check, tap, sheetReady, text, signedIn, onHub, closeSheets, sleep, restList, fields, noSideScroll, shotsAt, mkGroup, goTab, openCard, hasToast } = h;
+  const ready = p => p.waitForFunction(() => !UP.size && !S.pending && !FB.fresh.size && !FB.meta.rows?.hasPendingWrites);
+  const set = (p, sel, v) => p.$eval(sel, (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+  const quiet = p => p.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
+  const undo = async p => { await p.evaluate(() => [...document.querySelectorAll('#toasts button')].filter(b => b.textContent.includes('되돌리기')).pop().click()); await ready(p); };
+  const A = await open(await browser.createBrowserContext(), `${BASE}?emu&as=bundlejun`, 'bundlejun');
+  try {
+    await signedIn(A); await onHub(A); await A.evaluate(() => setNick('준호', { quiet: true }));
+    const gid = await mkGroup(A, { 이름: '일요 밥상', kind: 'meetup', modules: ['plan', 'recipe', 'prep', 'feed'] });
+    await A.waitForFunction(id => !FB.fresh.has(id) && S.pending === 0, {}, gid);
+    const B = await open(await browser.createBrowserContext(), `${await A.evaluate(id => inviteURL(groupById(id)), gid)}&emu&as=bundleyura`, 'bundleyura');
+    await signedIn(B); await B.evaluate(() => setNick('유라', { quiet: true }));
+    await B.waitForFunction(id => S.trip === id && !S.hub && FB.loaded.has(id), {}, gid);
+    await openCard(A, gid); await A.waitForFunction(() => curTrip().memberUids.length === 2); await goTab(A, 'prep');
+    const todos = async () => (await restList(`groups/${gid}/rows`)).map(d => ({ id: d.name.split('/').pop(), ...fields(d) })).filter(r => r.tab === '준비');
+    const until = async (fn, what) => { for (let i = 0; i < 60; i++) { const v = await fn(); if (v) return v; await sleep(250); } throw new Error(`시간 초과: ${what}`); };
+    const cards = p => p.$$eval('#view > .view > .card.grp, #view .view > .card.grp', l => [...new Set(l)].map(c => c.querySelector('.grp-t b').textContent));
+    const line = (name, part = '') => `.bd [data-key="ln-${name}"] ${part}`;
+    const nums = p => p.evaluate(() => [document.querySelector('[data-filter=all] .num, [data-filter=all]').textContent, document.querySelector('[data-filter=left]').textContent, document.querySelector('.tab[data-tab=prep]').textContent].map(t => +t.replace(/\D/g, '')).join());
+
+    /* ── 묶음이 없을 때: 지금 화면 그대로 ── */
+    const STEW = '장보기 · 돼지고기 김치찌개와 두부구이', PORK = '장보기 · 제육볶음', CHICK = '장보기 · 닭볶음탕';
+    const group = async (name, items) => {
+      await A.evaluate((n, l) => openGroupForm({ name: n, items: l }), name, items); await sheetReady(A, '.ov.open [name=gname]');
+      await tap(A, '.ov.open [data-save]'); await A.waitForFunction(() => !overlays.length); await ready(A); await sleep(380);
+    };
+    await group(STEW, ['돼지고기 200g (앞다리살)', '양파 1/2개 (140g)', '물 2컵', '두부 1/2모']);
+    check(await A.evaluate(n => prepModel().groups[0].name === n, STEW) && !await A.$('.grp-top') && !await A.$('.bd'), '그룹 이름을 30자까지 그대로 담고, 그룹이 하나면 묶기 버튼이 없음');
+    await group(PORK, ['돼지고기 300g (불고기용)', '양파 1/2개 (140g)', '고추장 2큰술']);
+    await A.evaluate((g, trip) => { // 머리 행이 없는 그룹(항목을 적으며 만든 그룹)과 그룹 없는 일
+      const rows = ['양파 1개', '물 600ml', '고추장 2큰술'].map(t => ({ 할일: t, 그룹: g })).concat([{ 할일: '세탁소 들르기', 그룹: '', 담당: myUid() }, { 할일: '장바구니', 그룹: g, 각자: '예' }])
+        .map(r => normRow('준비', { 담당: '', 상태: '미완', 기한: '', 메모: '', ...r, id: uid('준비'), 여행: trip }));
+      return runOps(rows.map(r => ({ action: 'create', sheet: '준비', id: r.id, record: r })));
+    }, CHICK, gid);
+    await ready(A); await quiet(A);
+    const view = p => p.$eval('#view', e => e.innerHTML), before = await view(A);
+    check((await cards(A)).join() === [STEW, PORK, CHICK].join() && !await A.$('.bd') && !await A.$('#view .seg [data-split]') && await nums(A) === '12,12,12' && (await A.$$('#view .row[data-key^="todo-"]')).length === 12 && (await text(A, '.grp-top')) === '그룹묶기',
+      '묶기 전에는 그룹마다 카드 하나, 항목마다 한 줄이고 수도 항목 수', [await cards(A), await nums(A), await text(A, '.grp-top')]);
+
+    /* ── 묶기 창 ── */
+    const form = '.ov.open form[data-form=bundle] ', picks = () => A.$$eval(form + '[data-pick]', l => l.filter(b => b.getAttribute('aria-checked') === 'true').map(b => b.dataset.pick).join());
+    await group('주말 집안일', ['분리수거']); await quiet(A);
+    await tap(A, '[data-action=bd-new]'); await sheetReady(A, form + '[name=bname]');
+    check(await A.$eval(form + '[name=bname]', e => e.value) === '장보기' && await picks() === [STEW, PORK, CHICK].join() && (await text(A, form + `[data-pick="${CHICK}"]`)).includes('항목 4개'), '묶기 창은 장보기 그룹을 미리 골라 두고 이름을 적어 둠', await picks());
+    await set(A, form + '[name=bname]', ''); await tap(A, '.ov.open [data-save]');
+    check((await text(A, form)).includes('묶음 이름을 입력해 주세요.'), '이름이 비면 칸 아래에 알림');
+    await set(A, form + '[name=bname]', '주말 장보기'); for (const k of [PORK, CHICK]) await tap(A, form + `[data-pick="${k}"]`);
+    await tap(A, '.ov.open [data-save]');
+    check((await text(A, form)).includes('그룹을 둘 이상 골라 주세요.') && !await A.$('.bd'), '하나만 고르면 그 자리에서 알림');
+    check(await A.evaluate(() => { const e = document.querySelector('.ov.open #bd-err'); return !!e && e.previousElementSibling.textContent === '묶을 그룹' && document.activeElement.matches('[data-pick]') && e.getBoundingClientRect().bottom < document.activeElement.getBoundingClientRect().top + 1; }), '알림은 그룹 목록 바로 위, 초점은 첫 그룹');
+    for (const k of [PORK, CHICK]) await tap(A, form + `[data-pick="${k}"]`);
+    await noSideScroll(A, '묶기 창'); await shotsAt(A, 'daily-bundle-form', 360, 740);
+    await tap(A, '.ov.open [data-save]'); await A.waitForSelector('.bd'); await ready(A); await hasToast(A, '그룹 3개를 묶었어요.');
+    const heads = async () => (await todos()).filter(r => !r.할일 && r.묶음).map(r => `${r.그룹}>${r.묶음}`).sort().join();
+    check(await heads() === [STEW, PORK, CHICK].map(g => `${g}>주말 장보기`).sort().join(), '묶음은 그룹의 머리 행에 이름만 저장하고, 머리 행이 없던 그룹은 만듦', await heads());
+
+    /* ── 합친 줄 ── */
+    const all = await A.$$eval('.bd .row', l => l.map(r => r.querySelector('.t').textContent.replace(/\s+/g, ' ').trim()));
+    check(all.join('|') === '돼지고기 200g + 300g|양파 2개|물 2컵 + 600ml|두부 1/2모|고추장 4큰술|장바구니', '같은 재료는 한 줄로, 단위가 같으면 더하고 다르면 나란히', all);
+    check((await text(A, line('양파', '.d'))) === '돼지고기 김치찌개와 두부구이 1/2개 (140g), 제육볶음 1/2개 (140g), 닭볶음탕 1개' && (await text(A, line('두부', '.d'))) === '돼지고기 김치찌개와 두부구이' && !(await text(A, '.bd')).includes('담당 미정'), '아래에 메뉴마다 드는 양, 메뉴가 하나면 이름만', await text(A, line('양파', '.d')));
+    check((await cards(A)).join() === '주말 장보기,주말 집안일' && (await text(A, '.bd .grp-h')).includes('0/6') && await nums(A) === '8,8,8', '묶인 그룹은 밖에 또 나오지 않고, 남은 일과 배지도 합친 줄로 셈', [await cards(A), await nums(A)]);
+
+    /* ── 한 줄 체크 = 행마다 체크 ── */
+    const state = async t => (await todos()).filter(r => String(r.할일).startsWith(t)).map(r => r.상태).join(), on = (p, t, want) => p.waitForFunction((t, w) => rowsOf('준비').filter(r => r.할일.startsWith(t)).map(r => r.상태).join() === w, {}, t, want);
+    check((await A.$eval(line('양파', '.check'), e => e.getAttribute('aria-label'))) === '양파 2개 완료로 표시', '체크 버튼 이름에 재료와 양');
+    await tap(A, line('고추장', '.check')); await ready(A);
+    check(await state('고추장') === '완료,완료' && !!await A.$(line('고추장', '[data-s="완료"]')) && (await A.$$eval('.bd .row', l => l.pop().dataset.key)) === 'ln-고추장' && (await text(A, '.bd .grp-h')).includes('1/6'), '합친 줄을 체크하면 두 그룹의 행이 서버에도 완료, 끝난 줄은 아래로', await state('고추장'));
+    await A.evaluate(s => { document.querySelector(s).click(); document.querySelector(s).click(); document.querySelector(s).click(); }, line('물', '.check')); await ready(A);
+    check(await state('물') === '완료,완료' && await A.evaluate(() => rowsOf('준비').filter(r => r.할일.startsWith('물')).every(r => r.상태 === '완료')), '빨리 세 번 눌러도 화면과 서버가 같음', await state('물'));
+    await tap(A, line('물', '.check')); await ready(A);
+    check(await state('물') === '미완,미완', '다 끝난 줄을 누르면 모두 미완으로');
+
+    /* ── 상대 화면 ── */
+    await goTab(B, 'prep'); await B.waitForSelector('.bd'); await on(B, '물', '미완,미완'); await on(B, '고추장', '완료,완료');
+    check((await text(B, '.bd')) === (await text(A, '.bd')), '상대 화면에도 같은 묶음과 같은 줄', [await text(A, '.bd'), await text(B, '.bd')]);
+    await tap(B, '.bd [data-action=bd-view][data-split="1"]'); await B.waitForSelector('.bd .grp');
+    check((await B.$$eval('.bd .grp .grp-t b', l => l.map(b => b.textContent).join())) === [STEW, PORK, CHICK].join() && (await B.$$('.bd .grp form[data-form=grp-add]')).length === 3 && (await B.$$('.bd .grp [data-action=grp-menu]')).length === 3 && !!await B.$('.bd [data-split="1"][aria-pressed=true]') && !await A.$('.bd .grp'),
+      '그룹별로 보면 원래 그룹 카드 그대로, 보기는 내 화면에서만 바뀜');
+    check(await nums(B) === await nums(A), '보기를 바꿔도 수는 그대로', [await nums(A), await nums(B)]);
+
+    /* ── 일부만 끝난 줄 · 재료 창 ── */
+    await tap(A, line('양파', '.body')); await sheetReady(A, '.ov.open [data-ln] .row');
+    check((await A.$eval('.ov.open [data-ln] .row:nth-child(2) .check', e => e.getAttribute('aria-label'))) === '제육볶음 양파 1/2개 (140g) 완료로 표시', '재료 창의 체크 버튼 이름에 메뉴');
+    check((await text(A, '.ov.open h3')) === '양파 2개' && (await A.$$('.ov.open [data-ln] .row')).length === 3 && (await text(A, '.ov.open [data-ln] .row:nth-child(2)')) === '양파 1/2개 (140g) 제육볶음'.replace(') ', ')'), '합친 줄을 누르면 그 재료의 창: 메뉴마다 한 줄', await text(A, '.ov.open [data-ln]'));
+    const pork = await A.evaluate(g => rowsOf('준비').find(r => r.그룹 === g && r.할일.startsWith('양파')).id, PORK);
+    await tap(B, `.bd .grp [data-action=toggle][data-id="${pork}"]`); await ready(B);
+    await A.waitForFunction(() => document.querySelector('.ov.open h3').textContent === '양파 1개 반' && document.querySelectorAll('.ov.open [data-ln] .row.done').length === 1);
+    check(true, '열어 둔 재료 창은 상대가 체크하면 바로 바뀜');
+    await tap(A, '.ov.open [data-ln] .row:nth-child(1) .check'); await ready(A);
+    await A.waitForFunction(() => document.querySelector('.ov.open h3').textContent === '양파 1개');
+    await tap(A, '.ov.open [data-ln] .row:nth-child(1) .check'); await ready(A);
+    await tap(A, '.ov.open [data-ln] .row:nth-child(3) .body'); await sheetReady(A, '.ov.open [name="할일"]');
+    check(await A.$eval('.ov.open [name="할일"]', e => e.value) === '양파 1개', '창의 줄을 누르면 그 항목을 고치는 폼');
+    await closeSheets(A);
+    check((await text(A, line('양파', '.t'))) === '양파 1개 반' && (await A.$$eval(line('양파', '.d s'), l => l.map(s => s.textContent).join())) === '제육볶음 1/2개 (140g)' && !await A.$(line('양파', '[data-s="완료"]')), '일부만 끝나면 그 메뉴만 줄을 긋고 남은 양만 더함', await text(A, line('양파')));
+    await tap(A, line('양파', '.check')); await ready(A); check(await state('양파') === '완료,완료,완료', '이어서 체크하면 남은 것까지 모두 완료');
+    await tap(A, `#view [data-filter=left]`); check(!await A.$(line('양파')) && !!await A.$(line('물')) && (await text(A, '.bd .grp-h')).includes('2/6'), '남은 일만 보면 끝난 줄은 숨고 묶음의 진행은 그대로'); await tap(A, '#view [data-filter=all]');
+
+    /* ── 진행중 · 기한 · 담당 꼬리표, 좁은 화면 ── */
+    await A.evaluate((g1, g2) => { const at = g => rowsOf('준비').find(r => r.그룹 === g && r.할일.startsWith('돼지고기')).id; return runOps([{ action: 'update', sheet: '준비', id: at(g1), record: { 상태: '진행중', 담당: myUid(), 기한: '2027-03-09' } }, { action: 'update', sheet: '준비', id: at(g2), record: { 담당: curTrip().memberUids.find(u => u !== myUid()), 기한: '2027-03-07' } }]); }, STEW, PORK); await ready(A);
+    const tags = await text(A, line('돼지고기', '.tags'));
+    check(tags.includes('진행중') && tags.includes('준호, 유라') && tags.includes('3/7') && !tags.includes('3/9'), '진행중, 담당 둘, 더 이른 기한이 꼬리표로', tags);
+    await quiet(A); await noSideScroll(A, '묶음 카드'); await shotsAt(A, 'daily-bundle', 360, 800);
+    await quiet(B); await noSideScroll(B, '그룹별로 보기'); await shotsAt(B, 'daily-bundle-split', 360, 800);
+
+    /* ── 홈 · 알림에서 열기 · 접기 ── */
+    await tap(A, '.bd > .grp-h .grp-tog'); check(!await A.$('.bd .row') && !await A.$('.bd .seg') && await A.$eval('.bd .grp-tog', e => e.getAttribute('aria-expanded')) === 'false', '묶음도 접힘');
+    const water = await A.evaluate(() => rowsOf('준비').find(r => r.할일 === '물 600ml').id);
+    check(await A.evaluate(id => showTodo(id), water) && await A.evaluate(() => document.activeElement.closest('.row')?.dataset.key === 'ln-물') && await A.evaluate(() => showTodo('없는-항목')) === false, '알림에서 항목을 열면 묶음을 펼치고 그 항목이 든 줄로');
+    await tap(A, '.bd > .grp-h .grp-tog');
+    await goTab(A, 'home'); await A.waitForSelector('[data-key="h-todo"] [data-group]');
+    const home = await A.$$eval('[data-key="h-todo"] [data-group]', l => l.map(b => [b.dataset.key, b.textContent.replace(/\s+/g, ' ').trim()]));
+    check(home.length === 2 && home[0][0] === 'hb-주말 장보기' && home[0][1].includes('2/6') && home[1][0] === 'hg-주말 집안일', '홈의 할 일 칸에서 묶음은 한 줄', home);
+    await quiet(A); await shotsAt(A, 'daily-bundle-home', 360, 800); await tap(A, '[data-key="hb-주말 장보기"]');
+    await A.waitForSelector('.bd .row'); check(await A.evaluate(() => S.tab === 'prep' && document.activeElement === document.querySelector('.bd .grp-tog') && document.activeElement.getAttribute('aria-expanded') === 'true'), '홈의 묶음 줄을 누르면 할 일에서 펼쳐짐');
+
+    /* ── 보기 전용 ── */
+    const b = await B.evaluate(() => myUid());
+    await A.evaluate(u => FB.F.updateDoc(tripRef(S.trip), { viewers: [u] }), b); await B.waitForFunction(() => isViewer(curTrip()) && !!document.querySelector('#view .ro-bar'));
+    const seen = sel => B.evaluate(s => [...document.querySelectorAll(s)].some(e => e.offsetWidth > 0), sel);
+    check(!await seen('[data-action=bd-new]') && !await seen('[data-action=bd-menu]') && !await seen('.bd [data-action=grp-menu]') && !await seen('.bd form'), '보기 전용에게는 묶기, 묶음 메뉴, 그룹 메뉴, 더하기가 없음');
+    await tap(B, '.bd [data-action=bd-view][data-split=""]'); await B.waitForSelector(line('물')); await quiet(B);
+    await tap(B, line('물', '.check')); await sleep(300);
+    check(await state('물') === '미완,미완' && await B.evaluate(() => rowsOf('준비').filter(r => r.할일.startsWith('물')).every(r => r.상태 === '미완')) && !!(await text(B, '#toasts')), '보기 전용은 보기만 바꾸고 체크는 안 됨');
+    await tap(B, line('물', '.body')); await sheetReady(B, '.ov.open [data-ln] .check'); await tap(B, '.ov.open [data-ln] .check'); await sleep(300);
+    check(await state('물') === '미완,미완', '재료 창의 체크도 안 됨'); await closeSheets(B);
+    await A.evaluate(() => FB.F.updateDoc(tripRef(S.trip), { viewers: [] })); await B.waitForFunction(() => !isViewer(curTrip()));
+
+    /* ── 고치기 · 빼기 · 풀기와 되돌리기 ── */
+    await quiet(A); await tap(A, '[data-action=bd-menu]'); await sheetReady(A, '.ov.open [data-b=edit]'); await tap(A, '.ov.open [data-b=edit]'); await sheetReady(A, form + '[name=bname]');
+    check(await A.$eval(form + '[name=bname]', e => e.value) === '주말 장보기' && await picks() === [STEW, PORK, CHICK].join(), '묶음 고치기는 지금 이름과 그룹으로 열림');
+    await set(A, form + '[name=bname]', '일요일 장보기'); await tap(A, form + `[data-pick="${CHICK}"]`); await tap(A, '.ov.open [data-save]'); await A.waitForFunction(() => document.querySelector('.bd .grp-t b')?.textContent === '일요일 장보기'); await ready(A); await sleep(380);
+    check((await cards(A)).join() === ['일요일 장보기', CHICK, '주말 집안일'].join() && await heads() === [STEW, PORK].map(g => `${g}>일요일 장보기`).sort().join(), '이름을 바꾸고 뺀 그룹은 카드로 돌아옴', await cards(A));
+    await quiet(A); await tap(A, '.bd [data-split="1"]'); await tap(A, `.bd [data-action=grp-menu][data-group="${PORK}"]`); await sheetReady(A, '.ov.open [data-g=unbundle]'); await tap(A, '.ov.open [data-g=unbundle]');
+    await A.waitForFunction(() => document.querySelectorAll('.bd .grp').length === 1); await ready(A); check((await cards(A)).includes(PORK), '그룹 메뉴에서 묶음에서 빼기'); await undo(A);
+    await A.waitForFunction(() => document.querySelectorAll('.bd .grp').length === 2);
+    await quiet(A); await sleep(380); await tap(A, '[data-action=bd-menu]'); await sheetReady(A, '.ov.open [data-b=off]'); await tap(A, '.ov.open [data-b=off]');
+    await A.waitForFunction(() => !document.querySelector('.bd')); await ready(A); await hasToast(A, '묶음을 풀었어요.');
+    check(await heads() === '' && (await todos()).filter(r => r.할일).length === 13 && (await cards(A)).join() === [STEW, PORK, CHICK, '주말 집안일'].join() && await state('양파') === '완료,완료,완료', '묶음을 풀면 그룹과 항목, 체크는 그대로', await cards(A));
+    await B.waitForFunction(() => !document.querySelector('.bd')); await undo(A); await A.waitForSelector('.bd');
+    check(await heads() === [STEW, PORK].map(g => `${g}>일요일 장보기`).sort().join(), '되돌리면 묶음이 돌아옴', await heads()); await B.waitForSelector('.bd'); check(true, '상대 화면에도 다시 보임');
+
+    /* ── 있는 묶음에 더하기, 상대가 그사이 한 일은 그대로 ── */
+    await quiet(A); await sleep(380); await tap(A, '[data-action=bd-new]'); await sheetReady(A, form + '[data-join]');
+    for (const k of (await picks()).split(',').filter(k => k && k !== CHICK)) await tap(A, form + `[data-pick="${k}"]`);
+    await tap(A, form + '[data-join="일요일 장보기"]');
+    check(await A.$eval(form + '[name=bname]', e => e.value) === '일요일 장보기' && await picks() === CHICK && await A.$eval(form + '[data-join]', e => e.getAttribute('aria-pressed')) === 'true', '있는 묶음을 누르면 이름이 채워짐', await picks());
+    await noSideScroll(A, '있는 묶음에 더하기'); await shotsAt(A, 'daily-bundle-join', 360, 740);
+    await tap(A, '.ov.open [data-save]'); await A.waitForFunction(() => prepModel().bundles[0]?.groups.length === 3); await ready(A); await hasToast(A, '일요일 장보기에 더했어요.');
+    check(await heads() === [STEW, PORK, CHICK].map(g => `${g}>일요일 장보기`).sort().join(), '그룹 하나도 있는 묶음에 더할 수 있음', await heads());
+    await B.waitForFunction(() => prepModel().bundles[0]?.groups.length === 3); await quiet(A); await sleep(380);
+    await tap(A, '[data-action=bd-menu]'); await sheetReady(A, '.ov.open [data-b=edit]'); await tap(A, '.ov.open [data-b=edit]'); await sheetReady(A, form + '[name=bname]');
+    await B.evaluate(n => runOps(bundleOps(prepModel().groups.filter(G => G.name === n), '일요일 장보기'), {}), '주말 집안일'); await ready(B); await A.waitForFunction(() => prepModel().bundles[0].groups.length === 4);
+    await tap(A, form + `[data-pick="${CHICK}"]`); await tap(A, '.ov.open [data-save]'); await A.waitForFunction(() => prepModel().bundles[0].groups.length === 3); await ready(A);
+    check(await heads() === [STEW, PORK, '주말 집안일'].map(g => `${g}>일요일 장보기`).sort().join(), '고치는 사이 상대가 더한 그룹은 그대로, 내가 끈 것만 빠짐', await heads());
+
+    await sleep(380); await tap(A, '[data-action=bd-menu]'); await sheetReady(A, '.ov.open [data-b=edit]'); await tap(A, '.ov.open [data-b=edit]'); await sheetReady(A, form + '[name=bname]');
+    await B.waitForFunction(() => prepModel().bundles[0]?.groups.length === 3); await B.evaluate(() => runOps(bundleOps(prepModel().bundles[0].groups, '토요일 장보기'), {})); await ready(B); await A.waitForFunction(() => prepModel().bundles[0].name === '토요일 장보기');
+    await tap(A, form + '[data-pick="주말 집안일"]'); await tap(A, '.ov.open [data-save]'); await A.waitForFunction(() => prepModel().bundles[0].groups.length === 2); await ready(A);
+    check(await heads() === [STEW, PORK].map(g => `${g}>토요일 장보기`).sort().join(), '고치는 사이 상대가 이름을 바꿨으면 새 이름의 묶음에 이어서 고침', await heads());
+    await sleep(380); await tap(A, '[data-action=bd-menu]'); await sheetReady(A, '.ov.open [data-b=edit]'); await tap(A, '.ov.open [data-b=edit]'); await sheetReady(A, form + '[name=bname]');
+    await B.evaluate(() => runOps(bundleOps(prepModel().groups, ''), {})); await ready(B); await A.waitForFunction(() => !prepModel().bundles.length); await quiet(A);
+    await tap(A, form + `[data-pick="${CHICK}"]`); await tap(A, '.ov.open [data-save]'); await hasToast(A, '그사이 묶음이 풀렸어요.');
+    check(await heads() === '' && await A.evaluate(() => !document.querySelector('.ov.open')), '고치는 사이 상대가 묶음을 풀었으면 알리고 아무것도 쓰지 않음', await heads());
+    await A.evaluate(l => runOps(bundleOps(prepModel().groups.filter(G => l.includes(G.name)), '일요일 장보기'), {}), [STEW, PORK, '주말 집안일']); await ready(A);
+
+    /* ── 재료 창을 연 채 묶음이 풀려도, 적던 글이 있는 그룹이 묶여도 ── */
+    await sleep(380); await tap(A, '.bd [data-split=""]'); await A.waitForSelector(line('양파', '.body')); await tap(A, line('양파', '.body')); await sheetReady(A, '.ov.open [data-ln] .row');
+    await B.waitForFunction(() => prepModel().bundles[0]?.groups.length === 3); await B.evaluate(() => runOps(bundleOps(prepModel().groups, ''), {})); await ready(B); await A.waitForFunction(() => !prepModel().bundles.length); await sleep(150);
+    check((await A.$$('.ov.open [data-ln] .row')).length === 2, '재료 창을 연 사이 묶음이 풀려도 항목은 그대로', await text(A, '.ov.open')); await closeSheets(A);
+    const typing = `#view form[data-group="${PORK}"] [name=grp-item]`; await A.focus(typing); await A.keyboard.type('깻잎 한 묶');
+    await B.evaluate((a, b) => runOps(bundleOps(prepModel().groups.filter(G => [a, b].includes(G.name)), '같이 장보기'), {}), STEW, PORK); await ready(B); await A.waitForSelector('.bd'); await sleep(150); await A.keyboard.type('음');
+    check(await A.evaluate(s => { const e = document.activeElement; return e.matches(s) && e.value === '깻잎 한 묶음' && !!e.closest('.bd'); }, typing), '항목을 적는 사이 상대가 묶어도 적던 글과 초점이 그대로', await A.evaluate(() => [document.activeElement.name, document.activeElement.value]));
+    await A.keyboard.press('Enter'); await ready(A); check((await todos()).some(r => r.할일 === '깻잎 한 묶음' && r.그룹 === PORK) && await A.$eval(typing, e => e.value) === '', '이어서 더하면 그 그룹에 들어가고 칸이 비워짐');
+
+    /* ── 머리 행이 둘인 그룹, 묶은 뒤 상대가 정한 담당, 행사 홈 ── */
+    await A.evaluate((g, trip) => { const id = uid('준비'); return runOps([{ action: 'create', sheet: '준비', id, record: normRow('준비', { id, 여행: trip, 할일: '', 담당: '', 상태: '미완', 기한: '', 메모: '', 그룹: g, 묶음: '같이 장보기' }) }], {}); }, PORK, gid); await ready(A);
+    await A.evaluate(() => runOps(bundleOps(prepModel().bundles[0].groups, ''), {})); await ready(A);
+    check(await heads() === '' && await A.evaluate(() => !prepModel().bundles.length), '머리 행이 둘이어도 묶음이 모두 풀림', await heads());
+    await A.evaluate(g => { const G = prepModel().groups.find(x => x.name === g); return runOps(G.heads.map(r => ({ action: 'delete', sheet: '준비', id: r.id })), {}); }, CHICK); await ready(A); await quiet(A);
+    await A.evaluate((a, b) => runOps(bundleOps(prepModel().groups.filter(G => [a, b].includes(G.name)), '저녁 장보기'), { undo: { msg: '묶음' } }), PORK, CHICK); await ready(A);
+    await B.waitForFunction(g => prepModel().groups.find(x => x.name === g)?.bundle, {}, CHICK); await B.evaluate(g => updateRow('준비', prepModel().groups.find(x => x.name === g).head.id, { 담당: myUid() }), CHICK); await ready(B);
+    await A.waitForFunction(g => prepModel().groups.find(x => x.name === g).head.담당, {}, CHICK); await undo(A);
+    check((await text(A, '#toasts')).includes('그사이 다른 사람이 고쳐서') && await A.evaluate(g => !!prepModel().groups.find(x => x.name === g).head?.담당, CHICK), '묶은 뒤 상대가 담당을 정했으면 되돌리기로 지우지 않음', await text(A, '#toasts'));
+    await A.evaluate(() => checkTodos(rowsOf('준비').filter(r => r.할일.startsWith('고추장')))); await ready(A); // 제육볶음(담당 없음)과 닭볶음탕(유라)에 하나씩
+    const roles = await A.evaluate(() => { const d = document.createElement('div'); d.innerHTML = homeRoles(curTrip()); return [+d.querySelector('.count').textContent, prepLines(r => !isEach(r) && r.상태 !== '완료').length, d.textContent.replace(/\s+/g, ' ')]; });
+    check(roles[0] === roles[1] && roles[2].split('고추장 2큰술').length === 3 && roles[2].includes('돼지고기 300g,'), '행사 홈의 나눈 일도 합친 줄로 셈', roles);
+    await quiet(A);
+
+    /* ── 모두 처음대로 하면 화면도 처음과 같음 ── */
+    await A.evaluate(() => runOps(rowsOf('준비').filter(r => r.할일 === '깻잎 한 묶음').map(r => ({ action: 'delete', sheet: '준비', id: r.id })), {})); await ready(A);
+    await A.evaluate(g => { const G = prepModel().groups.find(x => x.name === g); return runOps(G.heads.slice(1).map(r => ({ action: 'delete', sheet: '준비', id: r.id })).concat(prepModel().groups.flatMap(x => x.heads).filter(r => r.담당).map(r => ({ action: 'update', sheet: '준비', id: r.id, record: { 담당: '' } }))), {}); }, PORK); await ready(A);
+    await A.evaluate(() => { const G = prepModel(); return runOps(bundleOps(G.groups, '').concat(G.groups.find(g => g.name === '주말 집안일').items.concat(G.groups.find(g => g.name === '주말 집안일').head).map(r => ({ action: 'delete', sheet: '준비', id: r.id })),
+      rowsOf('준비').filter(r => r.할일 && r.그룹 !== '주말 집안일' && r.각자 !== '예').map(r => ({ action: 'update', sheet: '준비', id: r.id, record: { 상태: '미완', 기한: '', ...(r.그룹 ? { 담당: '' } : {}) } })))); });
+    await ready(A); await sleep(200); const after = await view(A);
+    check(after === before, '묶음을 풀면 처음 화면과 글자 하나까지 같음', after === before ? '' : [...after].findIndex((c, i) => c !== before[i]) + ' ' + after.slice(Math.max(0, [...after].findIndex((c, i) => c !== before[i]) - 80)).slice(0, 300));
+    await B.browserContext().close();
   } finally { await A.browserContext().close(); }
 }

@@ -117,7 +117,6 @@ const DailyJournal = (() => {
   const validDay = v => !!pd(v) && ymd(pd(v)) === v;
   const day = r => !wish(r) && validDay(r.기록일) ? r.기록일 : ymd(new Date(timeOf(r.작성시각)));
   const monthText = v => `${v.slice(0, 4)}년 ${Number(v.slice(5))}월`;
-  const norm = s => s.normalize('NFC').toLowerCase().replace(/\s/g, '');
   const title = r => r.제목 || clip(r.본문, 55) || '사진 기록';
   const state = { key: '', mode: 'log', text: '', topic: '', month: '', day: '' };
   function reset(mode = 'log', shelf = isShelf(S.tab) ? S.tab : '') {
@@ -411,9 +410,9 @@ const DailyJournal = (() => {
         const done = new Set([...ov.querySelectorAll('.jr-ings input:checked')].map(x => +x.dataset.i));
         const items = lines(r.재료).filter((v, i) => !done.has(i) && !splitAmount(v).head);
         if (!items.length) return toast('이미 재료를 모두 확인했어요.');
-        const base = cleanNick(`장보기 · ${title(r)}`).slice(0, 16);
+        const base = cleanGroup(`장보기 · ${title(r)}`), names = groupNames();
         let name = base;
-        for (let i = 2; groupNames().includes(name); ++i) name = `${base} ${i}`;
+        for (let i = 2; names.includes(name); ++i) name = `${cleanGroup(base.slice(0, 29 - String(i).length))} ${i}`; // 번호까지 30자
         return openGroupForm({ name, items });
       }
       if ('xPlan' in d && kind(r) === 'workout' && canUse(curTrip(), 'plan')) {
@@ -441,7 +440,7 @@ const DailyJournal = (() => {
     const frac = '¼½¾⅓⅔⅛⅜⅝⅞', num = `(?:\\d+\\s?[${frac}]|\\d+ \\d+/\\d+|\\d+(?:[.,]\\d+)?(?:\\s?/\\s?\\d+)?|[${frac}])`;
     const qty = `(?:약\\s?)?${num}(?:\\s?[~∼〜–-]\\s?${num})?`;
     const unit = '(?:큰\\s?술|작은\\s?술|테이블\\s?스푼|티\\s?스푼|밥\\s?숟가락|숟가락|숟갈|스푼|컵|줌|꼬집|쪽|대|모|장|공기|봉지?|캔|팩|마리|덩이|덩어리|포기|뿌리|단|알|톨|토막|조각|움큼|국자|방울|바퀴|그릇|판|근|잎|줄기?|통|병|인분|송이|가닥|개|그램|리터|kg|g|mg|ml|mL|l|L|cc|T|t|oz|lbs?|cups?|tbsps?|tsps?|tablespoons?|teaspoons?|pounds?|ounces?|cloves?|cans?|pieces?|slices?|sticks?|pinch(?:es)?|bunch(?:es)?|stalks?|sprigs?|個|本|枚|片|杯|束|丁|缶|袋|株|玉|合|パック)';
-    const spoon = `(?:(?:大さじ|小さじ|カップ)\\s?${num})`, one = `(?:${spoon}|${qty}(?:\\s${unit}|[^\\s\\d(),/~]{1,7})?(?:\\s?반)?)`;
+    const spoon = `(?:(?:大さじ|小さじ|カップ)\\s?${num})`, one = `(?:${spoon}|${qty}(?:\\s?${unit}|[^\\s\\d(),/~]{1,7})?(?:\\s?반)?)`;
     const few = `(?:한두|두세|서너|다섯|여섯|한|두|세|네|반)\\s?${unit}(?:\\s?반)?`;
     const word = '조금씩?|약간씩?|소량|적당량|적당히|적당|넉넉히|듬뿍|취향껏|취향대로|기호에 맞게|원하는 만큼|필요한 만큼|to taste|as needed|a pinch|a dash|a handful|少々|適量|適宜|お好みで|ひとつまみ';
     const tail = '(?:\\s?(?:정도|가량|분량|내외|이상|이내|쯤|씩))?', note = '(?:\\s?[(（]([^()（）]{1,40})[)）])?$';
@@ -456,8 +455,94 @@ const DailyJournal = (() => {
         const f = line.length <= 90 && front.exec(line);
         return f ? { lead: f[1], name: f[2] } : { name: line };
       }
+      if (/^약/.test(m[2]) && /[가-힣]$/.test(m[1]) && line.startsWith(m[1] + m[2])) return { name: `${m[1]}약`, qty: m[2].slice(1).trim(), note: m[3] ? m[3].trim() : '' }; // ‘멀미약2개’ 의 약은 이름
       const keep = m[3] && size.test(m[3].trim()) && m[2].length + m[3].length <= 14; // ‘2컵 (400ml)’은 양, ‘5쪽 (다진 것)’ · ‘3개 (껍질째 4등분)’은 이름 쪽에
       return { name, qty: m[2].trim() + (keep ? ` (${m[3].trim()})` : ''), note: m[3] && !keep ? m[3].trim() : '' };
+    };
+  })();
+
+  const norm = s => s.normalize('NFC').toLowerCase().replace(/\s/g, '');
+  // 할 일 한 줄 → 같은 재료끼리 모을 열쇠와 이름, 양, 손질. 화면을 그릴 때마다 불려서 기억해 둔다.
+  const parted = new Map(), more = /^(?:(?:to|or|and|plus|x)\s*[\d¼-¾⅐-⅞]|[-+~/×&–—\d]|[(（]|(?:lbs?|pounds?|oz|ounces?|c|cups?|qt|pt|t|tbsp?s?|tablespoons?|tsps?|teaspoons?|g|ml|pkg)[./,])/i;
+  // 이름에 양이 또 들어 있으면(‘flour, plus 2 tbsp for dusting’) 하나만 더한 글이 틀린 양이 된다. ‘5G 유심’ · ‘300g짜리’ 는 이름.
+  const again = /[\d¼-¾⅐-⅞]\s?(?:kg|g|ml|mL|l|L|cc|oz|lbs?|[Cc]ups?|[Tt]bsps?|[Tt]sps?|[Tt]ablespoons?|[Tt]easpoons?|cans?|cloves?|slices?|sticks?|컵|큰\s?술|작은\s?술|스푼|숟가락)(?![A-Za-z가-힣])/;
+  const trade = /^(?:\d+\s?[단대]|\dG)$/; // ‘3단 도시락통’ · ‘4대 보험’ · ‘5G 유심’ 의 앞은 양이 아님
+  function itemParts(text) {
+    const line = String(text ?? '').normalize('NFC').trim();
+    if (!parted.has(line)) {
+      const a = splitAmount(line);
+      const lead = a.lead;
+      let { name, qty = '', note = '' } = a;
+      if (lead) { // 앞에 적힌 양: 크기 괄호는 양 쪽에. 양이 더 이어지거나(‘2 to 3 cups’) ‘2 차 장소’ 같은 글이면 나누지 않는다
+        const [, size, rest] = /^([(（][^()（）]*\d[^()（）]*[)）])\s*(\S.*)$/.exec(name) || [];
+        qty = size ? `${lead} ${size}` : lead;
+        name = (rest || name).replace(/^of\s+/i, '');
+      }
+      if (a.head || /\d[:：]\d/.test(line) || (lead && (more.test(name) || trade.test(lead) || (/^[\d.,/\s]+$/.test(lead) && /^[가-힣]/.test(name)))) || again.test(name.replace(/[(（][^()（）]*[)）]/g, ''))) { name = line; qty = note = ''; }
+      if (parted.size >= 2000) parted.clear();
+      parted.set(line, Object.freeze({ key: norm(name), name, qty, note, front: !!lead && !!qty }));
+    }
+    return parted.get(line);
+  }
+  // 같은 재료의 양을 더한 글. 단위와 손질이 같은 것만 더하고, 다르거나 못 읽은 것은 적힌 그대로 ‘ + ’ 로 나란히 둔다.
+  const addUp = (() => {
+    const han = { 반: .5, 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6 };
+    // 적는 법만 다른 같은 단위. 스푼과 숟가락은 얼마인지 알 수 없어서 넣지 않는다.
+    const alike = { __proto__: null, T: '큰술', Ts: '큰술', tb: '큰술', 테이블스푼: '큰술', tbsp: '큰술', tablespoon: '큰술', t: '작은술', ts: '작은술', TS: 'TS', 티스푼: '작은술', tsp: '작은술', teaspoon: '작은술',
+      숟갈: '숟가락', 봉지: '봉', 그램: 'g', 그람: 'g', 킬로: 'kg', 키로: 'kg', 킬로그램: 'kg', cc: 'ml', 밀리리터: 'ml', 밀리: 'ml', 미리: 'ml', 리터: 'l', pound: 'lb', ounce: 'oz' };
+    const kilo = { __proto__: null, kg: 'g', l: 'ml' }, decimal = /^(?:mg|g|ml|cm)$/, korean = /[가-힣]/;
+    // 더해도 되는 단위만 적는다. 등급 · 시각 · 번호 · 함량은 더하면 없는 값이 된다(1등급 둘은 2등급이 아니다).
+    const counted = new Set(('큰술 작은술 스푼 숟가락 밥숟가락 컵 종이컵 소주컵 잔 줌 주먹 꼬집 쪽 대 모 장 공기 봉 포 포대 캔 팩 마리 덩이 덩어리 포기 뿌리 단 다발 묶음 알 톨 토막 조각 움큼 국자 방울 바퀴 그릇 접시 쟁반 판 근 잎 줄 줄기 통 병 인분 송이 가닥 마디 꼭지 개 매 상자 박스 망 롤 세트 자루 권 벌 켤레 명 티백 '
+      + 'g mg ml cm lb oz cup clove can piece slice stick pinch bunch stalk sprig 大さじ 小さじ カップ 個 本 枚 片 杯 束 丁 缶 袋 株 玉 合 パック').split(' ').map(u => u.normalize('NFKC')));
+    const trait = /^(?:등급|%|퍼센트|프로|도|°c?|시|분|초|일|월|년|학년|번|번째|호|호실|호차|층|차|단계|사이즈|인치|mm|mah|[gmt]b|[vw])$/;
+    const word = /^(?:cup|can|clove|piece|slice|stick|pinch|bunch|stalk|sprig|pound|ounce|tablespoon|teaspoon)$/i;
+    const single = u => u.replace(/(ch|sh|ss|x)es$|([a-z][a-rt-z])s$/i, '$1$2'), plural = u => u + (/(?:ch|sh|ss|x)$/i.test(u) ? 'es' : 's');
+    const num = '(?:\\d{1,6} )?\\d{1,6}\\s?/\\s?\\d{1,3}|\\d{1,6}(?:[.,]\\d{1,4})?|한(?!두)|두(?!세)|세(?!네)|네|다섯|여섯|반';
+    const shape = new RegExp(`^(약\\s?)?(?:(大さじ|小さじ|カップ)(\\s?))?(${num})(\\s?)(쟁반|[^\\s\\d.,()/~∼〜–+-]{0,12}?)(\\s?반)?(\\s?(?:정도|쯤|가량|내외))?$`);
+    function read(qty, lead) { // lead = 글 앞에 적힌 양(‘3 eggs’). 글 끝의 수에 단위가 없으면 번호일 수 있어 더하지 않는다(‘과제 1’ 과 ‘과제 2’)
+      const text = qty.replace(/\s?[(（][^()（）]*[)）]$/, '').trim();
+      const s = text.replace(/(\d\s?)?([¼-¾⅐-⅞])/g, (_, n, c) => (n ? n.trim() + ' ' : '') + c.normalize('NFKC').replace('⁄', '/')).replace(/(큰|작은|테이블|티|밥)\s(?=술|스푼|숟가락)/, '$1');
+      const [all, about, front, space, n, gap, unit, half, around] = text.length <= 40 && shape.exec(s) || [];
+      if (!all || (front && unit)) return { text, word: !/\d|^(?:한|두|세|서너|네|다섯|여섯|반)/.test(s) };
+      const [, whole, top, under] = /^(?:(\d+) )?(\d+)\s?\/\s?(\d+)$/.exec(n) || [];
+      const v = (under ? (+whole || 0) + top / under : han[n] || +n.replace(/^([1-9]\d{0,2}),(\d{3})$/, '$1$2').replace(',', '.')) + (half ? .5 : 0);
+      const u = single((front || unit).normalize('NFKC')), key = u === 'TB' ? 'tb' : alike[u] || alike[u.toLowerCase()] || u.toLowerCase();
+      const date = under && !u && !(+under <= 4 && +top < +under); // ‘1/13’ 은 날짜
+      if (trait.test(key)) return { text, once: true };
+      if (!Number.isFinite(v) || date || (!u && !lead) || (u && !counted.has(kilo[key] || key))) return { text };
+      return { text, v, unit: front || unit, key: kilo[key] || key, scale: kilo[key] ? 1000 : 1, front, gap: korean.test(unit) ? '' : space || gap, about: about || around, under };
+    }
+    const short = (v, n) => +(v + 1e-9).toFixed(n); // 더한 차례에 따라 1.125 가 1.12 로도 1.13 으로도 되지 않게
+    // 2.5 → ['2', '1/2']. 분모가 8 을 넘으면 없음. 소수로만 적힌 양은 5분의 몇으로 바꾸지 않는다.
+    function mixed(v, split) {
+      for (let d = 1; d <= 8; d++) {
+        const n = Math.round(v * d);
+        if (Math.abs(v * d - n) < 1e-6 && (split || d !== 5)) return [String(Math.floor(n / d) || ''), n % d ? `${n % d}/${d}` : ''];
+      }
+      return null;
+    }
+    function total(list) {
+      if (list.length === 1 || list[0].once) return list[0].text;
+      const sum = list.reduce((n, a) => n + a.v * a.scale, 0), big = sum > 999.9999 ? 1000 : 1;
+      const a = list.every(x => x.scale === list[0].scale) ? list[0] : list.find(x => x.scale === big), v = sum / a.scale, split = list.some(x => x.under), nice = mixed(v, split), about = list.some(x => x.about) || (!nice && split && !decimal.test(a.key)) ? '약 ' : ''; // 1/3 과 1/4 은 약 0.6
+      if (decimal.test(a.key)) return about + short(v, a.scale > 1 ? 3 : 2) + a.gap + a.unit;
+      const [whole, rest] = nice || [String(short(v, split ? 1 : 2)), ''], n = [whole, rest].filter(Boolean).join(' ') || '0', u = single(a.unit);
+      if (korean.test(a.unit)) return about + (whole && rest === '1/2' ? `${whole}${a.unit} 반` : n + a.unit);
+      if (a.front) return about + a.unit + a.gap + n;
+      return about + n + a.gap + (word.test(u) ? v > 1 ? plural(u) : u : alike[u.toLowerCase()] ? u : a.unit);
+    }
+    return parts => {
+      const has = parts.filter(p => p.qty), rows = new Map();
+      if (has.length < 2) return has.length ? has[0].qty : '';
+      let some = ''; // ‘조금’ · ‘적당량’ 은 맨 뒤에 하나만
+      for (const p of has) {
+        const a = read(p.qty, p.front), note = p.note || '';
+        if (a.word) { some = some || a.text; continue; }
+        // 괄호 안이 ‘약 22ml’ 처럼 무게나 부피뿐이면 손질이 아니라 크기다
+        const key = a.once ? `= ${a.text}` : a.unit === undefined ? a : `${/^(?:mg|g|ml)$/.test(read(note).key) ? '' : norm(note)} ${a.key}`;
+        rows.set(key, [...(rows.get(key) || []), a]);
+      }
+      return [...rows.values()].map(total).concat(some || []).join(' + ');
     };
   })();
 
@@ -766,5 +851,5 @@ const DailyJournal = (() => {
     render();
   };
   return { setup, bindSetup, pickMenus, home, postHead, detail, bindDetail, fields, extras, bind, seed, reset, saved,
-    compose, kind, isShelf, fits, hasProps, tagsFor, measurements, cooking, guide, hero, cover, also, tidy, spec, limits, many, config: r => shelves[kind(r)] };
+    compose, kind, isShelf, fits, hasProps, tagsFor, measurements, cooking, guide, hero, cover, also, tidy, spec, limits, many, itemParts, addUp, config: r => shelves[kind(r)] };
 })();
