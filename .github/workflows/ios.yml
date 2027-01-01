@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [yeongno/ios-build]
+    paths-ignore: ['**/*.md', '**/*.markdown']
 permissions:
   contents: read
 concurrency:
