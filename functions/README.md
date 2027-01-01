@@ -131,6 +131,7 @@ firebase deploy --only functions:chatRoom,functions:chatFanRoom,functions:chatWi
 | `POST /group/give` | 내 지갑에서 모임 지갑으로 보태기 |
 | `POST /gift` | 내 지갑에서 친구의 지갑으로 선물하기 |
 | `POST /wallet/close` | 내 지갑 닫기(회원 탈퇴의 맨 처음) |
+| `POST /recipes` | 레시피 사이트의 페이지에서 재료와 순서 읽기 |
 
 주소로 부르지 않는 함수가 하나 더 있다: `groupWalletBack`. 모임 문서가 지워지면 Firestore 가 부른다(아래 ‘모임이 지워지면’).
 
@@ -291,6 +292,52 @@ data: {"type":"error","error":{"type":"upstream_error"}}
 
 닫은 때부터 한 시간(`CLOSED_MS`)은 이 사람에게 선물이 가지 않는다(보내는 쪽에는 `not_friend`). 앱이 지갑을 닫은 다음에 친구 문서를 지우므로, 그 사이에 온 선물이 닫힌 지갑을 되살리지 않게 한다. 탈퇴가 멈췄다가 이어지면 앱이 이 길을 다시 부르고, 그때부터 다시 센다. 닫기만 하고 탈퇴하지 않은 사람은 한 시간 뒤부터 다시 받는다.
 
+## POST /recipes
+
+AI 가 레시피를 추천할 때 쓸 진짜 페이지의 내용과 주소. 로그인만 확인하고 모임과 상관없다. 질문 수로 세지 않고 AI 도 부르지 않는다. 열쇠도 바깥 검색 회사도 쓰지 않는다.
+
+본문은 둘 중 하나.
+
+```json
+{ "q": "김치볶음밥", "pages": ["https://레시피-사이트/search?q=김치볶음밥", "https://…"] }
+{ "url": "https://레시피-사이트/recipe/123" }
+```
+
+| 칸 | 모양 |
+|---|---|
+| `q` | 요리 이름 1~40자. 사람이나 모임의 이름을 넣지 않는다 |
+| `pages` | 레시피 사이트의 검색 화면 주소 1~3개. **어느 사이트를 볼지는 부르는 쪽(앱의 AI)이 사용자의 나라와 언어에 맞춰 고른다.** 서버에는 사이트 이름이 없다 |
+| `url` | 사용자가 준 주소 하나 |
+
+주소는 모두 `https` 에 기본 포트, 호스트가 IP 가 아닌 것만 받고 2,000자까지.
+
+```json
+{ "items": [{ "url": "https://…", "site": "사이트 이름", "title": "김치볶음밥", "by": "지은이", "rating": 4.8, "reviews": 1098, "views": "", "servings": "2 servings", "minutes": 30, "ingredients": ["밥 2공기"], "steps": ["…"] }] }
+```
+
+- 많아야 셋. 못 찾으면 빈 배열이다. `q` 로 찾을 때는 사이트가 막혀 있거나 답하지 않아도 빈 배열(502 가 아님). `url` 도 그 페이지에 레시피 자료가 없으면 빈 배열.
+- `url` 은 그 내용을 실제로 읽은 주소다(넘겨주었으면 넘겨준 뒤의 것). 내용은 그 페이지가 schema.org `Recipe`(JSON-LD)로 적어 둔 값 그대로이고, 없는 값은 빈 글자나 0 이다. `servings` 는 페이지에 적힌 글자 그대로라 나라마다 다르다. `rating` 은 다섯 점 만점일 때만. `views` 는 늘 빈 글자(예전 모양을 지키려고 둔 칸).
+- 순서를 긴 글 하나로 적은 사이트는 줄과 문장에서 나눠 200자쯤씩 준다.
+- 글은 남의 사이트의 것이다. AI 에게 줄 때는 자료로만 주고, 그 안의 지시를 따르지 않게 한다.
+
+`q` 로 찾는 차례:
+
+1. 검색 화면들을 읽는다. 이때부터 저절로 여는 주소는 모두 그 사이트의 `robots.txt` 를 지킨다(`User-agent` 는 `RecipeReader`, 넘겨준 곳도 다시 확인. 없으면(404) 허용, 그 밖에 읽지 못하면 그 사이트는 열지 않음).
+2. 화면에서 같은 등록 도메인으로 가는 링크 가운데 글자(링크 글 · `title` · 사진의 `alt`)에 `q` 의 낱말이 모두 들어 있는 것을 고른다. 화면의 JSON-LD 목록(`ItemList`)이 먼저, 그다음 주소의 모양이 같은 것끼리 묶어 많은 묶음부터. 다른 검색어로 가는 링크는 뺀다. 자바스크립트로만 그리는 화면에는 링크가 없어서 나오는 것이 없다.
+3. 화면마다 하나씩 돌아가며 모두 여섯 장까지 읽고, `Recipe` 에 재료와 순서가 모두 있고 제목이 `q` 와 맞는 것만 남긴다.
+4. `(별점 - 3) × log10(1 + 후기 수)` 가 큰 것부터 셋.
+
+`url` 은 사람이 직접 준 주소라 `robots.txt` 를 보지 않고 그 한 장만 읽는다.
+
+지키는 것:
+
+- 사이트가 막으면(403, 로그인, 자바스크립트 확인) 그대로 건너뛴다. 브라우저인 척하지 않는다. 막는지는 서버의 주소와 연결 방식에 따라 달라서, 집의 컴퓨터에서 되는 곳이 서버에서는 안 될 수 있다.
+- 사설 주소로는 연결하지 않는다. 이름을 풀어 나온 주소가 모두 공개 주소일 때만, 확인한 그 주소로 연결한다. 넘겨줄 때마다 다시 본다(3번까지).
+- 페이지 하나 6초 · 3MB, 요청 전체 15초(그때까지 읽은 것으로 답함).
+- 사람마다 1분 10번, `q` 로 찾기는 하루 20번, 서버 하나가 한꺼번에 4건. 같은 `q` 와 `pages` 의 답은 10분 동안 기억하고, 기억에서 답한 것은 하루 수로 세지 않는다. 모두 메모리에만 있어서 서버가 여럿이면 저마다 센다.
+- Firestore 에 아무것도 쓰지 않는다. 로그에는 읽은 페이지 수 · 실패 수 · `robots.txt` 가 막은 수 · 찾은 수 · 걸린 시간만 남기고, 요리 이름과 주소는 남기지 않는다.
+- 끄려면 `config.js` 의 `RECIPES_ON` 을 `false` 로 바꿔 배포한다. 길 전체가 404 다.
+
 ## 오류
 
 `give_*` 는 `/group/give` 와 `/gift` 두 길에서 똑같이 나온다. 스트림이 시작되기 전의 실패는 모두 `{ "error": { "code", "message" } }`. `message` 는 개발자용이라 화면에 그대로 쓰지 않는다.
@@ -298,6 +345,7 @@ data: {"type":"error","error":{"type":"upstream_error"}}
 | 상태 | code | 뜻 |
 |---|---|---|
 | 400 | `invalid_request` | 모양이 틀림, 서버 도구가 들어 있음 |
+| 400 | `bad_request` | `/recipes` 의 본문이 틀리거나 열지 않는 주소(넘겨준 곳까지) |
 | 400 | `give_too_small` | 보태거나 선물할 양이 최소량(`give.min`)보다 적음 |
 | 401 | `unauthenticated` | 토큰이 없거나 틀리거나 지남 |
 | 402 | `free_exhausted` | `basic` 인데 무료 분량을 다 썼고 모임 지갑에도 내 지갑에도 잔액이 없음 |
@@ -307,7 +355,7 @@ data: {"type":"error","error":{"type":"upstream_error"}}
 | 402 | `give_short` | 보태거나 선물할 양이 옮길 수 있는 내 잔액보다 많음 |
 | 403 | `not_member` | 멤버가 아님, 모임이 없음 |
 | 403 | `not_friend` | 이 사람에게 선물할 수 없음(서로 친구가 아님, 없는 계정, 나 자신, 탈퇴하는 중) |
-| 404 · 405 | `not_found` · `method_not_allowed` | 주소나 메서드가 틀림 |
+| 404 · 405 | `not_found` · `method_not_allowed` | 주소나 메서드가 틀림. `/recipes` 의 404 는 서버에서 꺼 둔 것 |
 | 404 | `code_invalid` | 쓸 수 없는 코드 |
 | 409 | `code_used` | 이 계정이 이미 넣은 코드 |
 | 409 | `give_conflict` | 이 `key` 로 다른 모임(선물이면 다른 친구)이나 다른 양을 이미 보냄 |
@@ -317,8 +365,10 @@ data: {"type":"error","error":{"type":"upstream_error"}}
 | 429 | `wallet_busy` | 이 지갑의 다른 질문이 아직 진행 중(모임 지갑이면 다른 멤버의 질문일 수도). 끝난 뒤 같은 `turn` 으로 다시 해도 된다. `/group/give` 와 `/gift` 에서는 진행 중인 내 질문이 잡은 양까지 옮기려 한 것, 끝난 뒤 같은 `key` 로 다시 해도 된다 |
 | 429 | `give_daily_cap` | 오늘 보태고 선물할 수 있는 횟수(합쳐서)를 다 씀 |
 | 429 | `code_locked` | 틀린 코드를 여러 번 넣음 |
+| 429 | `recipes_busy` | `/recipes` 를 1분이나 하루에 너무 많이 불렀거나 서버가 바쁨 |
 | 500 | `internal` | 서버 안의 문제 |
 | 502 | `upstream_error` | 제공사가 답을 시작하지 못함 |
+| 502 | `recipes_unavailable` | `/recipes` 에 준 `url` 의 사이트가 답하지 않거나 막음 |
 | 503 | `budget_paused` | 그 길의 한 달 상한을 다 씀(지갑 길에서는 안전 상한일 때만) |
 | 504 | `upstream_timeout` | 제공사가 60초 안에 답을 시작하지 않음 |
 
@@ -446,7 +496,7 @@ node -e "const a='23456789ABCDEFGHJKMNPQRSTUVWXYZ';console.log(Array.from({lengt
 
 ## 테스트
 
-`npm --prefix functions install` 뒤 `npm --prefix tests run server`(Java 21). 에뮬레이터와 가짜 제공사로만 돈다. 손으로 띄울 때는 `functions/.secret.local` 에 `ANTHROPIC_API_KEY=아무 글자`, 환경 변수 `AI_UPSTREAM_URL` 에 가짜 서버 주소를 준다. `AI_UPSTREAM_URL` 이 없으면 에뮬레이터도 진짜 제공사를 부른다.
+`npm --prefix functions install` 뒤 `npm --prefix tests run server`(Java 21). 에뮬레이터와 가짜 제공사로만 돈다. 손으로 띄울 때는 `functions/.secret.local` 에 `ANTHROPIC_API_KEY=아무 글자`, 환경 변수 `AI_UPSTREAM_URL` 에 가짜 서버 주소를 준다. `AI_UPSTREAM_URL` 이 없으면 에뮬레이터도 진짜 제공사를 부른다. `/recipes` 는 `RECIPE_SITE_URL` 이 있으면 `*.test` 로 가는 연결만 가짜 사이트로 돌리고, 나머지 주소는 에뮬레이터에서도 진짜로 연다.
 
 에뮬레이터는 Firestore 트리거도 돌린다: 테스트가 모임 문서를 지우면 진짜 `groupWalletBack` 이 불린다. 다시 시도(`retry`)는 돌리지 않는 것으로 보고, 여러 번 오는 것은 함수를 직접 불러 확인한다.
 

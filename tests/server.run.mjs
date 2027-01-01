@@ -24,7 +24,7 @@ try {
     const p = spawn(`firebase emulators:exec --only ${only} --project demo-uritrip "${run}"`, {
       cwd: root, shell: true, stdio: ['ignore', 'pipe', 'pipe'],
       // 함수 읽기 제한이 기본 10초라 가끔 넘긴다
-      env: { ...process.env, FUNCTIONS_DISCOVERY_TIMEOUT: '60', AI_UPSTREAM_URL: 'http://127.0.0.1:8791', AI_FIRST_EVENT_MS: '1500', SERVER_TEST_LOG: log, SERVER_TEST_KEY: KEY },
+      env: { ...process.env, FUNCTIONS_DISCOVERY_TIMEOUT: '60', AI_UPSTREAM_URL: 'http://127.0.0.1:8791', AI_FIRST_EVENT_MS: '1500', RECIPE_SITE_URL: 'http://127.0.0.1:8792', SERVER_TEST_LOG: log, SERVER_TEST_KEY: KEY },
     });
     for (const s of [p.stdout, p.stderr]) s.on('data', d => { appendFileSync(log, d); process.stdout.write(d); });
     p.on('close', c => done(c ?? 1));

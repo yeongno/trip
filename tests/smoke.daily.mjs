@@ -1,5 +1,11 @@
-// 일상은 기존 그룹 안에서 시작해 찜, 기록, 사진, 댓글을 두 기기에서 이어 쓴다.
+// 개발 중: SMOKE_ONLY=daily DAILY_ONLY=main | fill (앞 · 새 칸과 미리 채운 작성 창)
 export async function dailyFlow(h) {
+  const only = (process.env.DAILY_ONLY || '').split(',').filter(Boolean), on = k => !only.length || only.includes(k);
+  if (on('main')) await mainFlow(h);
+  if (on('fill')) await fillFlow(h);
+}
+// 일상은 기존 그룹 안에서 시작해 찜, 기록, 사진, 댓글을 두 기기에서 이어 쓴다.
+async function mainFlow(h) {
   const { browser, BASE, open, check, tap, sheetReady, text, signedIn, onHub, closeSheets, sleep, restGet, fields, noSideScroll, shotsAt, png } = h;
   const user = async as => {
     const p = await open(await browser.createBrowserContext(), `${BASE}?emu&as=${as}`, as);
@@ -249,4 +255,137 @@ export async function dailyFlow(h) {
     await A.waitForSelector('.jr-row');
     check((await text(A,'.jr-row')).includes('40분') && await A.evaluate(()=>kindOf(curTrip())==='meetup'), '일반 모임에서도 운동 메뉴를 추가하고 기록');
   } finally { await A.browserContext().close(); await B.browserContext().close(); }
+}
+
+// 영화 · 운동의 새 칸, 상세의 순서와 원문 링크, 챗봇 위에 미리 채워 여는 작성 창(openCompose 의 preset · onSent)
+async function fillFlow(h) {
+  const { browser, BASE, open, check, tap, sheetReady, text, signedIn, onHub, closeSheets, sleep, restGet, fields, noSideScroll, shotsAt } = h;
+  const A = await open(await browser.createBrowserContext(), `${BASE}?emu&as=dailyfill`, 'dailyfill');
+  const set = (sel, v) => A.$eval(sel, (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+  const val = name => A.$eval(`${editor}[name="${name}"]`, e => e.value);
+  const ready = () => A.waitForFunction(() => !UP.size && !S.pending && !FB.fresh.size && !FB.meta.rows?.hasPendingWrites);
+  const editor = '.jr-editor.open ', read = '.jr-read.open ';
+  const write = async obj => { for (const [k, v] of Object.entries(obj)) await set(`${editor}[name="${k}"]`, v); };
+  const save = async () => { await tap(A, editor + '[data-ok]'); await A.waitForFunction(() => !document.querySelector('.jr-editor.open')); await ready(); await sleep(390); };
+  const esc = async () => { await A.keyboard.press('Escape'); await A.waitForFunction(() => !document.querySelector('.jr-editor')); await sleep(100); };
+  const row = title => A.evaluate(t => rowsOf('피드').find(r => r.제목 === t), title);
+  const make = async (kind, name) => {
+    await A.evaluate(k => { showHub(); openForm('여행', null, { kind: k }); }, kind);
+    await sheetReady(A, '.ov.open [data-form="edit"] [name="이름"]'); await set('.ov.open [name="이름"]', name);
+    await tap(A, '.ov.open [data-save]'); await A.waitForFunction(n => !S.hub && curTrip()?.이름 === n && !overlays.length, {}, name);
+    await ready(); await sleep(420);
+  };
+  /** 챗봇처럼: 아래에 창 하나를 두고 그 위에 작성 창을 연다. 돌려주는 값은 openCompose 의 것 */
+  const fill = (shelf, preset, mode) => A.evaluate(async (s, p, m) => {
+    if (!overlays.length) openOverlay(sheetShell('도우미', '<p>아래 창</p>', ''), { label: '도우미', cls: 'fake-chat' });
+    window.__sent = window.__sent || [];
+    return openCompose('', { shelf: s, mode: m, preset: p, onSent: id => window.__sent.push(id) });
+  }, shelf, preset, mode);
+  const RECIPE = { 제목: '토마토 달걀볶음', 본문: '설탕을 조금 넣으면 신맛이 줄어요.', 토픽: '도시락', 몇인분: '2', 조리분: '15', 링크: 'https://www.example.com/recipes/tomato-egg',
+    재료: '토마토 2개\n달걀 3개\n대파 반 대\n소금 반 작은술\n식용유 2큰술', 조리법: '1. 토마토를 여덟 조각으로 썰고 대파는 송송 썰어요.\n2. 달걀을 풀어 소금을 넣고 센 불에서 반쯤 익혀 덜어 둬요.\n3) 같은 팬에 대파와 토마토를 넣고 3분 볶아요.\n1.5큰술의 물을 넣고 달걀을 다시 넣어 섞어요.\n2단계로 불을 줄여요.' };
+  const quiet = () => A.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); });
+  try {
+    await signedIn(A); await onHub(A); await A.waitForFunction(() => CR.loaded && CR.reqsLoaded && FB.nick);
+    const api = await A.evaluate(() => ({ m: DailyJournal.spec('movie'), w: DailyJournal.spec('workout').props, x: DailyJournal.spec('constructor'), many: DailyJournal.many, lim: DailyJournal.limits.조리분 }));
+    check(api.m.name === '영화' && api.m.props.join() === '감독,상영분,개봉,출연,줄거리' && api.m.modes.length === 2 && api.w.includes('운동법') && api.x === null && api.many.운동법 === 3000 && api.many.줄거리 === 1000 && api.lim === 9999, '종류마다 칸과 한도를 다른 파일에서 읽을 수 있음');
+    await make('daily', '둘의 저녁'); const gid = await A.evaluate(() => S.trip);
+
+    // 손대지 않고 닫기 → 원고 없음 · 아래 창으로 돌아옴
+    check(await fill('recipe', RECIPE) === true, '채운 작성 창을 열면 true');
+    await sheetReady(A, editor + '[name=xtitle]');
+    check(await val('xtitle') === RECIPE.제목 && await val('text') === RECIPE.본문 && await val('재료') === RECIPE.재료 && await val('몇인분') === '2' && await val('xlink') === RECIPE.링크
+      && !!await A.$(editor + '[data-topic="도시락"][aria-pressed=true]') && await A.$eval(editor + '[data-ok]', b => !b.disabled), '제목, 본문, 재료, 분량, 링크와 목록에 없던 분류까지 채움');
+    check(await A.$$eval(editor + 'textarea', l => l.every(t => t.scrollHeight <= t.clientHeight + 1)), '여러 줄 칸은 적힌 만큼 높아짐');
+    await noSideScroll(A, '채운 레시피 작성');
+    await A.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
+    await shotsAt(A, 'fill-recipe-form', 360, 640); await shotsAt(A, 'fill-recipe-form', 360, 1700);
+    await A.setViewport({ width: 320, height: 800, isMobile: true, hasTouch: true }); await sleep(200);
+    check(await A.$$eval(editor + 'textarea', l => l.every(t => t.scrollHeight <= t.clientHeight + 1)), '폭이 좁아져도 글이 가려지지 않음');
+    await A.goBack(); await A.waitForFunction(() => !document.querySelector('.jr-editor')); await sleep(100);
+    check(await A.evaluate(() => !DRAFTS.size && overlays.length === 1 && !!document.querySelector('.fake-chat.open')), '그대로 닫으면 원고로 남지 않고 아래 창으로 돌아옴');
+
+    // 손댄 것은 원고로 → 같은 제안이면 이어 쓰고 다른 제안은 막음
+    await fill('recipe', RECIPE); await sheetReady(A, editor + '[name=xtitle]'); await write({ 조리분: '20' }); await esc();
+    check(await A.evaluate(() => DRAFTS.size === 1), '고친 뒤 닫으면 원고로 남음');
+    check(await fill('movie', { 제목: '다른 것' }) === false && await A.evaluate(() => !document.querySelector('.jr-editor') && document.querySelector('#toasts').textContent.includes('먼저 마무리')), '쓰던 원고가 있으면 덮어쓰지 않고 false');
+    check(await fill('recipe', RECIPE) === true, '같은 제안에서 온 원고는 이어서 염'); await sheetReady(A, editor + '[name=xtitle]');
+    check(await val('조리분') === '20' && !!await A.$(editor + '[data-topic="도시락"][aria-pressed=true]'), '이어 연 원고에 고친 값과 분류가 남음');
+    const tab = await A.evaluate(() => S.tab);
+    await save();
+    const r = await row(RECIPE.제목), sent = await A.evaluate(() => window.__sent);
+    check(sent.length === 1 && sent[0] === r.id && await A.evaluate(t => S.tab === t && overlays.length === 1 && !DRAFTS.size, tab), '저장하면 onSent 가 글 id 로 한 번, 보던 탭과 아래 창은 그대로');
+    const saved = fields((await restGet(`groups/${gid}/rows/${r.id}`)).doc);
+    check(saved.tab === '피드' && saved.기록종류 === 'recipe' && saved.보관 === '기록' && saved.조리분 === '20' && saved.재료 === RECIPE.재료 && saved.조리법 === RECIPE.조리법 && saved.링크 === RECIPE.링크 && saved.토픽 === '도시락' && saved.본문 === RECIPE.본문, '서버의 행에 재료와 순서, 링크까지 적힘');
+
+    // 맞지 않는 값은 비워서 연다
+    check(await fill('movie', { 제목: '물결의 집', 감독: '김하루', 상영분: '두 시간', 개봉: '19', 별점: '9', 기록일: '2026-13-40', 링크: 'javascript:alert(1)', 재료: '섞임' }, 'wish') === true, '맞지 않는 값이 있어도 열림');
+    await sheetReady(A, editor + '[name=xtitle]');
+    check(await val('감독') === '김하루' && !await val('상영분') && !await val('개봉') && !await val('xlink') && !await A.$(editor + '[name=재료]') && !!await A.$(editor + '[data-x-mode=wish][aria-pressed=true]') && !await A.$(editor + '.jr-fold[open]'), '숫자나 주소가 아닌 값은 비우고, 안 쓰는 칸은 접혀 있음');
+    await shotsAt(A, 'fill-movie-folded', 360, 900);
+    await tap(A, editor + '.jr-fold summary'); await write({ 개봉: '20' });
+    await tap(A, editor + '.jr-fold summary'); await tap(A, editor + '[data-ok]');
+    check(await A.evaluate(() => document.activeElement.name === '개봉' && !!document.querySelector('.jr-editor .jr-fold[open]')), '개봉 연도가 네 자리가 아니면 접힌 칸을 펴서 알려 줌');
+    const STORY = '바닷가 마을로 이사 온 남매가 낡은 집을 고치며 여름을 보내요.\n집을 팔지 정해야 하는 날이 다가와요.';
+    await write({ 개봉: '2019', 출연: '이봄, 박여름', 줄거리: STORY, 상영분: '112', xlink: 'https://movie.example.org/house' });
+    await shotsAt(A, 'fill-movie-form', 360, 1500);
+    await save(); await quiet();
+    const m = await row('물결의 집');
+    check(m.보관 === '찜' && m.개봉 === '2019' && m.출연 === '이봄, 박여름' && m.줄거리 === STORY, '영화의 개봉, 출연, 줄거리를 저장');
+    await A.evaluate(() => closeOverlay()); await A.waitForFunction(() => !overlays.length); await sleep(400);
+
+    // 상세: 번호가 겹치지 않는 순서, 원문 줄
+    await A.evaluate(id => openComments(id, true), r.id); await sheetReady(A, read + '.jr-steps');
+    const steps = await A.$$eval(read + '.jr-steps:nth-of-type(2) label', l => l.map(x => [x.querySelector('b').textContent, x.querySelector('span').textContent]));
+    check(steps.length === 5 && steps[0][1].startsWith('토마토를') && steps[2][1].startsWith('같은 팬') && steps[3][1].startsWith('1.5큰술') && steps.map(x => x[0]).join() === '1,2,3,4,5' && steps[4][1].startsWith('2단계로'), '적어 둔 번호는 떼고 1.5큰술은 그대로');
+    check(await A.$eval(read + '.jr-src', a => a.textContent.includes('example.com') && !a.textContent.includes('www.') && a.href === 'https://www.example.com/recipes/tomato-egg' && a.target === '_blank' && a.rel.includes('noopener') && a.offsetHeight >= 44), '링크가 있으면 사이트 이름이 보이는 원문 줄');
+    await tap(A, read + '.jr-steps:nth-of-type(2) label'); await noSideScroll(A, '레시피 상세');
+    await shotsAt(A, 'fill-recipe-read', 360, 640); await shotsAt(A, 'fill-recipe-read', 360, 1300); await closeSheets(A);
+
+    await A.evaluate(id => openComments(id, true), m.id); await sheetReady(A, read + '.jr-story');
+    const mv = await text(A, read + '.jr-detail');
+    check(mv.includes('김하루 감독') && mv.includes('2019년') && mv.includes('112분') && mv.includes('박여름') && mv.includes('낡은 집을 고치며'), '영화 상세에 개봉 연도와 출연, 줄거리');
+    await noSideScroll(A, '영화 상세'); await shotsAt(A, 'fill-movie-read', 360, 900);
+    // 새 칸이 없던 때의 행처럼: 서버에서 칸을 뺌
+    const cut = await fetch(`http://127.0.0.1:8080/v1/projects/demo-uritrip/databases/(default)/documents/groups/${gid}/rows/${m.id}?updateMask.fieldPaths=${encodeURIComponent('`출연`')}`, { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'content-type': 'application/json' }, body: '{"fields":{}}' });
+    if (!cut.ok) throw new Error('칸 빼기 실패'); await A.waitForFunction(id => !rowsOf('피드').find(x => x.id === id).출연, {}, m.id);
+    await tap(A, read + '[data-x-edit]'); await sheetReady(A, editor + '[name=xtitle]'); await save();
+    check(!(await row('물결의 집')).수정됨, '새 칸이 없는 예전 기록을 그대로 저장하면 고친 것으로 치지 않음');
+    await tap(A, read + '[data-x-edit]'); await sheetReady(A, editor + '[name=xtitle]');
+    await write({ 출연: '이봄, 박여름', 감독: '김하루, 이틀', 상영분: '113', 개봉: '2020', 줄거리: STORY + '\n끝.', text: '기대돼요.', xplace: '집', xlink: 'https://movie.example.org/house2' }); await save(); await quiet();
+    const again = fields((await restGet(`groups/${gid}/rows/${m.id}`)).doc);
+    check(again.출연 === '이봄, 박여름' && again.개봉 === '2020' && again.줄거리.endsWith('끝.') && again.링크.endsWith('house2') && again.수정됨 === '예', '여러 칸을 한 번에 고쳐도 서버가 받음');
+    await tap(A, read + '[data-x-finish]'); await sheetReady(A, editor + '[name=xtitle]');
+    check(await val('출연') === '이봄, 박여름' && await val('줄거리') === STORY + '\n끝.' && !!await A.$(editor + '.jr-fold[open]'), '찜을 기록으로 이을 때도 새 칸이 그대로');
+    await closeSheets(A);
+    const seeded = await A.evaluate(id => DailyJournal.seed(null, null, { source: rowsOf('피드').find(x => x.id === id) }), m.id);
+    check(seeded.이은찜 === m.id && seeded.개봉 === '2020' && seeded.줄거리 === STORY + '\n끝.', '다른 사람의 찜을 이을 때 옮기는 값에도 새 칸');
+    await A.evaluate(() => { DRAFTS.clear(); setTab('home'); }); await tap(A, '[data-jr=wish]'); await A.waitForSelector('.jr-search input');
+    await set('.jr-search input', '박여름'); check((await text(A, '.jr-list')).includes('물결의 집'), '출연한 사람으로 검색');
+
+    // 운동: 메뉴가 꺼진 간단 모임에서도 피드에 남고, 동작을 체크하며 따라감
+    await make('meetup', '주말 운동'); await A.evaluate(() => setTab('feed'));
+    check(await A.evaluate(() => !hasMod(curTrip(), 'workout') && hasMod(curTrip(), 'feed')), '운동 메뉴가 꺼진 모임');
+    await fill('workout', { 제목: '집에서 하는 하체', 토픽: '근력', 운동분: '25', 세트수: '3', 운동법: '스쿼트 12회 3세트, 사이에 60초 쉬기\n- 런지 10회 3세트\n③ 벽에 기대 앉기 40초' }, 'log');
+    await sheetReady(A, editor + '[name=xtitle]'); await shotsAt(A, 'fill-workout-form', 360, 1300); await save(); await quiet();
+    const w = await row('집에서 하는 하체');
+    check(w.기록종류 === 'workout' && w.운동법.split('\n').length === 3, '메뉴가 꺼져 있어도 피드가 있으면 저장');
+    await A.evaluate(() => closeOverlay()); await A.waitForFunction(() => !overlays.length); await sleep(400);
+    check((await text(A, `#post-${w.id}`)).includes('운동 순서 보기') && (await text(A, `#post-${w.id} .jr-head`)).includes('25분'), '피드 카드에서 운동 순서로 들어감');
+    await shotsAt(A, 'fill-workout-card', 360, 640);
+    await tap(A, `#post-${w.id} .jr-read-more`); await sheetReady(A, read + '.jr-steps');
+    const moves = await A.$$eval(read + '.jr-steps label span', l => l.map(x => x.textContent));
+    check(moves[1] === '런지 10회 3세트' && moves[2] === '벽에 기대 앉기 40초', '글머리와 동그라미 번호도 겹치지 않음');
+    await tap(A, read + '.jr-steps label'); check(!!await A.$(read + '.jr-steps input:checked'), '동작을 하나씩 체크');
+    await noSideScroll(A, '운동 상세'); await shotsAt(A, 'fill-workout-read', 360, 900); await closeSheets(A);
+
+    // 저장할 수 없는 자리
+    const no = await A.evaluate(async () => {
+      const g = curTrip(), keep = g.modules, out = [];
+      const ask = () => openCompose('', { shelf: 'recipe', preset: { 제목: '안 됨' }, onSent() {} });
+      g.modules = ['plan']; out.push(await ask(), document.querySelector('#toasts').textContent); g.modules = keep;
+      const v = g.viewers, o = g.owner; g.viewers = [myUid()]; g.owner = 'x'; out.push(await ask(), document.querySelector('#toasts').textContent); g.viewers = v; g.owner = o;
+      return [...out, overlays.length];
+    });
+    check(no[0] === false && no[1].includes('레시피나 피드를 켜면') && no[2] === false && no[3].includes('보기만') && no[4] === 0, '볼 자리가 없는 모임과 보기 전용에서는 까닭을 말하고 false');
+  } finally { await A.browserContext().close(); }
 }

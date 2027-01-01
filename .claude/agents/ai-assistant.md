@@ -39,6 +39,7 @@ description: 우리 모임 앱의 AI 영역 전담 — 앱이 주는 AI(서버 �
 - 프레임워크·번들러를 들이지 않는다. 기존 오버레이·토스트·폼 헬퍼와 문체를 따르고, CSS 클래스는 페이지와 겹치지 않게 접두어(`ai-`, `cp-`)를 붙인다.
 - 일정의 지도 위치(`위치` · 위도 · 경도 · 좌표 같은 이름 `GEO_KEYS`)는 AI가 제안하지 않는다(좌표를 지어내지 않게, 도구 오류로 ‘지도에서 고르기’ 안내). 요약에는 위치를 고른 일정 수만(카카오에서 고른 위치 `{src,kakaoId,q}` 는 그 수에도 넣지 않음: 찾았는지 여부가 드러나지 않게). 지도 그림은 `vendor/maplibre`(같은 출처, 바깥 CDN 스크립트를 들이지 않는 원칙은 그대로).
 - 추천: `suggest_places` 는 모임이 있을 때, `suggest_trips` 는 `_hub` 대화(내 모임)에서만. 결과는 `m.places` · 목록으로만, 넣기는 페이지의 `addPlace` · `openForm` · `openPollForm` 으로만. 추천 이유의 가격 · 별점 · 영업시간은 지운다. 작은 사진은 위키미디어 주소만.
+- 기록 카드(레시피 · 영화 · 운동): 칸과 글은 표 `KEEP` 하나, 카드 도구는 `suggest_recipes` · `suggest_movies` · `suggest_workouts`, 찾기 도구는 표 `FIND`(`find_recipe_pages` → 서버 `/recipes`, `find_movie_page` → 위키백과). 카드에 있어도 저장은 사람이 `openCompose` 에서 누를 때만. 주소는 이 대화에서 실제로 읽은 것(`m.found`)과 사용자가 적은 것만 남기고, 레시피는 재료가 그 페이지와 맞을 때만. 어느 사이트를 볼지는 모델이 고른다(`pages`, `{q}` 자리 하나 · https 만): 코드에 사이트 이름을 적지 않고, 검색 화면 주소에 사용자의 글이 실리지 않게 `searchPages` 의 검사를 느슨하게 하지 않는다. 유료 검색과 검색 키는 쓰지 않는다.
 - 카카오에서 온 값(이름 · 주소 · 좌표 · 장소 ID · 찾았는지 여부)은 요약 · 노트 · 도구 결과 · 후기 요청 어디에도 넣지 않는다. 사진 주소도 모델에 보내지 않는다.
 - 후기 요약(`mountReview`)은 대화와 분리한 한 번짜리 호출: 누를 때만, 장소 이름과 지역만. Anthropic `web_search`(pause_turn 은 받은 content 그대로 이어서) · OpenAI `web_search` 만, Gemini 는 안내만. 출처가 없으면 보이지 않고, 메모리에만 두며 계정이 바뀌면 비운다. 기억의 키는 `reviewKey`(이름에 지역이 들어 있으면 지역이 있든 없든 같은 곳, 아니면 지역마다 따로: 같은 곳을 두 번 물어 요금이 나가지 않게).
 - 대화는 모임마다 여러 개, 이 기기의 IndexedDB `uritrip-chats` 에만. 새 칸을 저장하려면 `packChat` · `unpackChat` 두 곳에 이름을 적는다(객체를 통째로 넣지 않음). 넣지 않는 것: 사진 바이트 · 키 · `native` · `th` · 카카오 값 · `read_feed` · `list_groups` 의 결과(`keepOut`). 붙여 넣은 키는 `send` 에서 `hideKeys` 로 가린 다음 메모리 · 요청 · 저장에 넣는다. 되살릴 때 모양이 다르면 그 대화만 건너뛰고 기록은 지우지 않는다. 모양을 바꾸면 `REC_VER` 를 올리고 옛 버전을 읽는 길을 둔다.
@@ -56,6 +57,7 @@ description: 우리 모임 앱의 AI 영역 전담 — 앱이 주는 AI(서버 �
 - [ ] 대화 저장 · 탭만 빠르게: `AI_ONLY=chats node tests/ai.smoke.mjs` (새로고침 · 받다가 닫힘 · 두 창 · 다른 모임 · 지우기, DB 에 있으면 안 되는 것 `DB_BANNED`), 저장 고장 · 다시 받기 · 키 가리기 · 키보드 높이는 `AI_ONLY=chats2`
 - [ ] 앱이 주는 AI: `npm --prefix tests run ai:server`(Java 21, 에뮬레이터를 스스로 띄움) — 약속을 흉내 낸 가짜 서버(`ai-mock` 의 `/app`)와 진짜 함수 둘 다. 약속이 바뀌면 `ai-mock` 도 같이. 등급 · 잔액 · 코드는 A9, 모임 잔액 · 보태기 · 선물은 A10, 코드 → SMART → 바닥 → 탈퇴와 보태기 → 다른 멤버 → 모임 지우기, 선물 → 받은 쪽 알림은 B. 회원 탈퇴의 순서와 실패는 `tests/smoke.mjs`(포트 5001 에 `/wallet/close` 만 있는 가짜). 새 계정의 첫 질문은 안내 창을 실제로 누르고 지나간다(`ask(…, true)` · `notice`)
 - [ ] 추천과 후기만 빠르게: `AI_ONLY=place node tests/ai.smoke.mjs`
+- [ ] 기록 카드와 찾기, 대화 창 머리의 영역 표시만 빠르게: `AI_ONLY=daily node tests/ai.smoke.mjs`
 - [ ] `node --check ai.js`, 인라인 스크립트가 파싱됨
 - [ ] `node tests/ai.smoke.mjs` 통과(실제 `index.html` 데모 모드 + `tests/ai-mock.mjs`, 실제 키·실제 호출 없음): 키 연결·스트리밍·중단·오류 안내, 세 제공사의 읽기 도구 왕복·제안 카드·적용·취소·잘못된 제안·바뀐 행·피드 쓰기 거절·결과 알림, 간단 모임(종류별 요약·꺼진 기능 거절·원만), 키 유출·XSS·360~430px. 테스트 예시(`tests/fixtures/seed.mjs`, 페이지마다 `seedPage`)는 모임이 둘이라 ‘내 모임’에서 시작하니 모임 카드를 눌러 연 뒤 확인. 빠른 질문 · 초안 예시에 예시 데이터의 이름(민아 · 세윤 · 지호 등)을 넣지 않는다. 스크린샷(`tests/shots/ai-*`, 라이트/다크)을 눈으로 확인
 - [ ] 정산 팀(`ai.smoke` 8e): 요약의 팀 · 나누기, 팀 구성 바꾸기 거절, 모르는 대상 · 팀 이름 결제자 거절, 직접 고르기 제안 → 카드에 이름 → 참조로 저장

@@ -4,6 +4,7 @@
 //   · silent(헤더도 안 옴) · slow(조각마다 100ms, 40조각) · long(10만 토큰 넘는 프롬프트의 사용량)
 //   · { usage, output, before, wait, gate }(정한 사용량으로 답함. before = 답이 시작될 때까지, wait = 첫 글자와 끝 사이의 밀리초, gate = wait 대신 기다릴 약속)
 import http from 'node:http';
+import { gzipSync } from 'node:zlib';
 
 export const USAGE = {
   start: { input_tokens: 321, cache_creation_input_tokens: 2048, cache_read_input_tokens: 1024, cache_creation: { ephemeral_5m_input_tokens: 2048, ephemeral_1h_input_tokens: 0 }, output_tokens: 3 },
@@ -79,4 +80,65 @@ export async function startUpstream(port) {
     requests, next: (...m) => modes.push(...m), drop: () => modes.splice(0), get last() { return requests[requests.length - 1]; }, get closed() { return closed; },
     close: () => { server.closeAllConnections(); return new Promise(r => server.close(r)); },
   };
+}
+
+/* ── 가짜 레시피 사이트 (functions/recipes.js 가 여는 쪽) ──
+   에뮬레이터의 함수는 RECIPE_SITE_URL 이 있으면 *.test 로 가는 연결만 이리로 돌린다. 글은 모두 여기서 지은 것.
+   어느 호스트든 /find/<이름> 은 아래 SCREENS 의 검색 화면, /recipe/<번호> 는 레시피. ROBOTS 에 없는 호스트의 robots.txt 는 404 */
+const ld = (...o) => o.map(x => `<script type="application/ld+json">${typeof x === 'string' ? x : JSON.stringify(x)}</script>`).join('\n');
+const html = (body, head = '') => `<!doctype html><html><head><meta charset="utf-8"><title>가짜</title>${head}</head><body>${body}</body></html>`;
+export const mockRecipe = (n, extra = {}) => ({
+  '@context': 'http://schema.org/', '@type': 'Recipe', name: `시험 볶음밥 ${n}`, author: { '@type': 'Person', name: `요리사${n}` },
+  aggregateRating: { '@type': 'AggregateRating', ratingValue: '5', reviewCount: '11' }, totalTime: 'PT15M', recipeYield: '2 servings',
+  recipeIngredient: [`밥 ${n}공기`, '간장 1큰술'], recipeInstructions: [{ '@type': 'HowToStep', text: `밥 ${n}공기를 센 불에 2분 볶는다` }, { '@type': 'HowToStep', text: '간장을 넣는다' }], ...extra,
+});
+const cards = (...ids) => ids.map(n => `<li><a href="/recipe/${n}"><img src="x.jpg"></a>\n<a class=t href='/recipe/${n}'>시험 볶음밥 ${n}</a></li>`).join('');
+export const SCREENS = {
+  basic: `<a href="/">볶음밥 집</a> <a href="/find/basic?q=김치볶음밥">김치볶음밥</a> <a href="/rank/rice">볶음밥 모음</a>
+    <a href="/shop/goods.php?no=1&amp;a=b">볶음밥 그릇</a><a href="/shop/goods.php?no=2&amp;a=b">볶음밥 접시</a><a href="/shop/goods.php?no=3&amp;a=b">볶음밥 팬</a>
+    <a href="/recipe/1"><img alt="시험 볶음밥" src="1.jpg"></a><a href="/recipe/2" title="새우 볶음밥"><b>보기</b></a> <a data-x="1" href="/recipe/3#c">새우 볶음 <em>밥</em></a><a href="https://www.s1.test/recipe/4"><img src="4.jpg"></a>
+    <a href="/recipe/5">라면</a><a href="https://other.test/recipe/6">볶음밥</a><a href="http://s1.test/recipe/7">볶음밥</a><a href="https://127.0.0.1/recipe/7">볶음밥</a><a href="javascript:alert('볶음밥')">볶음밥</a><a name="볶음밥">볶음밥</a><a href="https://www.s1.test/recipe/4">볶음밥 4</a>`,
+  list: ld({ '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', name: '볶음밥', item: 'https://s1.test/rank/rice' }] }, { '@graph': [{ '@type': 'SearchResultsPage', mainEntity: { '@type': 'ItemList', itemListElement: [{ '@type': 'ListItem', position: 1, url: 'https://s1.test/recipe/11' }, { '@type': 'ListItem', item: { '@type': 'Recipe', name: '볶음밥', url: '/recipe/12' } }, { '@type': 'ListItem', name: '라면', url: '/recipe/13' }] } }] }) + cards(1, 2),
+  empty: '<div id="root"></div><script>window.DATA = ["/recipe/1"]</script>', many: cards(1, 2, 3, 4, 5, 6, 7, 8), popular: cards(1, 2, 301, 302, 303), // 301 별점 4.8 후기 20,000 · 302 별점 2 후기 20,000 · 303 별점 5 후기 2
+  mixed: cards(203, 202, 204, 206, 207, 1), other: cards(208, 2), slow: cards(201, 1, 2), moved: cards(205), secret: '<a href="/secret/recipe/5">볶음밥</a><a href="/secret/recipe/6">볶음밥</a><a href="/to-closed">볶음밥</a><a href="/recipe/7">볶음밥</a>',
+};
+const ROBOTS = {
+  'closed.test': 'User-agent: *\nDisallow: /', 'named.test': 'User-agent: *\nAllow: /\n\nUser-agent: OtherBot\nUser-agent: recipereader\nDisallow: /', 'down.test': 500, 'hidden.test': 403,
+  'part.test': 'User-agent: *\r\nDisallow: /secret/ # 여기만', 'welcome.test': 'User-agent: *\nDisallow: /\nUser-agent: RecipeReader\nDisallow:',
+};
+export async function startRecipeSite(port) {
+  const requests = [], robots = [];
+  const server = http.createServer(async (req, res) => {
+    const u = new URL(req.url, `https://${req.headers.host}`);
+    const send = (body, status = 200, head = {}) => { res.writeHead(status, { 'content-type': 'text/html; charset=UTF-8', ...head }); res.end(body); };
+    const go = to => send('', 302, { location: to });
+    const slow = async () => { res.writeHead(200, { 'content-type': 'text/html' }); while (!res.destroyed) { res.write('<p>느림</p>'); await sleep(200); } };
+    if (u.pathname === '/robots.txt') {
+      robots.push(u.hostname);
+      const r = ROBOTS[u.hostname] ?? 404;
+      return typeof r === 'string' ? send(r, 200, { 'content-type': 'text/plain' }) : send('없음', r);
+    }
+    requests.push({ host: u.hostname, path: u.pathname, url: req.url, headers: req.headers });
+    const screen = /^\/find\/(\w+)$/.exec(u.pathname)?.[1];
+    if (screen) return screen === 'broken' ? send('PRIVATE_SITE_ERROR', 500) : Object.hasOwn(SCREENS, screen) ? send(html(SCREENS[screen])) : send('없음', 404);
+    const id = Number(/\/recipe\/(\d+)$/.exec(u.pathname)?.[1]), rated = (ratingValue, ratingCount) => ({ aggregateRating: { ratingValue, ratingCount } });
+    if (id === 201) return slow();
+    if (id === 202) return send(html(`${'가'.repeat(1_100_000)}${ld(mockRecipe(202))}`)); // 3MB 를 넘음
+    if (id === 203) return send(html('<p>레시피 자료 없음</p>'));
+    if (id === 204) return send('PRIVATE_SITE_ERROR', 500);
+    if (id === 205) return go('/recipe/9');
+    if (id === 206) return send('PRIVATE_SITE_ERROR', 403);
+    const extra = { 207: { recipeInstructions: undefined }, 208: { name: '라면' }, 301: rated(4.8, 20000), 302: rated(2, 20000), 303: rated(5, 2) }[id];
+    if (id) return send(html(ld(mockRecipe(id, extra)), id === 8 ? '<meta content="맛 &amp; 집 > 부엌" property="og:site_name">' : ''));
+    const made = {
+      '/zip': () => send(gzipSync(html(ld(mockRecipe(7)))), 200, { 'content-encoding': 'gzip' }),
+      '/bomb': () => send(gzipSync(Buffer.alloc(40_000_000, 32)), 200, { 'content-encoding': 'gzip' }),
+      '/moved': () => go('/recipe/8'), '/loop': () => go('/loop'), '/slow': slow, '/forbidden': () => send('PRIVATE_SITE_ERROR', 403), '/to-closed': () => go('https://closed.test/recipe/8'),
+      '/to-http': () => go('http://cook.test/recipe/8'), '/to-local': () => go('https://localhost/recipe/8'), '/to-meta': () => go('https://169.254.169.254/latest'), '/to-port': () => go('https://cook.test:8443/recipe/8'),
+      '/json': () => send(JSON.stringify(mockRecipe(7)), 200, { 'content-type': 'application/json' }),
+    }[u.pathname];
+    return made ? made() : send('없음', 404);
+  });
+  await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
+  return { requests, robots, close: () => { server.closeAllConnections(); return new Promise(r => server.close(r)); } };
 }

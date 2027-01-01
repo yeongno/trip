@@ -167,7 +167,8 @@ describe('글의 폭', () => {
   });
   test('들지 않은 모임의 글: 필요한 칸만 남기고, 때는 표지의 것, 그림 데이터가 아닌 미리보기는 비움', () => {
     const fn = name => `${cut(html, `function ${name}(`, '\n}\n')}\n}\n`;
-    const { wideRec, markRec } = new Function(`const normRow = (tab, r) => ({ tab, ...r }), tsToMs = t => t.ms, photosOf = r => { try { return JSON.parse(r.사진정보 || '[]'); } catch (e) { return []; } }, isJoined = g => g === 'mine';
+    const { wideRec, markRec } = new Function(`const normRow = (tab, r) => ({ tab, ...r }), tsToMs = t => t.ms, photosOf = r => { try { return JSON.parse(r.사진정보 || '[]'); } catch (e) { return []; } }, isJoined = g => g === 'mine',
+      DailyJournal = { isShelf: k => k === 'recipe', spec: () => ({ props: ['몇인분', '조리분', '재료', '조리법'] }) };
       ${fn('wideRec')}${cut(html, 'const markRec = ', '\n')}\nreturn { wideRec, markRec };`)();
     const k = markRec('g_p', { gid: 'g', post: 'p', uid: 'u', at: { ms: 1e12 } }), ok = 'data:image/webp;base64,AAAA';
     assert.deepEqual(k, { id: 'g_p', gid: 'g', post: 'p', uid: 'u', at: 1e12 });

@@ -170,9 +170,29 @@
 .jr-steps small{color:var(--muted);font-size:var(--fs-13)}
 .jr-steps label{cursor:pointer;gap:var(--s3);min-height:46px;padding:var(--s2) 0;line-height:1.55;font-size:var(--fs-15)}
 .jr-steps label+label{border-top:1px solid var(--line)}
-.jr-steps label b{color:var(--accent);margin-right:var(--s2)}
+.jr-steps label b{flex:none;min-width:1.2em;color:var(--accent);font-variant-numeric:tabular-nums}
+.jr-steps label span{min-width:0;overflow-wrap:anywhere}
 .jr-steps input{appearance:auto;flex:none;width:20px;height:20px;font-size:var(--fs-16);accent-color:var(--accent)}
-.jr-steps input:checked+span{color:var(--muted);text-decoration:line-through}
+.jr-steps input:checked~span{color:var(--muted);text-decoration:line-through}
+.jr-story{margin-top:var(--s4)}
+.jr-story h4{margin:0 0 var(--s1);font-size:var(--fs-16)}
+.jr-story p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit;font-size:var(--fs-15);line-height:1.65}
+.jr-src{display:flex;align-items:center;gap:var(--s3);min-height:52px;margin-top:var(--s3);padding:var(--s2) var(--s3) var(--s2) var(--s4);border:1px solid var(--line);border-radius:var(--r-ctl);text-decoration:none}
+.jr-src .i{flex:none;color:var(--accent)}
+.jr-src .i:last-child{width:16px;height:16px;color:var(--muted)}
+.jr-src span{flex:1;min-width:0;line-height:1.35}
+.jr-src b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-15);font-weight:680}
+.jr-src small{color:var(--muted);font-size:var(--fs-13)}
+.jr-src:active{background:var(--accent-soft)}
+.jr-fold{margin-top:var(--s3);border-block:1px solid var(--line)}
+.jr-fold summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;cursor:pointer;list-style:none;font-size:var(--fs-15);font-weight:650}
+.jr-fold summary::-webkit-details-marker{display:none}
+.jr-fold summary .i{width:17px;height:17px;color:var(--muted);transform:rotate(90deg)}
+.jr-fold[open] summary .i{transform:rotate(-90deg)}
+.jr-fold[open]{padding-bottom:var(--s4)}
+.jr-fold .jr-values{margin-top:var(--s1)}
+.jr-editor .jr-fold .jr-values .field:first-child{flex:0 0 34%}
+.jr-editor .jr-fold summary+.field{margin-top:var(--s1)}
 .jr-bridge.btn{width:100%;margin-top:var(--s3);min-height:46px;white-space:normal;height:auto;line-height:1.4;font-size:var(--fs-14)}
 .jr-read-more{margin:0 var(--s2);min-height:44px}
 @media(max-width:379px){

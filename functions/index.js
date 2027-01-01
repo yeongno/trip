@@ -6,8 +6,9 @@ import { onDocumentDeleted } from 'firebase-functions/firestore';
 import { onRequest } from 'firebase-functions/https';
 import { defineSecret } from 'firebase-functions/params';
 import * as logger from 'firebase-functions/logger';
-import { ANTHROPIC_VERSION, DEFAULT_TIER, HUB, IDLE_MS, MAX_BODY, REGION, TIERS, TIMEOUT_S, TOTAL_MS, allowedOrigin, firstEventMs, upstreamBase } from './config.js';
+import { ANTHROPIC_VERSION, DEFAULT_TIER, HUB, IDLE_MS, MAX_BODY, RECIPES_ON, REGION, TIERS, TIMEOUT_S, TOTAL_MS, allowedOrigin, firstEventMs, upstreamBase } from './config.js';
 import { Fail, costMicro, docId, groupId, guessOutput, mergeUsage, mostMicro, noUsage, readChat, sseFrames, walletView } from './core.js';
+import { findRecipes } from './recipes.js';
 import { closeWallet, giftToFriend, giveToGroup, overBudget, ownerFor, readQuota, readWallets, recordUsage, redeemCode, refundTurn, returnGroupWallet, takeTurn } from './store.js';
 
 initializeApp();
@@ -53,6 +54,13 @@ async function gift(req, res) {
 async function close(req, res) {
   await closeWallet({ uid: await signedIn(req), now: Date.now() });
   res.json({ wallet: walletView() });
+}
+
+// 로그인만 본다: 모임의 것을 읽지도 쓰지도 않고 질문 수로 세지도 않는다
+async function recipes(req, res) {
+  if (!RECIPES_ON) throw new Fail(404, 'not_found', 'no such path');
+  const uid = await signedIn(req);
+  res.json(await findRecipes({ uid, body: req.body }));
 }
 
 async function chat(req, res) {
@@ -134,7 +142,7 @@ async function chat(req, res) {
   res.end();
 }
 
-const ROUTES = { '/chat': ['POST', chat], '/status': ['GET', status], '/redeem': ['POST', redeem], '/group/give': ['POST', give], '/gift': ['POST', gift], '/wallet/close': ['POST', close] };
+const ROUTES = { '/chat': ['POST', chat], '/status': ['GET', status], '/redeem': ['POST', redeem], '/group/give': ['POST', give], '/gift': ['POST', gift], '/wallet/close': ['POST', close], '/recipes': ['POST', recipes] };
 
 // cors: false — 허용 출처는 아래에서 직접 다룬다. 이 값이 없으면 에뮬레이터가 모든 출처를 허용해 버린다
 export const ai = onRequest({

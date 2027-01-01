@@ -47,6 +47,23 @@ export const MAX_BODY = 6 * 1024 * 1024;
 export const MAX_MESSAGES = 60;
 export const MAX_OUTPUT_TOKENS = 8192;
 
+/* 레시피 찾기 (POST /recipes, recipes.js). RECIPES_ON 을 false 로 바꿔 배포하면 길 전체가 404. 사이트 이름은 여기에도 코드에도 적지 않는다 */
+export const RECIPES_ON = true;
+export const RECIPE_ITEMS = 3;             // 돌려주는 레시피 수
+export const RECIPE_SCREENS = 3;           // 한 번에 받는 검색 화면 주소 수
+export const RECIPE_PAGES = 6;             // 그 화면들에서 골라 여는 레시피 페이지 수
+export const RECIPE_PAGE_MS = 6_000;       // 페이지 하나
+export const RECIPE_ROBOTS_MS = 3_000;     // robots.txt 하나
+export const RECIPE_TOTAL_MS = 15_000;     // 요청 전체. 그때까지 읽은 것으로 답한다
+export const RECIPE_MAX_BYTES = 3 * 1024 * 1024; // 페이지 하나의 크기 (압축을 푼 뒤)
+export const RECIPE_HOPS = 3;              // 따라가는 넘겨주기 수
+export const RECIPE_PER_MINUTE = 10;       // 사람마다 1분에 (이 아래의 수는 모두 메모리에서 인스턴스마다 따로 셈)
+export const RECIPE_PER_DAY = 20;          // 사람마다 하루에 찾기(q). 기억에서 답한 것은 세지 않는다
+export const RECIPE_AT_ONCE = 4;           // 인스턴스 하나가 한꺼번에 읽는 요청 수
+export const RECIPE_MEMO_MS = 600_000;     // 같은 찾기의 답과 robots.txt 를 두는 시간
+export const RECIPE_MEMO_CHARS = 1_000_000; // 그 답들의 글자 수 합
+export const RECIPE_ROBOTS = 100;          // robots.txt 를 두는 호스트 수
+
 /* 기록을 두는 기간. 문서의 expireAt 에 적고, 지우는 일은 Firestore TTL 정책(firestore.indexes.json)이 한다.
    6개월을 180일로 센다: TTL 이 하루쯤 늦게 지워도 어느 달에서 세든 6개월(가장 짧으면 181일)을 넘지 않게 */
 export const KEEP_MS = 180 * 86_400_000;      // aiUsage · aiGroups · aiUsers (뒤의 둘은 마지막으로 쓴 때부터) · 지갑을 닫은 사람의 aiLedger
@@ -84,3 +101,5 @@ export const allowedOrigin = o => ORIGINS.includes(o) || (EMULATOR && /^http:\/\
 // 가짜 제공사 주소와 짧은 기다림은 에뮬레이터에서만 (운영에서는 환경 변수를 보지 않음)
 export const upstreamBase = () => (EMULATOR && process.env.AI_UPSTREAM_URL) || 'https://api.anthropic.com';
 export const firstEventMs = () => (EMULATOR && Number(process.env.AI_FIRST_EVENT_MS)) || FIRST_EVENT_MS;
+// 가짜 레시피 사이트: 에뮬레이터에서 이 주소가 있으면 *.test 로 가는 연결만 그리로 돌린다 (다른 주소는 진짜와 같은 길을 탄다)
+export const recipeStand = () => (EMULATOR && process.env.RECIPE_SITE_URL) || '';

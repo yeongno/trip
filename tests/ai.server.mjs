@@ -105,8 +105,39 @@ const dark = (page, on) => page.evaluate(d => { if (d) document.documentElement.
 async function shot360(page, name) { await page.setViewport({ width: 360, height: 740, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(250); await shot(page, `${name}-360`); await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(200); }
 async function shot(page, name) { for (const d of [false, true]) { await dark(page, d); await sleep(250); await page.screenshot({ path: join(SHOTS, `ai-app-${name}-${d ? 'dark' : 'light'}.png`) }); } await dark(page, false); }
 
+/** A11. 레시피 찾기 → 카드 → 서버의 행 (앱 AI, 가짜 서버). 혼자: AI_ONLY=recipes */
+async function recipes() {
+  section('A11. 레시피 찾기와 카드 (앱 AI)');
+  const ctxW = await browser.createBrowserContext(), W = await open(ctxW, at('appweb'), 'web'); await signedIn(W);
+  const wg = await group(W, '우리 기록', 'daily'); app.quota(wg, 9, 9); await openChat(W);
+  const url = 'https://www.10000recipe.com/recipe/9000001', ing = ['묵은지 1컵', '두부 반 모', '물 2컵'];
+  app.recipes = () => [{ url, site: '가짜레시피', title: '묵은지 찌개 끓이는 법', by: '가나', rating: 4.9, reviews: 969, views: '132.3만', servings: '2인분', minutes: 30, ingredients: ing, steps: ['중불에서 묵은지를 5분 볶는다.', '물을 붓고 20분 끓인 뒤 두부를 넣는다.'] }];
+  app.recipesLag = 700;
+  let from = mock.requests.length;
+  mock.script([{ calls: [{ name: 'find_recipe_pages', args: { query: '묵은지 찌개', pages: ['https://recipes.example.com/search?q={q}', 'https://cook.example.net/s/{q}'] } }] }, { calls: [{ name: 'suggest_recipes', args: { recipes: [{ 제목: '묵은지 찌개', 토픽: '저녁', 몇인분: 2, 조리분: 30, 재료: ing, 조리법: ['묵은지를 중불에서 5분 볶아요.', '물을 부어 20분 끓이고 두부를 넣어요.'], 링크: url }] } }] }, { text: '두부는 마지막에 넣어요.' }]);
+  await type(W, '묵은지 찌개 인기 레시피 찾아줘'); await notice(W); await noticeTap(W, '[data-ai-agree]');
+  await W.waitForSelector('.ov.ai-chat .ai-find', { visible: true }); check((await look(W, '찾는 중')).includes('레시피를 찾는 중'), '찾는 동안 한 줄');
+  await W.waitForSelector('.ov.ai-chat .ai-kp'); await idle(W); await sleep(300); app.recipesLag = 0;
+  let cs = chats(from); const names = q => (q.body.request.tools || []).map(t => t.name), fr = mock.requests.slice(from).filter(q => q.path === '/recipes');
+  check(fr.length === 1 && JSON.stringify(fr[0].body) === JSON.stringify({ q: '묵은지 찌개', pages: ['https://recipes.example.com/search?q=', 'https://cook.example.net/s/'].map(u => u + encodeURIComponent('묵은지 찌개')) }) && !!fr[0].uid && !fr[0].shapeError, '/recipes 에는 로그인 토큰과 요리 이름, AI 가 고른 검색 화면 주소만', fr.map(q => q.body));
+  check(cs.length === 3 && cs.every(q => q.body.turn === cs[0].body.turn && !q.shapeError && !('web' in q.body)) && ['find_recipe_pages', 'find_movie_page', 'suggest_recipes'].every(x => names(cs[0]).includes(x)) && cs[0].body.request.system === cs[2].body.request.system, '도구 왕복이 같은 turn', cs.map(q => [q.status, q.shapeError, names(q)]));
+  const card = await W.evaluate(() => { const o = document.querySelector('.ov.ai-chat'); return { a: [...o.querySelectorAll('.ai-kp-src')].map(x => [x.href, x.innerText.replace(/\s+/g, ' ').trim()]), area: o.querySelector('.ai-area').innerText }; });
+  check(card.a[0][0] === url && card.a[0][1] === '가짜레시피 후기 969개 묵은지 찌개 끓이는 법' && card.area.includes('우리 기록'), '카드의 출처 줄과 이야기하는 곳', card);
+  await look(W, '레시피 카드'); await shot360(W, 'recipe-find');
+  await W.$eval('.ov.ai-chat [data-ai="kp-save"]', b => { b.focus(); b.click(); }); await W.waitForSelector('.jr-editor.open [name="xlink"]'); await sleep(420);
+  check(await W.$eval('.jr-editor.open [name="xlink"]', i => i.value) === url, '작성 창에 사이트 주소');
+  await W.$eval('.jr-editor.open [data-ok]', b => b.click()); await W.waitForSelector('.ov.ai-chat .ai-kp-ok'); await settled(W);
+  const row = await W.evaluate(async id => { const r = S.data.피드.find(x => x.제목 === '묵은지 찌개'), d = (await FB.F.getDocFromServer(rowRef(id, r.id))).data(); return { 기록종류: d.기록종류, 보관: d.보관, 재료: d.재료, 조리법: d.조리법, 링크: d.링크, text: document.querySelector('.ov.ai-chat .ai-kp-ok').innerText.trim() }; }, wg);
+  check(row.기록종류 === 'recipe' && row.보관 === '기록' && row.재료.split('\n').length === 3 && row.조리법.split('\n').length === 2 && row.링크 === url && row.text === '레시피에 저장했어요', '서버의 레시피 행에 재료와 순서, 주소까지 저장되고 카드에 표시', row);
+  await closeAll(W); await W.evaluate(() => goHub()); await W.waitForFunction(() => S.hub); await sleep(400);
+  await W.evaluate(() => AI.suggestTrip()); await W.waitForSelector(`${CHAT} textarea`); await sleep(420); from = mock.requests.length; mock.script([{ text: '바다요.' }]); await ask(W, '가까운 바다'); cs = chats(from);
+  check(!names(cs[0]).some(x => /suggest_(recipes|movies|workouts)|find_/.test(x)) && (await W.$eval('.ov.ai-chat .ai-area', e => e.innerText)).includes('내 모임'), '여행지 추천에는 찾기도 기록 도구도 없음', names(cs[0]));
+  await closeAll(W); await W.close(); await ctxW.close();
+}
+
 let fatal = null;
 try {
+  if (process.env.AI_ONLY === 'recipes') await recipes(); else {
   /* ══════════ A. 약속을 흉내 낸 가짜 서버 ══════════ */
   section('A0. 처음 부르기 전의 안내 창');
   const ctxN = await browser.createBrowserContext();
@@ -123,7 +154,7 @@ try {
   await type(N, '처음 묻는 말'); await notice(N);
   const nt = await N.$eval(`${NT} .sheet`, o => o.innerText), ct0 = await chatText(N);
   check(mock.requests.length === nf && ct0.v === '처음 묻는 말' && !ct0.msgs, '첫 질문: 안내 창이 뜨고, 서버로 아무 요청도 가지 않고 대화에도 아직 없음', { n: mock.requests.length - nf, ct0 });
-  check(['이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로', '모임 안에서 물으면 그 모임의 켜 둔 기능 내용도', '다른 멤버가 적은 내용도', '서버는 질문과 답을 저장하지 않아요', '누가 어느 모임에서 언제 얼마나 썼는지는 남기고, 마지막으로 쓴 때부터 6개월 뒤에 지워요', '남은 잔액과 채운 기록, 누가 어느 모임이나 누구에게 언제 얼마를 보냈는지도 서버에 남아요. 계정이 있는 동안 지우지 않고, 탈퇴하면 6개월 뒤에 지워요'].every(x => nt.includes(x)), '안내 창: 어디로 무엇이 가고 무엇이 남는지', nt);
+  check(['레시피를 찾으면 요리 이름이나 내가 적은 주소가 앱 서버를 거쳐 레시피를 찾아 주는 사이트로 가고, 영화를 찾으면 제목이 위키백과로 가요', '이 앱의 서버를 거쳐 AI 처리 업체 Anthropic(미국)으로', '모임 안에서 물으면 그 모임의 켜 둔 기능 내용도', '다른 멤버가 적은 내용도', '서버는 질문과 답을 저장하지 않아요', '누가 어느 모임에서 언제 얼마나 썼는지는 남기고, 마지막으로 쓴 때부터 6개월 뒤에 지워요', '남은 잔액과 채운 기록, 누가 어느 모임이나 누구에게 언제 얼마를 보냈는지도 서버에 남아요. 계정이 있는 동안 지우지 않고, 탈퇴하면 6개월 뒤에 지워요'].every(x => nt.includes(x)), '안내 창: 어디로 무엇이 가고 무엇이 남는지', nt);
   check(!/claude|haiku|opus|sonnet|[·—–•※]| - /i.test(nt), '안내 창에 모델 이름과 쓰지 않는 문구가 없음', nt);
   for (const w of [360, 390, 430]) {
     await N.setViewport({ width: w, height: w === 360 ? 640 : 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await sleep(250);
@@ -174,16 +205,16 @@ try {
   const nr = chats(nf);
   check(nr.length === 1 && nr[0].body.kind === 'receipt' && nr[0].images.length === 1 && !(await N.$('.ov.ai-notice')), '영수증: 보내기를 누르면 안내를 다시 묻지 않고 그대로 이어짐', nr.map(c => [c.body.kind, c.images.length]));
   const kept = await N.evaluate(() => JSON.parse(localStorage.getItem(`uritrip:v1:ai:${myUid()}`)));
-  check(kept.notice === 3 && kept.mode === 'key' && !Object.values(kept.key).some(Boolean), '동의는 이 기기 · 이 계정의 설정 칸(notice)에 판 번호로', kept);
+  check(kept.notice === 4 && kept.mode === 'key' && !Object.values(kept.key).some(Boolean), '동의는 이 기기 · 이 계정의 설정 칸(notice)에 판 번호로', kept);
   mock.script([{ text: '두 번째 답' }]); await ask(N, '두 번째 질문');
   check(!(await N.$('.ov.ai-notice')), '한 번 동의하면 다시 뜨지 않음'); await closeAll(N);
   await N2.bringToFront(); await N2.evaluate(id => { if (S.trip !== id) openGroup(id); }, ng); await N2.waitForFunction(id => S.trip === id && FB.loaded.has(id), {}, ng);
   await openChat(N2); mock.script([{ text: '다른 창의 답' }]); await ask(N2, '다른 창 질문');
   check(!(await N2.$('.ov.ai-notice')), '같은 기기의 다른 창에서도 다시 뜨지 않음'); await N2.close(); await N.bringToFront();
-  await N.evaluate(() => { const k = `uritrip:v1:ai:${myUid()}`, c = JSON.parse(localStorage.getItem(k)); c.notice = 2; localStorage.setItem(k, JSON.stringify(c)); });
+  await N.evaluate(() => { const k = `uritrip:v1:ai:${myUid()}`, c = JSON.parse(localStorage.getItem(k)); c.notice = 3; localStorage.setItem(k, JSON.stringify(c)); });
   await N.reload({ waitUntil: 'domcontentloaded' }); await signedIn(N); await N.waitForFunction(id => S.trip === id && FB.loaded.has(id), {}, ng); await openChat(N); nf = mock.requests.length;
   await type(N, '판이 바뀐 뒤'); await notice(N);
-  check(!chats(nf).length, '앞 판(2)에 동의한 사람에게도 고친 안내가 다시 한 번 뜸'); await noticeTap(N, '.btn[data-close]');
+  check(!chats(nf).length, '앞 판(3)에 동의한 사람에게도 고친 안내가 다시 한 번 뜸'); await noticeTap(N, '.btn[data-close]');
   await closeAll(N); await N.close(); await ctxN.close();
 
   section('A1. 키 없이 바로 묻기 · 남은 수');
@@ -458,7 +489,7 @@ try {
   await O.waitForFunction(() => document.querySelector('.ov.ai-chat').innerText.includes('서버로 받은 답')); await idle(O);
   check(chats(from).length === 1, '동의하면 다시 시도가 이어짐');
   const synced = await O.evaluate(async () => { await new Promise(r => setTimeout(r, 500)); return { mine: JSON.parse(localStorage.getItem(`uritrip:v1:ai:${myUid()}`)), acct: await Account.getPrivate('ai') }; });
-  check(synced.mine.notice === 3 && synced.mine.tier === 'basic' && !('tier' in (synced.acct || {})) && synced.mine.sync === true && synced.acct && !('notice' in synced.acct) && !('mode' in synced.acct), '계정 저장을 켰어도 동의와 등급은 계정으로 올라가지 않음', { mine: synced.mine.notice, acct: Object.keys(synced.acct || {}) });
+  check(synced.mine.notice === 4 && synced.mine.tier === 'basic' && !('tier' in (synced.acct || {})) && synced.mine.sync === true && synced.acct && !('notice' in synced.acct) && !('mode' in synced.acct), '계정 저장을 켰어도 동의와 등급은 계정으로 올라가지 않음', { mine: synced.mine.notice, acct: Object.keys(synced.acct || {}) });
   await closeAll(O); await O.close();
   // 다른 기기(새 브라우저)에서 같은 계정: 저장한 키를 받기 전에 바로 물어도 서버가 아니라 내 키로
   const ctxO2 = await browser.createBrowserContext();
@@ -858,6 +889,8 @@ try {
   app.old = true; app.purse(guid, 220000); app.quota(pg, 0, 6); await G.reload({ waitUntil: 'domcontentloaded' }); await signedIn(G); await G.evaluate(id => { if (S.hub || S.trip !== id) openGroup(id); }, pg); await G.waitForFunction(id => S.trip === id && FB.loaded.has(id), {}, pg); await openChat(G); await tierG('basic'); await leftIs(/100번쯤/); mock.script([{ text: '예전 서버의 답' }]); from = mock.requests.length; await ask(G, '예전 서버'); f = await foot(G);
   check(chats(from)[0].pay === 'wallet' && !f.err && f.left === '보통 99번쯤 남음' && await from2() === '내 잔액', '예전 서버(모임 잔액을 모름)에서도 지금처럼 내 잔액으로', f); p = await wal(); check(p.heads === '내 잔액' && p.give === null, '예전 서버면 잔액 창에 모임 구역이 없음', p); app.old = false; await closeAll(G); await G.close(); await ctxP.close(); }
 
+  await recipes();
+
   check(!named.length, '앱이 주는 AI 의 화면 어디에도 모델 · 제공사 이름과 서버의 영어 글이 없음', named);
   check(!mock.requests.some(r => r.provider === 'app' && r.shapeError), '서버로 간 요청의 모양이 모두 약속대로', mock.requests.filter(r => r.shapeError).map(r => r.shapeError));
 
@@ -959,6 +992,7 @@ try {
   check(told && !left3, '받는 사람의 화면에 알림이 뜨고 알림 문서가 지워짐', [told, left3, await E2.evaluate(() => got)]);
   await E2.evaluate(() => { AI.openSettings(); }); await E2.waitForFunction(() => /보통 \d+번쯤/.test((document.querySelector('.ov.ai-set [data-ai="wallet"]') || {}).innerText || '')); check(true, '받는 사람에게 잔액이 생김');
   await closeAll(C); await C.close(); await E2.close(); await ctxC.close(); await ctxE.close(); await up.close();
+  }
 } catch (e) {
   fatal = e;
   console.log(`\nnot ok - 멈춤: ${(e && e.stack) || e}`);

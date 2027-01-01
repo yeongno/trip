@@ -10336,7 +10336,7 @@ function postHTML(r) {
   const wide = wideNow(r, curTrip());
   const own = isMine(r) || canModerate() || (wide && isCircleRun(circleById(r.폭)));
   const textHTML = (isDaily(curTrip()) || DailyJournal.kind(r) ? DailyJournal.postHead(r) : '') + postText(r, ph)
-    + (DailyJournal.kind(r) ? `<button class="btn text jr-read-more" data-jr="detail" data-id="${esc(r.id)}">${r.기록종류 === 'recipe' ? '레시피 보기' : '기록 보기'}${icon('chev', 'sm')}</button>` : '');
+    + (DailyJournal.kind(r) ? `<button class="btn text jr-read-more" data-jr="detail" data-id="${esc(r.id)}">${r.기록종류 === 'recipe' ? '레시피 보기' : r.운동법 ? '운동 순서 보기' : '기록 보기'}${icon('chev', 'sm')}</button>` : '');
   const act = `<div class="post-act">
       <button class="ab like" data-action="like" data-id="${esc(r.id)}" aria-pressed="${liked}" aria-label="좋아요${likes.length ? ` ${likes.length}개` : ''}${wide ? ', 그룹 전체가 보는 글' : ''}">${icon('heart')}${likes.length || ''}</button>
       <button class="ab" data-action="comments" data-id="${esc(r.id)}" aria-label="댓글 ${cms.length}개">${icon('comment')}${cms.length || ''}</button>
@@ -10690,15 +10690,25 @@ async function needMe() {
 }
 
 /* ── 글쓰기 · 수정 ── */
-/** from: 그룹 [피드]의 ‘글쓰기’에서 온 것. 어느 모임에 쓰는지 창 안에 보임 */
-async function openCompose(editId, { from = false, mode, source, complete = false, shelf = S.tab, day } = {}) {
+/** from: 그룹 [피드]의 ‘글쓰기’에서 온 것. 어느 모임에 쓰는지 창 안에 보임
+ *  preset: 그 종류(shelf)의 칸을 미리 채워 열기 (AI 제안). onSent(글 id): 올리기 시작할 때 한 번, 탭을 바꾸지 않음. 창을 열었으면 true */
+async function openCompose(editId, { from = false, mode, source, complete = false, shelf = S.tab, day, preset = null, onSent = null } = {}) {
   const post = editId ? S.data.피드.find(r => r.id === editId) : null;
-  if (editId && !post) return;
-  const me = await needMe(); if (!me) return;
+  if (editId && !post) return false;
+  const gid = S.trip, no = text => { toast(text); return false; };
+  if (preset) {
+    const g = curTrip(); if (!g) return no('모임을 연 뒤에 다시 눌러 주세요.');
+    if (!canEdit(g, 'feed')) return no(denyMsg(g, 'feed'));
+    if (!isDaily(g) && !hasMod(g, 'feed') && !hasMod(g, shelf)) { const w = modLabel(DailyJournal.isShelf(shelf) ? shelf : 'feed', g); return no(`${w}${josa(w, '이나', '나')} 피드를 켜면 담을 수 있어요.`); }
+  }
+  const me = await needMe(); if (!me) return false;
   const trip = curTrip();
+  if (!trip || S.trip !== gid) return no('모임이 바뀌었어요. 다시 눌러 주세요.');
   const draft = post ? null : DRAFTS.get(trip.여행);
+  const fill = preset && DailyJournal.tidy(shelf, preset), origin = preset ? JSON.stringify([shelf, mode, fill]) : '';
+  if (preset && draft && draft.origin !== origin) return no('쓰던 기록을 먼저 마무리해 주세요.'); // 같은 제안에서 온 원고만 이어 씀
   const daily = isDaily(trip) || !!DailyJournal.kind(post || draft?.journal || source) || (!draft && DailyJournal.isShelf(shelf));
-  const entry = daily && DailyJournal.seed(post, draft, { mode, source, complete, shelf, day });
+  const entry = daily && DailyJournal.seed(post, draft, { mode, source, complete, shelf, day, fill });
   const journalType = daily && DailyJournal.config(entry);
   const initialPhotos = post ? photosOf(post) : [];
   const capacity = FEED_MAX_PHOTOS - initialPhotos.length;
@@ -10710,17 +10720,17 @@ async function openCompose(editId, { from = false, mode, source, complete = fals
   const here = () => groupById(trip.id), postNow = () => S.data.피드.find(r => r.id === editId), editOpen = () => !!post && wideNow(postNow(), here());
   const wideHTML = () => (post ? (editOpen() ? wideNoteHTML(denied || wideLeft(postNow(), here())) : '') : widePickHTML(here(), wide, lost));
   const wasOpen = editOpen(); let wideShown = wideHTML();
-  const topics = daily ? DailyJournal.tagsFor(trip, entry, source && postTopic(source)) : topicList(trip);
+  const topics = daily ? DailyJournal.tagsFor(trip, entry, draft ? draft.topic : source && postTopic(source)) : topicList(trip);
   const sel = daily && (journalType || S.tab !== 'feed') ? [] : feedFilter(topics);
   // 토픽: 수정이면 그 글의 토픽, 새 글이면 필터로 토픽 하나만 보고 있을 때만 미리 선택 (마지막에 쓴 토픽은 기억하지 않음)
-  let topic = post ? postTopic(post) : source ? postTopic(source) : sel.length === 1 ? sel[0] : '';
+  let topic = post ? postTopic(post) : source ? postTopic(source) : fill ? fill.토픽 || '' : sel.length === 1 ? sel[0] : '';
   const newTopics = draft ? draft.newTopics.filter(t => !topics.includes(t)) : [];
   if (draft) topic = topics.concat(newTopics).includes(draft.topic) ? draft.topic : '';
   const topicHTML = () => `${topics.concat(newTopics).map(t => `<button type="button" class="opt" data-topic="${esc(t)}" aria-pressed="${t === topic}">${esc(t)}</button>`).join('')}
       <button type="button" class="opt" data-topic-new aria-expanded="false">${icon('plus', 'sm')}${daily ? '직접 입력' : '새 토픽'}</button>`;
   const body = `<div class="cmp-who"${daily && !from ? ' hidden' : ''}>${myFace()}${from ? `<div>${esc(me)}<span class="gc-n">${icon(KINDS[kindOf(trip)].icon, 'sm')}<span>${esc(mixName(trip))}</span></span></div>` : `<span>${esc(me)}</span>`}</div>
     ${daily ? DailyJournal.fields(entry) : ''}
-    <label class="field cmp-text"><span class="sr">내용</span><textarea name="text" autocomplete="off" rows="${daily ? 3 : 4}" maxlength="2000" placeholder="어떤 순간이었나요?">${esc(post ? post.본문 : draft ? draft.text : '')}</textarea></label>${wideShown}
+    <label class="field cmp-text"><span class="sr">내용</span><textarea name="text" autocomplete="off" rows="${daily ? 3 : 4}" maxlength="2000" placeholder="어떤 순간이었나요?">${esc(post ? post.본문 : draft ? draft.text : fill?.본문 || '')}</textarea></label>${wideShown}
     <div class="field" role="group" aria-label="토픽"><span class="f-label">${daily ? journalType?.topic || '주제' : '토픽'} <i class="req">선택</i></span>
       <div class="opts" data-topics>${topicHTML()}</div>
       <div class="tnew" data-tnew hidden><input name="topic" autocomplete="off" maxlength="20" placeholder="예: 맛집" aria-label="새 토픽 이름" enterkeyhint="done"><button type="button" class="btn ghost" data-topic-add>추가</button></div></div>
@@ -10739,8 +10749,8 @@ async function openCompose(editId, { from = false, mode, source, complete = fals
         const left = items.splice(0); // 비워 두면 남은 사진은 준비하지 않음
         left.forEach(it => it.url && URL.revokeObjectURL(it.url));
         const journal = readEntry?.(false);
-        if (!post && !drop && (ta.value.trim() || left.length || journal?.제목 || journal?.링크 || journal?.장소 || DailyJournal.hasProps(journal)) && S.data.여행.some(t => t.여행 === trip.여행))
-          DRAFTS.set(trip.여행, { text: ta.value, topic, newTopics, items: left, journal });
+        if (!post && !drop && (!untouched || untouched !== typed() || left.length) && (ta.value.trim() || left.length || journal?.제목 || journal?.링크 || journal?.장소 || DailyJournal.hasProps(journal)) && S.data.여행.some(t => t.여행 === trip.여행))
+          DRAFTS.set(trip.여행, { text: ta.value, topic, newTopics, items: left, journal, origin: draft ? draft.origin : origin });
       }
       if (daily && !post && !sent && S.trip === trip.여행 && (S.tab === 'home' || DailyJournal.isShelf(S.tab))) render();
       if (!post && S.trip === trip.여행 && S.tab === 'feed') {
@@ -10752,6 +10762,7 @@ async function openCompose(editId, { from = false, mode, source, complete = fals
     } });
   const ta = ov.querySelector('textarea');
   const readEntry = daily ? DailyJournal.bind(ov, entry) : null;
+  const typed = () => JSON.stringify([ta.value, topic, readEntry?.(false)]), untouched = fill && !draft ? typed() : ''; // 채워 준 그대로 닫으면 원고로 남기지 않음 (다시 누르면 됨)
   ov.addEventListener('click', e => { if (e.target.closest('button[data-close]')) drop = true; }, true); // 취소와 X 만 버림. 뒤로 · Esc · 가림막 · 끌어내리기는 남김
   const okBtn = ov.querySelector('[data-ok]');
   /** 보는 사람 칸과 아래 버튼만 맞춤: 적던 글자 · 초점 · 토픽 · 사진은 그대로. mine: 내가 눌러서 (그 밖의 바뀜은 다시 읽어 주지 않음) */
@@ -10871,7 +10882,7 @@ async function openCompose(editId, { from = false, mode, source, complete = fals
     if (post) {
       const changes = {};
       if (journal) {
-        for (const [k, v] of Object.entries(journal)) if (v !== post[k]) changes[k] = v;
+        for (const [k, v] of Object.entries(journal)) if (v !== (post[k] ?? '')) changes[k] = v; // 없던 칸이 빈 채면 고친 것이 아님
         if (Object.keys(changes).length) changes.수정됨 = '예';
       }
       if (text !== String(post.본문 || '').trim()) {
@@ -10892,6 +10903,10 @@ async function openCompose(editId, { from = false, mode, source, complete = fals
     }
     if (items.some(it => it.status === 'busy')) { toast('사진을 준비하는 중이에요. 잠시만요.'); return; }
     if (!daily && !text && !items.length) { ta.focus(); toast('글이나 사진을 넣어 주세요.'); return; }
+    if (onSent) { // 창을 열어 둔 사이에 나가게 됐거나 권한이 바뀌었으면 적은 것을 둔 채로 알림
+      const g = S.trip === trip.여행 && here(); if (!g) { toast('이 모임에 저장할 수 없어요.'); return; }
+      if (!canEdit(g, 'feed')) { toast(denyMsg(g, 'feed')); return; }
+    }
     sent = true;
     const u = {
       id: post ? post.id : uid('피드'), journal, revise, trip: S.trip, author: getMe() || me, text, topic, created: isoLocal(), done: 0, status: 'uploading', stage: 'photos', error: '',
@@ -10903,10 +10918,12 @@ async function openCompose(editId, { from = false, mode, source, complete = fals
     closeOverlay();
     const f = feedFilter(topicList(curTrip()));
     if (f.length && !f.includes(topic)) { const all = loadLS('feedTopics', {}); all[S.trip] = []; saveLS('feedTopics', all); } // 내 새 글이 안 보이는 필터면 전체로
-    if (daily && (S.tab === 'home' || DailyJournal.isShelf(S.tab))) DailyJournal.saved(journal);
+    if (onSent) { render(); try { onSent(u.id); } catch (e) { console.error(e); } }
+    else if (daily && (S.tab === 'home' || DailyJournal.isShelf(S.tab))) DailyJournal.saved(journal);
     else if (S.tab !== 'feed') setTab('feed'); else { render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     runUpload(u);
   });
+  return true;
 }
 
 /* ── 올리기 (사진 한 장씩 문서로 → 마지막에 글) ── */
@@ -11077,7 +11094,8 @@ async function runUpload(u) {
       rollback: e => { drop(); if (wide) { wideFail(u, e); return true; } dropPhotoDocs(u.trip, ids); }, // 글이 거절되면 올려 둔 사진도 정리 (그룹 전체 글은 실패 카드가 들고 있음)
       ...(wide ? { after: ok => { if (ok) toast('그룹 전체에 올렸어요.'); } } : {}),
     });
-    if (!wide && went) toast(u.journal ? u.journal.보관 === '찜' ? '찜 목록에 담았어요.' : '기록장에 남겼어요.' : '피드에 올렸어요.');
+    const jg = groupById(u.trip), kept = u.journal && jg && (isDaily(jg) || hasMod(jg, u.journal.기록종류)); // 메뉴가 없는 모임의 기록은 피드에만 보임
+    if (!wide && went) toast(kept ? u.journal.보관 === '찜' ? '찜 목록에 담았어요.' : '기록장에 남겼어요.' : '피드에 올렸어요.');
     else if (wide && !went && !UP.has(u.id)) upStop(u, '', denyMsg(groupById(u.trip), 'feed'), true); // 막 권한이 없어짐 (알림은 commit 이)
   } catch (e) {
     if (e === WIDE_NO) { if (myUid() === me) upStop(u, 'wide', ''); return; }
@@ -13900,6 +13918,7 @@ function privacyHTML() {
       `피드 글과 댓글, 내 모임 목록은 AI가 요청할 때만 보내요. 이메일과 계정 정보, 공유함의 계좌번호는 AI 회사로 보내지 않아요.`,
       `<b>AI와 나눈 대화</b>이 기기의 브라우저 저장소에만 계정과 모임마다 따로 저장해요. 서버에 저장하지 않고 함께하는 사람에게도 보이지 않아요. 이어서 물으면 앞에서 나눈 대화도 AI 회사로 함께 보내요. AI가 읽은 피드 글과 댓글, 내 모임 목록은 저장하지 않지만 AI의 답에 적힌 내용은 남아요. 대화 목록에서 지울 수 있고, 로그아웃하거나 모임에서 나가면 그 대화를 지워요.`,
       `<b>추천</b>장소 추천도 위와 같은 내용을 보고 해요. 내 모임에서 여행지를 추천받을 때는 적은 질문만 보내고, 모임 이름과 날짜, 인원은 AI가 요청할 때만 보내요.`,
+      `<b>레시피와 영화 찾기</b>AI에게 레시피를 찾아 달라고 하면 요리 이름은 이 앱의 서버를 거쳐 레시피를 찾아 주는 사이트로, 내가 적은 주소는 이 앱의 서버를 거쳐 그 사이트로 가요. 영화를 찾으면 영화 제목과 개봉 연도가 이 기기에서 위키백과로 바로 가요. 함께하는 사람의 이름은 넣지 않도록 해 두었고, 서버는 찾은 말과 결과를 저장하지 않아요. 찾은 내용은 답을 쓰려고 AI 회사로 보내고, 이 기기의 대화에도 남아요.`,
       `<b>웹 후기 요약</b>내 키를 연결했을 때만 있어요. 버튼을 누를 때만 장소 이름(일정이나 예약에 적은 글 그대로)과 지역을 Anthropic이나 OpenAI로 보내고, 그 회사가 웹을 검색해요. 모임 내용은 보내지 않고 결과는 저장하지 않아요.`,
       `<b>영수증 사진</b>내가 사진을 고르고 보내기를 누를 때만(매번 물어봐요) 그 한 장을 긴 변 1280px로 줄여 AI 회사로 보내요. 앱과 서버, 이 기기에 저장하지 않고 보낸 뒤에는 대화에서도 지워요. 피드 사진은 AI에게 보내지 않아요.`,
       `내 키로 쓴 AI 요금은 그 키를 만든 AI 계정에 청구돼요.`])}
@@ -15609,9 +15628,9 @@ function wideRec(d, k) {
   // 일상을 그룹 전체로 올린 경우만 기록에 표시할 항목을 받는다. 연결한 찜과 댓글은 일상 멤버만 본다.
   const entry = ['기록', '찜'].includes(d.보관) && d.제목
     ? { 제목: d.제목, 보관: d.보관, 기록일: d.기록일, 별점: d.별점, 장소: d.장소, 링크: d.링크 } : {};
-  if (entry.제목 && ['movie', 'recipe', 'workout'].includes(d.기록종류)) {
+  if (entry.제목 && DailyJournal.isShelf(d.기록종류)) {
     entry.기록종류 = d.기록종류;
-    for (const field of { movie: ['감독','상영분'], recipe: ['몇인분','조리분','재료','조리법'], workout: ['운동분','거리km','세트수','반복수','중량kg'] }[d.기록종류]) entry[field] = d[field] || '';
+    for (const field of DailyJournal.spec(d.기록종류).props) entry[field] = d[field] || '';
   }
   return { ...normRow('피드', { id: k.post, 여행: k.gid, uid: d.uid, 작성자: d.작성자, 본문: d.본문, ...entry, 작성시각: new Date(k.at).toISOString(), 폭: d.폭, 폭번: d.폭번, 사진정보: ph.length ? JSON.stringify(ph) : '' }), 좋아요수: Array.isArray(d.좋아요) ? new Set(d.좋아요).size : 0 };
 }

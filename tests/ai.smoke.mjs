@@ -7,6 +7,7 @@
 //                       (index.html 에 실제 Firebase 설정이 있어도 서버에 붙지 않음). ?noconfig 로 열면 설정을 비운 index.html 을 줌.
 //                       예시 데이터(세부 여행 + 간단 모임)는 앱에 없어서 tests/fixtures/seed.mjs 를 페이지마다 넣어 줌.
 //   AI_ONLY=place       장소 · 여행지 추천과 후기 요약(ai.place.mjs)만 (개발 중 빨리 볼 때, 완료 기준은 전체)
+//   AI_ONLY=daily       레시피 · 영화 · 운동 카드와 레시피 · 영화 찾기, 지금 이야기하는 곳(ai.daily.mjs)만
 //   AI_ONLY=chats       대화 여러 개 · 이 기기에 저장(ai.chats.mjs · ai.chats2.mjs)만 (chats2 = 뒤의 것만: 저장 고장 · 다시 받기 · 두 창 · 키)
 //   AI_SHOTS_DIR        스크린샷 저장 폴더 (기본: tests/shots, 파일 이름은 ai- 로 시작)
 //   CHROME_PATH         Chrome 실행 파일
@@ -25,6 +26,7 @@ import { seedPage } from './fixtures/seed.mjs';
 import { BLOCK_REAL_HOSTS, guardBrowser, guardPage, guardSummary, realHits } from './guard.mjs';
 import { ai4b } from './ai.4b.mjs';
 import { aiPlace } from './ai.place.mjs';
+import { aiDaily } from './ai.daily.mjs';
 import { aiChats, chatDump, DB_BANNED } from './ai.chats.mjs';
 import { aiChats2 } from './ai.chats2.mjs';
 
@@ -221,9 +223,12 @@ async function openCebu(page) {
 const NO_SAMPLING = o => !['temperature', 'top_p', 'top_k', 'thinking', 'reasoning', 'topP', 'topK'].some(k => o && k in o);
 
 const PX = () => ({ browser, newPage, ui, site, mock, KEYS, check, section, shot, sleep, until, T, CHAT, SET, openCebu, VIEW });
+// 피드가 켜진 여행에서 나가는 도구 (로그인하지 않아서 레시피 찾기는 없음)
+const TOOL_NAMES = 'read_feed,list_groups,propose_changes,suggest_recipes,suggest_movies,suggest_workouts,find_movie_page,suggest_places';
 let fatal = null;
 try {
   if (process.env.AI_ONLY === 'place') await aiPlace(PX());
+  else if (process.env.AI_ONLY === 'daily') await aiDaily(PX());
   else if (process.env.AI_ONLY === 'chats') { await aiChats(PX()); await aiChats2(PX()); }
   else if (process.env.AI_ONLY === 'chats2') await aiChats2(PX());
   else {
@@ -337,7 +342,7 @@ try {
   check('Anthropic 요청: POST /v1/messages + x-api-key · anthropic-version · 브라우저 직접 호출 헤더 · JSON', H['x-api-key'] === KEYS.anthropic && H['anthropic-version'] === '2026-10-21' && H['anthropic-dangerous-direct-browser-access'] === 'true' && /application\/json/.test(H['content-type']) && !H.authorization && !H.cookie, { v: H['anthropic-version'], ct: H['content-type'] });
   check('Anthropic 본문: model · max_tokens · stream:true · system(글자) · messages[user]', B.model === 'claude-opus-5-5' && B.max_tokens === 8192 && B.stream === true && typeof B.system === 'string' && Array.isArray(B.messages) && B.messages.length === 1 && B.messages[0].role === 'user' && typeof B.messages[0].content === 'string' && B.messages[0].content.includes('비어 있는'), { ...B, system: '(생략)', tools: '(생략)' });
   check('샘플링 값·생각 설정을 보내지 않음', NO_SAMPLING(B) && Object.keys(B).sort().join() === 'max_tokens,messages,model,stream,system,tools', Object.keys(B));
-  check('Anthropic 도구: read_feed · list_groups · propose_changes · suggest_places (input_schema · eager_input_streaming)', B.tools.map(t => t.name).join() === 'read_feed,list_groups,propose_changes,suggest_places' && B.tools.every(t => t.input_schema && t.input_schema.type === 'object' && t.eager_input_streaming === true && t.description) && B.tools[2].description.includes('준비: 할일*(글자)') && !JSON.stringify(B.tools).includes('멤버(글자)'), B.tools.map(t => Object.keys(t)));
+  check('Anthropic 도구: read_feed · list_groups · propose_changes · suggest_places (input_schema · eager_input_streaming)', B.tools.map(t => t.name).join() === TOOL_NAMES && B.tools.every(t => t.input_schema && t.input_schema.type === 'object' && t.eager_input_streaming === true && t.description) && B.tools[2].description.includes('준비: 할일*(글자)') && !JSON.stringify(B.tools).includes('멤버(글자)'), B.tools.map(t => Object.keys(t)));
   const sys = B.system;
   const must = ['세부', '2027-01-13 (수) ~ 2027-01-17 (일)', '4박 5일', '민아, 세윤', '출국 (밤 비행)', '오슬롭', '모알보알', '골드호핑', '리조트 체크인', '공항 도착', '13:00', '오슬롭 + 모알보알', '항공권', '3,053,297원', '24,000페소', '이심 (eSIM)', '수화물 구매', '출국 전 구매', 'STAYMARK 리조트', 'FLIGHTMARK123', '세윤네 → 민아네 700,517원', '오늘 날짜: 2027-01-05 (화)', '출발 8일 전', '환율: 입력 안 됨', '한국어'];
   check('지역 칸이 없는 예전 여행의 요약에는 지역 줄이 없음', !sys.includes('지역:'));
@@ -550,14 +555,14 @@ try {
       const b = r.body;
       check('OpenAI 요청: POST /v1/responses + Authorization: Bearer · JSON', r.headers.authorization === `Bearer ${KEYS.openai}` && /application\/json/.test(r.headers['content-type']) && !r.headers['x-api-key'] && !r.headers.cookie);
       check('OpenAI 본문: model · instructions · input[{role,content}] · stream:true · store:false · max_output_tokens', b.model === 'gpt-6.2-sol' && typeof b.instructions === 'string' && Array.isArray(b.input) && b.input.map(m => m.role).join() === 'user,assistant,user' && b.input[1].content === TEXT.ok && b.stream === true && b.store === false && b.max_output_tokens === 8192 && NO_SAMPLING(b) && Object.keys(b).sort().join() === 'input,instructions,max_output_tokens,model,store,stream,tools', Object.keys(b));
-      check('OpenAI 도구: function · name · parameters · strict:false', b.tools.length === 4 && b.tools.every(t => t.type === 'function' && t.parameters && t.parameters.type === 'object' && t.strict === false) && b.tools.map(t => t.name).join() === 'read_feed,list_groups,propose_changes,suggest_places', b.tools.map(t => Object.keys(t)));
+      check('OpenAI 도구: function · name · parameters · strict:false', b.tools.every(t => t.type === 'function' && t.parameters && t.parameters.type === 'object' && t.strict === false) && b.tools.map(t => t.name).join() === TOOL_NAMES, b.tools.map(t => Object.keys(t)));
       check('OpenAI: 여행 요약은 instructions 로 · 피드/다른 여행 없음', must.every(s => b.instructions.includes(s)) && mustNot.every(s => !JSON.stringify(b).includes(s)), must.filter(s => !b.instructions.includes(s)));
     } else {
       r = lastReq('gemini', /streamGenerateContent$/);
       const b = r.body;
       check('Gemini 요청: POST /v1beta/models/{model}:streamGenerateContent?alt=sse + x-goog-api-key (주소에 key 없음)', r.path === '/v1beta/models/gemini-4-hydrogen:streamGenerateContent' && r.query.alt === 'sse' && Object.keys(r.query).join() === 'alt' && r.headers['x-goog-api-key'] === KEYS.gemini && !r.headers.authorization, { path: r.path, query: r.query });
       check('Gemini 본문: system_instruction.parts · contents[user/model] · generationConfig.maxOutputTokens', b.system_instruction && typeof b.system_instruction.parts[0].text === 'string' && b.contents.map(c => c.role).join() === 'user,model,user' && b.contents[1].parts[0].text === TEXT.ok && b.generationConfig.maxOutputTokens === 8192 && NO_SAMPLING(b.generationConfig) && Object.keys(b.generationConfig).join() === 'maxOutputTokens' && Object.keys(b).sort().join() === 'contents,generationConfig,system_instruction,tools', Object.keys(b));
-      check('Gemini 도구: tools[0].functionDeclarations · parametersJsonSchema', b.tools.length === 1 && b.tools[0].functionDeclarations.map(f => f.name).join() === 'read_feed,list_groups,propose_changes,suggest_places' && b.tools[0].functionDeclarations.every(f => f.parametersJsonSchema && f.parametersJsonSchema.type === 'object' && !f.parameters), b.tools);
+      check('Gemini 도구: tools[0].functionDeclarations · parametersJsonSchema', b.tools.length === 1 && b.tools[0].functionDeclarations.map(f => f.name).join() === TOOL_NAMES && b.tools[0].functionDeclarations.every(f => f.parametersJsonSchema && f.parametersJsonSchema.type === 'object' && !f.parameters), b.tools);
       check('Gemini: 여행 요약은 system_instruction 으로 · 피드/다른 여행 없음', must.every(s => b.system_instruction.parts[0].text.includes(s)) && mustNot.every(s => !JSON.stringify(b).includes(s)));
     }
     const cases2 = [
@@ -877,7 +882,7 @@ try {
   const mq = chatPosts(nCap);
   const msys = mq[0].body.system, mtools = mq[0].body.tools;
   check('간단 모임 요약: 종류 · 날짜 · 더치페이 결과 · 꺼진 기능 표시, 환율·꺼진 할 일 내용·다른 모임은 없음',
-    ['종류: 간단 모임', '날짜: 2027-03-13 (토)', '더치페이: 멤버 3명이 똑같이 나눔', '더치페이 결과', '보낼 돈: 지호 → 민아 11,000원', '꺼진 기능: 공지, 투표, 참석, 할 일, 공유함, 회비', '저녁 모임', '역 앞 식당', '모임 도우미'].every(s => msys.includes(s))
+    ['종류: 간단 모임', '날짜: 2027-03-13 (토)', '더치페이: 멤버 3명이 똑같이 나눔', '더치페이 결과', '보낼 돈: 지호 → 민아 11,000원', '꺼진 기능: 영화, 레시피, 운동, 공지, 투표, 참석, 할 일, 공유함, 회비', '저녁 모임', '역 앞 식당', '모임 도우미'].every(s => msys.includes(s))
       && !['환율', '참석 인원 확인', '케이크 주문', '세부', 'FLIGHTMARK', '3월 모임 안내', '4월 모임 언제', '식당 예약 페이지'].some(s => msys.includes(s)), msys.slice(0, 1200));
   check('간단 모임 도구: 제안 tab 은 켜진 기능 + 여행 정보만 (숙소·준비 없음)', JSON.stringify(mtools[2].input_schema.properties.changes.items.properties.tab.enum) === JSON.stringify(['일정', '비용', '여행']), mtools[2].input_schema.properties.changes.items.properties.tab.enum);
   const merrs = mq.slice(1, 4).map(x => lastResults('anthropic', x)[0] || { text: '' });
@@ -1378,6 +1383,7 @@ try {
   await ctx2b.close();
 
   await aiPlace(PX());
+  await aiDaily(PX());
   await aiChats(PX());
   await aiChats2(PX());
 

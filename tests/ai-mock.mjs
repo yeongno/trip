@@ -132,7 +132,7 @@ function resolveRefs(v, sys) {
 /** 가짜 서버를 띄운다. { port, url, requests, mode, setMode(), script(), reset(), close() } */
 export async function startMock({ port = 0, quiet = true } = {}) {
   const state = { mode: 'ok', requests: [], preflights: [], aborted: 0, script: [], n: 0, issued: { sig: new Set(), tool: new Set(), enc: new Map(), gsig: new Set(), paused: new Set() } };
-  const app = { quotas: new Map(), turns: new Map(), nexts: [], paused: false, reject401: 0, lag: 0, statusFail: 0,
+  const app = { recipes: () => [], recipesFail: [], recipesLag: 0, quotas: new Map(), turns: new Map(), nexts: [], paused: false, reject401: 0, lag: 0, statusFail: 0,
     // 지갑: 계정마다 하나. cost = 요청 하나의 원가, freeOff = 무료 수가 남았어도 잔액으로 (하루 수 · 예산), codes = 코드 → 넣어 줄 양
     purses: new Map(), cost: { basic: 2200, smart: 44000 }, freeOff: false, codes: new Map(), used: new Set(), locked: false, redeemLag: 0, dropRedeem: false, closeFail: 0, closed: [],
     purse(uid, left, top = left) { this.purses.set(uid, { left, top }); },
@@ -334,6 +334,14 @@ export async function startMock({ port = 0, quiet = true } = {}) {
       if (app.closeFail > 0) { app.closeFail--; return fail(500, 'internal'); }
       app.purses.delete(me); app.closed.push(me);
       return json(req, res, 200, { wallet: app.wallet(me) });
+    }
+    if (req.method === 'POST' && path === '/recipes') { // 레시피 찾기: q + pages(검색 화면 1~3개) 나 url. app.recipes(body) 가 돌려주는 것들, recipesFail: ['502:recipes_unavailable', …] 차례로
+      const ks = Object.keys(body || {}).sort().join(), { q = '', pages = [], url = '' } = body || {}, web = v => typeof v === 'string' && /^https:\/\//.test(v);
+      if (!(ks === 'url' ? web(url) : ks === 'pages,q' && typeof q === 'string' && q.length >= 1 && q.length <= 40 && Array.isArray(pages) && pages.length >= 1 && pages.length <= 3 && pages.every(web))) { rec.shapeError = 'recipes body'; return fail(400, 'bad_request'); }
+      if (app.recipesLag) await sleep(app.recipesLag);
+      const [status, code] = String(app.recipesFail.shift() || '').split(':');
+      if (status) return fail(Number(status), code);
+      return json(req, res, 200, { items: app.recipes(body) || [] });
     }
     if (req.method !== 'POST' || path !== '/chat') return fail(404, 'not_found');
     const r = body.request || {}, ms = Array.isArray(r.messages) ? r.messages : [];
