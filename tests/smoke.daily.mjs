@@ -593,6 +593,14 @@ async function bundleFlow(h) {
     await A.evaluate((g1, g2) => { const at = g => rowsOf('준비').find(r => r.그룹 === g && r.할일.startsWith('돼지고기')).id; return runOps([{ action: 'update', sheet: '준비', id: at(g1), record: { 상태: '진행중', 담당: myUid(), 기한: '2027-03-09' } }, { action: 'update', sheet: '준비', id: at(g2), record: { 담당: curTrip().memberUids.find(u => u !== myUid()), 기한: '2027-03-07' } }]); }, STEW, PORK); await ready(A);
     const tags = await text(A, line('돼지고기', '.tags'));
     check(tags.includes('진행중') && tags.includes('준호, 유라') && tags.includes('3/7') && !tags.includes('3/9'), '진행중, 담당 둘, 더 이른 기한이 꼬리표로', tags);
+    check(await A.$eval(line('돼지고기'), row => {
+      const faces = [...row.querySelectorAll('.who .pav img')], amounts = [...row.querySelectorAll('.num')];
+      return faces.length === 2 && faces.every(x => x.alt === '') && amounts.length === 3 &&
+        amounts.every(x => Math.abs(x.getBoundingClientRect().right - amounts[0].getBoundingClientRect().right) < 1);
+    }), '두 담당자의 프로필과 합계, 메뉴별 양의 오른쪽 정렬');
+    check(await A.$eval(line('양파'), row => row.classList.contains('done') && !row.querySelector('.tag.s-완료') &&
+      getComputedStyle(row.querySelector('.t')).textDecorationLine === 'none' && row.querySelector('.check').getAttribute('aria-label').includes('완료 취소')),
+    '모두 체크한 재료도 이름과 양에 줄을 긋지 않고 체크로 완료 표시');
     await quiet(A); await noSideScroll(A, '묶음 카드'); await shotsAt(A, 'daily-bundle', 360, 800);
     await quiet(B); await noSideScroll(B, '그룹별로 보기'); await shotsAt(B, 'daily-bundle-split', 360, 800);
 

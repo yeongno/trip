@@ -116,7 +116,7 @@ a{color:inherit}
 .i-line{display:var(--line-mode,inline)}
 .i-art{display:var(--art-mode,none)}
 @media not (forced-colors:active){
-  :where(.hbtn:not(.paused),.tab .ic,.ico:not(.danger),.bub,.mode-g,.sh-ic,.ntc-ic,.gc-art,.jr-options,.jr-bridge,.jr-search,.tpl .art,.help-list,.al-glyph) .i,.tbar-line:not([role=alert])>.i{
+  :where(.hbtn:not(.paused),.tab .ic,.ico:not(.danger),.bub,.mode-g,.sh-ic,.ntc-ic,.gc-art,.jr-options,.jr-bridge,.jr-search,.tpl .art,.help-list,.help-t,.al-glyph) .i,.tbar-line:not([role=alert])>.i{
     --art-mode:inline;--line-mode:none;--art-ink:var(--ink)
   }
   .tab:not([aria-current]) .i,.mod-row.off .ico .i,.jr-options [aria-pressed=false] .i:first-child{filter:saturate(.8)}
@@ -273,7 +273,7 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:var(--s3);gap:var(--s1);padding:var(--s1);border-radius:var(--r-ctl);background:var(--chip)}
 .seg button{min-height:44px;font-weight:620;font-size:var(--fs-14);color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px;border-radius:var(--r-chip)}
 .seg button small{font-size:var(--fs-12);font-weight:550}
-.seg button[aria-selected="true"],:is(.art-editor,.bd) .seg button[aria-pressed="true"]{background:var(--surface);color:var(--accent);font-weight:730;box-shadow:var(--shadow-card)}
+.seg button[aria-selected="true"],.art-editor .seg button[aria-pressed="true"]{background:var(--surface);color:var(--accent);font-weight:730;box-shadow:var(--shadow-card)}
 .seg button:focus-visible{outline-offset:-4px}
 
 /* ───────── 상태 칩 · 꼬리표 글 · 숫자 배지 · 점 ─────────
@@ -477,7 +477,9 @@ html.ad body::after{height:calc(var(--ad-h) + env(safe-area-inset-bottom));box-s
 .set-group > .lbl{display:flex;align-items:center;min-height:20px}
 /* 도움말 창: 아이콘 줄(구분선), 글 16 */
 .tab-help{display:flex;justify-content:center;margin:var(--s4) 0 0}
-.help-t{min-height:44px;font-size:var(--fs-14)}
+.btn.help-t{min-height:44px;gap:var(--s2);color:var(--muted);font-size:var(--fs-14);font-weight:540;letter-spacing:-.012em}
+.btn.help-t .chev{width:14px;height:14px;margin-left:calc(-1 * var(--s1))}
+.btn.help-t:is(:focus-visible,:active,[aria-expanded="true"]){color:var(--accent)}
 .help-list{margin:0 0 var(--s2)}
 .help-row{display:flex;gap:var(--s3);margin:0;padding:var(--s3) 0;border-top:1px solid var(--line);font-size:var(--fs-16);line-height:1.5;color:var(--ink);text-wrap:pretty}
 .help-row:first-child{border-top:0;padding-top:var(--s1)}
@@ -1014,31 +1016,48 @@ a.btn{text-decoration:none}
 .grp{padding:var(--s1) var(--s4)}
 .grp-h{display:flex;align-items:center;gap:var(--s1)}
 .grp-more{margin-right:calc(-1 * var(--s3))}
-.grp-tog{flex:1;min-width:0;display:grid;grid-template-columns:var(--lead) minmax(0,1fr);column-gap:var(--s3);align-items:center;min-height:56px;padding:var(--s2) 0;text-align:left;border-radius:var(--r-ctl)}
-.grp-chev{height:28px;display:grid;place-items:center;color:var(--accent);background:var(--accent-soft);border-radius:50%;transition:transform .2s}
-.grp-chev .i{width:18px;height:18px}
+.grp-tog{flex:1;min-width:0;display:flex;gap:var(--s3);align-items:center;min-height:56px;padding:var(--s3) 0;text-align:left;border-radius:var(--r-ctl)}
+.grp-tog .ico .i{width:var(--lead);height:var(--lead)}
+.grp-chev{width:18px;height:18px;color:var(--muted);transition:transform .2s}
 .grp-tog[aria-expanded="true"] .grp-chev{transform:rotate(90deg)}
-.grp-t{display:flex;align-items:baseline;gap:var(--s2);min-width:0}
-.grp-t b{font-size:var(--fs-17);font-weight:730;overflow-wrap:anywhere}
-.grp-t small{font-size:var(--fs-13);color:var(--muted);font-weight:500;white-space:nowrap}
-.grp-t .grp-who{display:inline-flex;align-items:center;gap:2px;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.grp-who .i{width:14px;height:14px}
-.grp-t .tag{align-self:center}
-.grp-tog .bar{grid-column:2;margin-top:var(--s1)}
+.grp-t{flex:1;min-width:0}
+.grp-t b{display:block;font-size:var(--fs-17);font-weight:730;line-height:1.35;letter-spacing:-.025em;text-wrap:pretty}
+.grp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s3);margin-top:var(--s1);font-size:var(--fs-13);color:var(--muted);font-weight:500}
+.grp-meta .num{display:inline-flex;align-items:center;gap:var(--s2);white-space:nowrap}
+.grp.done > .grp-h .num{color:var(--ok);font-weight:630}
+.grp-tog .bar{width:48px;height:var(--s1)}
 .grp-tog .bar i{transition:width .3s}
+@media (max-width:359px){.grp-tog .bar{width:var(--s5)}.grp-meta{column-gap:var(--s2)}}
+.mt.who{max-width:100%;white-space:normal;gap:6px}
+.mt.who .avs{flex:none}
+.mt.who .pav:not(.ph) + .pav{margin-left:-2px}
+.mt.who .names{min-width:0}
 .grp-list{border-top:1px solid var(--line)}
 .grp-add{margin:var(--s2) 0 var(--s3)}
 .grp-empty{margin:0;padding:var(--s1) 0 var(--s2) calc(var(--lead) + var(--s3));font-size:var(--fs-14);color:var(--muted)}
 .grp-top{margin:var(--s5) 0 0;padding:0 var(--s4)}
 .grp-top h2{margin:0;font:inherit}
 .view[data-page="prep"] > .grp-top + .card{margin-top:var(--s1)}
-/* 묶음: 합친 줄(이름과 합친 양, 그 아래 메뉴마다 드는 양) · 그룹별로 보면 원래 그룹 카드가 안에 선으로 나뉘어 들어감 */
-.bd > .seg{margin:var(--s1) 0 var(--s2)}
-.bd .grp{margin-top:0;border-top:1px solid var(--line);background:none}
+/* 묶음 안의 보기 전환은 목록 첫 선에 붙인다. 화면 위의 전체 필터와 구분. */
+.bd > .seg{margin:0;padding:0;gap:0;background:none;border-radius:0;border-bottom:1px solid var(--line)}
+.bd > .seg button{position:relative;font-weight:520}
+.bd > .seg button[aria-pressed="true"]{color:var(--accent);font-weight:680}
+.bd > .seg button[aria-pressed="true"]::after{content:"";position:absolute;inset:auto 0 -1px;height:2px;background:currentColor}
+.bd > .grp-list{border:0}
+.bd .grp{margin-top:0;background:none}
+.bd .grp + .grp{border-top:1px solid var(--line)}
 .bd .grp .grp-t b{font-size:var(--fs-16)}
-.view .ln .t .num{margin-left:2px;font-weight:480}
-.ln .d > span{display:inline-block} /* 메뉴 하나의 글은 되도록 한 줄에 */
-.ln .mt.who{white-space:normal}
+/* 이름과 수량은 같은 두 열로 읽는다. 끝낸 항목도 수량과 메뉴를 다시 볼 수 있게 한다. */
+.grp .row,.list[data-ln] .row{padding:10px 0}
+.grp .row.done .t,.list[data-ln] .row.done .t{text-decoration:none}
+.row .body > .qty-line,.ln .part{display:flex;align-items:baseline;justify-content:space-between;gap:2px var(--s2);flex-wrap:wrap}
+.qty-line .num,.ln .parts .num{margin-left:auto;text-align:right;max-width:100%}
+.row .qty-line .num{font-size:var(--fs-15);font-weight:580}
+.ln .part ~ .part{margin-top:2px}
+.ln .body > .d,.grp .row .tags{margin-top:var(--s1)}
+.ln.single .body{display:flex;align-items:center;flex-wrap:wrap;column-gap:var(--s2)}
+.ln.single .body > :is(.t,.d:not(.parts)){width:100%}
+.ln.single .tags{margin-left:auto;max-width:100%}
 .row .bar{margin-top:var(--s2)}
 
 
@@ -2618,6 +2637,27 @@ html,body{overflow-anchor:none}
   <symbol id="i-copy" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M11 8h7q3 0 3 3v7q0 3 -3 3h-7q-3 0 -3 -3v-7q0 -3 3 -3Z"/><path d="M5 16q-2 0-2-3V6q0-3 3-3h7q3 0 3 2"/></g><g class="i-art" stroke="none"><rect x="2.4" y="2.4" width="13.4" height="14" rx="3.2" fill="#c4b6f8"/><rect x="8" y="7.8" width="13.6" height="14" rx="3.2" fill="#7656de"/><path d="M11.6 13h6.4M11.6 16.8h4" stroke="#fff" stroke-width="1.7"/></g></symbol>
   <symbol id="i-bag" viewBox="0 0 24 24"><g class="i-line"><path class="i-surface" d="M6.6 6h10.799999999999999q3.3 0 3.3 3.3v7.4q0 3.3 -3.3 3.3h-10.799999999999999q-3.3 0 -3.3 -3.3v-7.4q0 -3.3 3.3 -3.3Z"/><path d="M9 6V4q0-2 3-2t3 2v2M8 10v6m8-6v6M7 20v2m10-2v2"/></g><g class="i-art" stroke="none"><path d="M8.4 10.6V6.4a3.6 3.6 0 0 1 7.2 0v4.2" fill="none" stroke="#454a7a" stroke-width="2"/><path d="M4.4 8h15.2l1.3 11.2q.3 2.7-2.4 2.7H5.5q-2.7 0-2.4-2.7Z" fill="#f77a68"/><path d="M4.4 8h15.2l.4 3.2H4Z" fill="#dc544f"/><path d="m12 13.2 1 2 2.2.3-1.6 1.6.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.6 2.2-.3Z" fill="#ffe398"/></g></symbol>
   <symbol id="i-dot" viewBox="0 0 24 24"><g class="i-line"><path class="i-spot" fill="currentColor" stroke="none" d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/></g><g class="i-art" stroke="none"><circle cx="12" cy="12" r="6.4" fill="#c4b6f8"/><circle cx="12" cy="12" r="3" fill="#7656de"/></g></symbol>
+  <symbol id="i-groceries" viewBox="0 0 24 24">
+    <g class="i-line"><path d="M2 10h20l-2.4 9.5q-.4 1.5-2 1.5H6.4q-1.6 0-2-1.5ZM6 10l4-7m8 7-4-7M9 14l.5 3m5.5-3-.5 3"/></g>
+    <g class="i-art" stroke="none">
+      <path fill="#F7AF44" d="M6 14 2.5 5.8a2.7 2.7 0 0 1 5-2.1L11.6 13Z"/>
+      <path fill="none" stroke="#FFF0BD" stroke-width="1.4" d="m3.4 7 2.3-1M4.6 9.8l2.3-1"/>
+      <path fill="#1FAD80" d="M16 12C11 6 13 1 15 1c2 0 2.5 4 2 7 1-4 4-6 5-4s-2 6-6 8Z"/>
+      <path fill="#FF7359" d="M8 10c-1-5 7-7 8 0v3H8Z"/>
+      <path fill="#7954E9" d="M2.5 11h19l-1.7 8.2q-.5 2.3-3 2.3H7.2q-2.5 0-3-2.3Z"/>
+      <rect fill="#A68AFB" x="1" y="9.5" width="22" height="3.3" rx="1.65"/>
+      <path stroke="#F5EEFF" stroke-width="1.6" d="m8 15.5.4 3m3.6-3v3m4-3-.4 3"/>
+    </g>
+  </symbol>
+  <symbol id="i-guide" viewBox="0 0 24 24">
+    <path class="i-line" d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2Zm0 0v15"/>
+    <g class="i-art" stroke="none">
+      <path fill="var(--accent)" d="M1 6.8q6-1.1 11 2.1 5-3.2 11-2.1v12.8q-6-.9-11 1.9-5-2.8-11-1.9Z"/>
+      <path fill="var(--ch-lilac)" d="M2.6 3.6Q8 3 12 6.1v13.1q-4-2.8-9.4-2.3Z"/>
+      <path fill="var(--ch-violet)" d="M12 6.1q4-3.1 9.4-2.5v13.3q-5.4-.5-9.4 2.3Z"/>
+      <path fill="var(--ch-sand)" d="M15.5 4.2q1.6-.6 3.3-.6v7.1l-1.7-1.1-1.6 1.9Z"/>
+    </g>
+  </symbol>
   <symbol id="i-note" viewBox="0 0 24 24">
     <g class="i-line"><path class="i-surface" d="M3 6q0-3 3-3h12q3 0 3 3v8l-7 7H6q-3 0-3-3Z"/><path d="M14 21v-5q0-2 2-2h5M8 8h8m-8 4h3"/></g>
     <g class="i-art" stroke="none"><g transform="rotate(-7 12 12)"><path d="M3 5q0-2.6 2.6-2.6h12.8Q21 2.4 21 5v10l-7 7H5.6Q3 22 3 19.4Z" fill="#ffc251"/><path d="M14 22v-5q0-2 2-2h5Z" fill="#ef8748"/><path stroke="#985337" stroke-width="1.6" d="M7 8h10M7 11.7h8M7 15.4h3.5"/><path d="M8 2h8" stroke="#ee7763" stroke-width="2.8"/></g></g>
@@ -6282,8 +6322,20 @@ function emptyBox(title, sub, btn, art = '') {
 }
 /** 빈 화면 그림 (일정 plan · 정산 money · 피드 feed, 내 모임은 HUB_ART): 장식이라 alt 없음, 라이트/다크 두 장 중 CSS 가 하나만 보임 */
 const emptyArt = k => `<span class="e-art" aria-hidden="true"><img class="e-l" src="img/empty/${k}.webp" alt="" width="180" height="133" loading="lazy" decoding="async"><img class="e-d" src="img/empty/${k}-dark.webp" alt="" width="180" height="133" loading="lazy" decoding="async"></span>`;
-function whoTag(name, label = '') {
-  return `<span class="mt who">${icon('user', 'sm')}${esc(label)}${name ? esc(name) : '담당 미정'}</span>`;
+/** 준비 담당은 계정 키와 예전 이름이 섞여 있다. 얼굴은 셋까지만 겹치고 이름은 모두 표시한다. */
+function whoTag(g, values, { inherited = false, optional = false } = {}) {
+  const keys = [...new Set(values.map(v => whoKey(g, v)).filter(Boolean))];
+  if (!keys.length) return optional ? '' : '<span class="mt">담당 미정</span>';
+  const names = keys.map(k => whoName(g, k));
+  const faces = keys.slice(0, 3).map((key, i) => {
+    let photo = keyPhoto(g, key);
+    if (!photo && MODE === 'live' && !isMeet(g)) { // 여행은 이름으로 저장. 동명이인이면 첫 글자만.
+      const matches = peopleOf(g).filter(p => p.name === names[i]);
+      if (matches.length === 1) photo = matches[0].photo;
+    }
+    return faceHTML(names[i], photo, 'xs');
+  }).join('');
+  return `<span class="mt who"><span class="avs sm">${faces}</span><span class="names"><span class="sr">${inherited ? '그룹 담당' : '담당'} </span>${esc(names.join(', '))}</span></span>`;
 }
 /** 기한 꼬리표 (바탕 없는 글) */
 const dueTag = (d, end = '') => (d ? `<span class="mt">${icon('clock', 'sm')}${esc(mdShort(d))}${end}</span>` : '');
@@ -6806,7 +6858,7 @@ function homeTodo(trip) {
   const todoRows = todos.map(r => (isEach(r) ? eachRow(r) : `<div class="row" data-key="ht-${esc(r.id)}">${checkBtn(r)}
       <button class="body" data-action="edit" data-sheet="준비" data-id="${esc(r.id)}">
         <span class="t">${esc(r.할일)}</span>
-        <span class="tags">${r.상태 === '진행중' ? statusTag('진행중') : ''}${whoTag(whoName(trip, r.담당))}${dueTag(r.기한)}</span>
+        <span class="tags">${r.상태 === '진행중' ? statusTag('진행중') : ''}${whoTag(trip, [r.담당])}${dueTag(r.기한)}</span>
       </button></div>`)).join('');
   const bookRows = books.map(g => `<button class="row" data-action="goto" data-tab="book" data-seg="${g.t}">
       <span class="ico c-${g.t}">${icon(g.rows.every(r => bkIcon(g.t, r) === bkIcon(g.t, g.rows[0])) ? bkIcon(g.t, g.rows[0]) : BK_ICON[g.t])}</span>
@@ -7925,24 +7977,51 @@ function toggleEach(id) {
   if (navigator.vibrate) navigator.vibrate(8);
   setMyKeys('준비', [id], '체크', eachMine(r) ? null : true, '체크');
 }
+const shoppingGroup = name => /^장보기(?:[\s·]|$)/.test(name);
+const shoppingPrefix = /^장보기\s*·\s*/;
+const menuName = name => name.replace(shoppingPrefix, '') || name;
+const groupIcon = (name, nested = false) => shoppingGroup(name) ? (nested && shoppingPrefix.test(name) ? 'jr-recipe' : 'groceries') : 'note';
+/** 자동으로 붙인 장보기 접두어는 그림으로 대신한다. 원래 이름은 접근성 트리와 메뉴에 유지. */
+function groupTitle(name) {
+  const title = menuName(name);
+  return title === name ? esc(name) : `<span class="sr">${esc(name.slice(0, -title.length))}</span>${esc(title)}`;
+}
+const qtyLine = (name, qty) => `<span class="t qty-line"><span>${esc(name)}</span>${qty ? ` <b class="num">${esc(qty)}</b>` : ''}</span>`;
+function todoTitle(r) {
+  const text = r.할일 || '(내용 없음)';
+  if (shoppingGroup(groupName(r))) {
+    const { name, qty } = DailyJournal.itemParts(text);
+    if (qty && text.startsWith(`${name} `)) return qtyLine(name, text.slice(name.length + 1)); // 괄호 안 손질을 포함해 원문 그대로
+  }
+  return `<span class="t">${esc(text)}</span>`;
+}
 function todoRow(r, G) {
   if (isEach(r)) return eachRow(r);
-  const g = curTrip(), own = whoName(g, r.담당);
-  const inherited = !own && G && G.head && G.head.담당 ? whoName(g, G.head.담당) : '';
+  const own = String(r.담당 || '').trim(), inherited = !own && G?.head?.담당;
+  const shopping = shoppingGroup(groupName(r));
+  const common = shopping && inherited; // 장보기의 그룹 담당은 제목에 한 번만. 합쳐 보기에서는 메뉴마다 다를 수 있어 줄에 표시.
+  const who = common ? '' : whoTag(curTrip(), [own || inherited], { inherited, optional: shopping });
+  const checked = G && itemDone(r);
   return `<div class="row ${r.상태 === '완료' ? 'done' : ''}" data-key="todo-${esc(r.id)}">${checkBtn(r)}
       <button class="body" data-action="edit" data-sheet="준비" data-id="${esc(r.id)}" style="text-align:left;min-height:44px">
-        <div class="t">${esc(r.할일 || '(내용 없음)')}</div>
-        <div class="tags">${r.상태 !== '미완' ? statusTag(r.상태) : ''}${inherited ? `<span class="mt inh">${icon('user', 'sm')}${esc(inherited)}<span class="sr">, 그룹 담당</span></span>` : whoTag(own)}${dueTag(r.기한, '까지')}</div>
+        ${todoTitle(r)}
+        ${checked ? '<span class="sr">완료</span>' : ''}${common ? `<span class="sr">그룹 담당 ${esc(whoName(curTrip(), inherited))}</span>` : ''}
+        <div class="tags">${!checked && r.상태 !== '미완' ? statusTag(r.상태) : ''}${who}${dueTag(r.기한, '까지')}</div>
         ${r.메모 ? `<div class="d">${esc(r.메모)}</div>` : ''}
       </button></div>`;
 }
 /** 그룹 · 묶음 카드의 머리 (접기, 이름, n/m, 막대, 메뉴) */
-function grpHead({ name, kind, to, menu, d, n, open, done, who = '' }) {
+function grpHead({ name, kind, to, menu, d, n, open, done, art, who = '', count = 0 }) {
+  const owner = whoName(curTrip(), who);
+  const label = `${name} ${kind}${count ? `, 그룹 ${count}개` : ''}${owner ? `, 담당 ${owner}` : ''}, ${d}/${n} 완료, ${open ? '접기' : '펼치기'}`;
   return `<div class="grp-h">
-      <button class="grp-tog" data-action="grp-toggle" data-group="${esc(to)}" aria-expanded="${open}" aria-label="${esc(name)} ${kind} ${d}/${n} 완료, ${open ? '접기' : '펼치기'}">
-        <span class="grp-chev">${icon('chev')}</span>
-        <span class="grp-t"><b>${esc(name)}</b><small class="num">${d}/${n}</small>${who ? `<small class="grp-who">${icon('user', 'sm')}${esc(who)}</small>` : ''}${done ? statusTag('완료') : ''}</span>
-        ${barHTML(d, n)}
+      <button class="grp-tog" data-action="grp-toggle" data-group="${esc(to)}" aria-expanded="${open}" aria-label="${esc(label)}">
+        <span class="ico">${icon(art)}</span>
+        <span class="grp-t"><b>${count ? esc(name) : groupTitle(name)}</b>
+          <span class="grp-meta">${count ? `<span>그룹 ${count}개</span>` : ''}${owner ? whoTag(curTrip(), [who]) : ''}
+            <span class="num">${!done ? barHTML(d, n) : ''}${d}/${n} 완료</span>
+          </span>
+        </span>${icon('chev', 'grp-chev')}
       </button>
       <button class="grp-more" data-action="${menu}" data-group="${esc(name)}" aria-label="${esc(name)} ${kind} 메뉴">${icon('more')}</button>
     </div>`;
@@ -7951,9 +8030,9 @@ function groupCard(G, visible = G.items) {
   const n = G.items.length, d = G.items.filter(itemDone).length;
   const open = !closedGroups().includes(G.name);
   const done = groupDone(G);
-  const who = G.head && G.head.담당 ? whoName(curTrip(), G.head.담당) : '';
+  const who = G.head?.담당;
   return `<section class="card grp${done ? ' done' : ''}" data-key="grp-${esc(G.name)}">
-    ${grpHead({ name: G.name, kind: '그룹', to: G.name, menu: 'grp-menu', d, n, open, done, who })}
+    ${grpHead({ name: G.name, kind: '그룹', to: G.name, menu: 'grp-menu', d, n, open, done, who, art: groupIcon(G.name, !!G.bundle) })}
     ${open ? `${n ? `<div class="list grp-list">${visible.slice().sort(todoSort).map(r => todoRow(r, G)).join('')}</div>` : '<p class="grp-empty">아직 항목이 없어요</p>'}
       <form class="quick grp-add" data-form="grp-add" data-group="${esc(G.name)}" autocomplete="off"><input name="grp-item" autocomplete="off" placeholder="이 그룹에 항목 추가" enterkeyhint="done" aria-label="${esc(G.name)} 그룹에 항목 추가" value="${esc(GRP_TEXT.get(`${S.trip}|${G.name}`) || '')}"><button type="submit">추가</button></form>` : ''}
   </section>`;
@@ -7972,7 +8051,7 @@ function keepTyping(groups) {
     now.focus({ preventScroll: true }); now.setSelectionRange(at, at);
   });
 }
-const menuOf = r => groupName(r).replace(/^장보기\s*·\s*/, '') || groupName(r); // ‘장보기 · 제육볶음’ → 제육볶음
+const menuOf = r => menuName(groupName(r));
 /** 합친 줄의 이름과 양: 남은 것만 더하고, 모두 끝났으면 전부 */
 function lineSum(rows) {
   const left = rows.filter(r => !itemDone(r));
@@ -7982,20 +8061,22 @@ function lineRow(l, B) {
   const rs = l.rows, one = rs.length === 1; if (isEach(rs[0])) return eachRow(rs[0]);
   const g = curTrip(), done = lineDone(l), now = done ? rs : rs.filter(r => !itemDone(r)), doing = now.some(r => r.상태 === '진행중');
   const { name, qty } = lineSum(rs);
-  const who = [...new Set(now.map(r => whoName(g, r.담당) || whoName(g, ((B.groups.find(G => G.name === groupName(r)) || {}).head || {}).담당)).filter(Boolean))].join(', ');
+  const who = whoTag(g, now.map(r => String(r.담당 || '').trim() || B.groups.find(G => G.name === groupName(r))?.head?.담당), { optional: true });
   const due = now.map(r => r.기한).filter(Boolean).sort()[0] || '';
   const from = rs.flatMap((r, i) => { // 메뉴마다 드는 양. 하나뿐이면 양은 위와 같아서 메뉴 이름만
     const p = DailyJournal.itemParts(r.할일), last = rs[i - 1], again = last && menuOf(last) === menuOf(r), off = !done && itemDone(r);
-    const s = [again ? '' : menuOf(r), one ? '' : p.qty, p.note && `(${p.note})`].filter(Boolean).join(' ');
-    if (!s && itemDone(last) === itemDone(r)) return []; // 같은 메뉴에 양 없이 두 번 적힌 것
-    return [off ? `<s>${esc(s || menuOf(r))}</s><span class="sr"> 완료</span>` : esc(s || menuOf(r))];
-  }).map((s, i, l) => `<span>${s}${i < l.length - 1 ? ',' : ''}</span>`).join(' ');
+    if (again && !p.qty && !p.note && itemDone(last) === itemDone(r)) return [];
+    const amount = [one ? '' : p.qty, p.note && `(${p.note})`].filter(Boolean).join(' ');
+    const part = `<span>${esc(menuOf(r))}</span>${amount ? ` <span class="num">${esc(amount)}</span>` : ''}`;
+    return [off ? `<s class="part">${part}</s><span class="sr"> 완료</span>` : `<span class="part">${part}</span>`];
+  }).join('<span class="sr">, </span>');
   const at = `data-group="${esc(B.name)}" data-line="${esc(l.key)}"`;
-  return `<div class="row ln${done ? ' done' : ''}" data-key="${esc(l.key)}">${one ? checkBtn(rs[0]) : `<button class="check" data-action="line-check" ${at} data-s="${done ? '완료' : doing ? '진행중' : '미완'}" aria-label="${esc(`${name} ${qty}`.trim())} ${done ? '완료 취소' : '완료로 표시'}"><span>${icon('check')}</span></button>`}
+  return `<div class="row ln${one ? ' single' : ''}${done ? ' done' : ''}" data-key="${esc(l.key)}">${one ? checkBtn(rs[0]) : `<button class="check" data-action="line-check" ${at} data-s="${done ? '완료' : doing ? '진행중' : '미완'}" aria-label="${esc(`${name} ${qty}`.trim())} ${done ? '완료 취소' : '완료로 표시'}"><span>${icon('check')}</span></button>`}
       <button class="body" ${one ? `data-action="edit" data-sheet="준비" data-id="${esc(rs[0].id)}"` : `data-action="line-open" ${at}`}>
-        <span class="t">${esc(name)}${qty ? ` <b class="num">${esc(qty)}</b>` : ''}</span>
-        <span class="d">${from}</span>
-        <span class="tags">${done ? statusTag('완료') : doing ? statusTag('진행중') : ''}${who ? whoTag(who) : ''}${dueTag(due, '까지')}</span>
+        ${qtyLine(name, qty)}
+        <span class="d parts">${from}</span>
+        ${done ? '<span class="sr">완료</span>' : ''}
+        <span class="tags">${doing ? statusTag('진행중') : ''}${who}${dueTag(due, '까지')}</span>
         ${now.filter(r => r.메모).map(r => `<span class="d">${esc(r.메모)}</span>`).join('')}
       </button></div>`;
 }
@@ -8004,8 +8085,9 @@ function bundleCard(B, which, match) {
   const open = !closedGroups().includes(bundleKey(B.name)), split = SPLIT.has(B.name);
   const lines = bundleLines(B, match).sort((a, b) => lineDone(a) - lineDone(b)); // 남은 것 먼저, 그 안에서는 처음 나온 차례
   const way = (on, text) => `<button data-action="bd-view" data-group="${esc(B.name)}" data-split="${on ? 1 : ''}" aria-pressed="${on === split}">${text}</button>`;
+  const art = shoppingGroup(B.name) || B.groups.every(G => shoppingGroup(G.name)) ? 'groceries' : 'box';
   return `<section class="card grp bd${done ? ' done' : ''}" data-key="bd-${esc(B.name)}">
-    ${grpHead({ name: B.name, kind: '묶음', to: bundleKey(B.name), menu: 'bd-menu', d, n, open, done })}
+    ${grpHead({ name: B.name, kind: '묶음', to: bundleKey(B.name), menu: 'bd-menu', d, n, open, done, art, count: B.groups.length })}
     ${open ? `<div class="seg" role="group" aria-label="${esc(B.name)} 묶음 보기">${way(false, '합쳐 보기')}${way(true, '그룹별로 보기')}</div>
       ${split ? groupCards(B.groups, which, match) : n ? `<div class="list grp-list">${lines.map(l => lineRow(l, B)).join('')}</div>` : '<p class="grp-empty">아직 항목이 없어요</p>'}` : ''}
   </section>`;
@@ -8045,7 +8127,7 @@ function openLine(name, key) {
   };
   const title = rs => lineName({ key, rows: rs });
   const html = rs => rs.map(r => `<div class="row${itemDone(r) ? ' done' : ''}" data-key="lr-${esc(r.id)}">${checkBtn(r, menuOf(r))}
-      <button class="body" data-row="${esc(r.id)}"><span class="t">${esc(r.할일)}</span><span class="d">${esc(menuOf(r))}</span></button>${icon('chev', 'chev')}</div>`).join('') || '<p class="cm-empty">이제 없는 항목이에요.</p>';
+      <button class="body" data-row="${esc(r.id)}">${todoTitle(r)}<span class="d">${esc(menuOf(r))}</span></button>${icon('chev', 'chev')}</div>`).join('') || '<p class="cm-empty">이제 없는 항목이에요.</p>';
   const r0 = rows(); if (!r0.length) return;
   const ov = openOverlay(sheetShell(title(r0), `<div class="list" data-ln>${html(r0)}</div>`), { label: lineSum(r0).name, onClose: () => liveViews.delete(update) });
   const update = () => { const rs = rows(); morphInner(ov.querySelector('[data-ln]'), html(rs)); if (rs.length) ov.querySelector('.sheet-h h3').textContent = title(rs); };
@@ -8234,13 +8316,13 @@ function openBundleForm({ old = '', pick = null } = {}) {
   const { groups, bundles } = prepModel(), has = n => bundles.some(B => B.name === n);
   let first = '장보기'; for (let i = 2; has(first); i++) first = `장보기 ${i}`;
   const all = groups.map(G => ({ name: G.name, id: (G.heads[0] || G.items[0]).id, was: !!old && G.bundle === old }));
-  const on = new Set(all.filter((x, i) => (old ? x.was : pick ? pick.includes(x.name) : !groups[i].bundle && /^장보기(?:[\s·]|$)/.test(x.name))));
+  const on = new Set(all.filter((x, i) => (old ? x.was : pick ? pick.includes(x.name) : !groups[i].bundle && shoppingGroup(x.name))));
   const title = old ? '묶음 고치기' : '그룹 묶기';
   const ov = openOverlay(sheetShell(title, `<form data-form="bundle" novalidate autocomplete="off">
       <label class="field"><span class="f-label">묶음 이름<i class="req">필수</i></span><input name="bname" maxlength="30" value="${esc(old || first)}" placeholder="예: 주말 장보기" enterkeyhint="done" autocomplete="off"></label>
       ${!old && bundles.length ? `<div class="field"><span class="f-label" id="bd-join">있는 묶음에 더하기</span><div class="opts" role="group" aria-labelledby="bd-join">${bundles.map(B => `<button type="button" class="pick" data-join="${esc(B.name)}" aria-pressed="false">${esc(B.name)}</button>`).join('')}</div></div>` : ''}
       <div class="field"><span class="f-label" id="bd-pick">묶을 그룹</span><input type="hidden" name="bpick">
-      <div role="group" aria-labelledby="bd-pick" aria-describedby="bd-err">${groups.map((G, i) => `<button type="button" class="pick-row" role="checkbox" aria-checked="${on.has(all[i])}" data-pick="${esc(G.name)}"><span class="t">${esc(G.name)}<small>항목 ${G.items.length}개${G.bundle && G.bundle !== old ? `, 지금 ${esc(G.bundle)}` : ''}</small></span><span class="ck">${icon('check')}</span></button>`).join('')}</div></div>
+      <div role="group" aria-labelledby="bd-pick" aria-describedby="bd-err">${groups.map((G, i) => `<button type="button" class="pick-row" role="checkbox" aria-checked="${on.has(all[i])}" data-pick="${esc(G.name)}"><span class="ico">${icon(groupIcon(G.name, true))}</span><span class="t">${groupTitle(G.name)}<small>항목 ${G.items.length}개${G.bundle && G.bundle !== old ? `, 지금 ${esc(G.bundle)}` : ''}</small></span><span class="ck">${icon('check')}</span></button>`).join('')}</div></div>
       <button type="submit" hidden></button></form>`, `<button class="btn ghost" data-close>취소</button><button class="btn primary" data-save>${old ? '저장' : '묶기'}</button>`), { label: title });
   const form = ov.querySelector('form'), picked = form.bpick.closest('.field');
   bindFormUI(form);
@@ -8905,8 +8987,10 @@ function bindDrag(ov) {
 const HELP = new Map();
 function helpBtn(key, title, rows, { label = '', ic = 'help', aria = '' } = {}) {
   HELP.set(key, { title, rows });
-  const a = `data-help="${esc(key)}" aria-haspopup="dialog" aria-expanded="false" aria-controls="help-sheet"`;
-  return label ? `<button type="button" class="btn text help-t" ${a}>${icon(ic, 'sm')}${esc(label)}</button>`
+  // 저장이나 동기화로 뒤의 목록이 다시 그려져도 열린 도움말 상태를 유지한다.
+  const expanded = overlays.some(o => o.el.dataset.helpKey === key);
+  const a = `data-help="${esc(key)}" aria-haspopup="dialog" aria-expanded="${expanded}" aria-controls="help-sheet"`;
+  return label ? `<button type="button" class="btn text help-t" ${a}>${icon(ic === 'help' ? 'guide' : ic)}${esc(label)}${icon('chev', 'chev')}</button>`
     : `<button type="button" class="ib help-b${ic !== 'help' ? ` hb-${ic}` : ''}" ${a} aria-label="${esc(aria || `${title} 도움말`)}">${icon(ic)}</button>`;
 }
 /** 제목이 없는 탭 화면(공지 · 참석 · 회비 · 공유함 · 준비): 목록 맨 아래 조용한 글자 버튼 하나 ‘○○ 도움말’ */
@@ -8919,6 +9003,7 @@ function openHelp(b) {
   const rows = typeof h.rows === 'function' ? h.rows(b) : h.rows;
   const unset = () => $$('[data-help][aria-expanded="true"]').forEach(x => x.setAttribute('aria-expanded', 'false'));
   const ov = openOverlay(sheetShell(h.title, `<div class="help-list" data-help-body>${helpRows(rows || [])}</div>`), { label: `${h.title} 도움말`, cls: 'help-ov', onClose: unset });
+  ov.dataset.helpKey = b.dataset.help;
   ov.querySelector('.sheet').id = 'help-sheet';
   b.setAttribute('aria-expanded', 'true');
 }

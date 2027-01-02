@@ -701,6 +701,9 @@ try {
     await P.evaluate(() => setClosedGroups(['출국 전 구매']));
     await tap(P, '[data-key="h-todo"] [data-group="출국 전 구매"]');
     check(!!await P.$('.grp-tog[aria-expanded=true]'), '홈에서 누른 준비 그룹이 접혀 있으면 펼침');
+    check(await P.$eval('.grp-tog', b => b.querySelector('.grp-meta .pav')?.textContent === '민' &&
+      b.getAttribute('aria-label').includes('담당 민아') && b.querySelector('.grp-meta').getBoundingClientRect().top >= b.querySelector('b').getBoundingClientRect().bottom),
+    '그룹 제목 아래 담당자 표시, 사진이 없으면 이름 첫 글자');
     await tap(P, '[data-filter="mine"]');
     const visible = () => P.$$eval('#view .row[data-key^="todo-"]', es => es.map(e => e.dataset.key.slice(5)).sort().join());
     check((await visible()) === 'check-test,todo-01,todo-02', '내 할 일에 각자 준비물과 그룹 담당, 내 담당을 포함하고 다른 사람 지정 항목은 제외');
@@ -711,6 +714,16 @@ try {
     check((await visible()) === 'check-test,todo-01,todo-03' && (await text(P, '.grp-tog')).includes('1/2'), '남은 일에서도 그룹 전체 진행률 유지');
     await tap(P, '[data-filter="all"]');
     check((await visible()).split(',').length === 4, '전체에서 완료한 항목도 다시 표시');
+    await P.waitForFunction(() => !S.pending);
+    for (const tab of ['prep', 'plan']) {
+      await goTab(P, tab);
+      check(!!await P.$(`#view .help-t[data-help="${tab}"] use[href="#i-guide"]`) && await helpSweep(P, tab, '#view') > 0,
+        `${tab} 탭의 책 아이콘 도움말, 클릭과 키보드로 열고 닫으면 초점 복귀`);
+    }
+    await P.keyboard.press('Enter'); await sheetReady(P, '.ov.open #help-sheet');
+    check(await P.evaluate(() => { render(); return document.querySelector('#view [data-help=plan]').getAttribute('aria-expanded') === 'true'; }),
+      '화면이 다시 그려져도 도움말의 열림 상태를 유지');
+    await P.keyboard.press('Escape'); await P.waitForFunction(() => !overlays.length && document.activeElement.matches('[data-help=plan][aria-expanded=false]'));
     for (const tab of ['prep', 'money', 'book']) {
       await goTab(P, tab);
       for (const width of [320, 360, 390, 430]) {
